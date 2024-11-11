@@ -174,4 +174,6 @@ poetry.toml
 # LSP config files
 pyrightconfig.json
 
+ui_agent.log
+
 # End of https://www.toptal.com/developers/gitignore/api/python
