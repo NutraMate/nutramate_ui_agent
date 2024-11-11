@@ -1,0 +1,47 @@
+@echo on
+REM Enable command display for debugging purposes
+
+REM Generic path to your Python environment's activation script
+set ENV_PATH=.\venv\Scripts\activate
+
+REM Generic path to your Streamlit application
+set STREAMLIT_APP_PATH=.\nutramate_ui_agent\ui.py
+
+REM Display paths to confirm they are set correctly
+echo Activating environment at: %ENV_PATH%
+echo Running Streamlit application at: %STREAMLIT_APP_PATH%
+
+REM Check if the environment activation script exists
+if not exist %ENV_PATH% (
+    echo Error: Virtual environment activation script not found at %ENV_PATH%
+    pause
+    exit /b
+)
+
+REM Check if the Streamlit application exists
+if not exist %STREAMLIT_APP_PATH% (
+    echo Error: Streamlit application not found at %STREAMLIT_APP_PATH%
+    pause
+    exit /b
+)
+
+REM Activate the environment
+call %ENV_PATH%
+
+REM Verify if activation was successful by checking Python version
+python --version
+if errorlevel 1 (
+    echo Error: Failed to activate the Python environment.
+    pause
+    exit /b
+)
+
+REM Run the Streamlit application
+streamlit run %STREAMLIT_APP_PATH%
+if errorlevel 1 (
+    echo Error: Failed to run Streamlit application.
+    pause
+    exit /b
+)
+
+pause

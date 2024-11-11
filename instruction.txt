@@ -1,0 +1,33 @@
+Step 1: Prepare Kroll
+    - Open the Kroll application and log in. Keep it open and ready to use.
+
+Step 2: Start the Command Terminal
+    - Double click "run.bat", background following command running
+    - .\venv\Scripts\activate
+    - streamlit run .\nutramate_ui_agent\ui.py
+
+Step 3: Arrange Windows
+    - Ensure the Kroll window is positioned next to the UI (browser) window for easy access.
+
+Step 4: Process Each Sample
+    4.1: Add Sample in UI:
+        - In the UI window, add a sample.
+
+    4.2: Upload Prescription:
+        - Click "Upload Prescription." The system will process the prescription and auto-fill the form with the available information.
+
+    4.3: Review and Correct the Form:
+        - Check the form for any discrepancies.
+        - If there are any missing or extra medicines, adjust the "number of medicines" field and add or remove details as necessary.
+
+    4.4: Submit for Processing:
+        - Once all data is verified and corrected, click "Submit" to allow the AI to process the information.
+
+    4.5: Handling Errors:
+        - If an error occurs:
+        - Screen Not Found Error: Click "Submit" again to restart the process without making any changes.
+        - Missing Information Error: Complete the missing information as indicated by the error message, then resubmit.
+
+    4.6: Completion and Confirmation:
+        - After successful processing, the UI will display a success message.
+        - Repeat from Step 4.1 for the next sample.

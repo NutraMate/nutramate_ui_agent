@@ -1,0 +1,11 @@
+openpyxl
+fuzzywuzzy[speedup]
+numpy
+pandas
+pillow
+pyautogui
+pyyaml
+python-dotenv
+scipy
+setuptools
+streamlit

@@ -1,0 +1,399 @@
+import os
+import time
+import json
+import logging
+import requests
+import base64
+
+import streamlit as st
+
+from datetime import datetime
+from dotenv import load_dotenv
+
+logging.basicConfig(
+    filename='ui_agent.log',
+    format="{asctime} - {levelname} - {message}",
+    style="{",
+    datefmt="%Y-%m-%d %H:%M",
+    level=logging.DEBUG,
+    handlers=[
+        logging.StreamHandler()
+    ]
+)
+
+load_dotenv()
+
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+# Define the folders for saving files
+STORAGE_FOLDER = os.path.join(BASE_DIR, "storage")
+IMAGE_FOLDER = os.path.join(STORAGE_FOLDER, "prescriptions")
+JSON_FOLDER = os.path.join(STORAGE_FOLDER, "annotations")
+EXT_FOLDER = os.path.join(STORAGE_FOLDER, "extractions")
+PDF_FOLDER = os.path.join(STORAGE_FOLDER, "pdf")
+
+# Create directories if they don't exist
+os.makedirs(IMAGE_FOLDER, exist_ok=True)
+os.makedirs(JSON_FOLDER, exist_ok=True)
+os.makedirs(EXT_FOLDER, exist_ok=True)
+os.makedirs(PDF_FOLDER, exist_ok=True)
+
+
+# Function to save image locally
+def save_file(up_file, file_name):
+    ext = up_file.name.split(".")[-1]
+    file_name = f"{file_name}.{ext}"
+    file_path = os.path.join(IMAGE_FOLDER, file_name)
+    with open(file_path, "wb") as f:
+        f.write(uploaded_file.getbuffer())
+
+    return file_path
+
+
+# Function to save JSON data locally
+def save_json_data(data, file_name, folder="json"):
+
+    pdf_loc = ""
+    if "PDF" in data.keys():
+        pdf_base64 = data.get("PDF", "").strip()
+        if len(pdf_base64):
+            pdf_data = base64.b64decode(pdf_base64)
+
+            pdf_name = f"{file_name}.pdf"
+            pdf_loc = os.path.join(PDF_FOLDER, pdf_name)
+
+            with open(pdf_loc, 'wb') as pdf_file:
+                pdf_file.write(pdf_data)
+
+        data.pop("PDF", None)
+
+    file_name = f"{file_name}.json"
+    file_path = os.path.join(JSON_FOLDER, file_name) if folder == "json" else os.path.join(EXT_FOLDER, file_name)
+    with open(file_path, "w") as fd:
+        json.dump(data, fd, indent=4)
+
+    return file_path, pdf_loc
+
+
+def load_pres_data(file_path):
+    if os.path.exists(file_path):
+        with open(file_path, 'r') as f:
+            return json.load(f)
+    else:
+        return {
+            "Doctor-Details": {
+                "Title": "",
+                "First-Name": "",
+                "Last-Name": "",
+                "Suffix": "",
+                "Phone": "",
+                "Fax": "",
+                "Address": ""
+            },
+            "Patient-Details": {
+                "First-Name": "",
+                "Last-Name": "",
+                "Phone": "",
+                "Gender": "",
+                "DOB": "",
+                "PHN": "",
+                "Address": ""
+            },
+            "Medicine-Details": [
+                {
+                    "Name": "",
+                    "Strength": "",
+                    "Form": "",
+                    "Sig-Instruction": "",
+                    "Quantity": "",
+                    "Refills": "",
+                    "Days": "",
+                    "Route": ""
+                }
+            ],
+        }
+
+
+def check_server_status():
+    try:
+        url = os.getenv('RXS_EXTRACTOR_URL')
+        response = requests.get(url)
+        if response.status_code == 200:
+            return True
+    except requests.exceptions.RequestException as e:
+        st.write(f"An error occurred: {e}")
+        return False
+    return False
+
+
+def process_prescription_on_server(file_path):
+    try:
+        url = os.getenv('RXS_EXTRACTOR_URL')
+
+        # Open the file in binary mode and send it as a POST request
+        with open(file_path, 'rb') as file:
+            files = {'prescription_file': file}
+            response = requests.post(url, files=files)
+
+        if response.status_code == 201:
+            try:
+                return response.json()
+            except ValueError:
+                st.write("Error: The server did not return valid JSON.")
+                return None
+        else:
+            st.write(f"Error: Failed to upload file. Status code: {response.status_code}")
+            st.write(response.json())
+            return None
+    except Exception as e:
+        st.write(f"An error occurred: {e}")
+        return None
+
+
+def add_medicine():
+    st.session_state.medicine_count += 1
+
+
+if __name__ == '__main__':
+
+    # Streamlit app
+    st.set_page_config(page_title="NutraMateAI", page_icon="🤖", layout="wide")
+    st.title("NutraMateAI")
+
+    st.markdown(
+        """
+        <script>
+        document.addEventListener('keydown', function(event) {
+            if (event.key === 'Enter' && event.target.nodeName !== 'TEXTAREA') {
+                event.preventDefault();
+            }
+        });
+        </script>
+        <style>
+        button {
+            float: right;
+        }
+        </style>
+        """,
+        unsafe_allow_html=True
+    )
+
+    # Upload Section
+    uploaded_file = st.file_uploader("Upload Prescription",
+                                     type=["pdf", "tiff", "tif", "png", "jpg", "jpeg"])
+
+    if uploaded_file is not None:
+
+        # Display the image on the left
+        sample_name = uploaded_file.name.split(".")[0]
+        image_path = save_file(uploaded_file, sample_name)
+        pres_path = os.path.join(JSON_FOLDER, f"{sample_name}.json")
+        ext_path = os.path.join(EXT_FOLDER, f"{sample_name}.json")
+        pdf_path = os.path.join(PDF_FOLDER, f"{sample_name}.pdf")
+
+        if os.path.exists(pres_path):
+            os.remove(pres_path)
+
+        if check_server_status():
+            upload_to_server = st.button("Upload Prescription for Extraction")
+            if upload_to_server:
+                with st.spinner(f"Processing Prescription..."):
+                    pres_data = process_prescription_on_server(image_path)
+
+                    if pres_data:
+                        json_path, pdf_path = save_json_data(pres_data, sample_name, folder="ext")
+                        st.success(f"Prescription Data saved to {json_path}")
+                    else:
+                        st.error(f"Unable to process, some error occurred!")
+        else:
+            st.button("Upload Prescription for Extraction", disabled=True)
+
+        pres_json_data = load_pres_data(ext_path)
+
+        st.divider()
+
+        window_cols = st.columns([2, 3])
+
+        with window_cols[0]:
+            if os.path.exists(pdf_path):
+                # Read the PDF file and encode it in base64 for embedding
+                with open(pdf_path, "rb") as f:
+                    base64_pdf = base64.b64encode(f.read()).decode("utf-8")
+
+                # Embed PDF in an iframe
+                pdf_display = (f'<iframe src="data:application/pdf;base64,{base64_pdf}" '
+                               f'style="position:fixed;top:50px" width="33%" height="85%" type="application/pdf"></iframe>')
+                st.markdown(pdf_display, unsafe_allow_html=True)
+
+        with window_cols[1]:
+
+            st.markdown("Doctor's Details")
+
+            if pres_json_data["Doctor-Details"]:
+                v_title = pres_json_data["Doctor-Details"]["Title"]
+                v_f_name = pres_json_data["Doctor-Details"]["First-Name"]
+                v_l_name = pres_json_data["Doctor-Details"]["Last-Name"]
+                v_suffix = pres_json_data["Doctor-Details"]["Suffix"]
+                v_phone = pres_json_data["Doctor-Details"]["Phone"]
+                v_fax = pres_json_data["Doctor-Details"]["Fax"]
+                v_address = pres_json_data["Doctor-Details"]["Address"]
+            else:
+                v_title, v_f_name, v_l_name, v_suffix, v_phone, v_fax, v_address = ["" for _ in range(0, 7)]
+
+            d_cols = st.columns([1, 1, 1, 1])
+            d_title = d_cols[0].text_input("TITLE", key="D-TITLE", value=v_title)
+            d_f_name = d_cols[1].text_input("FIRST NAME", key="D-FIRST-NAME", value=v_f_name)
+            d_l_name = d_cols[2].text_input("LAST-NAME", key="D-LAST-NAME", value=v_l_name)
+            d_suffix = d_cols[3].text_input("Suffix", key="D-SUFFIX", value=v_suffix)
+
+            d_cols = st.columns([1, 1])
+            d_phone = d_cols[0].text_input("PHONE", key="D-PHONE", value=v_phone)
+            d_fax = d_cols[1].text_input("FAX", key="D-FAX", value=v_fax)
+
+            d_address = st.text_area("ADDRESS", key="D-ADDRESS", value=v_fax)
+            st.divider()
+
+            st.markdown("Patient's Details")
+
+            if pres_json_data["Patient-Details"]:
+                v_f_name = pres_json_data["Patient-Details"]["First-Name"]
+                v_l_name = pres_json_data["Patient-Details"]["Last-Name"]
+                v_gender = pres_json_data["Patient-Details"]["Gender"]
+                v_phone = pres_json_data["Patient-Details"]["Phone"]
+                v_dob = pres_json_data["Patient-Details"]["DOB"]
+                v_dob = datetime.strptime(v_dob, '%d-%b-%Y') if v_dob else False
+                v_phn = pres_json_data["Patient-Details"]["PHN"]
+                v_address = pres_json_data["Patient-Details"]["Address"]
+            else:
+                v_f_name, v_l_name, v_gender, v_phone, v_phn, v_address = ["" for _ in range(0, 6)]
+                v_dob = False
+
+            p_cols = st.columns([1, 1, 1])
+            p_f_name = p_cols[0].text_input("FIRST-NAME", key="P-FIRST-NAME", value=v_f_name)
+            p_l_name = p_cols[1].text_input("LAST-NAME", key="P-LAST-NAME", value=v_l_name)
+            p_gender = p_cols[2].text_input("GENDER", key="P-GENDER", value=v_gender)
+
+            p_cols = st.columns([1, 1, 1])
+            p_phone = p_cols[0].text_input("PHONE", key="P-PHONE", value=v_phone)
+            if v_dob:
+                p_dob = p_cols[1].date_input("DOB", key="P-DOB", value=v_dob)
+            else:
+                p_dob = p_cols[1].date_input("DOB", key="P-DOB")
+            p_phn = p_cols[2].text_input("PHN", key="P-PHN", value=v_phn)
+
+            p_address = st.text_area("ADDRESS", key="P-ADDRESS", value=v_address)
+            st.divider()
+
+            st.markdown("Medicines Details")
+
+            med_count = len(pres_json_data["Medicine-Details"]) if pres_json_data["Medicine-Details"] else 1
+            num_medicines = st.number_input("How many medicines?", min_value=1, max_value=20, step=1, value=med_count)
+
+            medicines_data = []
+            for i in range(int(num_medicines)):
+                st.write(f"Medicine {i + 1}")
+
+                if pres_json_data["Medicine-Details"] and i < len(pres_json_data["Medicine-Details"]):
+                    mr_name = pres_json_data["Medicine-Details"][i]["Name"]
+                    mr_stg = pres_json_data["Medicine-Details"][i]["Strength"]
+                    mr_form = pres_json_data["Medicine-Details"][i]["Form"]
+                    mr_sig = pres_json_data["Medicine-Details"][i]["Sig-Instruction"]
+                    mr_qty = pres_json_data["Medicine-Details"][i]["Quantity"]
+                    mr_refills = pres_json_data["Medicine-Details"][i]["Refills"]
+                    mr_days = pres_json_data["Medicine-Details"][i]["Days"]
+                    mr_route = pres_json_data["Medicine-Details"][i]["Route"]
+                else:
+                    mr_name, mr_stg, mr_form, mr_sig, mr_qty, mr_refills, mr_days, mr_route = ["" for _ in range(0, 8)]
+
+                m_cols = st.columns([1, 1, 1])
+
+                m_name = m_cols[0].text_input("NAME", key="M-NAME-"+str(i), value=mr_name)
+                m_stg = m_cols[1].text_input("STRENGTH", key="M-STRENGTH-"+str(i), value=mr_stg)
+                m_form = m_cols[2].text_input("FORM", key="M-FORM-"+str(i), value=mr_form)
+
+                m_sig = st.text_input("SIG-INSTRUCTION", key="M-SIG"+str(i), value=mr_sig)
+
+                m_cols = st.columns([1, 1, 1, 1])
+                m_quantity = m_cols[0].text_input("QUANTITY", key="M-QUANTITY"+str(i), value=mr_qty)
+                m_refills = m_cols[1].text_input("REFILLS", key="P-REFILLS"+str(i), value=mr_refills)
+                m_days = m_cols[2].text_input("DAYS", key="P-DAYS"+str(i), value=mr_days)
+                m_route = m_cols[3].text_input("ROUTE", key="P-ROUTE"+str(i), value=mr_route)
+
+                medicines_data.append({
+                    "Name": m_name,
+                    "Strength": m_stg,
+                    "Form": m_form,
+                    "Sig-Instruction": m_sig,
+                    "Quantity": m_quantity,
+                    "Refills": m_refills,
+                    "Days": m_days,
+                    "Route": m_route,
+                })
+
+                st.markdown(
+                    "<h4 style='text-align: center;'>********</h4>",
+                    unsafe_allow_html=True
+                )
+
+            st.divider()
+
+            t_cols = st.columns([1, 1, 1])
+            date = t_cols[0].date_input("PRESCRIPTION DATE", key="DATE")
+
+            submitted = st.button("Submit")
+
+            # Once form is submitted
+            if submitted:
+
+                # Prepare form data to save
+                form_data = {
+                    "Doctor-Details": {
+                        "Title": d_title,
+                        "First-Name": d_f_name,
+                        "Last-Name": d_l_name,
+                        "Suffix": d_suffix,
+                        "Phone": d_phone,
+                        "Fax": d_fax,
+                        "Address": d_address
+                    },
+                    "Patient-Details": {
+                        "First-Name": p_f_name,
+                        "Last-Name": p_l_name,
+                        "Phone": p_phone,
+                        "Gender": p_gender,
+                        "DOB": p_dob.strftime('%Y-%m-%d'),
+                        "PHN": p_phn,
+                        "Address": p_address
+                    },
+                    "Medicine-Details": medicines_data,
+                    "Prescription-Date": date.strftime('%Y-%m-%d'),
+                    "Image-Path": image_path
+                }
+
+                # Save JSON data locally
+                json_path, _ = save_json_data(form_data, sample_name)
+                st.success(f"Form Submitted! Data saved to {json_path}")
+
+                if os.path.exists(pres_path):
+
+                    from modules import UIAgent
+
+                    UI_AGENT_OBJ = UIAgent()
+
+                    system_message = UI_AGENT_OBJ.check_system()
+                    st.success(system_message)
+
+                    with st.spinner(f"Uploading Data to Kroll, Please Excuse..."):
+                        time.sleep(0.5)
+                        from script import ProcessPrescription
+
+                        process_pres = ProcessPrescription(image_path, pres_path, UI_AGENT_OBJ).execute()
+
+                        for key in process_pres:
+                            if key == "error":
+                                st.error(process_pres[key])
+                            else:
+                                st.success(process_pres[key])
+
+                            st.success(f"Completed, Thank You for Your Patience :-)")
