@@ -2,6 +2,7 @@ import os
 import re
 import io
 import json
+import time
 import logging
 import requests
 import traceback
@@ -111,7 +112,7 @@ class ProcessPrescription:
         logging.info(f"Kroll Window Parts: {self.kr_coors}")
 
     def _analyze_drop_off(self):
-
+        self.ui_agent.sleep(1)
         crop_type = "left_half"
         search_for = "import script image"
 
@@ -139,14 +140,27 @@ class ProcessPrescription:
             self.ui_agent.alt_hotkey("tab")
 
             # S2: open drop-off window and check if correct window
-            self.ui_agent.alt_hotkey("x")
-            self.ui_agent.sleep(1)
+            timeout = 5
+            start_time = time.time()
+            while True:
+                self.ui_agent.alt_hotkey("x")
+                self.ui_agent.sleep(1)
 
-            search_for = "start screen"
-            screen_details, search_rc, search_pos = self._find_in_screen(
-                search_for, screen_section="quad_1", window_type="full"
-            )
-            if search_rc.empty:
+                search_for = "start screen"
+                screen_details, search_rc, search_pos = self._find_in_screen(
+                    search_for, screen_section="quad_1", window_type="full"
+                )
+                if search_rc.empty:
+                    step_failure = True
+                else:
+                    step_failure = False
+                    break
+
+                time_threshold = time.time() - start_time
+                if time_threshold > timeout:
+                    break
+
+            if step_failure:
                 return self.error_return("not able to find correct window - TELUS")
 
             # S2.1: Get Kroll Window Screen
@@ -160,8 +174,10 @@ class ProcessPrescription:
             # S3.1: check if any pop up window
             crop_type = "lower_half"
             search_for = "o k"
-            for _ in range(0, 3):
-                self.ui_agent.sleep(1)
+            timeout = 15
+            start_time = time.time()
+            while True:
+                self.ui_agent.sleep(2)
                 screen_details, ok_button_rc, ok_button_pos = self._find_in_screen(search_for, screen_section=crop_type)
                 if ok_button_rc.empty:
                     break
@@ -169,26 +185,45 @@ class ProcessPrescription:
                 px, py = ok_button_pos
                 self.ui_agent.click_at(px, py)
 
+                time_threshold = time.time() - start_time
+                if time_threshold > timeout:
+                    break
+
             # S3.2: check if patient is in nursing or not
+            self.ui_agent.sleep(2)
             crop_type = "quad_3"
-            search_for = "o k"
+            search_for = "ward"
             screen_details, nh_rc, _ = self._find_in_screen(search_for, screen_section=crop_type)
             if not nh_rc.empty:
                 self.patient_nursing = True
             logging.info(f"Patient is in Nursing Home: {self.patient_nursing}")
 
             # S3.3: move to drop off and check if on correct screen
-            self.ui_agent.action(action="f11")
-            self.ui_agent.sleep(0.5)
+            timeout = 5
+            start_time = time.time()
+            while True:
+                self.ui_agent.action(action="f11")
+                self.ui_agent.sleep(1)
 
-            crop_type = "quad_1"
-            search_for = "rx dropoff form"
-            screen_details, drop_off_window, _ = self._find_in_screen(search_for, screen_section=crop_type)
-            if drop_off_window.empty:
+                crop_type = "quad_1"
+                search_for = "rx dropoff form"
+                screen_details, drop_off_window, _ = self._find_in_screen(search_for, screen_section=crop_type)
+                if drop_off_window.empty:
+                    step_failure = True
+                else:
+                    step_failure = False
+                    break
+
+                time_threshold = time.time() - start_time
+                if time_threshold > timeout:
+                    break
+
+            if step_failure:
                 return self.error_return("something went wrong - not on correct screen - drop off")
 
             # S4: search and select doctor
             doctor_found, doctor_message = self._select_doctor()
+            self.ui_agent.sleep(1)
             if not doctor_found:
                 return self.error_return(doctor_message)
             else:
@@ -212,14 +247,19 @@ class ProcessPrescription:
 
                 if rx_existed:
                     self._select_doctor()
-                    self.ui_agent.sleep(0.5)
+                    self.ui_agent.sleep(1)
                     self._rx_usage_update(rxs_details, clear_field=True)
                 else:
                     logging.info(f'Searching Fresh RX')
                     rxs_fill_status, rx_message = self._select_rx(rxs_details)
                     if not rxs_fill_status:
-                        return self.error_return(rx_message)
-                    self.ui_agent.sleep(0.5)
+                        crop_type = "quad_1"
+                        search_for = "search"
+                        screen_details, drop_off_window, _ = self._find_in_screen(search_for, screen_section=crop_type)
+                        if drop_off_window.empty:
+                            return self.error_return(rx_message)
+
+                    self.ui_agent.sleep(1)
                     self._rx_usage_update(rxs_details)
 
                 self.ui_agent.ctrl_hotkey("s")
@@ -235,29 +275,47 @@ class ProcessPrescription:
 
             if "scan" in drop_off_message:
 
-                self.ui_agent.sleep(2)
-                crop_type = "quad_4"
-                search_for = "cancel"
-                screen_details, pop_up_rc, pop_up_pos = self._find_in_screen(search_for, screen_section=crop_type)
-                if not pop_up_rc.empty:
-                    px, py = pop_up_pos
-                    self.ui_agent.click_at(px, py)
+                timeout = 15
+                start_time = time.time()
+                while True:
+                    self.ui_agent.sleep(2)
+                    crop_type = "quad_4"
+                    search_for = "cancel"
+                    screen_details, pop_up_rc, pop_up_pos = self._find_in_screen(search_for, screen_section=crop_type)
+                    if pop_up_rc.empty:
+                        break
+                    else:
+                        px, py = pop_up_pos
+                        self.ui_agent.click_at(px, py)
 
-                self.ui_agent.sleep(2)
-                search_for = "o k"
-                screen_details, pop_up_rc, pop_up_pos = self._find_in_screen(search_for, screen_section=crop_type)
-                if not pop_up_rc.empty:
-                    px, py = pop_up_pos
-                    self.ui_agent.click_at(px, py)
+                    time_threshold = time.time() - start_time
+                    if time_threshold > timeout:
+                        break
 
-                self.ui_agent.sleep(2)
+                timeout = 15
+                start_time = time.time()
+                while True:
+                    self.ui_agent.sleep(2)
+                    search_for = "o k"
+                    screen_details, pop_up_rc, pop_up_pos = self._find_in_screen(search_for, screen_section=crop_type)
+                    if pop_up_rc.empty:
+                        break
+                    else:
+                        px, py = pop_up_pos
+                        self.ui_agent.click_at(px, py)
+
+                    time_threshold = time.time() - start_time
+                    if time_threshold > timeout:
+                        break
+
+                self.ui_agent.sleep(1)
                 self.ui_agent.ctrl_hotkey("l")
                 self.ui_agent.sleep(1)
                 self.ui_agent.action("o")
 
-            self.ui_agent.sleep(1)
+            self.ui_agent.sleep(2)
             self.ui_agent.write_text(text=self.pres_path, action="enter")
-            self.ui_agent.sleep(1)
+            self.ui_agent.sleep(5)
             self.ui_agent.ctrl_hotkey("s")
             self.ui_agent.sleep(2)
 
@@ -460,60 +518,84 @@ class ProcessPrescription:
         return total_score
 
     def _select_rx(self, rxs_details):
-        self.ui_agent.action("f11")
 
-        # rxs_name = rxs_details["Name"]
-        rx_name = rxs_details["Name"]
+        rx_name_comps = rxs_details["Name"].split("/")
         rx_strength = re.sub(r'\D', '', rxs_details["Strength"])
+        rx_message = "some error during drug searching"
+        for rx_name in rx_name_comps:
 
-        rx_search = f'{rx_name}'
-        self.ui_agent.ctrl_hotkey("d")
-        self.ui_agent.write_text(text=rx_search)
-        self.ui_agent.action("f5")
-        self.ui_agent.sleep(0.5)
+            self.ui_agent.action("f11")
+            rx_search = f'{rx_name},{rx_strength}'
 
-        rx_found, rx_message = self._found_rx_from_list()
+            self.ui_agent.ctrl_hotkey("d")
+            self.ui_agent.ctrl_hotkey("a")
+            self.ui_agent.action("backspace")
 
-        if not rx_found and "genericname" not in rx_message:
-            return False, rx_message
+            self.ui_agent.write_text(text=rx_search)
+            self.ui_agent.action("f5")
 
-        # self.ui_agent.action(action="1")
-        # self.ui_agent.action(action="enter")
-        self.ui_agent.action(action="f11")
+            rx_found, rx_message = self._found_rx_from_list()
 
-        return True, rx_message
+            if rx_found:
+                self.ui_agent.action(action="f11")
+                return True, rx_message
+
+        return False, rx_message
 
     def _select_existed_rx(self, rxs_details):
 
         self.ui_agent.action("f3")
+        self.ui_agent.sleep(2)
         self.ui_agent.shift_hotkey("f3")
-        self.ui_agent.alt_hotkey("o")
-        self.ui_agent.action("f")
+        self.ui_agent.sleep(1)
 
-        rx_name = rxs_details["Name"]
-        # rx_strength = re.sub(r'\D', '', rxs_details["Strength"])
+        rx_name_comps = rxs_details["Name"].split("/")
+        rx_strength = re.sub(r'\D', '', rxs_details["Strength"])
+        for rx_name in rx_name_comps:
+            self.ui_agent.alt_hotkey("o")
+            self.ui_agent.action("f")
 
-        rx_search = f'{rx_name}'
-        self.ui_agent.write_text(text=rx_search)
+            rx_search = f'{rx_name},{rx_strength}'
+            self.ui_agent.write_text(text=rx_search)
 
-        self.ui_agent.action("tab")
-        self.ui_agent.action("tab")
-        self.ui_agent.action("space")
-        self.ui_agent.sleep(0.5)
+            self.ui_agent.action("tab")
+            self.ui_agent.action("tab")
+            self.ui_agent.action("space")
 
-        rx_existed, rx_message = self._found_rx_from_list()
-        if rx_existed:
-            self.ui_agent.action("y")
+            rx_existed, rx_message = self._found_rx_from_list()
+            if rx_existed:
+                self.ui_agent.action("y")
+                return rx_existed, rx_message
+            else:
+                self.ui_agent.alt_hotkey("o")
+                self.ui_agent.action("f")
 
+        rx_existed = False
+        rx_message = "something went wrong during search drug in patient data"
         return rx_existed, rx_message
 
     def _found_rx_from_list(self):
 
         crop_type = "upper_half"
         search_for = "generic name"
-        screen_details, rx_generic_name_col, _ = self._find_in_screen(search_for, screen_section=crop_type)
 
-        if rx_generic_name_col.empty:
+        timeout = 5
+        start_time = time.time()
+        while True:
+            self.ui_agent.sleep(1)
+            screen_details, rx_generic_name_col, _ = self._find_in_screen(search_for, screen_section=crop_type)
+
+            if rx_generic_name_col.empty:
+                step_failure = True
+            else:
+                step_failure = False
+                break
+
+            time_threshold = time.time() - start_time
+            if time_threshold > timeout:
+                break
+
+        if step_failure:
             return False, "genericname column not available"
 
         rx_generic_name_val_ix = rx_generic_name_col["bw_ix"]

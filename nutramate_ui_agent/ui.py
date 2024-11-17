@@ -158,6 +158,24 @@ if __name__ == '__main__':
     # Streamlit app
     st.set_page_config(page_title="NutraMateAI", page_icon="🤖", layout="wide")
 
+    st.markdown(
+        """
+        <script>
+        document.addEventListener('keydown', function(event) {
+            if (event.key === 'Enter' && event.target.nodeName !== 'TEXTAREA') {
+                event.preventDefault();
+            }
+        });
+        </script>
+        <style>
+        button {
+            float: right;
+        }
+        </style>
+        """,
+        unsafe_allow_html=True
+    )
+
     sample_name, image_path, pres_path, ext_path, pdf_path = ["" for _ in range(0, 5)]
 
     windows_sec = st.columns([2, 3])
@@ -319,7 +337,7 @@ if __name__ == '__main__':
                 m_sig = st.text_input("SIG-INSTRUCTION", key="M-SIG"+str(i), value=mr_sig)
 
                 m_cols = st.columns([3, 1, 3, 1, 3])
-                m_quantity = m_cols[0].text_input("DISP OTY", key="M-QUANTITY"+str(i), value=mr_qty)
+                m_quantity = m_cols[0].text_input("DISP QTY", key="M-QUANTITY"+str(i), value=mr_qty)
                 with m_cols[1]:
                     st.markdown("<div style='text-align: center; font-size: 18px;'>+</div>", unsafe_allow_html=True)
                 m_refills = m_cols[2].text_input("REFILLS", key="P-REFILLS"+str(i), value=mr_refills)

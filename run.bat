@@ -2,7 +2,7 @@
 REM Enable command display for debugging purposes
 
 REM Generic path to your Python environment's activation script
-set ENV_PATH=.\venv\Scripts\activate
+set ENV_PATH=.\.venv\Scripts\activate
 
 REM Generic path to your Streamlit application
 set STREAMLIT_APP_PATH=.\nutramate_ui_agent\ui.py
