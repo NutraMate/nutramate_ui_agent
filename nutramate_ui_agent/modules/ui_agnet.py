@@ -12,19 +12,15 @@ class UIAgent:
         self.kr_x, self.kr_y, self.kr_w, self.kr_h = [0 for _ in range(0, 4)]
 
     @staticmethod
-    def check_system():
-        screen_message = "Suggested Screen Resolution is 1920x100 (125%), for faster process and better accuracy."
-        return screen_message
-
-    @staticmethod
     def full_screenshot():
         screenshot = pyautogui.screenshot()
         logging.info(f"UI Agent: Window Screenshot")
         return screenshot
 
     def ss_kroll_window(self):
-        screenshot = pyautogui.screenshot(region=(self.kr_x, self.kr_y, self.kr_w, self.kr_h))
-        coors = [(self.kr_x, self.kr_y), (self.kr_x+self.kr_w, self.kr_y+self.kr_h)]
+        x, y, w, h = int(self.kr_x), int(self.kr_y), int(self.kr_w), int(self.kr_h)
+        screenshot = pyautogui.screenshot(region=(x, y, w, h))
+        coors = [(x, y), (w, h)]
 
         logging.info(f"UI Agent: Kroll Screenshot {coors}")
 
@@ -32,6 +28,7 @@ class UIAgent:
 
     @staticmethod
     def ss_portion(x, y, w, h):
+        x, y, w, h = int(x), int(y), int(w), int(h)
         screenshot = pyautogui.screenshot("portion.png", region=(x, y, w, h))
         coors = [(x, y), (x+w, y+h)]
 
@@ -45,6 +42,7 @@ class UIAgent:
         xx, yy = self.s_width - x, self.s_height - y
         w, h = xx - x, yy - y
 
+        x, y, w, h = int(x), int(y), int(w), int(h)
         screenshot = pyautogui.screenshot(region=(x, y, w, h))
 
         coors = [(x, y), (x + w, y + h)]
@@ -55,40 +53,39 @@ class UIAgent:
     def write_text(self, x=None, y=None, text="", action=None):
 
         if x and y:
+            x, y = int(x), int(y)
             self.double_click_at(x, y)
             coors = (x, y)
-            logging.info(f"UI Agent: Writing Text {text} {coors}")
+            logging.info(f"UI Agent: Writing Text - {text} {coors}")
             pyautogui.press('backspace')
         else:
-            logging.info(f"UI Agent: Writing Text {text}")
+            logging.info(f"UI Agent: Writing Text - {text}")
 
         pyautogui.write(text)
         if action:
             pyautogui.press(action)
-        time.sleep(0.5)
 
     @staticmethod
     def double_click_at(x, y):
+        x, y = int(x), int(y)
         coors = (x, y)
         logging.info(f"UI Agent: Double Click {coors}")
 
         pyautogui.doubleClick(x, y)
-        time.sleep(0.5)
 
     @staticmethod
     def click_at(x, y):
+        x, y = int(x), int(y)
         coors = (x, y)
         logging.info(f"UI Agent: Click {coors}")
 
         pyautogui.click(x, y)
-        time.sleep(0.5)
 
     @staticmethod
     def action(action=None):
         logging.info(f"UI Agent: Action/Press {action}")
 
         pyautogui.press(action)
-        time.sleep(0.5)
 
     @staticmethod
     def alt_hotkey(key):

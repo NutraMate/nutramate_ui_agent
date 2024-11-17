@@ -57,32 +57,38 @@ class ProcessPrescription:
 
         self.pres_path = prescription_path
         self.script_image_pos = None
-
         self.patient_nursing = False
+
         self.kr_x, self.kr_y = 0, 0
-        self.kr_coors = {}
-        self.doctor_name = False
+        self.kr_coors = {
+            "full": (0, 0),
+            "upper_half": (0, 0),
+            "lower_half": (0, 0),
+            "left_half": (0, 0),
+            "right_half": (0, 0),
+            "quad_1": (0, 0),
+            "quad_2": (0, 0),
+            "quad_3": (0, 0),
+            "quad_4": (0, 0),
+        }
 
     def error_return(self, message):
         self.ui_agent.alt_hotkey("tab")
+        logging.error(message)
         return {
             "error": message
         }
 
     def success_return(self, message):
         self.ui_agent.alt_hotkey("tab")
+        logging.info(message)
         return {
             "success": message
         }
 
-    def _get_kroll_coordinates(self, telus_screen_details):
+    def _get_kroll_coordinates(self, telus_window_pos):
 
-        telus_window_pos = telus_screen_details[
-            telus_screen_details['txt'].str.contains(f'\\b{"start screen"}\\b', case=False, regex=True)
-        ].index.to_list()
-        telus_window_pos = telus_window_pos[0]
-        telus_window_pos = telus_screen_details.loc[str(telus_window_pos)]
-        kr_x, kr_y = telus_window_pos["x"], telus_window_pos["y"]
+        kr_x, kr_y = telus_window_pos
         kr_x = int(kr_x - (0.15 * kr_x))
         kr_y = int(kr_y - (0.03 * kr_y))
         self.kr_x, self.kr_y = self.ui_agent.kr_x, self.ui_agent.kr_y = kr_x, kr_y
@@ -107,30 +113,22 @@ class ProcessPrescription:
     def _analyze_drop_off(self):
 
         crop_type = "left_half"
+        search_for = "import script image"
 
         # get import script image pos
-        screen_details = get_ocr(self.ui_agent.ss_kroll_window(), section=crop_type)
-        import_button_pos = screen_details[
-            screen_details['txt'].str.contains(f'\\b{"import script image"}\\b', case=False, regex=True)
-        ].index.to_list()
-        if len(import_button_pos):
+        screen_details, import_btn_rc, import_btn_pos = self._find_in_screen(search_for, screen_section=crop_type)
+        if not import_btn_rc.empty:
             return_message = "import"
         else:
-            import_button_pos = screen_details[
-                screen_details['txt'].str.contains(f'\\b{"scan script"}\\b', case=False, regex=True)
-            ].index.to_list()
+            search_for = "scan script"
+            screen_details, import_btn_rc, import_btn_pos = self._find_in_screen(search_for, screen_data=screen_details)
 
-            if len(import_button_pos):
+            if not import_btn_rc.empty:
                 return_message = "scan"
             else:
                 return False, "unable to find button 'import script image'"
 
-        import_button_rc = screen_details.loc[import_button_pos[0]]
-        px = int((import_button_rc["x"] + import_button_rc["xx"]) / 2)
-        py = int((import_button_rc["y"] + import_button_rc["yy"]) / 2)
-        px += self.kr_coors[crop_type][0]
-        py += self.kr_coors[crop_type][1]
-        self.script_image_pos = (px, py)
+        self.script_image_pos = import_btn_pos
 
         return True, return_message
 
@@ -143,67 +141,62 @@ class ProcessPrescription:
             # S2: open drop-off window and check if correct window
             self.ui_agent.alt_hotkey("x")
             self.ui_agent.sleep(1)
-            screen_details = get_ocr(self.ui_agent.full_screenshot(), section="quad_1")
-            telus_window = (screen_details['txt'].str.
-                            contains(f'\\b{"start screen"}\\b', case=False, regex=True).any())
-            if not telus_window:
+
+            search_for = "start screen"
+            screen_details, search_rc, search_pos = self._find_in_screen(
+                search_for, screen_section="quad_1", window_type="full"
+            )
+            if search_rc.empty:
                 return self.error_return("not able to find correct window - TELUS")
 
             # S2.1: Get Kroll Window Screen
-            self._get_kroll_coordinates(screen_details)
+            self._get_kroll_coordinates(search_pos)
 
             # S3: search and select patient
             patient_found, patient_message = self._select_patient()
             if not patient_found:
                 return self.error_return(patient_message)
 
-            self.ui_agent.sleep(1)
             # S3.1: check if any pop up window
+            crop_type = "lower_half"
+            search_for = "o k"
             for _ in range(0, 3):
-                crop_type = "lower_half"
-                screen_details = get_ocr(self.ui_agent.ss_kroll_window(), section=crop_type)
-                ok_button_pos = screen_details[
-                    screen_details['txt'].str.contains(f'\\b{"o k"}\\b', case=False, regex=True)
-                ].index.to_list()
-
-                if not len(ok_button_pos):
+                self.ui_agent.sleep(1)
+                screen_details, ok_button_rc, ok_button_pos = self._find_in_screen(search_for, screen_section=crop_type)
+                if ok_button_rc.empty:
                     break
 
-                ok_button_pos = ok_button_pos[-1]
-                ok_button_data = screen_details.loc[str(ok_button_pos)]
-
-                px = int((ok_button_data["x"] + ok_button_data["xx"]) / 2)
-                py = int((ok_button_data["y"] + ok_button_data["yy"]) / 2)
-                px += self.kr_coors[crop_type][0]
-                py += self.kr_coors[crop_type][1]
-
+                px, py = ok_button_pos
                 self.ui_agent.click_at(px, py)
 
             # S3.2: check if patient is in nursing or not
             crop_type = "quad_3"
-            screen_details = get_ocr(self.ui_agent.ss_kroll_window(), section=crop_type)
-            nursing_ward_pos = screen_details[
-                screen_details['txt'].str.contains(f'\\b{"ward"}\\b', case=False, regex=True)
-            ].index.to_list()
-            if len(nursing_ward_pos):
+            search_for = "o k"
+            screen_details, nh_rc, _ = self._find_in_screen(search_for, screen_section=crop_type)
+            if not nh_rc.empty:
                 self.patient_nursing = True
             logging.info(f"Patient is in Nursing Home: {self.patient_nursing}")
 
             # S3.3: move to drop off and check if on correct screen
             self.ui_agent.action(action="f11")
-            self.ui_agent.sleep(1)
-            crop_type = "quad_1"
+            self.ui_agent.sleep(0.5)
 
-            screen_details = get_ocr(self.ui_agent.ss_kroll_window(), section=crop_type)
-            drop_off_window = (screen_details['txt'].str.
-                               contains(f'\\b{"rx dropoff form"}\\b', case=False, regex=True).any())
-            if not drop_off_window:
+            crop_type = "quad_1"
+            search_for = "rx dropoff form"
+            screen_details, drop_off_window, _ = self._find_in_screen(search_for, screen_section=crop_type)
+            if drop_off_window.empty:
                 return self.error_return("something went wrong - not on correct screen - drop off")
 
             # S4: search and select doctor
             doctor_found, doctor_message = self._select_doctor()
             if not doctor_found:
                 return self.error_return(doctor_message)
+            else:
+                crop_type = "quad_1"
+                search_for = "search"
+                screen_details, drop_off_window, _ = self._find_in_screen(search_for, screen_section=crop_type)
+                if drop_off_window.empty:
+                    return self.error_return(doctor_message)
 
             # S5: fill prescription details:
             for rxs_details in self.pr_data["Medicine-Details"]:
@@ -240,43 +233,26 @@ class ProcessPrescription:
             script_x, script_y = self.script_image_pos
             self.ui_agent.click_at(script_x, script_y)
 
-            self.ui_agent.sleep(0.5)
             if "scan" in drop_off_message:
 
                 self.ui_agent.sleep(2)
                 crop_type = "quad_4"
-
-                screen_details = get_ocr(self.ui_agent.ss_kroll_window(), section=crop_type)
-                import_button_pos = screen_details[
-                    screen_details['txt'].str.contains(f'\\b{"cancel"}\\b', case=False, regex=True)
-                ].index.to_list()
-                if len(import_button_pos):
-                    import_button_rc = screen_details.loc[import_button_pos[0]]
-                    px = int((import_button_rc["x"] + import_button_rc["xx"]) / 2)
-                    py = int((import_button_rc["y"] + import_button_rc["yy"]) / 2)
-                    px += self.kr_coors[crop_type][0]
-                    py += self.kr_coors[crop_type][1]
-                    self.script_image_pos = (px, py)
+                search_for = "cancel"
+                screen_details, pop_up_rc, pop_up_pos = self._find_in_screen(search_for, screen_section=crop_type)
+                if not pop_up_rc.empty:
+                    px, py = pop_up_pos
                     self.ui_agent.click_at(px, py)
 
-                crop_type = "lower_half"
                 self.ui_agent.sleep(2)
-                screen_details = get_ocr(self.ui_agent.ss_kroll_window(), section=crop_type)
-                import_button_pos = screen_details[
-                    screen_details['txt'].str.contains(f'\\b{"o k"}\\b', case=False, regex=True)
-                ].index.to_list()
-                if len(import_button_pos):
-                    import_button_rc = screen_details.loc[import_button_pos[0]]
-                    px = int((import_button_rc["x"] + import_button_rc["xx"]) / 2)
-                    py = int((import_button_rc["y"] + import_button_rc["yy"]) / 2)
-                    px += self.kr_coors[crop_type][0]
-                    py += self.kr_coors[crop_type][1]
-                    self.script_image_pos = (px, py)
+                search_for = "o k"
+                screen_details, pop_up_rc, pop_up_pos = self._find_in_screen(search_for, screen_section=crop_type)
+                if not pop_up_rc.empty:
+                    px, py = pop_up_pos
                     self.ui_agent.click_at(px, py)
 
                 self.ui_agent.sleep(2)
                 self.ui_agent.ctrl_hotkey("l")
-                self.ui_agent.sleep(2)
+                self.ui_agent.sleep(1)
                 self.ui_agent.action("o")
 
             self.ui_agent.sleep(1)
@@ -311,18 +287,15 @@ class ProcessPrescription:
         patient_phn = self.pr_data["Patient-Details"]["PHN"]
         if len(patient_phn):
             self.ui_agent.write_text(text=patient_phn, action="enter")
+            self.ui_agent.sleep(0.5)
 
         crop_type = "upper_half"
-        screen_details = get_ocr(self.ui_agent.ss_kroll_window(), section=crop_type)
-        patient_dob_col = screen_details[
-            screen_details['txt'].str.contains(f'\\b{"last name"}\\b', case=False, regex=True)
-        ].index.to_list()
+        search_for = "last name"
+        screen_details, patient_dob_col, _ = self._find_in_screen(search_for, screen_section=crop_type)
 
-        patient_dob_col = patient_dob_col[0]
-        patient_dob_col = screen_details.loc[str(patient_dob_col)]
         patient_dob_ix = patient_dob_col["bw_ix"]
 
-        if patient_dob_ix != -1:
+        if len(patient_phn) and patient_dob_ix != -1:
             patient_val = screen_details.iloc[patient_dob_ix]
 
             vertical_diff = ((patient_val["y"] - patient_dob_col["yy"]) /
@@ -335,14 +308,9 @@ class ProcessPrescription:
 
                 return True, "found patient"
 
-        patient_col = screen_details[
-            screen_details['txt'].str.contains(f'\\b{"last"}\\b', case=False, regex=True)
-        ].index.to_list()
-        patient_search_col = patient_col[0]
-        patient_search_col = screen_details.loc[str(patient_search_col)]
-        y, xx, yy = patient_search_col["y"], patient_search_col["xx"], patient_search_col["yy"]
-        half_h = int((yy - y)/2)
-        px, py = xx, int(yy + half_h)
+        y, xx, yy = patient_dob_col["y"], patient_dob_col["xx"], patient_dob_col["yy"]
+        h = int(yy - y)
+        px, py = xx, int(y - h)
         px += self.kr_coors[crop_type][0]
         py += self.kr_coors[crop_type][1]
         self.ui_agent.double_click_at(px, py)
@@ -355,17 +323,15 @@ class ProcessPrescription:
             return False, "patient name and dob, not available"
 
         self.ui_agent.write_text(text=patient_name, action="enter")
+        self.ui_agent.sleep(0.5)
 
-        screen_details = get_ocr(self.ui_agent.ss_kroll_window(), section=crop_type)
-        patient_dob_col = screen_details[
-            screen_details['txt'].str.contains(f'\\b{"birth"}\\b', case=False, regex=True)
-        ].index.to_list()
+        search_for = "birth"
+        screen_details, patient_dob_col, _ = self._find_in_screen(search_for, screen_section=crop_type)
 
-        if not len(patient_dob_col):
+        if patient_dob_col.empty:
             return False, "unable to find birth column in search list"
 
-        patient_dob_col = patient_dob_col[0]
-        patient_dob_ix = screen_details.loc[patient_dob_col, "bw_ix"]
+        patient_dob_ix = patient_dob_col["bw_ix"]
 
         patient_record = pd.Series()
         while True:
@@ -416,19 +382,16 @@ class ProcessPrescription:
 
         self.ui_agent.ctrl_hotkey("o")
         self.ui_agent.write_text(text=doctor_name, action="enter")
+        self.ui_agent.sleep(0.5)
 
         crop_type = "upper_half"
+        search_for = "prov"
+        screen_details, doctor_prov_col, _ = self._find_in_screen(search_for, screen_section=crop_type)
 
-        # search doctor from list of doctors
-        screen_details = get_ocr(self.ui_agent.ss_kroll_window(), section=crop_type)
-        doctor_prov_col = screen_details[
-            screen_details['txt'].str.contains(f'\\b{"prov"}\\b', case=False, regex=True)
-        ].index.to_list()
-        if not len(doctor_prov_col):
-            return True, "found doctor with single click"
+        if doctor_prov_col.empty:
+            return True, f"unable to find any doctor for {doctor_name}"
 
-        doctor_prov_ix = doctor_prov_col[0]
-        doctor_prov_val_ix = screen_details.loc[str(doctor_prov_ix), "bw_ix"]
+        doctor_prov_val_ix = doctor_prov_col["bw_ix"]
 
         doctor_rc_lines = []
         while True:
@@ -503,10 +466,11 @@ class ProcessPrescription:
         rx_name = rxs_details["Name"]
         rx_strength = re.sub(r'\D', '', rxs_details["Strength"])
 
-        rx_search = f'{rx_name},{rx_strength}'
+        rx_search = f'{rx_name}'
         self.ui_agent.ctrl_hotkey("d")
         self.ui_agent.write_text(text=rx_search)
         self.ui_agent.action("f5")
+        self.ui_agent.sleep(0.5)
 
         rx_found, rx_message = self._found_rx_from_list()
 
@@ -527,7 +491,7 @@ class ProcessPrescription:
         self.ui_agent.action("f")
 
         rx_name = rxs_details["Name"]
-        rx_strength = re.sub(r'\D', '', rxs_details["Strength"])
+        # rx_strength = re.sub(r'\D', '', rxs_details["Strength"])
 
         rx_search = f'{rx_name}'
         self.ui_agent.write_text(text=rx_search)
@@ -535,6 +499,7 @@ class ProcessPrescription:
         self.ui_agent.action("tab")
         self.ui_agent.action("tab")
         self.ui_agent.action("space")
+        self.ui_agent.sleep(0.5)
 
         rx_existed, rx_message = self._found_rx_from_list()
         if rx_existed:
@@ -545,17 +510,12 @@ class ProcessPrescription:
     def _found_rx_from_list(self):
 
         crop_type = "upper_half"
+        search_for = "generic name"
+        screen_details, rx_generic_name_col, _ = self._find_in_screen(search_for, screen_section=crop_type)
 
-        screen_details = get_ocr(self.ui_agent.ss_kroll_window(), section=crop_type)
-        rx_generic_name_col = screen_details[
-            screen_details['txt'].str.contains(f'\\b{"generic name"}\\b', case=False, regex=True)
-        ].index.to_list()
-
-        if not len(rx_generic_name_col):
+        if rx_generic_name_col.empty:
             return False, "genericname column not available"
 
-        rx_generic_name_ix = rx_generic_name_col[0]
-        rx_generic_name_col = screen_details.loc[str(rx_generic_name_ix)]
         rx_generic_name_val_ix = rx_generic_name_col["bw_ix"]
 
         if rx_generic_name_val_ix == -1:
@@ -614,6 +574,36 @@ class ProcessPrescription:
             self.ui_agent.ctrl_hotkey("a")
             self.ui_agent.action("backspace")
         self.ui_agent.write_text(text=days)
+
+    def _find_in_screen(self, search_for, screen_section="full", screen_data=pd.DataFrame(), window_type="kroll"):
+        if screen_data.empty:
+            if window_type == "full":
+                window = self.ui_agent.full_screenshot()
+            else:
+                window = self.ui_agent.ss_kroll_window()
+
+            screen_data = get_ocr(window, section=screen_section)
+            screen_data.to_excel("temp.xlsx")
+
+        positions = screen_data[
+            screen_data['txt'].str.contains(f'\\b{search_for}\\b', case=False, regex=True)
+        ].index.to_list()
+
+        pos_rc = pd.Series()
+        word_pos = False
+
+        if not len(positions):
+            return screen_data, pos_rc, word_pos
+
+        pos_rc = screen_data.loc[positions[0]]
+        px = int((pos_rc["x"] + pos_rc["xx"]) / 2)
+        py = int((pos_rc["y"] + pos_rc["yy"]) / 2)
+        px += self.kr_coors[screen_section][0]
+        py += self.kr_coors[screen_section][1]
+
+        word_pos = (px, py)
+
+        return screen_data, pos_rc, word_pos
 
     @staticmethod
     def _collect_prescription_data(prescription_path):

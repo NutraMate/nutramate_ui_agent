@@ -175,5 +175,6 @@ poetry.toml
 pyrightconfig.json
 
 ui_agent.log
+temp.xlsx
 
 # End of https://www.toptal.com/developers/gitignore/api/python
