@@ -190,7 +190,7 @@ class ProcessPrescription:
                     break
 
             # S3.2: check if patient is in nursing or not
-            self.ui_agent.sleep(2)
+            self.ui_agent.sleep(1)
             crop_type = "quad_3"
             search_for = "ward"
             screen_details, nh_rc, _ = self._find_in_screen(search_for, screen_section=crop_type)
@@ -226,12 +226,6 @@ class ProcessPrescription:
             self.ui_agent.sleep(1)
             if not doctor_found:
                 return self.error_return(doctor_message)
-            else:
-                crop_type = "quad_1"
-                search_for = "search"
-                screen_details, drop_off_window, _ = self._find_in_screen(search_for, screen_section=crop_type)
-                if drop_off_window.empty:
-                    return self.error_return(doctor_message)
 
             # S5: fill prescription details:
             for rxs_details in self.pr_data["Medicine-Details"]:
@@ -252,12 +246,9 @@ class ProcessPrescription:
                 else:
                     logging.info(f'Searching Fresh RX')
                     rxs_fill_status, rx_message = self._select_rx(rxs_details)
+
                     if not rxs_fill_status:
-                        crop_type = "quad_1"
-                        search_for = "search"
-                        screen_details, drop_off_window, _ = self._find_in_screen(search_for, screen_section=crop_type)
-                        if drop_off_window.empty:
-                            return self.error_return(rx_message)
+                        return self.error_return(f"{rx_message} for {rxs_details['Name']}, {rxs_details['Strength']}")
 
                     self.ui_agent.sleep(1)
                     self._rx_usage_update(rxs_details)
@@ -440,7 +431,11 @@ class ProcessPrescription:
 
         self.ui_agent.ctrl_hotkey("o")
         self.ui_agent.write_text(text=doctor_name, action="enter")
-        self.ui_agent.sleep(0.5)
+        self.ui_agent.sleep(1)
+
+        drop_off_status, drop_off_message = self._analyze_drop_off()
+        if drop_off_status:
+            return True, ""
 
         crop_type = "upper_half"
         search_for = "prov"
@@ -534,11 +529,25 @@ class ProcessPrescription:
             self.ui_agent.write_text(text=rx_search)
             self.ui_agent.action("f5")
 
+            drop_off_status, drop_off_message = self._analyze_drop_off()
+            if drop_off_status:
+                return True, ""
+
             rx_found, rx_message = self._found_rx_from_list()
 
             if rx_found:
                 self.ui_agent.action(action="f11")
                 return True, rx_message
+
+            self.ui_agent.ctrl_hotkey("a")
+            self.ui_agent.action("enter")
+            self.ui_agent.action("enter")
+            self.ui_agent.sleep(1)
+            self.ui_agent.alt_hotkey("g")
+
+            gn_alt_status, gn_alt = self._alt_generic_list()
+            if gn_alt_status:
+                return True, gn_alt
 
         return False, rx_message
 
@@ -619,6 +628,88 @@ class ProcessPrescription:
 
         return False, "no rx record found"
 
+    def _alt_generic_list(self):
+
+        crop_type = "lower_half"
+        search_for = "manufacturer"
+
+        timeout = 5
+        start_time = time.time()
+        while True:
+            self.ui_agent.sleep(1)
+            screen_details, rx_manufacturer_col, _ = self._find_in_screen(search_for, screen_section=crop_type)
+
+            if rx_manufacturer_col.empty:
+                step_failure = True
+            else:
+                step_failure = False
+                break
+
+            time_threshold = time.time() - start_time
+            if time_threshold > timeout:
+                break
+
+        if step_failure:
+            return False, "'manufacturer' column not available in generic alternative"
+
+        rx_manu_val_ix = rx_manufacturer_col["bw_ix"]
+        rx_rc_lines = []
+        while True:
+
+            if rx_manu_val_ix == -1:
+                break
+
+            rx_manu_val = screen_details.iloc[rx_manu_val_ix]
+            right_word_ix = rx_manu_val["sd_ix"]
+
+            line_words = []
+            while True:
+                if right_word_ix == -1:
+                    break
+
+                right_word = screen_details.iloc[right_word_ix]
+                line_words.append(right_word)
+
+                right_word_ix = right_word["sd_ix"]
+
+            line_words = line_words[::-1]
+            rx_rc_lines.append(line_words)
+
+            rx_manu_val_ix = rx_manu_val["bw_ix"]
+
+        if not len(rx_rc_lines):
+            return False, f"unable to find any alternative generic"
+
+        on_hand_line_rc = []
+        for line in rx_rc_lines:
+            if not len(line):
+                break
+
+            on_hand = 0
+            for word in line:
+                try:
+                    on_hand = int(word["txt"])
+                    break
+                except (ValueError, TypeError) as e:
+                    continue
+
+            line_x, line_y = int((line[0]["x"] + line[0]["xx"])/2), int((line[0]["y"] + line[0]["yy"])/2)
+            on_hand_line_rc.append([on_hand, (line_x, line_y)])
+
+        if not len(on_hand_line_rc):
+            return False, f"unable to find any alternative generic"
+
+        max_sublist = max(on_hand_line_rc, key=lambda x: x[0])
+        if max_sublist[0] != 0:
+            px, py = max_sublist[1]
+            px += self.kr_coors[crop_type][0]
+            py += self.kr_coors[crop_type][1]
+            self.ui_agent.click_at(px, py)
+
+        self.ui_agent.action("enter")
+        self.ui_agent.action("enter")
+        return True, ""
+
     def _rx_usage_update(self, rxs_details, clear_field=False):
 
         self.ui_agent.ctrl_hotkey("d")
@@ -665,7 +756,7 @@ class ProcessPrescription:
                 window = self.ui_agent.ss_kroll_window()
 
             screen_data = get_ocr(window, section=screen_section)
-            screen_data.to_excel("temp.xlsx")
+            # screen_data.to_excel("temp.xlsx")
 
         positions = screen_data[
             screen_data['txt'].str.contains(f'\\b{search_for}\\b', case=False, regex=True)

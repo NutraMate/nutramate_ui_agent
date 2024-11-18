@@ -450,4 +450,9 @@ if __name__ == '__main__':
                         st.error(error)
 
     with windows_sec[1]:
-        st.info("Suggested Screen Resolution is 1920x100 (125%), for faster process and better accuracy.")
+        with st.expander("Recommendations for smoother and accurate process,"):
+            st.info("Screen Resolution should be 1920x100 (125%), for faster process and better accuracy.")
+            st.info("In Patients Search Table - LastName, FirstName and DOB should have proper width")
+            st.info("In Doctors Search Table - LastName, FirstName, PROV and Phone should have proper width")
+            st.info("In Drugs Search Table - GenericName and Strength should have proper width")
+            st.info("In Drugs Alternative Search Table - Manufacture and On-Hand should have proper width")
