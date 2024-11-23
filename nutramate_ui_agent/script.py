@@ -171,13 +171,28 @@ class ProcessPrescription:
             if not patient_found:
                 return self.error_return(patient_message)
 
-            # S3.1: check if any pop up window
-            crop_type = "lower_half"
-            search_for = "o k"
-            timeout = 15
+            # S3.1: check if patient data loaded
+            crop_type = "right_half"
+            search_for = "view"
+            timeout = 10
             start_time = time.time()
             while True:
-                self.ui_agent.sleep(2)
+                self.ui_agent.sleep(1)
+                screen_details, view_found, _ = self._find_in_screen(search_for, screen_section=crop_type)
+                if not view_found.empty:
+                    break
+
+                time_threshold = time.time() - start_time
+                if time_threshold > timeout:
+                    break
+
+            # S3.2: check if any pop up window
+            crop_type = "lower_half"
+            search_for = "o k"
+            timeout = 10
+            start_time = time.time()
+            while True:
+                self.ui_agent.sleep(1)
                 screen_details, ok_button_rc, ok_button_pos = self._find_in_screen(search_for, screen_section=crop_type)
                 if ok_button_rc.empty:
                     break
@@ -199,20 +214,16 @@ class ProcessPrescription:
             logging.info(f"Patient is in Nursing Home: {self.patient_nursing}")
 
             # S3.3: move to drop off and check if on correct screen
-            timeout = 5
+            timeout = 10
             start_time = time.time()
             while True:
                 self.ui_agent.action(action="f11")
-                self.ui_agent.sleep(1)
-
-                crop_type = "quad_1"
-                search_for = "rx dropoff form"
-                screen_details, drop_off_window, _ = self._find_in_screen(search_for, screen_section=crop_type)
-                if drop_off_window.empty:
-                    step_failure = True
-                else:
+                drop_off_status, drop_off_message = self._analyze_drop_off()
+                if drop_off_status:
                     step_failure = False
                     break
+                else:
+                    step_failure = True
 
                 time_threshold = time.time() - start_time
                 if time_threshold > timeout:
@@ -233,25 +244,24 @@ class ProcessPrescription:
                 if not len(rxs_details["Name"]):
                     continue
 
+                # select existed rx, if existed copy to new
                 rx_existed, rx_message = self._select_existed_rx(rxs_details)
                 if "genericname" in rx_message:
                     return self.error_return(rx_message)
 
                 logging.info(f'RX {rxs_details["Name"]} Exists: {rx_existed}')
-
                 if rx_existed:
                     self._select_doctor()
                     self.ui_agent.sleep(1)
-                    self._rx_usage_update(rxs_details, clear_field=True)
-                else:
-                    logging.info(f'Searching Fresh RX')
-                    rxs_fill_status, rx_message = self._select_rx(rxs_details)
+                    # self._rx_usage_update(rxs_details, clear_field=True)
 
-                    if not rxs_fill_status:
-                        return self.error_return(f"{rx_message} for {rxs_details['Name']}, {rxs_details['Strength']}")
+                # selecting latest rx
+                rxs_fill_status, rx_message = self._select_rx(rxs_details)
+                if not rxs_fill_status:
+                    return self.error_return(f"{rx_message} for {rxs_details['Name']}, {rxs_details['Strength']}")
 
-                    self.ui_agent.sleep(1)
-                    self._rx_usage_update(rxs_details)
+                self.ui_agent.sleep(1)
+                self._rx_usage_update(rxs_details)
 
                 self.ui_agent.ctrl_hotkey("s")
 
@@ -559,12 +569,12 @@ class ProcessPrescription:
         self.ui_agent.sleep(1)
 
         rx_name_comps = rxs_details["Name"].split("/")
-        rx_strength = re.sub(r'\D', '', rxs_details["Strength"])
+        # rx_strength = re.sub(r'\D', '', rxs_details["Strength"])
         for rx_name in rx_name_comps:
             self.ui_agent.alt_hotkey("o")
             self.ui_agent.action("f")
 
-            rx_search = f'{rx_name},{rx_strength}'
+            rx_search = f'{rx_name}'
             self.ui_agent.write_text(text=rx_search)
 
             self.ui_agent.action("tab")
@@ -724,11 +734,13 @@ class ProcessPrescription:
         if self.patient_nursing:
             qty = "28"
             refills = "0"
-            days = "0"
+            days = "28"
+            auth_qty = ""
         else:
             qty = "1" if not len(rxs_details["Quantity"]) else rxs_details["Quantity"]
             refills = "1" if not len(rxs_details["Refills"]) else rxs_details["Refills"]
             days = "1" if not len(rxs_details["Days"]) else rxs_details["Days"]
+            auth_qty = "30"
 
         self.ui_agent.action("tab")
         if clear_field:
@@ -747,6 +759,24 @@ class ProcessPrescription:
             self.ui_agent.ctrl_hotkey("a")
             self.ui_agent.action("backspace")
         self.ui_agent.write_text(text=days)
+
+        if self.patient_nursing:
+            crop_type = "quad_4"
+            search_for = "date"
+
+            screen_details, date_pos_rc, date_pos_pos = self._find_in_screen(search_for, screen_section=crop_type)
+
+            if not date_pos_rc.empty:
+                w, h = int(date_pos_rc["xx"] - date_pos_rc["x"]), int(date_pos_rc["yy"] - date_pos_rc["y"])
+                px, py = date_pos_pos
+
+                px += int(w/1.5)
+                py -= int(h*3)
+
+                self.ui_agent.click_at(px, py)
+                self.ui_agent.ctrl_hotkey("a")
+                self.ui_agent.action("backspace")
+                self.ui_agent.write_text(text=auth_qty)
 
     def _find_in_screen(self, search_for, screen_section="full", screen_data=pd.DataFrame(), window_type="kroll"):
         if screen_data.empty:
