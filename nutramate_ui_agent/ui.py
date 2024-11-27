@@ -1,15 +1,17 @@
 import os
 import re
-import time
 import json
+import base64
 import logging
 import requests
-import base64
+from concurrent.futures import ProcessPoolExecutor
 
 import streamlit as st
 
+from queue import Queue
 from datetime import datetime
 from dotenv import load_dotenv
+
 
 logging.basicConfig(
     filename='ui_agent.log',
@@ -37,14 +39,16 @@ os.makedirs(JSON_FOLDER, exist_ok=True)
 os.makedirs(EXT_FOLDER, exist_ok=True)
 os.makedirs(PDF_FOLDER, exist_ok=True)
 
+RESULT_QUEUE = Queue()
+
 
 # Function to save image locally
 def save_file(up_file, file_name):
     ext = up_file.name.split(".")[-1]
     file_name = f"{file_name}.{ext}"
     file_path = os.path.join(IMAGE_FOLDER, file_name)
-    with open(file_path, "wb") as f:
-        f.write(uploaded_file.getbuffer())
+    with open(file_path, "wb") as pdf_f:
+        pdf_f.write(uploaded_file.getbuffer())
 
     return file_path
 
@@ -76,8 +80,8 @@ def save_json_data(data, file_name, folder="json"):
 
 def load_pres_data(file_path):
     if os.path.exists(file_path):
-        with open(file_path, 'r') as f:
-            return json.load(f)
+        with open(file_path, 'r') as json_f:
+            return json.load(json_f)
     else:
         return {
             "Doctor-Details": {
@@ -149,8 +153,20 @@ def process_prescription_on_server(file_path):
         return None
 
 
-def add_medicine():
-    st.session_state.medicine_count += 1
+def process_automation(img_path, prs_path):
+    from modules import UIAgent
+    from script import ProcessPrescription
+
+    ui_agent_obj = UIAgent()
+
+    try:
+        # Execute the ProcessPrescription task
+        process_rs = ProcessPrescription(img_path, prs_path, ui_agent_obj).execute()
+
+        # Send the result back to the main thread
+        RESULT_QUEUE.put(process_rs)
+    except Exception as e:
+        RESULT_QUEUE.put({"error": str(e)})
 
 
 if __name__ == '__main__':
@@ -344,7 +360,7 @@ if __name__ == '__main__':
                 with m_cols[3]:
                     st.markdown("<div style='text-align: center; font-size: 18px;'>=</div>", unsafe_allow_html=True)
 
-                total = m_cols[4].text_input("AUTH QTY", key="P-AUTQTY" + str(i), value=mr_total_qty)
+                total = m_cols[4].text_input("AUTH QTY", key="P-AUTH_QTY" + str(i), value=mr_total_qty)
 
                 m_cols = st.columns([3, 1, 3, 1, 3])
                 m_days = m_cols[0].text_input("DAYS", key="P-DAYS"+str(i), value=mr_days)
@@ -428,23 +444,22 @@ if __name__ == '__main__':
 
                     if os.path.exists(pres_path):
 
-                        from modules import UIAgent
-
-                        UI_AGENT_OBJ = UIAgent()
-
                         with st.spinner(f"Uploading Data to Kroll, Please Excuse..."):
-                            time.sleep(0.5)
-                            from script import ProcessPrescription
 
-                            process_pres = ProcessPrescription(image_path, pres_path, UI_AGENT_OBJ).execute()
+                            with ProcessPoolExecutor(max_workers=1) as executor:
+                                # Submit the automation task to the process pool
+                                auto_process = executor.submit(process_automation, image_path, pres_path)
 
-                            for key in process_pres:
-                                if key == "error":
-                                    st.error(process_pres[key])
-                                else:
-                                    st.success(process_pres[key])
+                            if not RESULT_QUEUE.empty():
+                                process_pres = RESULT_QUEUE.get()
+                                for key in process_pres:
+                                    if key == "error":
+                                        st.error(process_pres[key])
+                                    else:
+                                        st.success(process_pres[key])
 
-                                st.success(f"Completed, Thank You for Your Patience :-)")
+                            st.success(f"Completed, Thank You for Your Patience :-)")
+
                 else:
                     for error in missing_errors:
                         st.error(error)

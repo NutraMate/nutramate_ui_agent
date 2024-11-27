@@ -42,7 +42,7 @@ def get_ocr(image, section="full"):
             logging.info(f"Issue in AWS OCR")
             logging.info(response.json())
             return pd.DataFrame()
-    except Exception as e:
+    except Exception:
         return pd.DataFrame()
 
 
@@ -174,17 +174,9 @@ class ProcessPrescription:
             # S3.1: check if patient data loaded
             crop_type = "right_half"
             search_for = "view"
-            timeout = 10
-            start_time = time.time()
-            while True:
-                self.ui_agent.sleep(1)
-                screen_details, view_found, _ = self._find_in_screen(search_for, screen_section=crop_type)
-                if not view_found.empty:
-                    break
-
-                time_threshold = time.time() - start_time
-                if time_threshold > timeout:
-                    break
+            patient_page = self._check_kroll_page(crop_type, search_for)
+            if not patient_page:
+                return self.error_return("Unable to load patient information")
 
             # S3.2: check if any pop up window
             crop_type = "lower_half"
@@ -260,8 +252,8 @@ class ProcessPrescription:
                 if not rxs_fill_status:
                     return self.error_return(f"{rx_message} for {rxs_details['Name']}, {rxs_details['Strength']}")
 
-                self.ui_agent.sleep(1)
                 self._rx_usage_update(rxs_details)
+                self.ui_agent.sleep(1)
 
                 self.ui_agent.ctrl_hotkey("s")
 
@@ -564,7 +556,12 @@ class ProcessPrescription:
     def _select_existed_rx(self, rxs_details):
 
         self.ui_agent.action("f3")
-        self.ui_agent.sleep(2)
+        crop_type = "right_half"
+        search_for = "view"
+        patient_page = self._check_kroll_page(crop_type, search_for)
+        if not patient_page:
+            return False, "Unable to load patient information"
+
         self.ui_agent.shift_hotkey("f3")
         self.ui_agent.sleep(1)
 
@@ -700,7 +697,7 @@ class ProcessPrescription:
                 try:
                     on_hand = int(word["txt"])
                     break
-                except (ValueError, TypeError) as e:
+                except (ValueError, TypeError):
                     continue
 
             line_x, line_y = int((line[0]["x"] + line[0]["xx"])/2), int((line[0]["y"] + line[0]["yy"])/2)
@@ -721,6 +718,13 @@ class ProcessPrescription:
         return True, ""
 
     def _rx_usage_update(self, rxs_details, clear_field=False):
+
+        # Display a message box to confirm about DISP_QTY
+        change_disp_qty = self.ui_agent.alter_disp_qty(rxs_details['Name'], rxs_details["Quantity"])
+        if change_disp_qty == "Change":
+            disp_qty = self.ui_agent.new_disp_qty(rxs_details['Name'])
+            if disp_qty is not None:
+                rxs_details["Quantity"] = disp_qty
 
         self.ui_agent.ctrl_hotkey("d")
 
@@ -777,6 +781,23 @@ class ProcessPrescription:
                 self.ui_agent.ctrl_hotkey("a")
                 self.ui_agent.action("backspace")
                 self.ui_agent.write_text(text=auth_qty)
+
+    def _check_kroll_page(self, crop_type, search_for, timeout=10):
+
+        start_time = time.time()
+        patient_page = False
+        while True:
+            self.ui_agent.sleep(1)
+            screen_details, view_found, _ = self._find_in_screen(search_for, screen_section=crop_type)
+            if not view_found.empty:
+                patient_page = True
+                break
+
+            time_threshold = time.time() - start_time
+            if time_threshold > timeout:
+                break
+
+        return patient_page
 
     def _find_in_screen(self, search_for, screen_section="full", screen_data=pd.DataFrame(), window_type="kroll"):
         if screen_data.empty:

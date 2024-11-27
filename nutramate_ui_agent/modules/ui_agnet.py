@@ -109,3 +109,23 @@ class UIAgent:
     def sleep(sec):
         logging.info(f"UI Agent: Wait for {sec} sec")
         time.sleep(sec)
+
+    @staticmethod
+    def alter_disp_qty(medicine, disp_qty):
+        response = pyautogui.confirm(
+            text=f"For `{medicine}`, Disp Qty - `{disp_qty}` is okay or you want to change?",
+            title="Disp Qty Confirmation",
+            buttons=["Okay", "Change"]
+        )
+
+        return response
+
+    @staticmethod
+    def new_disp_qty(medicine):
+        response = pyautogui.prompt(
+            text=f"Please add the Disp Qty for {medicine}",
+            title="Update Disp Qty",
+            default=1
+        )
+
+        return response
