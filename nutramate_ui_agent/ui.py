@@ -8,7 +8,6 @@ from concurrent.futures import ProcessPoolExecutor
 
 import streamlit as st
 
-from queue import Queue
 from datetime import datetime
 from dotenv import load_dotenv
 
@@ -38,8 +37,6 @@ os.makedirs(IMAGE_FOLDER, exist_ok=True)
 os.makedirs(JSON_FOLDER, exist_ok=True)
 os.makedirs(EXT_FOLDER, exist_ok=True)
 os.makedirs(PDF_FOLDER, exist_ok=True)
-
-RESULT_QUEUE = Queue()
 
 
 # Function to save image locally
@@ -105,14 +102,21 @@ def load_pres_data(file_path):
             "Medicine-Details": [
                 {
                     "Name": "",
+                    "BrandName": "",
+                    "LibGenericName": "",
+                    "OCRName": "",
                     "Strength": "",
                     "Form": "",
+                    "Special_Case": "",
+                    "Additional_Action": "",
                     "Sig-Instruction": "",
                     "Quantity": "",
                     "Refills": "",
                     "Days": "",
-                    "Route": ""
-                }
+                    "Route": "",
+                    "Start-Date": "",
+                    "End-Date": "",
+            }
             ],
         }
 
@@ -163,10 +167,10 @@ def process_automation(img_path, prs_path):
         # Execute the ProcessPrescription task
         process_rs = ProcessPrescription(img_path, prs_path, ui_agent_obj).execute()
 
-        # Send the result back to the main thread
-        RESULT_QUEUE.put(process_rs)
+        return process_rs
+
     except Exception as e:
-        RESULT_QUEUE.put({"error": str(e)})
+        return {"error": str(e)}
 
 
 if __name__ == '__main__':
@@ -319,6 +323,7 @@ if __name__ == '__main__':
 
                 mr_total_qty = 0
                 if pres_json_data["Medicine-Details"] and i < len(pres_json_data["Medicine-Details"]):
+
                     mr_name = pres_json_data["Medicine-Details"][i]["Name"]
                     mr_stg = pres_json_data["Medicine-Details"][i]["Strength"]
                     mr_form = pres_json_data["Medicine-Details"][i]["Form"]
@@ -339,9 +344,16 @@ if __name__ == '__main__':
                     elif len(mr_qty):
                         mr_total_qty = int(mr_qty)
 
+                    mr_special_case = pres_json_data["Medicine-Details"][i]["Special_Case"]
+                    mr_additional_step = pres_json_data["Medicine-Details"][i]["Additional_Action"]
+                    if mr_special_case:
+                        st.warning(f"** Rx is in Special Case, please check the Disp Qty ({mr_additional_step}).")
+
                 else:
                     mr_name, mr_stg, mr_form, mr_sig, mr_qty, mr_refills, mr_days, mr_route = ["" for _ in range(0, 8)]
                     mr_total_qty = 0
+                    mr_special_case = False
+                    mr_additional_step = ""
 
                 mr_days = ""
                 m_cols = st.columns([1, 1, 1])
@@ -375,6 +387,8 @@ if __name__ == '__main__':
                     "Refills": m_refills,
                     "Days": m_days,
                     "Route": m_route,
+                    "Special_Case": mr_special_case,
+                    "Additional_Action": mr_additional_step
                 })
 
                 st.markdown(
@@ -448,15 +462,24 @@ if __name__ == '__main__':
 
                             with ProcessPoolExecutor(max_workers=1) as executor:
                                 # Submit the automation task to the process pool
-                                auto_process = executor.submit(process_automation, image_path, pres_path)
+                                future = executor.submit(process_automation, image_path, pres_path)
 
-                            if not RESULT_QUEUE.empty():
-                                process_pres = RESULT_QUEUE.get()
-                                for key in process_pres:
-                                    if key == "error":
-                                        st.error(process_pres[key])
+                                try:
+                                    # Wait for the result from the future
+                                    result = future.result()  # This will block until the task completes
+                                except Exception as e:
+                                    # Handle exceptions raised during the task execution
+                                    st.error(f"An error occurred during processing: {e}")
+                                else:
+                                    # Process the result
+                                    if isinstance(result, dict):  # Check if the result is a dictionary
+                                        for key, message in result.items():
+                                            if key == "error":
+                                                st.error(message)
+                                            else:
+                                                st.success(message)
                                     else:
-                                        st.success(process_pres[key])
+                                        st.error("Unexpected result format. Expected a dictionary.")
 
                             st.success(f"Completed, Thank You for Your Patience :-)")
 

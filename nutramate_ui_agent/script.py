@@ -206,29 +206,18 @@ class ProcessPrescription:
             logging.info(f"Patient is in Nursing Home: {self.patient_nursing}")
 
             # S3.3: move to drop off and check if on correct screen
-            timeout = 10
-            start_time = time.time()
-            while True:
-                self.ui_agent.action(action="f11")
-                drop_off_status, drop_off_message = self._analyze_drop_off()
-                if drop_off_status:
-                    step_failure = False
-                    break
-                else:
-                    step_failure = True
-
-                time_threshold = time.time() - start_time
-                if time_threshold > timeout:
-                    break
-
-            if step_failure:
-                return self.error_return("something went wrong - not on correct screen - drop off")
+            drop_off_screen, drop_off_message = self._on_drop_off_page(timeout=10)
+            if not drop_off_screen:
+                return self.error_return(drop_off_message)
 
             # S4: search and select doctor
             doctor_found, doctor_message = self._select_doctor()
             self.ui_agent.sleep(1)
             if not doctor_found:
                 return self.error_return(doctor_message)
+            drop_off_screen, drop_off_message = self._on_drop_off_page()
+            if not drop_off_screen:
+                return self.error_return(drop_off_message)
 
             # S5: fill prescription details:
             for rxs_details in self.pr_data["Medicine-Details"]:
@@ -251,6 +240,17 @@ class ProcessPrescription:
                 rxs_fill_status, rx_message = self._select_rx(rxs_details)
                 if not rxs_fill_status:
                     return self.error_return(f"{rx_message} for {rxs_details['Name']}, {rxs_details['Strength']}")
+
+                drop_off_screen, drop_off_message = self._on_drop_off_page()
+                if not drop_off_screen:
+                    return self.error_return(drop_off_message)
+
+                if rxs_details['Special_Case']:
+                    pack_size, pack_size_message = self._rx_pack_size()
+
+                    drop_off_screen, drop_off_message = self._on_drop_off_page()
+                    if not drop_off_screen:
+                        return self.error_return(drop_off_message)
 
                 self._rx_usage_update(rxs_details)
                 self.ui_agent.sleep(1)
@@ -717,14 +717,51 @@ class ProcessPrescription:
         self.ui_agent.action("enter")
         return True, ""
 
+    def _rx_pack_size(self):
+        self.ui_agent.action(action="f5")
+
+        crop_type = "quad_3"
+        search_for = "pack size"
+
+        timeout = 5
+        start_time = time.time()
+        while True:
+            self.ui_agent.sleep(1)
+            screen_details, pack_size_pos, _ = self._find_in_screen(search_for, screen_section=crop_type)
+
+            if pack_size_pos.empty:
+                step_failure = True
+            else:
+                step_failure = False
+                break
+
+            time_threshold = time.time() - start_time
+            if time_threshold > timeout:
+                break
+
+        if step_failure:
+            return False, "unable to find RX pack size"
+
+        try:
+            pack_size = screen_details.iloc[pack_size_pos["sd_ix"]]["txt"]
+            pack_size = float(pack_size)
+
+            logging.info(f"Pack Size: {pack_size}")
+
+            return pack_size, "Found Pack Size"
+        except Exception as e:
+            logging.error(f"Pack Size: {e}")
+            return False, "unable to find RX pack size"
+
     def _rx_usage_update(self, rxs_details, clear_field=False):
 
         # Display a message box to confirm about DISP_QTY
-        change_disp_qty = self.ui_agent.alter_disp_qty(rxs_details['Name'], rxs_details["Quantity"])
-        if change_disp_qty == "Change":
-            disp_qty = self.ui_agent.new_disp_qty(rxs_details['Name'])
-            if disp_qty is not None:
-                rxs_details["Quantity"] = disp_qty
+        if rxs_details["Special_Case"]:
+            change_disp_qty = self.ui_agent.alter_disp_qty(rxs_details['Name'], rxs_details["Quantity"])
+            if change_disp_qty == "Change":
+                disp_qty = self.ui_agent.new_disp_qty(rxs_details['Name'])
+                if disp_qty is not None:
+                    rxs_details["Quantity"] = disp_qty
 
         self.ui_agent.ctrl_hotkey("d")
 
@@ -798,6 +835,24 @@ class ProcessPrescription:
                 break
 
         return patient_page
+
+    def _on_drop_off_page(self, timeout=5):
+
+        start_time = time.time()
+        while True:
+            self.ui_agent.action(action="f11")
+            drop_off_status, drop_off_message = self._analyze_drop_off()
+            if drop_off_status:
+                on_drop_off_screen = True
+                break
+            else:
+                on_drop_off_screen = False
+
+            time_threshold = time.time() - start_time
+            if time_threshold > timeout:
+                break
+
+        return on_drop_off_screen, "something went wrong - not on correct screen - drop off"
 
     def _find_in_screen(self, search_for, screen_section="full", screen_data=pd.DataFrame(), window_type="kroll"):
         if screen_data.empty:
