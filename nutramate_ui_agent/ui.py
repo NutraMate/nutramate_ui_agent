@@ -348,7 +348,6 @@ if __name__ == '__main__':
                     mr_additional_step = pres_json_data["Medicine-Details"][i]["Additional_Action"]
                     if mr_special_case:
                         st.warning(f"** Rx is in Special Case, please check the Disp Qty ({mr_additional_step}).")
-
                 else:
                     mr_name, mr_stg, mr_form, mr_sig, mr_qty, mr_refills, mr_days, mr_route = ["" for _ in range(0, 8)]
                     mr_total_qty = 0
@@ -359,6 +358,7 @@ if __name__ == '__main__':
                 m_cols = st.columns([1, 1, 1])
 
                 m_name = m_cols[0].text_input("NAME", key="M-NAME-"+str(i), value=mr_name)
+                m_in_pack_size = m_cols[0].checkbox("DISP (IN PACK SIZE)",  key="P-SIZE-"+str(i), value=False)
                 m_stg = m_cols[1].text_input("STRENGTH", key="M-STRENGTH-"+str(i), value=mr_stg)
                 m_form = m_cols[2].text_input("FORM", key="M-FORM-"+str(i), value=mr_form)
 
@@ -388,7 +388,8 @@ if __name__ == '__main__':
                     "Days": m_days,
                     "Route": m_route,
                     "Special_Case": mr_special_case,
-                    "Additional_Action": mr_additional_step
+                    "Additional_Action": mr_additional_step,
+                    "Disp_In_Pack_Size": m_in_pack_size
                 })
 
                 st.markdown(

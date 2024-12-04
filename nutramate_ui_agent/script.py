@@ -111,16 +111,23 @@ class ProcessPrescription:
         logging.info(f"Kroll Window Pos: {((kr_x, kr_y), (kr_xx, kr_yy))}")
         logging.info(f"Kroll Window Parts: {self.kr_coors}")
 
-    def _analyze_drop_off(self):
-        self.ui_agent.sleep(1)
-        crop_type = "left_half"
-        search_for = "import script image"
+    def _analyze_drop_off(self, file_uploaded=False):
+
+        if file_uploaded:
+            crop_type = "quad_3"
+            search_for = "clear all"
+        else:
+            crop_type = "left_half"
+            search_for = "import script image"
 
         # get import script image pos
         screen_details, import_btn_rc, import_btn_pos = self._find_in_screen(search_for, screen_section=crop_type)
         if not import_btn_rc.empty:
             return_message = "import"
         else:
+            if file_uploaded:
+                return False, "not on drop-off page"
+
             search_for = "scan script"
             screen_details, import_btn_rc, import_btn_pos = self._find_in_screen(search_for, screen_data=screen_details)
 
@@ -129,7 +136,8 @@ class ProcessPrescription:
             else:
                 return False, "unable to find button 'import script image'"
 
-        self.script_image_pos = import_btn_pos
+        if not file_uploaded:
+            self.script_image_pos = import_btn_pos
 
         return True, return_message
 
@@ -139,7 +147,7 @@ class ProcessPrescription:
             # S1: open software
             self.ui_agent.alt_hotkey("tab")
 
-            # S2: open drop-off window and check if correct window
+            # S2: open kroll window and check if it's correct window
             timeout = 5
             start_time = time.time()
             while True:
@@ -205,7 +213,7 @@ class ProcessPrescription:
                 self.patient_nursing = True
             logging.info(f"Patient is in Nursing Home: {self.patient_nursing}")
 
-            # S3.3: move to drop off and check if on correct screen
+            # S3.3: move to drop off and check if on correct screen & Upload Prescription First
             drop_off_screen, drop_off_message = self._on_drop_off_page(timeout=10)
             if not drop_off_screen:
                 return self.error_return(drop_off_message)
@@ -215,7 +223,8 @@ class ProcessPrescription:
             self.ui_agent.sleep(1)
             if not doctor_found:
                 return self.error_return(doctor_message)
-            drop_off_screen, drop_off_message = self._on_drop_off_page()
+
+            drop_off_screen, drop_off_message = self._on_drop_off_page(file_uploaded=True)
             if not drop_off_screen:
                 return self.error_return(drop_off_message)
 
@@ -241,76 +250,28 @@ class ProcessPrescription:
                 if not rxs_fill_status:
                     return self.error_return(f"{rx_message} for {rxs_details['Name']}, {rxs_details['Strength']}")
 
-                drop_off_screen, drop_off_message = self._on_drop_off_page()
+                drop_off_screen, drop_off_message = self._on_drop_off_page(file_uploaded=True)
                 if not drop_off_screen:
                     return self.error_return(drop_off_message)
 
                 if rxs_details['Special_Case']:
                     pack_size, pack_size_message = self._rx_pack_size()
 
-                    drop_off_screen, drop_off_message = self._on_drop_off_page()
+                    drop_off_screen, drop_off_message = self._on_drop_off_page(file_uploaded=True)
                     if not drop_off_screen:
                         return self.error_return(drop_off_message)
+                else:
+                    pack_size = 0
 
-                self._rx_usage_update(rxs_details)
+                self._rx_usage_update(rxs_details, pack_size)
+                self._upload_pres_file()
+
                 self.ui_agent.sleep(1)
-
+                self.ui_agent.ctrl_hotkey("d")
                 self.ui_agent.ctrl_hotkey("s")
 
-            # S6: get upload script button and upload file
-            drop_off_status, drop_off_message = self._analyze_drop_off()
-            if not drop_off_status:
-                return self.error_return(drop_off_message)
-
-            # S5: upload prescription document
-            script_x, script_y = self.script_image_pos
-            self.ui_agent.click_at(script_x, script_y)
-
-            if "scan" in drop_off_message:
-
-                timeout = 15
-                start_time = time.time()
-                while True:
-                    self.ui_agent.sleep(2)
-                    crop_type = "quad_4"
-                    search_for = "cancel"
-                    screen_details, pop_up_rc, pop_up_pos = self._find_in_screen(search_for, screen_section=crop_type)
-                    if pop_up_rc.empty:
-                        break
-                    else:
-                        px, py = pop_up_pos
-                        self.ui_agent.click_at(px, py)
-
-                    time_threshold = time.time() - start_time
-                    if time_threshold > timeout:
-                        break
-
-                timeout = 15
-                start_time = time.time()
-                while True:
-                    self.ui_agent.sleep(2)
-                    search_for = "o k"
-                    screen_details, pop_up_rc, pop_up_pos = self._find_in_screen(search_for, screen_section=crop_type)
-                    if pop_up_rc.empty:
-                        break
-                    else:
-                        px, py = pop_up_pos
-                        self.ui_agent.click_at(px, py)
-
-                    time_threshold = time.time() - start_time
-                    if time_threshold > timeout:
-                        break
-
-                self.ui_agent.sleep(1)
-                self.ui_agent.ctrl_hotkey("l")
-                self.ui_agent.sleep(1)
-                self.ui_agent.action("o")
-
-            self.ui_agent.sleep(2)
-            self.ui_agent.write_text(text=self.pres_path, action="enter")
-            self.ui_agent.sleep(5)
-            self.ui_agent.ctrl_hotkey("s")
-            self.ui_agent.sleep(2)
+            # S5: Upload Prescription File
+            # self._upload_pres_file()
 
             # S7: click on fill-now
             # self.ui_agent.ctrl_hotkey("f")
@@ -435,7 +396,7 @@ class ProcessPrescription:
         self.ui_agent.write_text(text=doctor_name, action="enter")
         self.ui_agent.sleep(1)
 
-        drop_off_status, drop_off_message = self._analyze_drop_off()
+        drop_off_status, drop_off_message = self._analyze_drop_off(file_uploaded=True)
         if drop_off_status:
             return True, ""
 
@@ -516,40 +477,40 @@ class ProcessPrescription:
 
     def _select_rx(self, rxs_details):
 
-        rx_name_comps = rxs_details["Name"].split("/")
+        self.ui_agent.action("f11")
+
+        rx_name = rxs_details["Name"]
         rx_strength = re.sub(r'\D', '', rxs_details["Strength"])
-        rx_message = "some error during drug searching"
-        for rx_name in rx_name_comps:
+        rx_search = f'{rx_name},{rx_strength}'
 
-            self.ui_agent.action("f11")
-            rx_search = f'{rx_name},{rx_strength}'
+        self.ui_agent.ctrl_hotkey("d")
+        self.ui_agent.ctrl_hotkey("a")
+        self.ui_agent.action("backspace")
 
-            self.ui_agent.ctrl_hotkey("d")
-            self.ui_agent.ctrl_hotkey("a")
-            self.ui_agent.action("backspace")
+        self.ui_agent.write_text(text=rx_search)
+        self.ui_agent.action("f5")
 
-            self.ui_agent.write_text(text=rx_search)
-            self.ui_agent.action("f5")
+        self.ui_agent.sleep(2)
 
-            drop_off_status, drop_off_message = self._analyze_drop_off()
-            if drop_off_status:
-                return True, ""
+        drop_off_status, drop_off_message = self._analyze_drop_off(file_uploaded=True)
+        if drop_off_status:
+            return True, ""
 
-            rx_found, rx_message = self._found_rx_from_list()
+        rx_found, rx_message = self._found_rx_from_list()
 
-            if rx_found:
-                self.ui_agent.action(action="f11")
-                return True, rx_message
+        if rx_found:
+            self.ui_agent.action(action="f11")
+            return True, rx_message
 
-            self.ui_agent.ctrl_hotkey("a")
-            self.ui_agent.action("enter")
-            self.ui_agent.action("enter")
-            self.ui_agent.sleep(1)
-            self.ui_agent.alt_hotkey("g")
+        self.ui_agent.ctrl_hotkey("a")
+        self.ui_agent.action("enter")
+        self.ui_agent.action("enter")
+        self.ui_agent.sleep(1)
+        self.ui_agent.alt_hotkey("g")
 
-            gn_alt_status, gn_alt = self._alt_generic_list()
-            if gn_alt_status:
-                return True, gn_alt
+        gn_alt_status, gn_alt = self._alt_generic_list()
+        if gn_alt_status:
+            return True, gn_alt
 
         return False, rx_message
 
@@ -565,26 +526,23 @@ class ProcessPrescription:
         self.ui_agent.shift_hotkey("f3")
         self.ui_agent.sleep(1)
 
-        rx_name_comps = rxs_details["Name"].split("/")
-        # rx_strength = re.sub(r'\D', '', rxs_details["Strength"])
-        for rx_name in rx_name_comps:
+        self.ui_agent.alt_hotkey("o")
+        self.ui_agent.action("f")
+
+        rx_search = f'{rxs_details["Name"]}'
+        self.ui_agent.write_text(text=rx_search)
+
+        self.ui_agent.action("tab")
+        self.ui_agent.action("tab")
+        self.ui_agent.action("space")
+
+        rx_existed, rx_message = self._found_rx_from_list()
+        if rx_existed:
+            self.ui_agent.action("y")
+            return rx_existed, rx_message
+        else:
             self.ui_agent.alt_hotkey("o")
             self.ui_agent.action("f")
-
-            rx_search = f'{rx_name}'
-            self.ui_agent.write_text(text=rx_search)
-
-            self.ui_agent.action("tab")
-            self.ui_agent.action("tab")
-            self.ui_agent.action("space")
-
-            rx_existed, rx_message = self._found_rx_from_list()
-            if rx_existed:
-                self.ui_agent.action("y")
-                return rx_existed, rx_message
-            else:
-                self.ui_agent.alt_hotkey("o")
-                self.ui_agent.action("f")
 
         rx_existed = False
         rx_message = "something went wrong during search drug in patient data"
@@ -592,7 +550,7 @@ class ProcessPrescription:
 
     def _found_rx_from_list(self):
 
-        crop_type = "upper_half"
+        crop_type = "quad_1"
         search_for = "generic name"
 
         timeout = 5
@@ -612,7 +570,24 @@ class ProcessPrescription:
                 break
 
         if step_failure:
-            return False, "genericname column not available"
+
+            crop_type = "upper_half"
+            while True:
+                self.ui_agent.sleep(1)
+                screen_details, rx_generic_name_col, _ = self._find_in_screen(search_for, screen_section=crop_type)
+
+                if rx_generic_name_col.empty:
+                    step_failure = True
+                else:
+                    step_failure = False
+                    break
+
+                time_threshold = time.time() - start_time
+                if time_threshold > timeout:
+                    break
+
+            if step_failure:
+                return False, "genericname column not available"
 
         rx_generic_name_val_ix = rx_generic_name_col["bw_ix"]
 
@@ -631,6 +606,7 @@ class ProcessPrescription:
             px += self.kr_coors[crop_type][0]
             py += self.kr_coors[crop_type][1]
             self.ui_agent.double_click_at(px, py)
+            self.ui_agent.ss_portion(px-50, py-50, px+50, py+50)
             return True, "rx found"
 
         return False, "no rx record found"
@@ -753,15 +729,25 @@ class ProcessPrescription:
             logging.error(f"Pack Size: {e}")
             return False, "unable to find RX pack size"
 
-    def _rx_usage_update(self, rxs_details, clear_field=False):
+    def _rx_usage_update(self, rxs_details, pack_size, clear_field=False):
+
+        if "Disp_In_Pack_Size" in rxs_details.keys():
+            if rxs_details["Disp_In_Pack_Size"] and pack_size:
+                new_disp_qty = float(rxs_details["Quantity"])/float(pack_size)
+                if new_disp_qty % 1 == 0:
+                    new_disp_qty = max(1, int(new_disp_qty))
+                else:
+                    new_disp_qty = int(float(new_disp_qty)) + 1
+
+                rxs_details["Quantity"] = format(new_disp_qty * float(pack_size), ".2f")
 
         # Display a message box to confirm about DISP_QTY
-        if rxs_details["Special_Case"]:
-            change_disp_qty = self.ui_agent.alter_disp_qty(rxs_details['Name'], rxs_details["Quantity"])
-            if change_disp_qty == "Change":
-                disp_qty = self.ui_agent.new_disp_qty(rxs_details['Name'])
-                if disp_qty is not None:
-                    rxs_details["Quantity"] = disp_qty
+        # if rxs_details["Special_Case"]:
+        # change_disp_qty = self.ui_agent.alter_disp_qty(rxs_details['Name'], rxs_details["Quantity"])
+        # if change_disp_qty == "Change":
+        #     disp_qty = self.ui_agent.new_disp_qty(rxs_details['Name'])
+        #     if disp_qty is not None:
+        #         rxs_details["Quantity"] = disp_qty
 
         self.ui_agent.ctrl_hotkey("d")
 
@@ -776,12 +762,12 @@ class ProcessPrescription:
             qty = "28"
             refills = "0"
             days = "28"
-            auth_qty = ""
+            auth_qty = "30"
         else:
             qty = "1" if not len(rxs_details["Quantity"]) else rxs_details["Quantity"]
-            refills = "1" if not len(rxs_details["Refills"]) else rxs_details["Refills"]
+            refills = "" if not len(rxs_details["Refills"]) else rxs_details["Refills"]
             days = "1" if not len(rxs_details["Days"]) else rxs_details["Days"]
-            auth_qty = "30"
+            auth_qty = ""
 
         self.ui_agent.action("tab")
         if clear_field:
@@ -836,12 +822,12 @@ class ProcessPrescription:
 
         return patient_page
 
-    def _on_drop_off_page(self, timeout=5):
+    def _on_drop_off_page(self, timeout=5, file_uploaded=False):
 
         start_time = time.time()
         while True:
             self.ui_agent.action(action="f11")
-            drop_off_status, drop_off_message = self._analyze_drop_off()
+            drop_off_status, drop_off_message = self._analyze_drop_off(file_uploaded)
             if drop_off_status:
                 on_drop_off_screen = True
                 break
@@ -883,6 +869,63 @@ class ProcessPrescription:
         word_pos = (px, py)
 
         return screen_data, pos_rc, word_pos
+
+    def _upload_pres_file(self):
+
+        # S6: get upload script button and upload file
+        drop_off_status, drop_off_message = self._analyze_drop_off()
+        if not drop_off_status:
+            return self.error_return(drop_off_message)
+
+        # S6: upload prescription document
+        script_x, script_y = self.script_image_pos
+        self.ui_agent.click_at(script_x, script_y)
+
+        if "scan" in drop_off_message:
+
+            timeout = 15
+            start_time = time.time()
+            while True:
+                self.ui_agent.sleep(2)
+                crop_type = "quad_4"
+                search_for = "cancel"
+                screen_details, pop_up_rc, pop_up_pos = self._find_in_screen(search_for, screen_section=crop_type)
+                if pop_up_rc.empty:
+                    break
+                else:
+                    px, py = pop_up_pos
+                    self.ui_agent.click_at(px, py)
+
+                time_threshold = time.time() - start_time
+                if time_threshold > timeout:
+                    break
+
+            timeout = 15
+            start_time = time.time()
+            while True:
+                self.ui_agent.sleep(2)
+                search_for = "o k"
+                screen_details, pop_up_rc, pop_up_pos = self._find_in_screen(search_for, screen_section=crop_type)
+                if pop_up_rc.empty:
+                    break
+                else:
+                    px, py = pop_up_pos
+                    self.ui_agent.click_at(px, py)
+
+                time_threshold = time.time() - start_time
+                if time_threshold > timeout:
+                    break
+
+            self.ui_agent.sleep(1)
+            self.ui_agent.ctrl_hotkey("l")
+            self.ui_agent.sleep(1)
+            self.ui_agent.action("o")
+
+        self.ui_agent.sleep(2)
+        self.ui_agent.write_text(text=self.pres_path, action="enter")
+        self.ui_agent.sleep(5)
+        self.ui_agent.ctrl_hotkey("s")
+        self.ui_agent.sleep(2)
 
     @staticmethod
     def _collect_prescription_data(prescription_path):
