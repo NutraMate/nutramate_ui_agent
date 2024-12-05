@@ -51,7 +51,7 @@ class ProcessPrescription:
     def __init__(self, prescription_path, prescription_data_path, ui_agent_obj):
         self.pr_data = self._collect_prescription_data(prescription_data_path)
         if not self.pr_data:
-            logging.info(f"Unable to load Prescription data!")
+            logging.info(f"Unable to load Prescription data")
             exit()
 
         self.ui_agent = ui_agent_obj
@@ -108,8 +108,8 @@ class ProcessPrescription:
 
         self.kr_coors["quad_4"] = (q2_kr_x, q3_kr_y)
 
-        logging.info(f"Kroll Window Pos: {((kr_x, kr_y), (kr_xx, kr_yy))}")
-        logging.info(f"Kroll Window Parts: {self.kr_coors}")
+        logging.info(f"Kroll window coordinates: {((kr_x, kr_y), (kr_xx, kr_yy))}")
+        logging.info(f"Kroll windows parts: {self.kr_coors}")
 
     def _analyze_drop_off(self, file_uploaded=False):
 
@@ -144,10 +144,14 @@ class ProcessPrescription:
     def execute(self):
 
         try:
-            # S1: open software
+
+            logging.info("***** Starting Automation *****")
+            logging.info(f"Prescription: {self.pres_path}")
+
+            # S1.0: open software
             self.ui_agent.alt_hotkey("tab")
 
-            # S2: open kroll window and check if it's correct window
+            # S2.0: open kroll window and check if it's correct window
             timeout = 5
             start_time = time.time()
             while True:
@@ -170,11 +174,12 @@ class ProcessPrescription:
 
             if step_failure:
                 return self.error_return("not able to find correct window - TELUS")
+            logging.info(f"Found Kroll window")
 
             # S2.1: Get Kroll Window Screen
             self._get_kroll_coordinates(search_pos)
 
-            # S3: search and select patient
+            # S3.0: search and select patient
             patient_found, patient_message = self._select_patient()
             if not patient_found:
                 return self.error_return(patient_message)
@@ -185,6 +190,7 @@ class ProcessPrescription:
             patient_page = self._check_kroll_page(crop_type, search_for)
             if not patient_page:
                 return self.error_return("Unable to load patient information")
+            logging.info("Patient profile loaded")
 
             # S3.2: check if any pop up window
             crop_type = "lower_half"
@@ -217,6 +223,7 @@ class ProcessPrescription:
             drop_off_screen, drop_off_message = self._on_drop_off_page(timeout=10)
             if not drop_off_screen:
                 return self.error_return(drop_off_message)
+            logging.info(f"Moved from patient profile to drop-off screen")
 
             # S4: search and select doctor
             doctor_found, doctor_message = self._select_doctor()
@@ -227,6 +234,7 @@ class ProcessPrescription:
             drop_off_screen, drop_off_message = self._on_drop_off_page(file_uploaded=True)
             if not drop_off_screen:
                 return self.error_return(drop_off_message)
+            logging.info(f"Moved from doctor's profile (after doctor's list) to drop-off screen")
 
             # S5: fill prescription details:
             for rxs_details in self.pr_data["Medicine-Details"]:
@@ -239,10 +247,15 @@ class ProcessPrescription:
                 if "genericname" in rx_message:
                     return self.error_return(rx_message)
 
-                logging.info(f'RX {rxs_details["Name"]} Exists: {rx_existed}')
                 if rx_existed:
+                    logging.info(f"Found RX {rxs_details["Name"]} in patient's profile")
+
                     self._select_doctor()
-                    self.ui_agent.sleep(1)
+                    drop_off_screen, drop_off_message = self._on_drop_off_page(file_uploaded=True)
+                    if not drop_off_screen:
+                        return self.error_return(drop_off_message)
+                    logging.info(f"Moved from doctor's profile (after doctor's list) to drop-off screen")
+
                     # self._rx_usage_update(rxs_details, clear_field=True)
 
                 # selecting latest rx
@@ -253,30 +266,42 @@ class ProcessPrescription:
                 drop_off_screen, drop_off_message = self._on_drop_off_page(file_uploaded=True)
                 if not drop_off_screen:
                     return self.error_return(drop_off_message)
+                logging.info(f"Moved from RX selection to drop-off screen")
 
-                if rxs_details['Special_Case']:
+                pack_size = 0
+                if rxs_details['Disp_In_Pack_Size']:
                     pack_size, pack_size_message = self._rx_pack_size()
+
+                    if pack_size:
+                        logging.info(
+                            f"Found Pack Size: {pack_size} for {rxs_details['Name']}, {rxs_details['Strength']}"
+                        )
+                    else:
+                        logging.info(
+                            f"Unable to find Pack Size for {rxs_details['Name']}, {rxs_details['Strength']}"
+                        )
 
                     drop_off_screen, drop_off_message = self._on_drop_off_page(file_uploaded=True)
                     if not drop_off_screen:
                         return self.error_return(drop_off_message)
-                else:
-                    pack_size = 0
 
                 self._rx_usage_update(rxs_details, pack_size)
+                logging.info("Updated RX usage details")
                 self._upload_pres_file()
+                logging.info("Uploaded prescription copy")
 
                 self.ui_agent.sleep(1)
                 self.ui_agent.ctrl_hotkey("d")
                 self.ui_agent.ctrl_hotkey("s")
+                logging.info(f"Saved RX, {rxs_details['Name']}, {rxs_details['Strength']}")
 
             # S5: Upload Prescription File
             # self._upload_pres_file()
 
             # S7: click on fill-now
             # self.ui_agent.ctrl_hotkey("f")
-
-            return self.success_return("process completed!")
+            logging.info("***** Completed Automation *****")
+            return self.success_return("process completed")
         except Exception as e:
             tb = traceback.format_exc()
             class_name = self.__class__.__name__
@@ -318,6 +343,7 @@ class ProcessPrescription:
                 self.ui_agent.action(action="enter")
                 self.ui_agent.action(action="f11")
 
+                logging.info("Found patient using PHN")
                 return True, "found patient"
 
         y, xx, yy = patient_dob_col["y"], patient_dob_col["xx"], patient_dob_col["yy"]
@@ -379,6 +405,7 @@ class ProcessPrescription:
         py += self.kr_coors[crop_type][1]
         self.ui_agent.double_click_at(px, py)
 
+        logging.info("Found patient using name & dob")
         return True, "found patient"
 
     def _select_doctor(self):
@@ -398,6 +425,7 @@ class ProcessPrescription:
 
         drop_off_status, drop_off_message = self._analyze_drop_off(file_uploaded=True)
         if drop_off_status:
+            logging.info(f"Found doctor directly, {doctor_name}")
             return True, ""
 
         crop_type = "upper_half"
@@ -405,7 +433,7 @@ class ProcessPrescription:
         screen_details, doctor_prov_col, _ = self._find_in_screen(search_for, screen_section=crop_type)
 
         if doctor_prov_col.empty:
-            return True, f"unable to find any doctor for {doctor_name}"
+            return False, f"unable to find {search_for} in doctor's list"
 
         doctor_prov_val_ix = doctor_prov_col["bw_ix"]
 
@@ -462,6 +490,7 @@ class ProcessPrescription:
         self.ui_agent.double_click_at(px, py)
         self.ui_agent.action(action="f11")
 
+        logging.info(f"Found doctor from doctor's list using, {doctor_name}")
         return True, "found doctor"
 
     def _doctor_similar_score(self, line_data):
@@ -489,16 +518,17 @@ class ProcessPrescription:
 
         self.ui_agent.write_text(text=rx_search)
         self.ui_agent.action("f5")
-
         self.ui_agent.sleep(2)
 
         drop_off_status, drop_off_message = self._analyze_drop_off(file_uploaded=True)
         if drop_off_status:
+            logging.info(f"Found RX directly, {rx_search}")
             return True, ""
 
         rx_found, rx_message = self._found_rx_from_list()
 
         if rx_found:
+            logging.info(f"Found RX from RX's list using, {rx_search}")
             self.ui_agent.action(action="f11")
             return True, rx_message
 
@@ -510,6 +540,7 @@ class ProcessPrescription:
 
         gn_alt_status, gn_alt = self._alt_generic_list()
         if gn_alt_status:
+            logging.info(f"Selected an alternative RX for, {rx_search}")
             return True, gn_alt
 
         return False, rx_message
@@ -540,12 +571,11 @@ class ProcessPrescription:
         if rx_existed:
             self.ui_agent.action("y")
             return rx_existed, rx_message
-        else:
-            self.ui_agent.alt_hotkey("o")
-            self.ui_agent.action("f")
+        # else:
+        #     self.ui_agent.alt_hotkey("o")
+        #     self.ui_agent.action("f")
 
         rx_existed = False
-        rx_message = "something went wrong during search drug in patient data"
         return rx_existed, rx_message
 
     def _found_rx_from_list(self):
@@ -722,8 +752,6 @@ class ProcessPrescription:
             pack_size = screen_details.iloc[pack_size_pos["sd_ix"]]["txt"]
             pack_size = float(pack_size)
 
-            logging.info(f"Pack Size: {pack_size}")
-
             return pack_size, "Found Pack Size"
         except Exception as e:
             logging.error(f"Pack Size: {e}")
@@ -731,15 +759,15 @@ class ProcessPrescription:
 
     def _rx_usage_update(self, rxs_details, pack_size, clear_field=False):
 
-        if "Disp_In_Pack_Size" in rxs_details.keys():
-            if rxs_details["Disp_In_Pack_Size"] and pack_size:
-                new_disp_qty = float(rxs_details["Quantity"])/float(pack_size)
-                if new_disp_qty % 1 == 0:
-                    new_disp_qty = max(1, int(new_disp_qty))
-                else:
-                    new_disp_qty = int(float(new_disp_qty)) + 1
+        if rxs_details["Disp_In_Pack_Size"] and pack_size:
+            new_disp_qty = float(rxs_details["Quantity"])/float(pack_size)
+            if new_disp_qty % 1 == 0:
+                new_disp_qty = max(1, int(new_disp_qty))
+            else:
+                new_disp_qty = int(float(new_disp_qty)) + 1
 
-                rxs_details["Quantity"] = format(new_disp_qty * float(pack_size), ".2f")
+            logging.info("Old Disp QTY: {rxs_details['Quantity']}")
+            rxs_details["Quantity"] = format(new_disp_qty * float(pack_size), ".2f")
 
         # Display a message box to confirm about DISP_QTY
         # if rxs_details["Special_Case"]:
@@ -752,6 +780,7 @@ class ProcessPrescription:
         self.ui_agent.ctrl_hotkey("d")
 
         sig = "1T" if not len(rxs_details["Sig-Instruction"]) else rxs_details["Sig-Instruction"]
+        logging.info(f"SIG: {sig}")
         self.ui_agent.action("tab")
         if clear_field:
             self.ui_agent.ctrl_hotkey("a")
@@ -765,9 +794,14 @@ class ProcessPrescription:
             auth_qty = "30"
         else:
             qty = "1" if not len(rxs_details["Quantity"]) else rxs_details["Quantity"]
-            refills = "" if not len(rxs_details["Refills"]) else rxs_details["Refills"]
+            refills = "0" if not len(rxs_details["Refills"]) else rxs_details["Refills"]
             days = "1" if not len(rxs_details["Days"]) else rxs_details["Days"]
-            auth_qty = ""
+            auth_qty = format(float(qty)+float(refills), ".2f")
+
+        logging.info(f"DISP QTY: {qty}")
+        logging.info(f"Refills: {refills}")
+        logging.info(f"Days: {days}")
+        logging.info(f"AUTH QTY: {auth_qty}")
 
         self.ui_agent.action("tab")
         if clear_field:
@@ -827,6 +861,7 @@ class ProcessPrescription:
         start_time = time.time()
         while True:
             self.ui_agent.action(action="f11")
+            self.ui_agent.sleep(1)
             drop_off_status, drop_off_message = self._analyze_drop_off(file_uploaded)
             if drop_off_status:
                 on_drop_off_screen = True
@@ -876,6 +911,7 @@ class ProcessPrescription:
         drop_off_status, drop_off_message = self._analyze_drop_off()
         if not drop_off_status:
             return self.error_return(drop_off_message)
+        logging.info(f"Found upload script button via {drop_off_message} @ {self.script_image_pos}")
 
         # S6: upload prescription document
         script_x, script_y = self.script_image_pos

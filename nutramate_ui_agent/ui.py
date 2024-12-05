@@ -14,7 +14,7 @@ from dotenv import load_dotenv
 
 logging.basicConfig(
     filename='ui_agent.log',
-    format="{asctime} - {levelname} - {message}",
+    format="{asctime} - {levelname} - [{module}.{funcName}] - {message}",
     style="{",
     datefmt="%Y-%m-%d %H:%M",
     level=logging.DEBUG,
@@ -433,9 +433,9 @@ if __name__ == '__main__':
                 }
 
                 required_fild = {
-                    "Doctor-Details": ["First-Name", "Last-Name", "Phone"],
+                    "Doctor-Details": ["First-Name", "Last-Name"],  # "Phone"
                     "Patient-Details": ["First-Name", "Last-Name", "PHN"],
-                    "Medicine-Details": ["Name", "Quantity", "Days"]
+                    "Medicine-Details": ["Name", "Quantity"]        # "Days"
                 }
                 missing_errors = []
 
@@ -491,6 +491,7 @@ if __name__ == '__main__':
     with windows_sec[1]:
         with st.expander("Recommendations for smoother and accurate process,"):
             st.info("Screen Resolution should be 1920x100 (125%), for faster process and better accuracy.")
+            st.info("Do not reposition Kroll; keep it in its default position as it is set during startup.")
             st.info("In Patients Search Table - LastName, FirstName and DOB should have proper width")
             st.info("In Doctors Search Table - LastName, FirstName, PROV and Phone should have proper width")
             st.info("In Drugs Search Table - GenericName and Strength should have proper width")

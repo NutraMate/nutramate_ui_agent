@@ -14,7 +14,7 @@ class UIAgent:
     @staticmethod
     def full_screenshot():
         screenshot = pyautogui.screenshot()
-        logging.info(f"UI Agent: Window Screenshot")
+        logging.info(f"Capturing full window")
         return screenshot
 
     def ss_kroll_window(self):
@@ -22,7 +22,7 @@ class UIAgent:
         screenshot = pyautogui.screenshot(region=(x, y, w, h))
         coors = [(x, y), (w, h)]
 
-        logging.info(f"UI Agent: Kroll Screenshot {coors}")
+        logging.info(f"Capturing Kroll window screenshot @ {coors}")
 
         return screenshot
 
@@ -32,7 +32,7 @@ class UIAgent:
         screenshot = pyautogui.screenshot("portion.png", region=(x, y, w, h))
         coors = [(x, y), (x+w, y+h)]
 
-        logging.info(f"UI Agent: Kroll Screenshot {coors}")
+        logging.info(f"Capturing screenshot @ {coors}")
 
         return screenshot
 
@@ -46,7 +46,7 @@ class UIAgent:
         screenshot = pyautogui.screenshot(region=(x, y, w, h))
 
         coors = [(x, y), (x + w, y + h)]
-        logging.info(f"UI Agent: Center Screenshot {coors}")
+        logging.info(f"Capturing window's center screenshot @ {coors}")
 
         return screenshot, (x, y)
 
@@ -56,10 +56,10 @@ class UIAgent:
             x, y = int(x), int(y)
             self.double_click_at(x, y)
             coors = (x, y)
-            logging.info(f"UI Agent: Writing Text - {text} {coors}")
+            logging.info(f"Writing Text: {text} @ {coors}")
             pyautogui.press('backspace')
         else:
-            logging.info(f"UI Agent: Writing Text - {text}")
+            logging.info(f"Writing Text: {text}")
 
         pyautogui.write(text)
         if action:
@@ -69,7 +69,7 @@ class UIAgent:
     def double_click_at(x, y):
         x, y = int(x), int(y)
         coors = (x, y)
-        logging.info(f"UI Agent: Double Click {coors}")
+        logging.info(f"Double click @ {coors}")
 
         pyautogui.doubleClick(x, y)
 
@@ -77,37 +77,34 @@ class UIAgent:
     def click_at(x, y):
         x, y = int(x), int(y)
         coors = (x, y)
-        logging.info(f"UI Agent: Click {coors}")
+        logging.info(f"Single click @ {coors}")
 
         pyautogui.click(x, y)
 
     @staticmethod
     def action(action=None):
-        logging.info(f"UI Agent: Action/Press {action}")
+        logging.info(f"Pressing button @ {action}")
 
         pyautogui.press(action)
 
     @staticmethod
     def alt_hotkey(key):
-        logging.info(f"UI Agent: Alt+{key}")
-
+        logging.info(f"Pressing, Alt+{key}")
         pyautogui.hotkey('alt', key)
 
     @staticmethod
     def ctrl_hotkey(key):
-        logging.info(f"UI Agent: Ctrl+{key}")
-
+        logging.info(f"Pressing, Ctrl+{key}")
         pyautogui.hotkey('ctrl', key)
 
     @staticmethod
     def shift_hotkey(key):
-        logging.info(f"UI Agent: Shift+{key}")
-
+        logging.info(f"Pressing, Shift+{key}")
         pyautogui.hotkey('shift', key)
 
     @staticmethod
     def sleep(sec):
-        logging.info(f"UI Agent: Wait for {sec} sec")
+        logging.info(f"Waiting for {sec} sec")
         time.sleep(sec)
 
     @staticmethod
