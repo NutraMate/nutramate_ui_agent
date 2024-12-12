@@ -1,5 +1,6 @@
 openpyxl
 fuzzywuzzy[speedup]
+matplotlib
 numpy
 pandas
 pillow
