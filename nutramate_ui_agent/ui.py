@@ -101,10 +101,10 @@ def load_pres_data(file_path):
             },
             "Medicine-Details": [
                 {
+                    "SubstitutionAllowed": "",
                     "Name": "",
-                    "BrandName": "",
-                    "LibGenericName": "",
-                    "OCRName": "",
+                    "GenericName": "",
+                    "DBBrandName": "",
                     "Strength": "",
                     "Form": "",
                     "Special_Case": "",
