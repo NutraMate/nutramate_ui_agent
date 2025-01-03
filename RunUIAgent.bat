@@ -1,4 +1,4 @@
-@echo on
+@echo off
 
 REM Enable command display for debugging purposes
 
