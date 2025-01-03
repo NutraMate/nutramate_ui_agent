@@ -12,8 +12,10 @@ from datetime import datetime
 from dotenv import load_dotenv
 
 
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
 logging.basicConfig(
-    filename='ui_agent.log',
+    filename=os.path.join(BASE_DIR, 'ui_agent.log'),
     format="{asctime} - {levelname} - [{module}.{funcName}] - {message}",
     style="{",
     datefmt="%Y-%m-%d %H:%M",
@@ -21,9 +23,6 @@ logging.basicConfig(
 )
 
 load_dotenv()
-
-BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-
 
 # Define the folders for saving files
 STORAGE_FOLDER = os.path.join(BASE_DIR, "storage")
