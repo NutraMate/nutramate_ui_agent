@@ -12,8 +12,10 @@ from datetime import datetime
 from dotenv import load_dotenv
 
 
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
 logging.basicConfig(
-    filename='ui_agent.log',
+    filename=os.path.join(BASE_DIR, 'ui_agent.log'),
     format="{asctime} - {levelname} - [{module}.{funcName}] - {message}",
     style="{",
     datefmt="%Y-%m-%d %H:%M",
@@ -21,9 +23,6 @@ logging.basicConfig(
 )
 
 load_dotenv()
-
-BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-
 
 # Define the folders for saving files
 STORAGE_FOLDER = os.path.join(BASE_DIR, "storage")
@@ -101,10 +100,10 @@ def load_pres_data(file_path):
             },
             "Medicine-Details": [
                 {
+                    "SubstitutionAllowed": "",
                     "Name": "",
-                    "BrandName": "",
-                    "LibGenericName": "",
-                    "OCRName": "",
+                    "GenericName": "",
+                    "DBBrandName": "",
                     "Strength": "",
                     "Form": "",
                     "Special_Case": "",
@@ -116,7 +115,7 @@ def load_pres_data(file_path):
                     "Route": "",
                     "Start-Date": "",
                     "End-Date": "",
-            }
+                }
             ],
         }
 
@@ -325,10 +324,10 @@ if __name__ == '__main__':
                 if pres_json_data["Medicine-Details"] and i < len(pres_json_data["Medicine-Details"]):
 
                     m_sub = pres_json_data["Medicine-Details"][i]["SubstitutionAllowed"]
-                    if m_sub:
+                    mr_name = pres_json_data["Medicine-Details"][i]["GenericName"]
+                    if (not m_sub) or (not len(mr_name)):
                         mr_name = pres_json_data["Medicine-Details"][i]["Name"]
-                    else:
-                        mr_name = pres_json_data["Medicine-Details"][i]["LibGenericName"]
+
                     mr_stg = pres_json_data["Medicine-Details"][i]["Strength"]
                     mr_form = pres_json_data["Medicine-Details"][i]["Form"]
                     mr_sig = pres_json_data["Medicine-Details"][i]["Sig-Instruction"]
@@ -336,10 +335,6 @@ if __name__ == '__main__':
                     mr_refills = pres_json_data["Medicine-Details"][i]["Refills"]
                     mr_days = pres_json_data["Medicine-Details"][i]["Days"]
                     mr_route = pres_json_data["Medicine-Details"][i]["Route"]
-
-                    sig_score = pres_json_data["Medicine-Details"][i]["Sig-Score"]
-                    sig_score = format((float(sig_score)*100), ".2f")
-                    old_sig = pres_json_data["Medicine-Details"][i]["Sig-Old"]
 
                     match = re.match(r"^(\d+)", mr_qty)
                     mr_qty = match.group(1) if match and len(match.groups()) >= 1 else ""
@@ -361,22 +356,19 @@ if __name__ == '__main__':
                     mr_total_qty = 0
                     mr_special_case = False
                     mr_additional_step = ""
-                    sig_score = ""
                     m_sub = False
 
                 mr_days = ""
                 m_cols = st.columns([1, 1, 1])
 
                 m_name = m_cols[0].text_input("NAME", key="M-NAME-"+str(i), value=mr_name)
-                # m_sub_allowed = m_cols[0].
-                # checkbox("SUBSTITUTION ALLOWED", key="S-ALLOW-" + str(i), value=m_sub, disabled=True)
+                # m_sub_allowed = m_cols[0].checkbox("SUBSTITUTION ALLOWED",
+                # key="S-ALLOW-" + str(i), value=m_sub, disabled=True)
                 m_in_pack_size = m_cols[0].checkbox("DISP (IN PACK SIZE)",  key="P-SIZE-"+str(i), value=False)
                 m_stg = m_cols[1].text_input("STRENGTH", key="M-STRENGTH-"+str(i), value=mr_stg)
                 m_form = m_cols[2].text_input("FORM", key="M-FORM-"+str(i), value=mr_form)
 
                 m_sig = st.text_input("SIG-INSTRUCTION", key="M-SIG"+str(i), value=mr_sig)
-                with st.expander(f"SIG-Score: {sig_score}%, click to check original"):
-                    st.write(old_sig)
 
                 m_cols = st.columns([3, 1, 3, 1, 3])
                 m_quantity = m_cols[0].text_input("DISP QTY", key="M-QUANTITY"+str(i), value=mr_qty)
