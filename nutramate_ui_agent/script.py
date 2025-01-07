@@ -58,6 +58,7 @@ class ProcessPrescription:
 
         self.pres_path = prescription_path
         self.script_image_pos = None
+        self.patient_age = False
         self.patient_nursing = False
 
         self.kr_x, self.kr_y = 0, 0
@@ -74,7 +75,7 @@ class ProcessPrescription:
         }
 
     def error_return(self, message):
-        self.ui_agent.alt_hotkey("tab")
+        # self.ui_agent.alt_hotkey("tab")
         logging.error(message)
         return {
             "error": message
@@ -184,6 +185,9 @@ class ProcessPrescription:
             if not patient_found:
                 return self.error_return(patient_message)
 
+            self.ui_agent.sleep(2)
+            self.ui_agent.action(action="f3")
+
             # S3.1: check if patient data loaded
             crop_type = "right_half"
             search_for = "view"
@@ -218,6 +222,17 @@ class ProcessPrescription:
             if not nh_rc.empty:
                 self.patient_nursing = True
             logging.info(f"Patient is in Nursing Home: {self.patient_nursing}")
+
+            # S3.2: check if patient is in nursing or not
+            self.ui_agent.sleep(1)
+            crop_type = "quad_2"
+            search_for = "age"
+            screen_details, age_rc, _ = self._find_in_screen(search_for, screen_section=crop_type)
+            if not age_rc.empty:
+                age_val = screen_details.iloc[age_rc["sd_ix"]]
+                age_val = ''.join(re.findall(r'\d', age_val["txt"]))
+                self.patient_age = int(age_val)
+            logging.info(f"Patient Age: {self.patient_age}")
 
             # S3.3: move to drop off and check if on correct screen & Upload Prescription First
             drop_off_screen, drop_off_message = self._on_drop_off_page(timeout=10)
@@ -780,6 +795,8 @@ class ProcessPrescription:
         self.ui_agent.ctrl_hotkey("d")
 
         sig = "1T" if not len(rxs_details["Sig-Instruction"]) else rxs_details["Sig-Instruction"]
+        if self.patient_age <= 14:
+            sig = sig.replace("TAKE", "GIVE")
         logging.info(f"SIG: {sig}")
         self.ui_agent.action("tab")
         if clear_field:
@@ -883,7 +900,7 @@ class ProcessPrescription:
                 window = self.ui_agent.ss_kroll_window()
 
             screen_data = get_ocr(window, section=screen_section)
-            # screen_data.to_excel("temp.xlsx")
+            # screen_data.to_excel(f"temp_{search_for}.xlsx")
 
         positions = screen_data[
             screen_data['txt'].str.contains(f'\\b{search_for}\\b', case=False, regex=True)

@@ -364,7 +364,7 @@ if __name__ == '__main__':
                 m_name = m_cols[0].text_input("NAME", key="M-NAME-"+str(i), value=mr_name)
                 # m_sub_allowed = m_cols[0].checkbox("SUBSTITUTION ALLOWED",
                 # key="S-ALLOW-" + str(i), value=m_sub, disabled=True)
-                m_in_pack_size = m_cols[0].checkbox("DISP (IN PACK SIZE)",  key="P-SIZE-"+str(i), value=False)
+                m_in_pack_size = m_cols[0].checkbox("DISP (IN PACK SIZE)",  key="P-SIZE-"+str(i), value=mr_special_case)
                 m_stg = m_cols[1].text_input("STRENGTH", key="M-STRENGTH-"+str(i), value=mr_stg)
                 m_form = m_cols[2].text_input("FORM", key="M-FORM-"+str(i), value=mr_form)
 
