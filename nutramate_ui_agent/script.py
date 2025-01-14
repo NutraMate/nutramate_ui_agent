@@ -934,51 +934,49 @@ class ProcessPrescription:
         script_x, script_y = self.script_image_pos
         self.ui_agent.click_at(script_x, script_y)
 
-        if "scan" in drop_off_message:
+        timeout = 30
+        start_time = time.time()
+        process_success = True
+        while True:
+            self.ui_agent.sleep(2)
+            crop_type = "lower_half"
+            search_for = "cancel"
+            _, cancel_rc, cancel_pos = self._find_in_screen(search_for, screen_section=crop_type)
 
-            timeout = 15
-            start_time = time.time()
-            while True:
-                self.ui_agent.sleep(2)
-                crop_type = "quad_4"
-                search_for = "cancel"
-                screen_details, pop_up_rc, pop_up_pos = self._find_in_screen(search_for, screen_section=crop_type)
-                if pop_up_rc.empty:
-                    break
-                else:
-                    px, py = pop_up_pos
-                    self.ui_agent.click_at(px, py)
+            search_for = "o k"
+            _, ok_rc, ok_pos = self._find_in_screen(search_for, screen_section=crop_type)
 
-                time_threshold = time.time() - start_time
-                if time_threshold > timeout:
-                    break
+            if cancel_rc.empty and ok_rc.empty:
+                break
 
-            timeout = 15
-            start_time = time.time()
-            while True:
-                self.ui_agent.sleep(2)
-                search_for = "o k"
-                screen_details, pop_up_rc, pop_up_pos = self._find_in_screen(search_for, screen_section=crop_type)
-                if pop_up_rc.empty:
-                    break
-                else:
-                    px, py = pop_up_pos
-                    self.ui_agent.click_at(px, py)
+            if not cancel_rc.empty:
+                px, py = cancel_pos
+                self.ui_agent.click_at(px, py)
 
-                time_threshold = time.time() - start_time
-                if time_threshold > timeout:
-                    break
+            if not ok_rc.empty:
+                px, py = ok_pos
+                self.ui_agent.click_at(px, py)
 
+            time_threshold = time.time() - start_time
+            if time_threshold > timeout:
+                process_success = False
+                break
+
+        if process_success:
             self.ui_agent.sleep(1)
             self.ui_agent.ctrl_hotkey("l")
             self.ui_agent.sleep(1)
             self.ui_agent.action("o")
 
-        self.ui_agent.sleep(2)
-        self.ui_agent.write_text(text=self.pres_path, action="enter")
-        self.ui_agent.sleep(5)
-        self.ui_agent.ctrl_hotkey("s")
-        self.ui_agent.sleep(2)
+            self.ui_agent.sleep(2)
+            self.ui_agent.write_text(text=self.pres_path, action="enter")
+            self.ui_agent.sleep(5)
+            self.ui_agent.ctrl_hotkey("s")
+            self.ui_agent.sleep(2)
+        else:
+            return False
+
+        return True
 
     @staticmethod
     def _collect_prescription_data(prescription_path):
