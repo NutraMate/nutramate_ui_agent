@@ -378,6 +378,10 @@ if __name__ == '__main__':
                 with m_cols[3]:
                     st.markdown("<div style='text-align: center; font-size: 18px;'>=</div>", unsafe_allow_html=True)
 
+                if len(m_quantity) and len(m_refills):
+                    mr_total_qty = int(m_quantity) + int(m_refills)
+                elif len(m_quantity):
+                    mr_total_qty = int(m_quantity)
                 total = m_cols[4].text_input("AUTH QTY", key="P-AUTH_QTY" + str(i), value=mr_total_qty)
 
                 m_cols = st.columns([3, 1, 3, 1, 3])
@@ -407,6 +411,11 @@ if __name__ == '__main__':
 
             t_cols = st.columns([1, 1, 1])
             date = t_cols[0].date_input("PRESCRIPTION DATE", key="DATE")
+            judication_decision = t_cols[2].radio(
+                "Choose a judication option:",
+                options=["Ignore", "Fill Later", "Fill Now"],
+                index=0  # Default to "Option 2" (index starts at 0)
+            )
 
             submitted = st.button("Submit")
 
@@ -435,6 +444,7 @@ if __name__ == '__main__':
                     },
                     "Medicine-Details": medicines_data,
                     "Prescription-Date": date.strftime('%Y-%m-%d'),
+                    "Judication-Decision": judication_decision,
                     "Image-Path": image_path
                 }
 
@@ -496,7 +506,7 @@ if __name__ == '__main__':
 
     with windows_sec[1]:
         with st.expander("Recommendations for smoother and accurate process,"):
-            st.info("Screen Resolution should be 1920x100 (125%), for faster process and better accuracy.")
+            st.info("Screen Resolution should be 1920x1080 (125%), for faster process and better accuracy.")
             st.info("Do not reposition Kroll; keep it in its default position as it is set during startup.")
             st.info("In Patients Search Table - LastName, FirstName and DOB should have proper width")
             st.info("In Doctors Search Table - LastName, FirstName, PROV and Phone should have proper width")

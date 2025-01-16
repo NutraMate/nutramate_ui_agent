@@ -75,7 +75,7 @@ class ProcessPrescription:
         }
 
     def error_return(self, message):
-        # self.ui_agent.alt_hotkey("tab")
+        self.ui_agent.alt_hotkey("tab")
         logging.error(message)
         return {
             "error": message
@@ -262,7 +262,9 @@ class ProcessPrescription:
                 if "genericname" in rx_message:
                     return self.error_return(rx_message)
 
+                clear_field = False
                 if rx_existed:
+                    clear_field = True
                     logging.info(f"Found RX {rxs_details["Name"]} in patient's profile")
 
                     self._select_doctor()
@@ -300,7 +302,7 @@ class ProcessPrescription:
                     if not drop_off_screen:
                         return self.error_return(drop_off_message)
 
-                self._rx_usage_update(rxs_details, pack_size)
+                self._rx_usage_update(rxs_details, pack_size, clear_field)
                 logging.info("Updated RX usage details")
                 self._upload_pres_file()
                 logging.info("Uploaded prescription copy")
@@ -310,11 +312,23 @@ class ProcessPrescription:
                 self.ui_agent.ctrl_hotkey("s")
                 logging.info(f"Saved RX, {rxs_details['Name']}, {rxs_details['Strength']}")
 
-            # S5: Upload Prescription File
-            # self._upload_pres_file()
-
             # S7: click on fill-now
             # self.ui_agent.ctrl_hotkey("f")
+
+            jd_call = self.pr_data["Judication-Decision"]
+            if jd_call != "Ignore":
+                self.ui_agent.sleep(1)
+                crop_type = "quad_4"
+                search_for = jd_call
+
+                screen_details, jd_button_rc, jd_button_pos = self._find_in_screen(search_for, screen_section=crop_type)
+                if jd_button_rc.empty:
+                    return self.error_return(f"Unable to find button {jd_call}")
+
+                px, py = jd_button_pos
+                # self.ui_agent.click_at(px, py)
+                self.ui_agent.move_cursor_at(px, py)
+
             logging.info("***** Completed Automation *****")
             return self.success_return("process completed")
         except Exception as e:

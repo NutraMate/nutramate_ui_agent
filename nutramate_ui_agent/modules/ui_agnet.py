@@ -74,6 +74,14 @@ class UIAgent:
         pyautogui.doubleClick(x, y)
 
     @staticmethod
+    def move_cursor_at(x, y):
+        x, y = int(x), int(y)
+        coors = (x, y)
+        logging.info(f"Move Cursor @ {coors}")
+
+        pyautogui.moveTo(x, y, duration=1)
+
+    @staticmethod
     def click_at(x, y):
         x, y = int(x), int(y)
         coors = (x, y)
