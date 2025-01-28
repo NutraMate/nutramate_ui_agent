@@ -11,7 +11,10 @@ import streamlit as st
 from datetime import datetime
 from dotenv import load_dotenv
 
+from modules import ProcessPrescription
 
+
+DOC_EXT_URL = os.getenv('RXS_EXTRACTOR_URL')
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 logging.basicConfig(
@@ -121,55 +124,36 @@ def load_pres_data(file_path):
 
 
 def check_server_status():
-    try:
-        url = os.getenv('RXS_EXTRACTOR_URL')
-        response = requests.get(url)
-        if response.status_code == 200:
-            return True
-    except requests.exceptions.RequestException as e:
-        st.write(f"An error occurred: {e}")
+    response = requests.get(DOC_EXT_URL)
+    if response.status_code == 200:
+        return True
+    else:
         return False
-    return False
 
 
 def process_prescription_on_server(file_path):
-    try:
-        url = os.getenv('RXS_EXTRACTOR_URL')
 
-        # Open the file in binary mode and send it as a POST request
-        with open(file_path, 'rb') as file:
-            files = {'prescription_file': file}
-            response = requests.post(url, files=files)
+    with open(file_path, 'rb') as file:
+        files = {'prescription_file': file}
+        response = requests.post(DOC_EXT_URL, files=files)
 
-        if response.status_code == 201:
-            try:
-                return response.json()
-            except ValueError:
-                st.write("Error: The server did not return valid JSON.")
-                return None
-        else:
-            st.write(f"Error: Failed to upload file. Status code: {response.status_code}")
-            st.write(response.json())
-            return None
-    except Exception as e:
-        st.write(f"An error occurred: {e}")
-        return None
+    logging.info(f"Doc Extractor Status Code: {response.status_code}")
+
+    if response.status_code != 201:
+        logging.info(f"UI Analysis API Error: {response.json()}")
+        return {}
+
+    return response.json()
 
 
 def process_automation(img_path, prs_path):
-    from modules import UIAgent
-    from script import ProcessPrescription
-
-    ui_agent_obj = UIAgent()
 
     try:
         # Execute the ProcessPrescription task
-        process_rs = ProcessPrescription(img_path, prs_path, ui_agent_obj).execute()
-
+        process_rs = ProcessPrescription(img_path, prs_path).execute()
         return process_rs
-
-    except Exception as e:
-        return {"error": str(e)}
+    except Exception as err:
+        return {"error": str(err)}
 
 
 if __name__ == '__main__':
@@ -223,7 +207,7 @@ if __name__ == '__main__':
                     with st.spinner(f"Processing Prescription..."):
                         pres_data = process_prescription_on_server(image_path)
 
-                        if pres_data:
+                        if len(list(pres_data.keys())):
                             json_path, pdf_path = save_json_data(pres_data, sample_name, folder="ext")
                             st.success(f"Prescription Data saved to {json_path}")
                         else:
@@ -411,8 +395,8 @@ if __name__ == '__main__':
 
             t_cols = st.columns([1, 1, 1])
             date = t_cols[0].date_input("PRESCRIPTION DATE", key="DATE")
-            judication_decision = t_cols[2].radio(
-                "Choose a judication option:",
+            adjudication_decision = t_cols[2].radio(
+                "Choose a adjudication option:",
                 options=["Ignore", "Fill Later", "Fill Now"],
                 index=0  # Default to "Option 2" (index starts at 0)
             )
@@ -438,13 +422,13 @@ if __name__ == '__main__':
                         "Last-Name": p_l_name,
                         "Phone": p_phone,
                         "Gender": p_gender,
-                        "DOB": p_dob.strftime('%Y-%m-%d'),
+                        "DOB": p_dob.strftime('%d/%m/%Y'),
                         "PHN": p_phn,
                         "Address": p_address
                     },
                     "Medicine-Details": medicines_data,
                     "Prescription-Date": date.strftime('%Y-%m-%d'),
-                    "Judication-Decision": judication_decision,
+                    "Judication-Decision": adjudication_decision,
                     "Image-Path": image_path
                 }
 

@@ -1,1 +1,1 @@
-from .ui_agnet import UIAgent
+from .script import ProcessPrescription
