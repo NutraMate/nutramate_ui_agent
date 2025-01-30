@@ -84,12 +84,11 @@ class ProcessPrescription:
 
         end_screen_x, end_screen_y = None, None
         for word in search_result:
-            word_pos = word["positions"]
-            if word["word"] == "Calendar" and len(word_pos):
-                end_screen_x = word_pos[0]['pos_details']['position'][0]
+            if word["word"] == "Calendar" and len(word["positions"]):
+                end_screen_x = word["positions"][0]['pos_details']['position'][0]
 
-            if word["word"] == "PIP" and len(word_pos):
-                end_screen_y = word_pos[0]['pos_details']['position'][1]
+            if word["word"] == "PIP" and len(word["positions"]):
+                end_screen_y = word["positions"][0]['pos_details']['position'][1]
 
         screenshot = self.ui_action.full_screenshot()
         win_width, win_height = screenshot.size
@@ -109,7 +108,7 @@ class ProcessPrescription:
         self.kr_x, self.kr_y = self.ui_action.kr_x, self.ui_action.kr_y = kr_x, kr_y
 
         logging.info(f"Kroll window coordinates: {((self.kr_x, self.kr_y), self.kr_size)}")
-        print(f"Kroll window coordinates: {((self.kr_x, self.kr_y), self.kr_size)}")
+        # print(f"Kroll window coordinates: {((self.kr_x, self.kr_y), self.kr_size)}")
 
     def execute(self):
 
@@ -162,10 +161,10 @@ class ProcessPrescription:
                             self.patient_age = int(age)
 
             logging.info(f"Patient is in Nursing Home: {self.patient_nursing}")
-            print(f"Patient is in Nursing Home: {self.patient_nursing}")
+            # print(f"Patient is in Nursing Home: {self.patient_nursing}")
 
             logging.info(f"Patient Age: {self.patient_age}")
-            print(f"Patient Age: {self.patient_age}")
+            # print(f"Patient Age: {self.patient_age}")
 
             # S3.3: move to drop off and check if on correct screen & Upload Prescription First
             drop_off_screen = self._on_correct_screen(self.drop_off_s_checks, action="f11")
@@ -194,7 +193,7 @@ class ProcessPrescription:
                 if rx_existed:
                     clear_field = True
                     logging.info(f"Found RX {rxs_details["Name"]} in patient's profile")
-                    print(f"Found RX {rxs_details["Name"]} in patient's profile")
+                    # print(f"Found RX {rxs_details["Name"]} in patient's profile")
                     self._select_doctor()
 
                 # selecting latest rx
@@ -225,6 +224,14 @@ class ProcessPrescription:
                     return self.error_return(upload_message)
                 logging.info("Uploaded prescription copy")
 
+                drop_off_s_mini_checks = {
+                    "2": ["Patient Profile", "Drop-off"],
+                    "3": ["Clear All"]
+                }
+                drop_off_screen = self._on_correct_screen(drop_off_s_mini_checks, action="f11")
+                if not drop_off_screen:
+                    return self.error_return(f"not on correct screen - drop-off screen")
+
                 self.ui_action.ctrl_hotkey("d")
                 self.ui_action.ctrl_hotkey("s")
                 logging.info(f"Saved RX, {rxs_details['Name']}, {rxs_details['Strength']}")
@@ -234,14 +241,14 @@ class ProcessPrescription:
 
             jd_call = self.pr_data["Judication-Decision"]
             if jd_call != "Ignore":
-                self.ui_action.sleep(3)
+                self.ui_action.sleep(1)
 
                 search_for = [jd_call]
                 search_result = self._find_words_positions(search_for, screen_section="quad_4")
 
                 jd_button_pos = []
                 for word in search_result:
-                    if word["word"] in jd_call:
+                    if word["word"] in jd_call and len(word["positions"]):
                         jd_button_pos = word["positions"][0]["pos_details"]["position"]
 
                 if not len(jd_button_pos):
@@ -602,7 +609,7 @@ class ProcessPrescription:
         self.ui_action.ctrl_hotkey("d")
 
         sig = "1T" if not len(rxs_details["Sig-Instruction"]) else rxs_details["Sig-Instruction"]
-        if self.patient_age <= 14:
+        if self.patient_age is not False and self.patient_age <= 14:
             sig = sig.replace("TAKE", "GIVE")
         logging.info(f"SIG: {sig}")
         self.ui_action.action("tab")
@@ -651,7 +658,7 @@ class ProcessPrescription:
             search_result = self._find_words_positions(search_for, screen_section="quad_4")
 
             for word in search_result:
-                if word["word"] == "Auth Qty":
+                if word["word"] == "Auth Qty" and len(word["positions"]):
                     auth_qty_pos = word["positions"][0]["pos_details"]["position"]
 
                     if len(auth_qty_pos):
@@ -670,7 +677,7 @@ class ProcessPrescription:
 
         upload_button = []
         for word in search_result:
-            if word["word"] in search_for:
+            if word["word"] in search_for and len(word["positions"]):
                 upload_button = word["positions"][0]["pos_details"]["position"]
 
         if not len(upload_button):
@@ -691,7 +698,6 @@ class ProcessPrescription:
             self.ui_action.sleep(1)
             self.ui_action.write_text(text=self.pres_path, action="enter")
             self.ui_action.ctrl_hotkey("s")
-            self.ui_action.sleep(1)
 
             return True, ""
         except Exception as e:

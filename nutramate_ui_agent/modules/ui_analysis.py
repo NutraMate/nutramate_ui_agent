@@ -1,6 +1,7 @@
 import os
 import io
 import json
+import time
 import logging
 import requests
 
@@ -15,7 +16,7 @@ def call_ui_analysis(screenshot, details):
 
         files = {'screenshot': ('screenshot.jpg', image_io, 'image/jpeg')}
         data = {"details": json.dumps(details, indent=4)}
-        # print(details)
+        # # print(details)
 
         # Make the POST request
         response = requests.post(UI_ANALYSIS_URL, files=files, data=data)
@@ -24,7 +25,7 @@ def call_ui_analysis(screenshot, details):
         if response.status_code != 200:
             logging.info(f"UI Analysis API Error: {response.json()}")
 
-        # print(response.json())
+        # # print(response.json())
         return response.json()
 
     except requests.exceptions.RequestException as e:
@@ -57,6 +58,7 @@ class UIAnalysis:
         }
 
     def screen_data(self):
+        st_time = time.time()
         return_params = {
             "screen_data": 0,
             "table_data": 0,
@@ -65,34 +67,48 @@ class UIAnalysis:
 
         request = self.request_format(return_params=return_params)
         response = call_ui_analysis(self.image, request)
+        et_time = time.time() - st_time
+        # print("screen_data", et_time)
 
         return response
 
     def find_words_positions(self, search_words, return_params):
+        st_time = time.time()
         request = self.request_format(operation="find_words_positions", search_words=search_words,
                                       return_params=return_params)
         response = call_ui_analysis(self.image, request)
+        et_time = time.time() - st_time
+        # print("find_words_positions", et_time)
 
         return response
 
     def on_correct_screen(self, screen_checks, return_params):
+        st_time = time.time()
         request = self.request_format(operation="on_correct_screen", screen_checks=screen_checks,
                                       return_params=return_params)
         response = call_ui_analysis(self.image, request)
+        et_time = time.time() - st_time
+        # print("on_correct_screen", et_time)
 
         return response
 
     def extract_table_data(self, column_keys, return_params):
+        st_time = time.time()
         request = self.request_format(operation="extract_table_data", column_keys=column_keys,
                                       return_params=return_params)
         response = call_ui_analysis(self.image, request)
+        et_time = time.time() - st_time
+        # print("extract_table_data", et_time)
 
         return response
 
     def record_from_table_data(self, column_keys, record_keys, return_params):
+        st_time = time.time()
         request = self.request_format(operation="record_from_table_data", column_keys=column_keys,
                                       record_keys=record_keys,
                                       return_params=return_params)
         response = call_ui_analysis(self.image, request)
+        et_time = time.time() - st_time
+        # print("record_from_table_data", et_time)
 
         return response

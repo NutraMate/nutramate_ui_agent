@@ -321,15 +321,14 @@ if __name__ == '__main__':
                     mr_route = pres_json_data["Medicine-Details"][i]["Route"]
 
                     match = re.match(r"^(\d+)", mr_qty)
-                    mr_qty = match.group(1) if match and len(match.groups()) >= 1 else ""
+                    mr_qty = match.group(1) if match and len(match.groups()) >= 1 else 0
 
                     match = re.match(r"^(\d+)", mr_refills)
-                    mr_refills = match.group(1) if match and len(match.groups()) >= 1 else ""
+                    mr_refills = match.group(1) if match and len(match.groups()) >= 1 else 0
 
-                    if len(mr_qty) and len(mr_refills):
-                        mr_total_qty = int(mr_qty) + int(mr_refills)
-                    elif len(mr_qty):
-                        mr_total_qty = int(mr_qty)
+                    mr_total_qty = int(mr_qty)
+                    for _ in range(0, int(mr_refills)):
+                        mr_total_qty += mr_total_qty
 
                     mr_special_case = pres_json_data["Medicine-Details"][i]["Special_Case"]
                     mr_additional_step = pres_json_data["Medicine-Details"][i]["Additional_Action"]
@@ -362,10 +361,10 @@ if __name__ == '__main__':
                 with m_cols[3]:
                     st.markdown("<div style='text-align: center; font-size: 18px;'>=</div>", unsafe_allow_html=True)
 
-                if len(m_quantity) and len(m_refills):
-                    mr_total_qty = int(m_quantity) + int(m_refills)
-                elif len(m_quantity):
-                    mr_total_qty = int(m_quantity)
+                mr_total_qty = int(m_quantity)
+                for _ in range(0, int(m_refills)):
+                    mr_total_qty += mr_total_qty
+
                 total = m_cols[4].text_input("AUTH QTY", key="P-AUTH_QTY" + str(i), value=mr_total_qty)
 
                 m_cols = st.columns([3, 1, 3, 1, 3])
