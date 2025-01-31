@@ -326,9 +326,7 @@ if __name__ == '__main__':
                     match = re.match(r"^(\d+)", mr_refills)
                     mr_refills = match.group(1) if match and len(match.groups()) >= 1 else 0
 
-                    mr_total_qty = int(mr_qty)
-                    for _ in range(0, int(mr_refills)):
-                        mr_total_qty += mr_total_qty
+                    mr_total_qty = int(mr_qty) * (int(mr_refills) + 1)
 
                     mr_special_case = pres_json_data["Medicine-Details"][i]["Special_Case"]
                     mr_additional_step = pres_json_data["Medicine-Details"][i]["Additional_Action"]
@@ -361,10 +359,7 @@ if __name__ == '__main__':
                 with m_cols[3]:
                     st.markdown("<div style='text-align: center; font-size: 18px;'>=</div>", unsafe_allow_html=True)
 
-                mr_total_qty = int(m_quantity)
-                for _ in range(0, int(m_refills)):
-                    mr_total_qty += mr_total_qty
-
+                mr_total_qty = int(m_quantity) * (int(m_refills) + 1)
                 total = m_cols[4].text_input("AUTH QTY", key="P-AUTH_QTY" + str(i), value=mr_total_qty)
 
                 m_cols = st.columns([3, 1, 3, 1, 3])
