@@ -207,11 +207,19 @@ if __name__ == '__main__':
                     with st.spinner(f"Processing Prescription..."):
                         pres_data = process_prescription_on_server(image_path)
 
-                        if len(list(pres_data.keys())):
-                            json_path, pdf_path = save_json_data(pres_data, sample_name, folder="ext")
-                            st.success(f"Prescription Data saved to {json_path}")
-                        else:
-                            st.error(f"Unable to process, some error occurred!")
+                    if len(list(pres_data.keys())):
+                        json_path, pdf_path = save_json_data(pres_data, sample_name, folder="ext")
+                        st.success(f"Prescription Data saved to {json_path}")
+                    else:
+                        st.error(f"Unable to process, some error occurred!")
+
+                    if "Image2TextScore" in pres_data.keys():
+                        if pres_data["Image2TextScore"] < 80:
+                            st.error(f"Sorry, prescription image quality not enough to process it further.\n"
+                                     f"Image to Text Score is less then 80% "
+                                     f"({format(pres_data["Image2TextScore"], '.2f')}%)")
+                            st.stop()
+
             else:
                 st.button("Upload Prescription for Extraction", disabled=True)
 
@@ -320,11 +328,8 @@ if __name__ == '__main__':
                     mr_days = pres_json_data["Medicine-Details"][i]["Days"]
                     mr_route = pres_json_data["Medicine-Details"][i]["Route"]
 
-                    match = re.match(r"^(\d+)", mr_qty)
-                    mr_qty = match.group(1) if match and len(match.groups()) >= 1 else 0
-
-                    match = re.match(r"^(\d+)", mr_refills)
-                    mr_refills = match.group(1) if match and len(match.groups()) >= 1 else 0
+                    mr_qty = int(mr_qty)
+                    mr_refills = int(mr_refills)
 
                     mr_total_qty = int(mr_qty) * (int(mr_refills) + 1)
 
@@ -333,13 +338,12 @@ if __name__ == '__main__':
                     if mr_special_case:
                         st.warning(f"** Rx is in Special Case, please check the Disp Qty ({mr_additional_step}).")
                 else:
-                    mr_name, mr_stg, mr_form, mr_sig, mr_qty, mr_refills, mr_days, mr_route = ["" for _ in range(0, 8)]
-                    mr_total_qty = 0
+                    mr_name, mr_stg, mr_form, mr_sig, mr_days, mr_route = ["" for _ in range(0, 6)]
+                    mr_qty, mr_refills, mr_total_qty = [0 for _ in range(0, 3)]
                     mr_special_case = False
                     mr_additional_step = ""
                     m_sub = False
 
-                mr_days = ""
                 m_cols = st.columns([1, 1, 1])
 
                 m_name = m_cols[0].text_input("NAME", key="M-NAME-"+str(i), value=mr_name)

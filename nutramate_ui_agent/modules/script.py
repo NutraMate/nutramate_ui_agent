@@ -438,6 +438,7 @@ class ProcessPrescription:
         rx_form = rxs_details["Form"]
         rc_keys = [rx_name, rx_strength, rx_form]
         record_data = self._record_from_table_data(col_checks, rc_keys, screen_section=crop_type, table_data=1)
+        print("record_data", record_data)
 
         table_has_values = self._table_has_values(record_data["table_data"], col_checks)
 
@@ -453,6 +454,7 @@ class ProcessPrescription:
 
             mean_pos = np.mean(np.array(row_pos), axis=0).astype(int)
             px, py = mean_pos
+            print(px, py)
             self.ui_action.double_click_at(px, py)
 
         else:
@@ -709,6 +711,7 @@ class ProcessPrescription:
         while True:
             self.ui_action.sleep(sleep)
             search_result = self._find_words_positions(search_for, screen_section=screen_section)
+            print(search_result)
 
             if not len(search_result):
                 break
@@ -719,6 +722,9 @@ class ProcessPrescription:
                     if word["word"] == key and len(word["positions"]):
                         no_pop_up = False
                         px, py = word["positions"][0]["pos_details"]["position"]
+                        self.ui_action.move_cursor_at(px, py)
+                        self.ui_action.action("right")
+                        self.ui_action.action("enter")
                         self.ui_action.click_at(px, py)
 
             if no_pop_up:
