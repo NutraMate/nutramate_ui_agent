@@ -1,12 +1,9 @@
 openpyxl
-fuzzywuzzy[speedup]
-matplotlib
 numpy
 pandas
 pillow
 pyautogui
 pyyaml
 python-dotenv
-scipy
 setuptools
 streamlit

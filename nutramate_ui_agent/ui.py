@@ -11,7 +11,10 @@ import streamlit as st
 from datetime import datetime
 from dotenv import load_dotenv
 
+from modules import ProcessPrescription
 
+
+DOC_EXT_URL = os.getenv('RXS_EXTRACTOR_URL')
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 logging.basicConfig(
@@ -121,55 +124,36 @@ def load_pres_data(file_path):
 
 
 def check_server_status():
-    try:
-        url = os.getenv('RXS_EXTRACTOR_URL')
-        response = requests.get(url)
-        if response.status_code == 200:
-            return True
-    except requests.exceptions.RequestException as e:
-        st.write(f"An error occurred: {e}")
+    response = requests.get(DOC_EXT_URL)
+    if response.status_code == 200:
+        return True
+    else:
         return False
-    return False
 
 
 def process_prescription_on_server(file_path):
-    try:
-        url = os.getenv('RXS_EXTRACTOR_URL')
 
-        # Open the file in binary mode and send it as a POST request
-        with open(file_path, 'rb') as file:
-            files = {'prescription_file': file}
-            response = requests.post(url, files=files)
+    with open(file_path, 'rb') as file:
+        files = {'prescription_file': file}
+        response = requests.post(DOC_EXT_URL, files=files)
 
-        if response.status_code == 201:
-            try:
-                return response.json()
-            except ValueError:
-                st.write("Error: The server did not return valid JSON.")
-                return None
-        else:
-            st.write(f"Error: Failed to upload file. Status code: {response.status_code}")
-            st.write(response.json())
-            return None
-    except Exception as e:
-        st.write(f"An error occurred: {e}")
-        return None
+    logging.info(f"Doc Extractor Status Code: {response.status_code}")
+
+    if response.status_code != 201:
+        logging.info(f"UI Analysis API Error: {response.json()}")
+        return {}
+
+    return response.json()
 
 
 def process_automation(img_path, prs_path):
-    from modules import UIAgent
-    from script import ProcessPrescription
-
-    ui_agent_obj = UIAgent()
 
     try:
         # Execute the ProcessPrescription task
-        process_rs = ProcessPrescription(img_path, prs_path, ui_agent_obj).execute()
-
+        process_rs = ProcessPrescription(img_path, prs_path).execute()
         return process_rs
-
-    except Exception as e:
-        return {"error": str(e)}
+    except Exception as err:
+        return {"error": str(err)}
 
 
 if __name__ == '__main__':
@@ -223,11 +207,19 @@ if __name__ == '__main__':
                     with st.spinner(f"Processing Prescription..."):
                         pres_data = process_prescription_on_server(image_path)
 
-                        if pres_data:
-                            json_path, pdf_path = save_json_data(pres_data, sample_name, folder="ext")
-                            st.success(f"Prescription Data saved to {json_path}")
-                        else:
-                            st.error(f"Unable to process, some error occurred!")
+                    if len(list(pres_data.keys())):
+                        json_path, pdf_path = save_json_data(pres_data, sample_name, folder="ext")
+                        st.success(f"Prescription Data saved to {json_path}")
+                    else:
+                        st.error(f"Unable to process, some error occurred!")
+
+                    if "Image2TextScore" in pres_data.keys():
+                        if pres_data["Image2TextScore"] < 80:
+                            st.error(f"Sorry, prescription image quality not enough to process it further.\n"
+                                     f"Image to Text Score is less then 80% "
+                                     f"({format(pres_data["Image2TextScore"], '.2f')}%)")
+                            st.stop()
+
             else:
                 st.button("Upload Prescription for Extraction", disabled=True)
 
@@ -336,35 +328,28 @@ if __name__ == '__main__':
                     mr_days = pres_json_data["Medicine-Details"][i]["Days"]
                     mr_route = pres_json_data["Medicine-Details"][i]["Route"]
 
-                    match = re.match(r"^(\d+)", mr_qty)
-                    mr_qty = match.group(1) if match and len(match.groups()) >= 1 else ""
+                    mr_qty = int(mr_qty)
+                    mr_refills = int(mr_refills)
 
-                    match = re.match(r"^(\d+)", mr_refills)
-                    mr_refills = match.group(1) if match and len(match.groups()) >= 1 else ""
-
-                    if len(mr_qty) and len(mr_refills):
-                        mr_total_qty = int(mr_qty) + int(mr_refills)
-                    elif len(mr_qty):
-                        mr_total_qty = int(mr_qty)
+                    mr_total_qty = int(mr_qty) * (int(mr_refills) + 1)
 
                     mr_special_case = pres_json_data["Medicine-Details"][i]["Special_Case"]
                     mr_additional_step = pres_json_data["Medicine-Details"][i]["Additional_Action"]
                     if mr_special_case:
                         st.warning(f"** Rx is in Special Case, please check the Disp Qty ({mr_additional_step}).")
                 else:
-                    mr_name, mr_stg, mr_form, mr_sig, mr_qty, mr_refills, mr_days, mr_route = ["" for _ in range(0, 8)]
-                    mr_total_qty = 0
+                    mr_name, mr_stg, mr_form, mr_sig, mr_days, mr_route = ["" for _ in range(0, 6)]
+                    mr_qty, mr_refills, mr_total_qty = [0 for _ in range(0, 3)]
                     mr_special_case = False
                     mr_additional_step = ""
                     m_sub = False
 
-                mr_days = ""
                 m_cols = st.columns([1, 1, 1])
 
                 m_name = m_cols[0].text_input("NAME", key="M-NAME-"+str(i), value=mr_name)
                 # m_sub_allowed = m_cols[0].checkbox("SUBSTITUTION ALLOWED",
                 # key="S-ALLOW-" + str(i), value=m_sub, disabled=True)
-                m_in_pack_size = m_cols[0].checkbox("DISP (IN PACK SIZE)",  key="P-SIZE-"+str(i), value=False)
+                m_in_pack_size = m_cols[0].checkbox("DISP (IN PACK SIZE)",  key="P-SIZE-"+str(i), value=mr_special_case)
                 m_stg = m_cols[1].text_input("STRENGTH", key="M-STRENGTH-"+str(i), value=mr_stg)
                 m_form = m_cols[2].text_input("FORM", key="M-FORM-"+str(i), value=mr_form)
 
@@ -378,6 +363,7 @@ if __name__ == '__main__':
                 with m_cols[3]:
                     st.markdown("<div style='text-align: center; font-size: 18px;'>=</div>", unsafe_allow_html=True)
 
+                mr_total_qty = int(m_quantity) * (int(m_refills) + 1)
                 total = m_cols[4].text_input("AUTH QTY", key="P-AUTH_QTY" + str(i), value=mr_total_qty)
 
                 m_cols = st.columns([3, 1, 3, 1, 3])
@@ -407,6 +393,11 @@ if __name__ == '__main__':
 
             t_cols = st.columns([1, 1, 1])
             date = t_cols[0].date_input("PRESCRIPTION DATE", key="DATE")
+            adjudication_decision = t_cols[2].radio(
+                "Choose a adjudication option:",
+                options=["Ignore", "Fill Later", "Fill Now"],
+                index=0  # Default to "Option 2" (index starts at 0)
+            )
 
             submitted = st.button("Submit")
 
@@ -429,12 +420,13 @@ if __name__ == '__main__':
                         "Last-Name": p_l_name,
                         "Phone": p_phone,
                         "Gender": p_gender,
-                        "DOB": p_dob.strftime('%Y-%m-%d'),
+                        "DOB": p_dob.strftime('%d/%m/%Y'),
                         "PHN": p_phn,
                         "Address": p_address
                     },
                     "Medicine-Details": medicines_data,
                     "Prescription-Date": date.strftime('%Y-%m-%d'),
+                    "Judication-Decision": adjudication_decision,
                     "Image-Path": image_path
                 }
 
@@ -496,7 +488,7 @@ if __name__ == '__main__':
 
     with windows_sec[1]:
         with st.expander("Recommendations for smoother and accurate process,"):
-            st.info("Screen Resolution should be 1920x100 (125%), for faster process and better accuracy.")
+            st.info("Screen Resolution should be 1920x1080 (125%), for faster process and better accuracy.")
             st.info("Do not reposition Kroll; keep it in its default position as it is set during startup.")
             st.info("In Patients Search Table - LastName, FirstName and DOB should have proper width")
             st.info("In Doctors Search Table - LastName, FirstName, PROV and Phone should have proper width")
