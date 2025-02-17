@@ -184,19 +184,8 @@ class ProcessPrescription:
                 if not len(rxs_details["Name"]):
                     continue
 
-                # copy rx to new if already existed in patient's profile
-                rx_existed, rx_message = self._select_existed_rx(rxs_details)
-                if len(rx_message):
-                    return self.error_return(rx_message)
-
-                clear_field = False
-                if rx_existed:
-                    clear_field = True
-                    logging.info(f"Found RX {rxs_details["Name"]} in patient's profile")
-                    # print(f"Found RX {rxs_details["Name"]} in patient's profile")
-                    self._select_doctor()
-
                 # selecting latest rx
+                clear_field = False
                 rxs_fill_status, rx_message = self._select_rx(rxs_details, clear_field)
                 if not rxs_fill_status:
                     return self.error_return(f"{rx_message}")
@@ -210,9 +199,27 @@ class ProcessPrescription:
                         logging.info(f"Found Pack Size: {pack_size} for {rxs_details['Name']}, "
                                      f"{rxs_details['Strength']}")
                     else:
-                        logging.info(f"Unable to find Pack Size for {rxs_details['Name']}, {rxs_details['Strength']}")
+                        logging.info(
+                            f"Unable to find Pack Size for {rxs_details['Name']}, {rxs_details['Strength']}")
                         return self.error_return(f"Unable to find Pack Size for {rxs_details['Name']}, "
                                                  f"{rxs_details['Strength']}")
+
+                print(pack_size)
+                # copy rx to new if already existed in patient's profile
+                rx_existed, rx_message = self._select_existed_rx(rxs_details)
+                if len(rx_message):
+                    return self.error_return(rx_message)
+
+                if rx_existed:
+                    clear_field = True
+                    logging.info(f"Found RX {rxs_details["Name"]} in patient's profile")
+                    # print(f"Found RX {rxs_details["Name"]} in patient's profile")
+                    self._select_doctor()
+
+                # selecting latest rx
+                rxs_fill_status, rx_message = self._select_rx(rxs_details, clear_field)
+                if not rxs_fill_status:
+                    return self.error_return(f"{rx_message}")
 
                 # update the drug usage with latest details
                 self._rx_usage_update(rxs_details, pack_size, clear_field)
@@ -605,7 +612,7 @@ class ProcessPrescription:
             else:
                 new_disp_qty = int(float(new_disp_qty)) + 1
 
-            logging.info("Old Disp QTY: {rxs_details['Quantity']}")
+            logging.info(f"Old Disp QTY: {rxs_details['Quantity']}")
             rxs_details["Quantity"] = format(new_disp_qty * float(pack_size), ".2f")
 
         self.ui_action.ctrl_hotkey("d")
