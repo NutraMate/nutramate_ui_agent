@@ -2,7 +2,6 @@
 
 import base64
 import logging
-import os
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
@@ -80,7 +79,10 @@ class Prescription:
 
 
 def is_available() -> bool:
-    """Check if the service is available."""
+    """Check if the service is available.
+
+    :return: True if the service is available, False otherwise
+    """
     try:
         response = requests.get(URL, timeout=1)
     except requests.exceptions.Timeout:
@@ -117,9 +119,17 @@ def extract(data: bytes | str) -> Prescription:
         )
         response.raise_for_status()
     except Exception as e:
-        raise PrescriptionError("Failed to extract prescription") from e
+        raise PrescriptionError("Error status from the server") from e
 
-    json = response.json()
+    try:
+        json = response.json()
+    except requests.exceptions.JSONDecodeError as e:
+        raise PrescriptionError(
+            f"Invalid JSON response from the server: {response.text}"
+        ) from e
+
+    if "error" in json:
+        raise PrescriptionError(json["error"])
 
     """
     Example response:
@@ -183,9 +193,6 @@ def extract(data: bytes | str) -> Prescription:
     }
     """
 
-    if "error" in json:
-        raise PrescriptionError(json["error"])
-
     try:
         doctor = json["Doctor-Details"]
         patient = json["Patient-Details"]
@@ -234,7 +241,9 @@ def extract(data: bytes | str) -> Prescription:
             img2txt_score=json["Image2TextScore"],
         )
     except Exception as e:
-        raise PrescriptionError("Failed to extract prescription") from e
+        raise PrescriptionError(
+            "Unexpected JSON structure from the server response"
+        ) from e
 
 
 __all__ = [
