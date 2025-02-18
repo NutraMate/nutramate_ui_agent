@@ -1,0 +1,92 @@
+version: 1
+formatters:
+  simple:
+    format: "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+  detailed:
+    format: "%(asctime)s - %(name)s - %(levelname)s - %(pathname)s:%(lineno)d - %(message)s"
+
+filters:
+  only_debug:
+    "()": main.LevelFilter
+    level: 10 # DEBUG
+  only_info:
+    "()": main.LevelFilter
+    level: 20 # INFO
+  only_warning:
+    "()": main.LevelFilter
+    level: 30 # WARNING
+  only_error:
+    "()": main.LevelFilter
+    level: 40 # ERROR
+  only_critical:
+    "()": main.LevelFilter
+    level: 50 # CRITICAL
+
+handlers:
+  console:
+    class: logging.StreamHandler
+    level: DEBUG
+    formatter: simple
+    stream: ext://sys.stdout
+
+  error_console:
+    class: logging.StreamHandler
+    level: ERROR
+    formatter: simple
+    stream: ext://sys.stderr
+
+  debug_file:
+    class: logging.FileHandler
+    level: DEBUG
+    formatter: detailed
+    filename: logs/debug.log
+    mode: "a"
+    filters:
+      - only_debug
+
+  info_file:
+    class: logging.FileHandler
+    level: INFO
+    formatter: detailed
+    filename: logs/info.log
+    mode: "a"
+    filters:
+      - only_info
+
+  warning_file:
+    class: logging.FileHandler
+    level: WARNING
+    formatter: detailed
+    filename: logs/warning.log
+    mode: "a"
+    filters:
+      - only_warning
+
+  error_file:
+    class: logging.FileHandler
+    level: ERROR
+    formatter: detailed
+    filename: logs/error.log
+    mode: "a"
+    filters:
+      - only_error
+
+  critical_file:
+    class: logging.FileHandler
+    level: CRITICAL
+    formatter: detailed
+    filename: logs/critical.log
+    mode: "a"
+    filters:
+      - only_critical
+
+root:
+  level: INFO
+  handlers:
+    - console
+    - error_console
+    - debug_file
+    - info_file
+    - warning_file
+    - error_file
+    - critical_file

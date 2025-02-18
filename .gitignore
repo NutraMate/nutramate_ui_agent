@@ -125,7 +125,7 @@ celerybeat.pid
 *.sage.py
 
 # Environments
-# .env
+.env
 .venv
 env/
 venv/
@@ -177,5 +177,19 @@ pyrightconfig.json
 nutramate_ui_agent/ui_quick.py
 ui_agent.log
 temp.xlsx
+
+# Pyenv
+.python-version
+
+# OS specifics
+**/Thumbs.db
+**.DS_Store
+
+# IDEs
+.vscode
+
+# logs
+**/logs
+
 
 # End of https://www.toptal.com/developers/gitignore/api/python

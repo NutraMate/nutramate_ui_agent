@@ -1,0 +1,518 @@
+"""Page to review the prescriptions."""
+
+import logging
+from dataclasses import asdict, replace
+from typing import Any
+
+import solara
+import solara.lab
+from reacton import ipyvuetify as rv
+
+import components
+import hooks
+from api import kroll, prescription
+from api.exceptions import KrollError, PrescriptionError
+from utils import alert, to_ordinal
+from utils.themes import Color
+
+logger = logging.getLogger(__name__)
+
+ACCEPTED_FILE_TYPES = {"application/pdf", "image/jpeg", "image/png", "image/tiff"}
+
+
+@solara.component
+def Section(
+    *,
+    color: str,
+    children: solara.Any | None = None,
+    fill: bool = False,
+) -> None:
+    """Section component for the review page.
+
+    :param color: Background color of the section.
+    :param children: Children of the section.
+    :param fill: Whether to fill the section.
+    """
+    style = {
+        "display": "flex",
+        "flex-direction": "column",
+        "justify-content": "space-between",
+        "width": "100%",
+        "background-color": color,
+        "padding": "1rem",
+        "border-radius": "0.2rem",
+        "box-shadow": "1px 1px 3px 0px rgba(0, 0, 0, 0.2)",
+    }
+
+    if fill:
+        style["height"] = "100%"
+
+    solara.Div(children=children, style=style)
+
+
+can_submit = solara.reactive(value=False)
+is_disabled = solara.reactive(value=True)
+is_loading = solara.reactive(value=False)
+
+field_data = hooks.reactive_seq(
+    kroll.Data,
+    lambda data: can_submit.set(all(d.are_required_filled() for d in data)),
+)
+
+current_field_data = solara.reactive(kroll.Data())
+
+
+@solara.component
+def Page() -> None:  # noqa: C901, PLR0915
+    """Review page."""
+
+    @solara.component
+    def Patient() -> None:
+        color = "lightyellow"
+
+        def on_change(**changes: dict[str, Any]) -> None:
+            new_patient = replace(current_field_data.value.patient, **changes)
+            current_field_data.value = replace(
+                current_field_data.value, patient=new_patient
+            )
+            field_data.item = current_field_data.value
+
+        with (
+            Section(color=color),
+            solara.Row(style={"background-color": color, "width": "100%"}),
+        ):
+            components.RequiredInputText(
+                "Patient First Name",
+                value=current_field_data.value.patient.first_name,
+                disabled=is_disabled.value,
+                on_value=lambda value: on_change(first_name=value),
+            )
+            components.RequiredInputText(
+                "Patient Last Name",
+                value=current_field_data.value.patient.last_name,
+                disabled=is_disabled.value,
+                on_value=lambda value: on_change(last_name=value),
+            )
+            components.RequiredInputText(
+                "PHN",
+                value=current_field_data.value.patient.phn,
+                disabled=is_disabled.value,
+                on_value=lambda value: on_change(phn=value),
+            )
+
+    @solara.component
+    def Doctor() -> None:
+        color = "pink"
+
+        def on_change(**changes: dict[str, Any]) -> None:
+            new_doctor = replace(current_field_data.value.doctor, **changes)
+            current_field_data.value = replace(
+                current_field_data.value, doctor=new_doctor
+            )
+            field_data.item = current_field_data.value
+
+        with Section(color=color), solara.Row(style={"background-color": color}):
+            components.RequiredInputText(
+                "Doctor First Name",
+                value=current_field_data.value.doctor.first_name,
+                disabled=is_disabled.value,
+                on_value=lambda value: on_change(first_name=value),
+            )
+            components.RequiredInputText(
+                "Doctor Last Name",
+                value=current_field_data.value.doctor.last_name,
+                disabled=is_disabled.value,
+                on_value=lambda value: on_change(last_name=value),
+            )
+            components.RequiredInputText(
+                "Doctor Phone",
+                value=current_field_data.value.doctor.phone,
+                disabled=is_disabled.value,
+                on_value=lambda value: on_change(phone=value),
+            )
+            components.RequiredInputText(
+                "Suffix",
+                value=current_field_data.value.doctor.suffix,
+                disabled=is_disabled.value,
+                on_value=lambda value: on_change(suffix=value),
+            )
+
+    @solara.component
+    def Medicines() -> None:  # noqa: C901, PLR0915
+        color = "lightgreen"
+        row_style = {
+            "background-color": color,
+            "align-items": "center",
+        }
+        font_style = {"font-size": "1.5rem"}
+
+        data = hooks.use_reactive_seq(
+            current_field_data.value.medicines,
+        )
+
+        def get_item() -> kroll.Medicine:
+            data.index = min(len(data) - 1, data.index)
+
+            return data.item
+
+        def calculate_total_quantity(medicine: kroll.Medicine) -> int:
+            return medicine.quantity * (medicine.refills + 1)
+
+        total_quantity = solara.use_reactive(
+            0 if data.is_empty() else calculate_total_quantity(get_item())
+        )
+
+        def update_data(**changes: dict[str, Any]) -> None:
+            data.item = replace(get_item(), **changes)
+
+            current_field_data.value = replace(
+                current_field_data.value, medicines=[*data.value]
+            )
+
+            field_data.item = current_field_data.value
+
+            total_quantity.value = calculate_total_quantity(get_item())
+
+        def on_create() -> None:
+            data.append(kroll.Medicine(name="New"))
+            data.index = len(data)
+
+            update_data()
+
+        with Section(color=color, fill=True):
+            with solara.Row(style=row_style):
+                components.RequiredInputText(
+                    "Medicine Name",
+                    value=get_item().name,
+                    disabled=is_disabled.value,
+                    on_value=lambda value: update_data(name=value),
+                )
+                components.RequiredInputText(
+                    "Strength",
+                    value=get_item().strength,
+                    disabled=is_disabled.value,
+                    on_value=lambda value: update_data(strength=value),
+                )
+                components.RequiredInputText(
+                    "Form",
+                    value=get_item().form,
+                    disabled=is_disabled.value,
+                    on_value=lambda value: update_data(form=value),
+                )
+
+            with solara.Row(style=row_style):
+                components.RequiredInputText(
+                    "Sig instruction",
+                    value=get_item().sig_instruction,
+                    disabled=is_disabled.value,
+                    on_value=lambda value: update_data(sig_instruction=value),
+                )
+
+            with solara.Row(style=row_style):
+                components.InputInt(
+                    "Quantity",
+                    value=get_item().quantity,
+                    disabled=is_disabled.value,
+                    on_value=lambda value: update_data(quantity=value),
+                )
+                solara.Text("\u00d7", style=font_style)
+                solara.Text("(", style=font_style)
+                components.InputInt(
+                    "Refills",
+                    value=get_item().refills,
+                    disabled=is_disabled.value,
+                    on_value=lambda value: update_data(refills=value),
+                )
+                solara.Text("+ 1)", style=font_style)
+                solara.Text("=", style=font_style)
+                solara.Text(str(total_quantity.value), style=font_style)
+
+            with solara.Row(style=row_style):
+                components.InputInt(
+                    "Days",
+                    value=get_item().days,
+                    disabled=is_disabled.value,
+                    on_value=lambda value: update_data(days=value),
+                )
+                components.RequiredInputText(
+                    "Route",
+                    value=get_item().route,
+                    disabled=is_disabled.value,
+                    on_value=lambda value: update_data(route=value),
+                )
+                components.Checkbox(
+                    label="Special case",
+                    value=get_item().is_special_case,
+                    disabled=is_disabled.value,
+                    on_value=lambda value: update_data(is_special_case=value),
+                )
+
+            with solara.Row(style=row_style):
+                components.InputText(
+                    "Additional action",
+                    value=get_item().additional_action,
+                    disabled=is_disabled.value,
+                    on_value=lambda value: update_data(additional_action=value),
+                )
+                components.Checkbox(
+                    label="Dispense in pack size",
+                    disabled=is_disabled.value,
+                    value=get_item().dispense_in_pack_size,
+                    on_value=lambda value: update_data(dispense_in_pack_size=value),
+                )
+
+            def on_tab_click(index: int) -> None:
+                if not isinstance(index, int):
+                    return
+
+                data.index = index
+
+            with (
+                solara.Row(gap="0", style=row_style),
+                solara.Div(style={"display": "flex", "align-items": "center"}),
+            ):
+                with rv.Tabs(
+                    center_active=True,
+                    color=Color.primary,
+                    show_arrows=True,
+                    v_model=data.index,
+                    style_="border-radius: 0.2rem; max-width: 40vw; border: 1px solid "
+                    f"{'lightgrey' if is_disabled.value else 'grey'};",
+                ) as tabs:
+                    for i, medicine in enumerate(data.value):
+
+                        def on_delete(i: int = i) -> None:
+                            if i == len(data) - 1:
+                                data.index -= 1
+
+                            new_medicines = [m for j, m in enumerate(data) if j != i]
+
+                            new_current_field_data = replace(
+                                current_field_data.value, medicines=new_medicines
+                            )
+
+                            field_data.item = new_current_field_data
+                            current_field_data.value = new_current_field_data
+
+                        with rv.Tab(disabled=is_disabled.value, style_="padding: 0;"):
+                            solara.Text(
+                                medicine.name,
+                                style={
+                                    "padding-left": "1rem",
+                                    "padding-right": "0" if len(data) > 1 else "1rem",
+                                },
+                            )
+                            if len(data) > 1:
+                                solara.IconButton(
+                                    "mdi-close-circle-outline",
+                                    on_click=on_delete,
+                                    color="error",
+                                )
+
+                solara.IconButton(
+                    "mdi-plus-circle",
+                    x_large=True,
+                    disabled=is_disabled.value,
+                    color="info",
+                    on_click=on_create,
+                )
+
+                rv.use_event(
+                    tabs,
+                    "change",
+                    lambda *args: on_tab_click(args[2]),
+                )
+
+    @solara.component
+    def Viewer() -> None:
+        color = "lightblue"
+
+        is_processing = solara.use_reactive(value=False)
+
+        def on_file(files: list[components.inputs.File]) -> None:
+            is_processing.value = True
+
+            valid_files: list[components.inputs.File] = []
+            invalid_files: list[components.inputs.File] = []
+
+            for file in files:
+                if file["type"] in ACCEPTED_FILE_TYPES:
+                    valid_files.append(file)
+                else:
+                    invalid_files.append(file)
+
+            if len(invalid_files) > 0:
+                alert.warning(
+                    "Ignoring the unsupported files: "
+                    + ", ".join([f["name"] for f in invalid_files])
+                )
+
+            try:
+                prescriptions = [prescription.extract(f["data"]) for f in valid_files]
+            except PrescriptionError:
+                alert.error("Something went wrong. Please try again later.")
+                logger.exception("")
+                return
+            finally:
+                is_processing.value = False
+
+            if len(prescriptions) == 0:
+                return
+
+            data = [
+                kroll.Data(
+                    patient=kroll.Patient(**asdict(p.patient)),
+                    doctor=kroll.Doctor(**asdict(p.doctor)),
+                    medicines=[kroll.Medicine(**asdict(m)) for m in p.medicines],
+                    prescription_file=p.file,
+                )
+                for p in prescriptions
+            ]
+
+            field_data.value = data
+            current_field_data.value = data[0]
+
+            is_disabled.value = False
+
+        with Section(color=color, fill=True):
+            if len(current_field_data.value.prescription_file) == 0:
+                components.FileUpload(
+                    ACCEPTED_FILE_TYPES, is_loading=is_processing, on_change=on_file
+                )
+                return
+
+            components.PDFViewer(
+                current_field_data.value.prescription_file,
+                style={
+                    "width": "100%",
+                    "height": "100%",
+                },
+            )
+
+    def on_previous() -> None:
+        if field_data.index > 0:
+            field_data.index -= 1
+            current_field_data.value = field_data.item
+
+    def on_submit() -> None:
+        is_loading.value = True
+        is_disabled.value = True
+
+        last_success_index = -1
+
+        try:
+            for i, data in enumerate(field_data):
+                kroll.send(data)
+                last_success_index = i
+        except KrollError:
+            alert.error(
+                "Something went wrong for the "
+                f"{to_ordinal(last_success_index + 2)} prescription. "
+                "Please try again later."
+            )
+            logger.exception("")
+        else:
+            alert.success("Prescriptions sent successfully!")
+        finally:
+            is_loading.value = False
+
+            field_data.index = 0
+            field_data.value = field_data.value[last_success_index + 1 :]
+
+            if field_data.is_empty():
+                current_field_data.value = kroll.Data()
+            else:
+                is_disabled.value = False
+
+    def is_submit() -> bool:
+        return field_data.index >= len(field_data) - 1
+
+    def on_next() -> None:
+        if is_submit():
+            on_submit()
+        else:
+            field_data.index += 1
+            current_field_data.value = field_data.item
+
+    @solara.component
+    def Controller() -> None:
+        color = "lightgrey"
+        style = {"background-color": color}
+
+        options = current_field_data.value.get_adjudication_decision_options()
+
+        data = (
+            options[0]
+            if field_data.is_empty()
+            or not current_field_data.value.adjudication_decision
+            else current_field_data.value.adjudication_decision
+        )
+
+        with Section(color=color), solara.Row(justify="space-between", style=style):
+            solara.Button(
+                "Previous",
+                disabled=is_disabled.value or field_data.index == 0,
+                on_click=on_previous,
+            )
+            with rv.RadioGroup(
+                row=True,
+                color=Color.primary,
+                disabled=is_disabled.value,
+                v_model=data,
+                hide_details=True,
+                style_="margin: 0; padding: 0; display: flex; align-items: center;",
+            ) as group:
+                for option in options:
+                    rv.Radio(label=option, value=option, color=Color.primary)
+
+                def on_radio_click(value: str) -> None:
+                    current_field_data.value = replace(
+                        current_field_data.value, adjudication_decision=value
+                    )
+                    field_data.item = current_field_data.value
+
+                rv.use_event(
+                    group, "change", lambda *args: on_radio_click(str(args[2]))
+                )
+
+            solara.Button(
+                "Submit" if is_submit() else "Next",
+                on_click=on_next,
+                disabled=is_disabled.value or (is_submit() and not can_submit.value),
+                loading=is_loading.value,
+                style={
+                    "background-color": Color.primary,
+                    "color": "white",
+                },
+            )
+
+    with solara.Row(
+        style={
+            "width": "100%",
+            "height": "100%",
+        }
+    ):
+        with solara.Div(style={"display": "none"}), solara.Head():
+            solara.Title("NutraMate AI")
+            solara.Meta(
+                name="description",
+                property="og:description",
+                content="NutraMate AI Web Application",
+            )
+
+        with solara.Column(
+            style={
+                "width": "100%",
+            }
+        ):
+            Patient().meta(ref="patient")
+            Viewer().meta(ref="viewer")
+
+        with solara.Column(
+            style={
+                "width": "100%",
+            }
+        ):
+            Doctor().meta(ref="doctor")
+            Medicines().meta(ref="medicines")
+            Controller().meta(ref="controller")

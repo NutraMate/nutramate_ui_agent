@@ -1,0 +1,140 @@
+"""Layout for the pages."""
+
+import logging
+import logging.config
+import sys
+from collections.abc import Sequence
+from pathlib import Path
+
+# Add the root directory of the project
+sys.path.insert(0, str(Path(__file__).parent.parent))
+
+import solara
+import solara.lab
+from dotenv import load_dotenv
+
+import components
+import utils
+from api import email_
+from api.exceptions import EmailError
+from utils import alert
+from utils.themes import Color
+
+load_dotenv()
+
+logger = logging.getLogger(__name__)
+
+
+@solara.component
+def Header() -> None:
+    """Header of the page."""
+    dialog_opened = solara.use_reactive(value=False)
+
+    is_button_disabled = solara.use_reactive(value=False)
+    is_loading = solara.use_reactive(value=False)
+
+    feedback = solara.use_reactive("")
+
+    solara.use_effect(
+        lambda: is_button_disabled.set(not feedback.value.strip()), [feedback.value]
+    )
+
+    with solara.Row(
+        justify="space-between",
+        gap="0",
+        style={
+            "align-items": "center",
+        },
+    ):
+        solara.Text(
+            "Empowering pharmacies with AI",
+            style={
+                "font-size": "1.2rem",
+                "font-weight": "bold",
+                "color": Color.primary,
+                "width": "33%",
+            },
+        )
+
+        components.Image(
+            "public/images/logo.webp",
+            style={
+                "width": "20%",
+                "height": "auto",
+            },
+        )
+
+        with solara.Div(
+            style={
+                "width": "33%",
+                "display": "flex",
+                "justify-content": "flex-end",
+            }
+        ):
+            solara.Button(
+                "Feedback",
+                outlined=True,
+                color=Color.primary,
+                on_click=lambda: dialog_opened.set(True),
+            ).meta(ref="feedback_button")
+
+    def send_feedback() -> None:
+        is_loading.value = True
+        is_button_disabled.value = True
+
+        try:
+            email_.send(feedback.value)
+        except EmailError:
+            alert.error("Something went wrong. Please try again later.")
+            logger.exception("")
+        else:
+            alert.success("Thank you for your feedback!")
+        finally:
+            is_loading.value = False
+            is_button_disabled.value = False
+
+    with solara.lab.ConfirmationDialog(
+        dialog_opened,
+        title="Share Feedback",
+        ok=solara.Button(
+            "Send",
+            color=Color.primary,
+            disabled=is_button_disabled.value,
+            loading=is_loading.value,
+            style={
+                "color": "white",
+            },
+        ),
+        cancel=solara.Button(
+            "Cancel",
+            disabled=is_loading.value,
+        ),
+        on_ok=send_feedback,
+        on_close=lambda: feedback.set(""),
+        persistent=is_loading.value,
+    ):
+        solara.InputTextArea(
+            "Your message",
+            value=feedback.value,
+            on_value=feedback.set,
+            disabled=is_loading.value,
+            continuous_update=True,
+        )
+
+
+@solara.component
+def Layout(children: Sequence[solara.Element]) -> solara.Element:
+    """Layout for the pages."""
+    padding = "1rem"
+
+    solara.Column(
+        gap="0",
+        children=[utils.AlertProvider(), Header(), *children],
+        style={
+            "height": f"calc(100vh - {padding})",
+            "padding": f"0 {padding}",
+        },
+    )
+
+
+solara.lab.theme.themes.light.primary = Color.primary

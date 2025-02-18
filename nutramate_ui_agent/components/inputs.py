@@ -1,0 +1,184 @@
+"""Input components."""
+
+from collections.abc import Callable, Iterable
+from typing import TypedDict
+
+import solara
+from reacton import ipyvuetify as rv
+
+from utils.themes import Color
+
+
+@solara.component
+def _InputText(
+    label: str,
+    value: str | None = None,
+    disabled: bool = False,  # noqa: FBT001, FBT002
+    on_value: Callable[[str], None] | None = None,
+    error: str | None = None,
+) -> None:
+    rv.TextField(
+        label=label,
+        v_model=value,
+        disabled=disabled,
+        on_v_model=on_value,
+        outlined=True,
+        dense=True,
+        color=Color.primary,
+        error=bool(error),
+        background_color="white",
+        hide_details=True,
+    )
+
+
+@solara.component
+def InputText(
+    label: str,
+    value: str | None = None,
+    disabled: bool = False,  # noqa: FBT001, FBT002
+    on_value: Callable[[str], None] | None = None,
+) -> None:
+    """Create an Input Text.
+
+    :param label: Label of the input text
+    :param value: Initial value of the input text
+    :param disabled: Whether the input text is disabled
+    :param on_value: Function to call when the input text changes
+    """
+    _InputText(label, value, disabled, on_value)
+
+
+@solara.component
+def RequiredInputText(
+    label: str,
+    value: str | None = None,
+    disabled: bool = False,  # noqa: FBT001, FBT002
+    on_value: Callable[[str], None] | None = None,
+) -> None:
+    """Input text component that is required.
+
+    :param label: Label of the input text
+    :param value: Initial value of the input text
+    :param disabled: Whether the input text is disabled
+    :param on_value: Function to call when the input text changes
+    """
+    required_message = f"'{label}' is required"
+
+    reactive_value = solara.use_reactive(value or "")
+    error = solara.use_reactive(required_message if not label.strip() else "")
+
+    def handle_error() -> None:
+        if reactive_value.value.strip():
+            error.value = ""
+            return
+
+        error.value = required_message
+
+    solara.use_effect(handle_error, [reactive_value.value])
+
+    def on_change(value: str) -> None:
+        reactive_value.value = value
+
+        if on_value:
+            on_value(value)
+
+    _InputText(label + "*", reactive_value.value, disabled, on_change, error.value)
+
+
+@solara.component
+def InputInt(
+    label: str,
+    value: int | None = None,
+    disabled: bool = False,  # noqa: FBT001, FBT002
+    on_value: Callable[[int], None] | None = None,
+) -> None:
+    """Create an Input Int.
+
+    :param label: Label of the input int
+    :param value: Initial value of the input int
+    :param disabled: Whether the input int is disabled
+    :param on_value: Function to call when the input int changes
+    """
+    reactive_value = solara.use_reactive(value if value is not None else 0)
+    reactive_value: solara.Reactive[int]
+
+    def on_change(value: str) -> None:
+        value = "".join(filter(str.isdigit, value))
+
+        reactive_value.value = "\u200b"  # Forcibly trigger state update
+        reactive_value.value = int(value) if value else 0
+
+        if on_value:
+            on_value(int(value) if value else 0)
+
+    InputText(label + "*", str(reactive_value.value), disabled, on_change)
+
+
+@solara.component
+def Checkbox(
+    label: str,
+    value: bool | None = None,
+    disabled: bool = False,  # noqa: FBT001, FBT002
+    on_value: Callable[[bool], None] | None = None,
+) -> None:
+    """Create a checkbox.
+
+    :param label: Label of the checkbox
+    :param value: Initial value of the checkbox
+    :param disabled: Whether the checkbox is disabled
+    :param on_value: Function to call when the checkbox changes
+    """
+    rv.Checkbox(
+        label=label,
+        disabled=disabled,
+        v_model=value,
+        on_v_model=on_value,
+        color=Color.primary,
+        style_="margin: 0;",
+    )
+
+
+class File(TypedDict):
+    """A file."""
+
+    name: str
+    size: int
+    data: str
+    type: str
+
+
+@solara.component_vue("file_upload.vue")
+def _FileUpload(
+    *, accept: str, is_loading: bool, event_on_change: Callable[[list[File]], None]
+) -> None:
+    pass
+
+
+@solara.component
+def FileUpload(
+    file_types: Iterable[str] | None = None,
+    *,
+    is_loading: bool | solara.Reactive[bool] = False,
+    on_change: Callable[[list[File]], None] | None = None,
+) -> None:
+    """Create a file upload component.
+
+    :param file_types: File types to accept. Defaults to ["application/pdf"]
+    :param is_loading: Whether the file upload is loading
+    :param on_change: Function to call when the files are given
+    """
+    is_loading = solara.use_reactive(is_loading)
+    if file_types is None:
+        file_types = ["application/pdf"]
+
+    def default_on_change(_: list[File]) -> None:
+        pass
+
+    _FileUpload(
+        accept=", ".join(file_types),
+        is_loading=is_loading.value,
+        event_on_change=on_change or default_on_change,
+    )
+
+
+__all__ = ["Checkbox", "FileUpload", "InputInt", "InputText", "RequiredInputText"]

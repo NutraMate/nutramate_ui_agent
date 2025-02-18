@@ -1,0 +1,13 @@
+openpyxl
+numpy
+pandas
+pillow
+pyautogui
+pyyaml
+setuptools
+streamlit
+python-dotenv~=1.0.1
+solara~=1.44.0
+ruff~=0.9.3
+requests~=2.32.3
+pytest~=8.3.4
