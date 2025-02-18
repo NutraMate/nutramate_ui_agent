@@ -11,6 +11,7 @@ import requests
 
 from api.exceptions import PrescriptionError
 
+URL = "http://44.200.24.23/rxs_extractor/upload-prescription"
 DEFAULT_DATE = datetime(year=1970, month=1, day=1, tzinfo=UTC)
 EXTRACTION_TIMEOUT = timedelta(minutes=1)
 
@@ -75,11 +76,13 @@ class Prescription:
     file: str
     """Base64 encoded prescription file."""
 
+    img2txt_score: int
+
 
 def is_available() -> bool:
     """Check if the service is available."""
     try:
-        response = requests.get(os.environ["RXS_EXTRACTOR_URL"], timeout=5)
+        response = requests.get(URL, timeout=1)
     except requests.exceptions.Timeout:
         return False
 
@@ -96,27 +99,31 @@ def _parse_date(date: str) -> datetime:
 def extract(data: bytes | str) -> Prescription:
     """Extract the prescription from the pdf.
 
-    :param data: bytes or base64 encoded string
-    :return: Prescription
+    :param data: Bytes or base64 encoded string
+    :returns: Extracted prescription
+    :raises PrescriptionError: If the prescription could not be extracted
     """
+    if not is_available():
+        raise PrescriptionError("Prescription extraction server is not available")
+
     if isinstance(data, str):
         data = base64.b64decode(data)
 
-    # try:
-    #     requests.get(os.environ["RXS_EXTRACTOR_URL"], timeout=5).raise_for_status()
+    try:
+        response = requests.post(
+            URL,
+            files={"prescription_file": data},
+            timeout=EXTRACTION_TIMEOUT.total_seconds(),
+        )
+        response.raise_for_status()
+    except Exception as e:
+        raise PrescriptionError("Failed to extract prescription") from e
 
-    #     response = requests.post(
-    #         os.environ["RXS_EXTRACTOR_URL"],
-    #         files={"prescription_file": data},
-    #         timeout=EXTRACTION_TIMEOUT.total_seconds(),
-    #     )
-    #     response.raise_for_status()
-    # except Exception as e:
-    #     raise PrescriptionError("Failed to extract prescription") from e
+    json = response.json()
 
-    # json = response.json()
-
-    json = {
+    """
+    Example response:
+    {
         "Doctor-Details": {
             "Title": "Dr.",
             "First-Name": "John",
@@ -172,53 +179,69 @@ def extract(data: bytes | str) -> Prescription:
             },
         ],
         "PDF": base64.b64encode(data).decode(),
+        "Image2TextScore": 90,
     }
+    """
 
     if "error" in json:
         raise PrescriptionError(json["error"])
 
-    doctor = json["Doctor-Details"]
-    patient = json["Patient-Details"]
-    medicines = json["Medicine-Details"]
+    try:
+        doctor = json["Doctor-Details"]
+        patient = json["Patient-Details"]
+        medicines = json["Medicine-Details"]
 
-    return Prescription(
-        doctor=Doctor(
-            title=doctor["Title"],
-            first_name=doctor["First-Name"],
-            last_name=doctor["Last-Name"],
-            suffix=doctor["Suffix"],
-            phone=doctor["Phone"],
-            fax=doctor["Fax"],
-            address=doctor["Address"],
-        ),
-        patient=Patient(
-            first_name=patient["First-Name"],
-            last_name=patient["Last-Name"],
-            phone=patient["Phone"],
-            gender=patient["Gender"],
-            date_of_birth=_parse_date(patient["DOB"]),
-            phn=patient["PHN"],
-            address=patient["Address"],
-        ),
-        medicines=[
-            Medicine(
-                is_substitution_allowed=medicine["SubstitutionAllowed"],
-                name=medicine["Name"],
-                generic_name=medicine["GenericName"],
-                brand_name=medicine["DBBrandName"],
-                strength=medicine["Strength"],
-                form=medicine["Form"],
-                is_special_case=medicine["Special_Case"],
-                additional_action=medicine["Additional_Action"],
-                sig_instruction=medicine["Sig-Instruction"],
-                quantity=int(medicine["Quantity"]),
-                refills=int(medicine["Refills"]),
-                days=int(medicine["Days"]),
-                route=medicine["Route"],
-                start_date=_parse_date(medicine["Start-Date"]),
-                end_date=_parse_date(medicine["End-Date"]),
-            )
-            for medicine in medicines
-        ],
-        file=json["PDF"],
-    )
+        return Prescription(
+            doctor=Doctor(
+                title=doctor["Title"],
+                first_name=doctor["First-Name"],
+                last_name=doctor["Last-Name"],
+                suffix=doctor["Suffix"],
+                phone=doctor["Phone"],
+                fax=doctor["Fax"],
+                address=doctor["Address"],
+            ),
+            patient=Patient(
+                first_name=patient["First-Name"],
+                last_name=patient["Last-Name"],
+                phone=patient["Phone"],
+                gender=patient["Gender"],
+                date_of_birth=_parse_date(patient["DOB"]),
+                phn=patient["PHN"],
+                address=patient["Address"],
+            ),
+            medicines=[
+                Medicine(
+                    is_substitution_allowed=medicine["SubstitutionAllowed"],
+                    name=medicine["Name"],
+                    generic_name=medicine["GenericName"],
+                    brand_name=medicine["DBBrandName"],
+                    strength=medicine["Strength"],
+                    form=medicine["Form"],
+                    is_special_case=medicine["Special_Case"],
+                    additional_action=medicine["Additional_Action"],
+                    sig_instruction=medicine["Sig-Instruction"],
+                    quantity=int(medicine["Quantity"]),
+                    refills=int(medicine["Refills"]),
+                    days=int(medicine["Days"]),
+                    route=medicine["Route"],
+                    start_date=_parse_date(medicine["Start-Date"]),
+                    end_date=_parse_date(medicine["End-Date"]),
+                )
+                for medicine in medicines
+            ],
+            file=json["PDF"],
+            img2txt_score=json["Image2TextScore"],
+        )
+    except Exception as e:
+        raise PrescriptionError("Failed to extract prescription") from e
+
+
+__all__ = [
+    "Doctor",
+    "Medicine",
+    "Patient",
+    "Prescription",
+    "extract",
+    "is_available",
+]
