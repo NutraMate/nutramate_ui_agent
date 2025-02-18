@@ -13,7 +13,7 @@ from typing import override
 
 from dotenv import load_dotenv
 
-from utils import LOGS_DIR
+from utils import LOGS_DIR, ROOT_DIR
 
 
 class LevelFilter(logging.Filter):
@@ -61,7 +61,9 @@ if __name__ == "__main__":
 
     env = os.environ.copy()
     env["SOLARA_THEME_SHOW_BANNER"] = "False"
-    env["PYTHONPATH"] = f"{Path(__file__).parent}:{env.get('PYTHONPATH', '')}"
+    env["PYTHONPATH"] = (
+        f"{ROOT_DIR}:{ROOT_DIR / 'nutramate_ui_agent'}:{env.get('PYTHONPATH', '')}"
+    )
 
     start = datetime.now(UTC)
 

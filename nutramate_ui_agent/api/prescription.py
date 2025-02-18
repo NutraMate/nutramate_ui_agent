@@ -1,6 +1,7 @@
 """Prescription API."""
 
 import base64
+import io
 import logging
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -9,6 +10,7 @@ from http import HTTPStatus
 import requests
 
 from api.exceptions import PrescriptionError
+from components.inputs import File
 
 URL = "http://44.200.24.23/rxs_extractor/upload-prescription"
 DEFAULT_DATE = datetime(year=1970, month=1, day=1, tzinfo=UTC)
@@ -75,7 +77,7 @@ class Prescription:
     file: str
     """Base64 encoded prescription file."""
 
-    img2txt_score: int
+    img2txt_score: float
 
 
 def is_available() -> bool:
@@ -98,7 +100,7 @@ def _parse_date(date: str) -> datetime:
         return DEFAULT_DATE
 
 
-def extract(data: bytes | str) -> Prescription:
+def extract(file: File) -> Prescription:
     """Extract the prescription from the pdf.
 
     :param data: Bytes or base64 encoded string
@@ -108,18 +110,21 @@ def extract(data: bytes | str) -> Prescription:
     if not is_available():
         raise PrescriptionError("Prescription extraction server is not available")
 
-    if isinstance(data, str):
-        data = base64.b64decode(data)
-
     try:
         response = requests.post(
             URL,
-            files={"prescription_file": data},
+            files={
+                "prescription_file": (
+                    file["name"],
+                    io.BytesIO(base64.b64decode(file["data"])),
+                    file["type"],
+                )
+            },
             timeout=EXTRACTION_TIMEOUT.total_seconds(),
         )
         response.raise_for_status()
     except Exception as e:
-        raise PrescriptionError("Error status from the server") from e
+        raise PrescriptionError(response.text) from e
 
     try:
         json = response.json()

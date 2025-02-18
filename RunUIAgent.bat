@@ -41,10 +41,10 @@ if errorlevel 1 (
     exit /b
 )
 
-REM Run the Streamlit application
-streamlit run "%STREAMLIT_APP_PATH%"
+REM Run the solara application
+python main.py
 if errorlevel 1 (
-    echo Error: Failed to run Streamlit Application.
+    echo Error: Failed to run the solara Application.
     pause
     exit /b
 )

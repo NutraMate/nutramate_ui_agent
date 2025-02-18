@@ -3,10 +3,13 @@
 from abc import ABC, abstractmethod
 from pathlib import Path
 
+from attr import dataclass
+
 from .alert import *  # noqa: F403
 
 ROOT_DIR = Path(__file__).parent.parent
 LOGS_DIR = ROOT_DIR / "logs"
+TEMP_DIR = ROOT_DIR / "temp"
 
 
 class RequiredMixin(ABC):

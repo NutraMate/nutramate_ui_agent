@@ -348,7 +348,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                 )
 
             try:
-                prescriptions = [prescription.extract(f["data"]) for f in valid_files]
+                prescriptions = [prescription.extract(f) for f in valid_files]
             except PrescriptionError:
                 alert.error("Something went wrong. Please try again later.")
                 logger.exception("")
