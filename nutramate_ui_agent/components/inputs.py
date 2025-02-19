@@ -1,8 +1,10 @@
 """Input components."""
 
+import base64
 from collections.abc import Callable, Iterable
 from typing import TypedDict
 
+from attr import dataclass
 import solara
 from reacton import ipyvuetify as rv
 
@@ -138,7 +140,7 @@ def Checkbox(
     )
 
 
-class File(TypedDict):
+class _File(TypedDict):
     """A file."""
 
     name: str
@@ -147,9 +149,19 @@ class File(TypedDict):
     type: str
 
 
+@dataclass
+class File:
+    """A file."""
+
+    name: str = ""
+    size: int = 0
+    data: bytes = b""
+    type: str = ""
+
+
 @solara.component_vue("file_upload.vue")
 def _FileUpload(
-    *, accept: str, is_loading: bool, event_on_change: Callable[[list[File]], None]
+    *, accept: str, is_loading: bool, event_on_change: Callable[[list[_File]], None]
 ) -> None:
     pass
 
@@ -171,14 +183,34 @@ def FileUpload(
     if file_types is None:
         file_types = ["application/pdf"]
 
-    def default_on_change(_: list[File]) -> None:
-        pass
+    def _on_change(files: list[_File]) -> None:
+        if not on_change:
+            return
+
+        files = [
+            File(
+                name=f["name"],
+                size=f["size"],
+                data=base64.b64decode(f["data"]),
+                type=f["type"],
+            )
+            for f in files
+        ]
+
+        on_change(files)
 
     _FileUpload(
         accept=", ".join(file_types),
         is_loading=is_loading.value,
-        event_on_change=on_change or default_on_change,
+        event_on_change=_on_change,
     )
 
 
-__all__ = ["Checkbox", "FileUpload", "InputInt", "InputText", "RequiredInputText"]
+__all__ = [
+    "Checkbox",
+    "File",
+    "FileUpload",
+    "InputInt",
+    "InputText",
+    "RequiredInputText",
+]

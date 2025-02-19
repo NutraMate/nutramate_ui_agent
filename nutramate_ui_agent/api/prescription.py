@@ -115,9 +115,9 @@ def extract(file: File) -> Prescription:
             URL,
             files={
                 "prescription_file": (
-                    file["name"],
-                    io.BytesIO(base64.b64decode(file["data"])),
-                    file["type"],
+                    file.name,
+                    file.data,
+                    file.type,
                 )
             },
             timeout=EXTRACTION_TIMEOUT.total_seconds(),

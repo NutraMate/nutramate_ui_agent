@@ -12,6 +12,7 @@ from typing import Any, Literal, get_args, override
 
 import numpy as np
 
+from components.inputs import File
 from utils import TEMP_DIR, RequiredMixin
 
 from . import prescription
@@ -65,8 +66,7 @@ class Data:
     medicines: list[Medicine] = field(default_factory=lambda: [Medicine()])
     prescription_date: datetime = field(default_factory=datetime.now)
     adjudication_decision: _AdjudicationDecision = get_args(_AdjudicationDecision)[0]
-    prescription_file: str = ""
-    """Base64 encoded prescription file."""
+    prescription_file: File = field(default_factory=File)
 
     def are_required_filled(self) -> bool:
         """Check if all required fields are filled.
@@ -305,8 +305,9 @@ class ProcessPrescription:
                 logger.info("Updated RX usage details")
 
                 # upload prescription file
+                PRESCRIPTION_PATH.mkdir(parents=True, exist_ok=True)
                 with PRESCRIPTION_PATH.open("wb") as f:
-                    f.write(self.pr_data.prescription_file)
+                    f.write(self.pr_data.prescription_file.data)
 
                 upload_status, upload_message = self._upload_pres_file(
                     PRESCRIPTION_PATH

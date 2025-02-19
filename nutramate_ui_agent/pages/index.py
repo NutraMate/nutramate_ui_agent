@@ -1,5 +1,6 @@
 """Page to review the prescriptions."""
 
+import base64
 import logging
 from dataclasses import asdict, replace
 from typing import Any
@@ -12,6 +13,7 @@ import components
 import hooks
 from api import kroll, prescription
 from api.exceptions import KrollError, PrescriptionError
+from components.inputs import File
 from utils import alert, to_ordinal
 from utils.themes import Color
 
@@ -329,14 +331,14 @@ def Page() -> None:  # noqa: C901, PLR0915
 
         is_processing = solara.use_reactive(value=False)
 
-        def on_file(files: list[components.inputs.File]) -> None:
+        def on_file(files: list[File]) -> None:
             is_processing.value = True
 
-            valid_files: list[components.inputs.File] = []
-            invalid_files: list[components.inputs.File] = []
+            valid_files: list[File] = []
+            invalid_files: list[File] = []
 
             for file in files:
-                if file["type"] in ACCEPTED_FILE_TYPES:
+                if file.type in ACCEPTED_FILE_TYPES:
                     valid_files.append(file)
                 else:
                     invalid_files.append(file)
@@ -344,7 +346,7 @@ def Page() -> None:  # noqa: C901, PLR0915
             if len(invalid_files) > 0:
                 alert.warning(
                     "Ignoring the unsupported files: "
-                    + ", ".join([f["name"] for f in invalid_files])
+                    + ", ".join([f.name for f in invalid_files])
                 )
 
             try:
@@ -359,14 +361,23 @@ def Page() -> None:  # noqa: C901, PLR0915
             if len(prescriptions) == 0:
                 return
 
+            decoded_files = [base64.b64decode(p.file) for p in prescriptions]
+
             data = [
                 kroll.Data(
                     patient=kroll.Patient(**asdict(p.patient)),
                     doctor=kroll.Doctor(**asdict(p.doctor)),
                     medicines=[kroll.Medicine(**asdict(m)) for m in p.medicines],
-                    prescription_file=p.file,
+                    prescription_file=File(
+                        name=f"{f.name.split('.')[0]}.pdf",
+                        size=len(df),
+                        data=df,
+                        type="application/pdf",
+                    ),
                 )
-                for p in prescriptions
+                for f, df, p in zip(
+                    valid_files, decoded_files, prescriptions, strict=True
+                )
             ]
 
             field_data.value = data
@@ -375,14 +386,14 @@ def Page() -> None:  # noqa: C901, PLR0915
             is_disabled.value = False
 
         with Section(color=color, fill=True):
-            if len(current_field_data.value.prescription_file) == 0:
+            if current_field_data.value.prescription_file.size == 0:
                 components.FileUpload(
                     ACCEPTED_FILE_TYPES, is_loading=is_processing, on_change=on_file
                 )
                 return
 
             components.PDFViewer(
-                current_field_data.value.prescription_file,
+                current_field_data.value.prescription_file.data,
                 style={
                     "width": "100%",
                     "height": "100%",

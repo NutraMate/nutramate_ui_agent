@@ -3,8 +3,6 @@
 from abc import ABC, abstractmethod
 from pathlib import Path
 
-from attr import dataclass
-
 from .alert import *  # noqa: F403
 
 ROOT_DIR = Path(__file__).parent.parent

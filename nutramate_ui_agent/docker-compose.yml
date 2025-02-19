@@ -1,7 +1,7 @@
 services:
-  nutramate-ai:
-    container_name: nutramate-ai
-    build: ./nutramate_ui_agent
+  nutramate-ui-agent:
+    container_name: nutramate-ui-agent
+    build: .
     ports:
       - "8765:8765"
     volumes:
