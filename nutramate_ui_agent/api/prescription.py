@@ -1,18 +1,18 @@
 """Prescription API."""
 
-import base64
-import io
 import logging
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
+from typing import Any
 
 import requests
 
 from api.exceptions import PrescriptionError
 from components.inputs import File
+from . import BASE_URL
 
-URL = "http://44.200.24.23/rxs_extractor/upload-prescription"
+URL = BASE_URL / "rxs_extractor/upload-prescription"
 DEFAULT_DATE = datetime(year=1970, month=1, day=1, tzinfo=UTC)
 EXTRACTION_TIMEOUT = timedelta(minutes=1)
 
@@ -100,6 +100,115 @@ def _parse_date(date: str) -> datetime:
         return DEFAULT_DATE
 
 
+_MOCK_RESPONSE = {
+    "Doctor-Details": {
+        "Title": "Dr.",
+        "First-Name": "John",
+        "Last-Name": "Doe",
+        "Suffix": "",
+        "Phone": "123-456-7890",
+        "Fax": "123-456-7890",
+        "Address": "123 Main St, Anytown, Canada",
+    },
+    "Patient-Details": {
+        "First-Name": "Jane",
+        "Last-Name": "Smith",
+        "Phone": "987-654-3210",
+        "Gender": "Female",
+        "DOB": "24-Aug-1988",
+        "PHN": "123-456-7890",
+        "Address": "123 Main St, Anytown, Canada",
+    },
+    "Medicine-Details": [
+        {
+            "SubstitutionAllowed": True,
+            "Name": "Ibuprofen",
+            "GenericName": "Ibuprofen",
+            "DBBrandName": "Advil",
+            "Strength": "325mg",
+            "Form": "Tablet",
+            "Special_Case": False,
+            "Additional_Action": "",
+            "Sig-Instruction": "Take 2 tablets daily",
+            "Quantity": 2,
+            "Refills": 3,
+            "Days": 30,
+            "Route": "Oral",
+            "Start-Date": "01-JAN-2022",
+            "End-Date": "01-JAN-2022",
+        },
+        {
+            "SubstitutionAllowed": False,
+            "Name": "Tylenol",
+            "GenericName": "Tylenol",
+            "DBBrandName": "Tylenol",
+            "Strength": "325mg",
+            "Form": "Tablet",
+            "Special_Case": False,
+            "Additional_Action": "",
+            "Sig-Instruction": "Take 2 tablets daily",
+            "Quantity": 2,
+            "Refills": 3,
+            "Days": 30,
+            "Route": "Oral",
+            "Start-Date": "01-JAN-2022",
+            "End-Date": "01-JAN-2022",
+        },
+    ],
+    "PDF": "base64 string",
+    "Image2TextScore": 90,
+}
+
+
+def _json2prescription(json: dict[str, Any]) -> Prescription:
+    doctor = json["Doctor-Details"]
+    patient = json["Patient-Details"]
+    medicines = json["Medicine-Details"]
+
+    return Prescription(
+        doctor=Doctor(
+            title=doctor["Title"],
+            first_name=doctor["First-Name"],
+            last_name=doctor["Last-Name"],
+            suffix=doctor["Suffix"],
+            phone=doctor["Phone"],
+            fax=doctor["Fax"],
+            address=doctor["Address"],
+        ),
+        patient=Patient(
+            first_name=patient["First-Name"],
+            last_name=patient["Last-Name"],
+            phone=patient["Phone"],
+            gender=patient["Gender"],
+            date_of_birth=_parse_date(patient["DOB"]),
+            phn=patient["PHN"],
+            address=patient["Address"],
+        ),
+        medicines=[
+            Medicine(
+                is_substitution_allowed=medicine["SubstitutionAllowed"],
+                name=medicine["Name"],
+                generic_name=medicine["GenericName"],
+                brand_name=medicine["DBBrandName"],
+                strength=medicine["Strength"],
+                form=medicine["Form"],
+                is_special_case=medicine["Special_Case"],
+                additional_action=medicine["Additional_Action"],
+                sig_instruction=medicine["Sig-Instruction"],
+                quantity=medicine["Quantity"],
+                refills=medicine["Refills"],
+                days=medicine["Days"],
+                route=medicine["Route"],
+                start_date=_parse_date(medicine["Start-Date"]),
+                end_date=_parse_date(medicine["End-Date"]),
+            )
+            for medicine in medicines
+        ],
+        file=json["PDF"],
+        img2txt_score=json["Image2TextScore"],
+    )
+
+
 def extract(file: File) -> Prescription:
     """Extract the prescription from the pdf.
 
@@ -107,6 +216,9 @@ def extract(file: File) -> Prescription:
     :returns: Extracted prescription
     :raises PrescriptionError: If the prescription could not be extracted
     """
+
+    return _json2prescription(_MOCK_RESPONSE)
+
     if not is_available():
         raise PrescriptionError("Prescription extraction server is not available")
 
@@ -136,115 +248,8 @@ def extract(file: File) -> Prescription:
     if "error" in json:
         raise PrescriptionError(json["error"])
 
-    """
-    Example response:
-    {
-        "Doctor-Details": {
-            "Title": "Dr.",
-            "First-Name": "John",
-            "Last-Name": "Doe",
-            "Suffix": "",
-            "Phone": "123-456-7890",
-            "Fax": "123-456-7890",
-            "Address": "123 Main St, Anytown, Canada",
-        },
-        "Patient-Details": {
-            "First-Name": "Jane",
-            "Last-Name": "Smith",
-            "Phone": "987-654-3210",
-            "Gender": "Female",
-            "DOB": "24-Aug-1988",
-            "PHN": "123-456-7890",
-            "Address": "123 Main St, Anytown, Canada",
-        },
-        "Medicine-Details": [
-            {
-                "SubstitutionAllowed": True,
-                "Name": "Ibuprofen",
-                "GenericName": "Ibuprofen",
-                "DBBrandName": "Advil",
-                "Strength": "325mg",
-                "Form": "Tablet",
-                "Special_Case": False,
-                "Additional_Action": "",
-                "Sig-Instruction": "Take 2 tablets daily",
-                "Quantity": 2,
-                "Refills": 3,
-                "Days": 30,
-                "Route": "Oral",
-                "Start-Date": "01-JAN-2022",
-                "End-Date": "01-JAN-2022",
-            },
-            {
-                "SubstitutionAllowed": False,
-                "Name": "Tylenol",
-                "GenericName": "Tylenol",
-                "DBBrandName": "Tylenol",
-                "Strength": "325mg",
-                "Form": "Tablet",
-                "Special_Case": False,
-                "Additional_Action": "",
-                "Sig-Instruction": "Take 2 tablets daily",
-                "Quantity": 2,
-                "Refills": 3,
-                "Days": 30,
-                "Route": "Oral",
-                "Start-Date": "01-JAN-2022",
-                "End-Date": "01-JAN-2022",
-            },
-        ],
-        "PDF": base64.b64encode(data).decode(),
-        "Image2TextScore": 90,
-    }
-    """
-
     try:
-        doctor = json["Doctor-Details"]
-        patient = json["Patient-Details"]
-        medicines = json["Medicine-Details"]
-
-        return Prescription(
-            doctor=Doctor(
-                title=doctor["Title"],
-                first_name=doctor["First-Name"],
-                last_name=doctor["Last-Name"],
-                suffix=doctor["Suffix"],
-                phone=doctor["Phone"],
-                fax=doctor["Fax"],
-                address=doctor["Address"],
-            ),
-            patient=Patient(
-                first_name=patient["First-Name"],
-                last_name=patient["Last-Name"],
-                phone=patient["Phone"],
-                gender=patient["Gender"],
-                date_of_birth=_parse_date(patient["DOB"]),
-                phn=patient["PHN"],
-                address=patient["Address"],
-            ),
-            medicines=[
-                Medicine(
-                    is_substitution_allowed=medicine["SubstitutionAllowed"],
-                    name=medicine["Name"],
-                    generic_name=medicine["GenericName"],
-                    brand_name=medicine["DBBrandName"],
-                    strength=medicine["Strength"],
-                    form=medicine["Form"],
-                    is_special_case=medicine["Special_Case"],
-                    additional_action=medicine["Additional_Action"],
-                    sig_instruction=medicine["Sig-Instruction"],
-                    quantity=int(medicine["Quantity"]),
-                    refills=int(medicine["Refills"]),
-                    days=int(medicine["Days"]),
-                    route=medicine["Route"],
-                    start_date=_parse_date(medicine["Start-Date"]),
-                    end_date=_parse_date(medicine["End-Date"]),
-                )
-                for medicine in medicines
-            ],
-            file=json["PDF"],
-            img2txt_score=json["Image2TextScore"],
-        )
+        return _json2prescription(json)
     except Exception as e:
         raise PrescriptionError(
             "Unexpected JSON structure from the server response"

@@ -11,3 +11,4 @@ solara~=1.44.0
 ruff~=0.9.3
 requests~=2.32.3
 pytest~=8.3.4
+furl~=2.1.3

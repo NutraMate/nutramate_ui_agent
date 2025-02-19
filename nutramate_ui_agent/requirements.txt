@@ -9,3 +9,4 @@ streamlit
 python-dotenv~=1.0.1
 solara~=1.44.0
 requests~=2.32.3
+furl~=2.1.3

@@ -9,7 +9,9 @@ from typing import Any, override
 
 import requests
 
-URL = "http://44.200.24.23/ui_analysis/screen-operations"
+from . import BASE_URL
+
+URL = BASE_URL / "ui_analysis/screen-operations"
 
 logger = logging.getLogger(__name__)
 
