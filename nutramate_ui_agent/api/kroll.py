@@ -71,9 +71,9 @@ class Data(RequiredMixin):
     @override
     def required_fields(self) -> list[str]:
         return (
-            self.doctor.required_fields()
-            + self.patient.required_fields()
-            + [m.required_fields() for m in self.medicines]
+            self.doctor.required_fields() + self.patient.required_fields() + []
+            if len(self.medicines) == 0
+            else self.medicines[0].required_fields()
         )
 
     @override
@@ -102,7 +102,8 @@ class Data(RequiredMixin):
             ]
         )
 
-    def get_adjudication_decision_options(self) -> tuple[str]:
+    @staticmethod
+    def get_adjudication_decision_options() -> tuple[str]:
         """Return the adjudication decision options.
 
         :return: The adjudication decision options
