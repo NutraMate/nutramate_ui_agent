@@ -4,8 +4,8 @@ import base64
 from collections.abc import Callable, Iterable
 from typing import TypedDict
 
-from attr import dataclass
 import solara
+from attr import dataclass
 from reacton import ipyvuetify as rv
 
 from utils.themes import Color
@@ -24,12 +24,12 @@ def _InputText(
         v_model=value,
         disabled=disabled,
         on_v_model=on_value,
-        outlined=True,
-        dense=True,
-        color=Color.primary,
+        filled=True,
+        color="primary",
         error=bool(error),
         background_color="white",
         hide_details=True,
+        style_="border: 1px solid grey; border-radius: 0.2rem;",
     )
 
 
