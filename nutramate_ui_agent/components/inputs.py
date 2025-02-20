@@ -136,6 +136,7 @@ def Checkbox(
         v_model=value,
         on_v_model=on_value,
         color=Color.primary,
+        hide_details=True,
         style_="margin: 0;",
     )
 

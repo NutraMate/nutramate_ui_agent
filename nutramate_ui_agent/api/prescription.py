@@ -216,8 +216,7 @@ def extract(file: File) -> Prescription:
     :returns: Extracted prescription
     :raises PrescriptionError: If the prescription could not be extracted
     """
-
-    return _json2prescription(_MOCK_RESPONSE)
+    # return _json2prescription(_MOCK_RESPONSE)  # noqa: ERA001
 
     if not is_available():
         raise PrescriptionError("Prescription extraction server is not available")

@@ -1001,7 +1001,7 @@ def send(data: Data) -> None:
     :param data: Data to send
     :raise: KrollError if sending data fails
     """
-    return print(data)
+    # return print(data)  # noqa: ERA001
     try:
         result = ProcessPrescription(data).execute()
     except Exception as e:

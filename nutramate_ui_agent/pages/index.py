@@ -183,19 +183,22 @@ def Page() -> None:  # noqa: C901, PLR0915
                         style=font_style,
                     )
                     with solara.GridFixed(
-                        columns=min(10, len(current_medicines))
+                        columns=min(10, len(current_medicines)),
                     ) as group:
                         [
-                            solara.Text(m.name, style={"color": "black"})
+                            rv.Chip(
+                                children=[rv.Text(children=[m.name])],
+                                color="white",
+                            )
                             for m in current_medicines
                         ]
-                    with solara.Tooltip(group, color="white"):
+                    with solara.Tooltip(group):
                         solara.Text(
                             f"{0 if is_disabled.value else len(current_medicines)}",
                             style={
                                 **font_style,
                                 "background-color": "white",
-                                "padding": "0.25rem 0.5rem",
+                                "padding": "0 0.5rem",
                                 "border": "1px solid grey",
                                 "border-radius": "0.2rem",
                             },
@@ -285,7 +288,17 @@ def Page() -> None:  # noqa: C901, PLR0915
                 solara.Text("1", style=font_style)
                 solara.Text(")", style=font_style)
                 solara.Text("=", style=font_style)
-                solara.Text(str(total_quantity.value), style=font_style)
+                with solara.Tooltip("Total quantity"):
+                    solara.Text(
+                        str(total_quantity.value),
+                        style={
+                            **font_style,
+                            "padding": "0 0.5rem",
+                            "border": "1px solid grey",
+                            "border-radius": "0.2rem",
+                            "background-color": "white",
+                        },
+                    )
 
             with solara.Row(style=row_style):
                 components.InputInt(
