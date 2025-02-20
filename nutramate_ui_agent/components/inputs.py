@@ -25,7 +25,7 @@ def _InputText(
         disabled=disabled,
         on_v_model=on_value,
         filled=True,
-        color="primary",
+        color=Color.primary,
         error=bool(error),
         background_color="white",
         hide_details=True,

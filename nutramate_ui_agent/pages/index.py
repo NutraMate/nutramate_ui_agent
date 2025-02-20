@@ -363,7 +363,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                     else 0,
                     rounded=True,
                     height=10,
-                    color="primary",
+                    color=Color.primary,
                 )
 
                 solara.Text(
@@ -386,7 +386,10 @@ def Page() -> None:  # noqa: C901, PLR0915
                             and not current_medicines.item.are_required_filled()
                         ),
                         on_click=on_next,
-                        color="primary",
+                        color=Color.primary,
+                        style={
+                            "color": "white",
+                        },
                     )
 
     @solara.component
@@ -587,7 +590,10 @@ def Page() -> None:  # noqa: C901, PLR0915
                         on_click=on_submit,
                         disabled=is_disabled.value or not can_go_next(),
                         loading=is_loading.value,
-                        color="primary",
+                        color=Color.primary,
+                        style={
+                            "color": "white",
+                        },
                     )
             else:
                 with solara.Tooltip("Move to the next prescription"):
@@ -595,7 +601,10 @@ def Page() -> None:  # noqa: C901, PLR0915
                         "Next",
                         on_click=on_next,
                         disabled=is_disabled.value or not can_go_next(),
-                        color="primary",
+                        color=Color.primary,
+                        style={
+                            "color": "white",
+                        },
                     )
 
     with solara.Row(
