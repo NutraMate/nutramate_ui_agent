@@ -58,7 +58,7 @@ _AdjudicationDecision = Literal["Ignore", "Fill Later", "Fill Now"]
 
 
 @dataclass(frozen=True)
-class Data:
+class Data(RequiredMixin):
     """Kroll data."""
 
     doctor: Doctor = field(default_factory=Doctor)
@@ -68,6 +68,15 @@ class Data:
     adjudication_decision: _AdjudicationDecision = get_args(_AdjudicationDecision)[0]
     prescription_file: File = field(default_factory=File)
 
+    @override
+    def required_fields(self) -> list[str]:
+        return (
+            self.doctor.required_fields()
+            + self.patient.required_fields()
+            + [m.required_fields() for m in self.medicines]
+        )
+
+    @override
     def are_required_filled(self) -> bool:
         """Check if all required fields are filled.
 
@@ -79,6 +88,18 @@ class Data:
                 self.patient.are_required_filled(),
                 all(m.are_required_filled() for m in self.medicines),
             )
+        )
+
+    @override
+    def get_missing_fields(self) -> list[str]:
+        return (
+            [f"patient_{f}" for f in self.patient.get_missing_fields()]
+            + [f"doctor_{f}" for f in self.doctor.get_missing_fields()]
+            + [
+                f"medicine_{i + 1}_{f}"
+                for i, m in enumerate(self.medicines)
+                for f in m.get_missing_fields()
+            ]
         )
 
     def get_adjudication_decision_options(self) -> tuple[str]:
@@ -1001,7 +1022,7 @@ def send(data: Data) -> None:
     :param data: Data to send
     :raise: KrollError if sending data fails
     """
-    # return print(data)  # noqa: ERA001
+    return print(data)
     try:
         result = ProcessPrescription(data).execute()
     except Exception as e:

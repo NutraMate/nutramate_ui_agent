@@ -3,7 +3,6 @@
 import base64
 import logging
 from dataclasses import asdict, replace
-from re import L
 from typing import Any
 
 import solara
@@ -55,9 +54,11 @@ def Section(
 
 is_disabled = solara.reactive(value=True)
 is_loading = solara.reactive(value=False)
+are_current_medicines_checked = solara.reactive(value=False)
 
 field_data = hooks.reactive_seq(kroll.Data)
 current_field_data = solara.reactive(kroll.Data())
+
 current_medicines = hooks.reactive_seq(current_field_data.value.medicines)
 
 
@@ -152,6 +153,10 @@ def Page() -> None:  # noqa: C901, PLR0915
 
             return current_medicines.item
 
+        can_go_next_medicine = solara.use_reactive(
+            False if is_disabled.value else get_item().are_required_filled()
+        )
+
         def calculate_total_quantity(medicine: kroll.Medicine) -> int:
             return medicine.quantity * (medicine.refills + 1)
 
@@ -159,7 +164,7 @@ def Page() -> None:  # noqa: C901, PLR0915
             0 if current_medicines.is_empty() else calculate_total_quantity(get_item())
         )
 
-        def update_data(**changes: dict[str, Any]) -> None:
+        def update_item(**changes: dict[str, Any]) -> None:
             current_medicines.item = replace(get_item(), **changes)
 
             current_field_data.value = replace(
@@ -170,10 +175,20 @@ def Page() -> None:  # noqa: C901, PLR0915
 
             total_quantity.value = calculate_total_quantity(get_item())
 
+            can_go_next_medicine.value = (
+                not is_disabled.value and get_item().are_required_filled()
+            )
+
+            are_current_medicines_checked.value = (
+                not is_disabled.value
+                and current_medicines.index == len(current_medicines) - 1
+                and all(m.are_required_filled() for m in current_medicines)
+            )
+
         def on_create() -> None:
             current_medicines.append(kroll.Medicine(name="New"))
 
-            update_data()
+            update_item()
 
         with Section(color=color, fill=True):
             with solara.Row(justify="space-between", style=row_style):
@@ -182,27 +197,30 @@ def Page() -> None:  # noqa: C901, PLR0915
                         "Number of medicines:",
                         style=font_style,
                     )
-                    with solara.GridFixed(
-                        columns=min(10, len(current_medicines)),
-                    ) as group:
-                        [
-                            rv.Chip(
-                                children=[rv.Text(children=[m.name])],
-                                color="white",
-                            )
-                            for m in current_medicines
-                        ]
-                    with solara.Tooltip(group):
-                        solara.Text(
-                            f"{0 if is_disabled.value else len(current_medicines)}",
-                            style={
-                                **font_style,
-                                "background-color": "white",
-                                "padding": "0 0.5rem",
-                                "border": "1px solid grey",
-                                "border-radius": "0.2rem",
-                            },
-                        )
+
+                    text = solara.Text(
+                        f"{0 if is_disabled.value else len(current_medicines)}",
+                        style={
+                            **font_style,
+                            "background-color": "white",
+                            "padding": "0 0.5rem",
+                            "border": "1px solid grey",
+                            "border-radius": "0.2rem",
+                        },
+                    )
+                    if not is_disabled.value:
+                        with solara.GridFixed(
+                            columns=min(10, len(current_medicines)),
+                        ) as group:
+                            [
+                                rv.Chip(
+                                    children=[rv.Text(children=[m.name])],
+                                    color="white",
+                                )
+                                for m in current_medicines
+                            ]
+                        solara.Tooltip(group, children=[text])
+
                 with solara.Row(style=row_style):
                     button = solara.IconButton(
                         "mdi-minus-circle",
@@ -246,19 +264,19 @@ def Page() -> None:  # noqa: C901, PLR0915
                     "Medicine Name",
                     value=get_item().name,
                     disabled=is_disabled.value,
-                    on_value=lambda value: update_data(name=value),
+                    on_value=lambda value: update_item(name=value),
                 )
                 components.RequiredInputText(
                     "Strength",
                     value=get_item().strength,
                     disabled=is_disabled.value,
-                    on_value=lambda value: update_data(strength=value),
+                    on_value=lambda value: update_item(strength=value),
                 )
                 components.RequiredInputText(
                     "Form",
                     value=get_item().form,
                     disabled=is_disabled.value,
-                    on_value=lambda value: update_data(form=value),
+                    on_value=lambda value: update_item(form=value),
                 )
 
             with solara.Row(style=row_style):
@@ -266,7 +284,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                     "Sig instruction",
                     value=get_item().sig_instruction,
                     disabled=is_disabled.value,
-                    on_value=lambda value: update_data(sig_instruction=value),
+                    on_value=lambda value: update_item(sig_instruction=value),
                 )
 
             with solara.Row(style=row_style):
@@ -274,7 +292,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                     "Quantity",
                     value=get_item().quantity,
                     disabled=is_disabled.value,
-                    on_value=lambda value: update_data(quantity=value),
+                    on_value=lambda value: update_item(quantity=value),
                 )
                 solara.Text("\u00d7", style=font_style)
                 solara.Text("(", style=font_style)
@@ -282,7 +300,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                     "Refills",
                     value=get_item().refills,
                     disabled=is_disabled.value,
-                    on_value=lambda value: update_data(refills=value),
+                    on_value=lambda value: update_item(refills=value),
                 )
                 solara.Text("+", style=font_style)
                 solara.Text("1", style=font_style)
@@ -305,19 +323,19 @@ def Page() -> None:  # noqa: C901, PLR0915
                     "Days",
                     value=get_item().days,
                     disabled=is_disabled.value,
-                    on_value=lambda value: update_data(days=value),
+                    on_value=lambda value: update_item(days=value),
                 )
                 components.RequiredInputText(
                     "Route",
                     value=get_item().route,
                     disabled=is_disabled.value,
-                    on_value=lambda value: update_data(route=value),
+                    on_value=lambda value: update_item(route=value),
                 )
                 components.Checkbox(
                     label="Special case",
                     value=get_item().is_special_case,
                     disabled=is_disabled.value,
-                    on_value=lambda value: update_data(is_special_case=value),
+                    on_value=lambda value: update_item(is_special_case=value),
                 )
 
             with solara.Row(style=row_style):
@@ -325,13 +343,13 @@ def Page() -> None:  # noqa: C901, PLR0915
                     "Additional action",
                     value=get_item().additional_action,
                     disabled=is_disabled.value,
-                    on_value=lambda value: update_data(additional_action=value),
+                    on_value=lambda value: update_item(additional_action=value),
                 )
                 components.Checkbox(
                     label="Dispense in pack size",
                     disabled=is_disabled.value,
                     value=get_item().dispense_in_pack_size,
-                    on_value=lambda value: update_data(dispense_in_pack_size=value),
+                    on_value=lambda value: update_item(dispense_in_pack_size=value),
                 )
 
             rv.Divider()
@@ -344,11 +362,15 @@ def Page() -> None:  # noqa: C901, PLR0915
 
                     current_medicines.index -= 1
 
+                    update_item()
+
                 def on_next() -> None:
                     if current_medicines.index >= len(current_medicines) - 1:
                         return
 
                     current_medicines.index += 1
+
+                    update_item()
 
                 with solara.Tooltip("Move to the previous medicine"):
                     solara.Button(
@@ -376,21 +398,41 @@ def Page() -> None:  # noqa: C901, PLR0915
                     },
                 )
 
-                with solara.Tooltip("Move to the next medicine"):
-                    solara.Button(
-                        "Next",
-                        disabled=is_disabled.value
-                        or current_medicines.index == len(current_medicines) - 1
-                        or (
-                            not current_medicines.is_empty()
-                            and not current_medicines.item.are_required_filled()
-                        ),
-                        on_click=on_next,
-                        color=Color.primary,
-                        style={
-                            "color": "white",
-                        },
+                button = solara.Button(
+                    "Next",
+                    disabled=is_disabled.value
+                    or not can_go_next_medicine.value
+                    or not current_medicines.index < len(current_medicines) - 1,
+                    on_click=on_next,
+                    color=Color.primary,
+                    style={
+                        "color": "white",
+                        # Show the tooltip even if the button is disabled
+                        "pointer-events": "auto",
+                    },
+                )
+
+                if (
+                    is_disabled.value
+                    or current_medicines.index >= len(current_medicines) - 1
+                ):
+                    return
+
+                if can_go_next_medicine.value:
+                    tooltip = "Move to the next medicine"
+                else:
+                    tooltip = (
+                        "Fill "
+                        + ", ".join(
+                            [
+                                f"'{field.title().replace('_', ' ')}'"
+                                for field in get_item().get_missing_fields()
+                            ]
+                        )
+                        + " before moving to the next medicine"
                     )
+
+                solara.Tooltip(tooltip, children=[button])
 
     @solara.component
     def Viewer() -> None:
@@ -469,7 +511,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                 style={
                     "width": "100%",
                     "height": "100%",
-                    "border-radius": "0.2rem",
+                    "border-radius": "0.2rem 0.2rem 0 0",
                 },
             )
 
@@ -477,8 +519,8 @@ def Page() -> None:  # noqa: C901, PLR0915
                 value=(field_data.index + 1) / len(field_data) * 100
                 if field_data
                 else 0,
-                rounded=True,
                 height=10,
+                style_="border-radius: 0 0 0.2rem 0.2rem;",
             )
 
     def on_previous() -> None:
@@ -490,6 +532,8 @@ def Page() -> None:  # noqa: C901, PLR0915
 
         current_medicines.index = 0
         current_medicines.value = current_field_data.value.medicines
+
+        are_current_medicines_checked.value = False
 
     def on_submit() -> None:
         is_loading.value = True
@@ -527,18 +571,14 @@ def Page() -> None:  # noqa: C901, PLR0915
     def is_submit() -> bool:
         return field_data.index >= len(field_data) - 1
 
-    def can_go_next() -> bool:
-        return (
-            current_field_data.value.are_required_filled()
-            and current_medicines.index == len(current_medicines) - 1
-        )
-
     def on_next() -> None:
         field_data.index += 1
         current_field_data.value = field_data.item
 
         current_medicines.index = 0
         current_medicines.value = current_field_data.value.medicines
+
+        are_current_medicines_checked.value = False
 
     @solara.component
     def Controller() -> None:
@@ -583,29 +623,46 @@ def Page() -> None:  # noqa: C901, PLR0915
                     group, "change", lambda *args: on_radio_click(str(args[2]))
                 )
 
+            button = solara.Button(
+                "Submit" if is_submit() else "Next",
+                on_click=on_submit if is_submit() else on_next,
+                disabled=is_disabled.value
+                or not are_current_medicines_checked.value
+                or not current_field_data.value.are_required_filled(),
+                loading=is_loading.value,
+                color=Color.primary,
+                style={
+                    "color": "white",
+                    "pointer-events": "auto",  # show tooltip even when disabled
+                },
+            )
+
+            if is_disabled.value:
+                return
+
             if is_submit():
-                with solara.Tooltip("Send all prescriptions to Kroll"):
-                    solara.Button(
-                        "Submit",
-                        on_click=on_submit,
-                        disabled=is_disabled.value or not can_go_next(),
-                        loading=is_loading.value,
-                        color=Color.primary,
-                        style={
-                            "color": "white",
-                        },
-                    )
+                tooltip = "Send all prescriptions to Kroll"
+                tooltip_suffix = "sending to Kroll"
             else:
-                with solara.Tooltip("Move to the next prescription"):
-                    solara.Button(
-                        "Next",
-                        on_click=on_next,
-                        disabled=is_disabled.value or not can_go_next(),
-                        color=Color.primary,
-                        style={
-                            "color": "white",
-                        },
+                tooltip = "Move to the next prescription"
+                tooltip_suffix = "moving to the next prescription"
+
+            if not are_current_medicines_checked.value:
+                tooltip = "Check all medicines before " + tooltip_suffix
+            elif not current_field_data.value.are_required_filled():
+                tooltip = (
+                    "Fill "
+                    + ", ".join(
+                        [
+                            f"'{field.title().replace('_', ' ')}'"
+                            for field in current_field_data.value.get_missing_fields()
+                        ]
                     )
+                    + " before "
+                    + tooltip_suffix
+                )
+
+            solara.Tooltip(tooltip, children=[button])
 
     with solara.Row(
         style={

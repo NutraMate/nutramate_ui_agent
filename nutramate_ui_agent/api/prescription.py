@@ -10,6 +10,7 @@ import requests
 
 from api.exceptions import PrescriptionError
 from components.inputs import File
+
 from . import BASE_URL
 
 URL = BASE_URL / "rxs_extractor/upload-prescription"
@@ -216,7 +217,7 @@ def extract(file: File) -> Prescription:
     :returns: Extracted prescription
     :raises PrescriptionError: If the prescription could not be extracted
     """
-    return _json2prescription(_MOCK_RESPONSE)  # noqa: ERA001
+    return _json2prescription(_MOCK_RESPONSE)
 
     if not is_available():
         raise PrescriptionError("Prescription extraction server is not available")
