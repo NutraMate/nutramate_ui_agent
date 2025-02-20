@@ -3,6 +3,7 @@
 import base64
 import logging
 from dataclasses import asdict, replace
+from re import L
 from typing import Any
 
 import solara
@@ -181,10 +182,24 @@ def Page() -> None:  # noqa: C901, PLR0915
                         "Number of medicines:",
                         style=font_style,
                     )
-                    solara.Text(
-                        f"{0 if is_disabled.value else len(current_medicines)}",
-                        style=font_style,
-                    )
+                    with solara.GridFixed(
+                        columns=min(10, len(current_medicines))
+                    ) as group:
+                        [
+                            solara.Text(m.name, style={"color": "black"})
+                            for m in current_medicines
+                        ]
+                    with solara.Tooltip(group, color="white"):
+                        solara.Text(
+                            f"{0 if is_disabled.value else len(current_medicines)}",
+                            style={
+                                **font_style,
+                                "background-color": "white",
+                                "padding": "0.25rem 0.5rem",
+                                "border": "1px solid grey",
+                                "border-radius": "0.2rem",
+                            },
+                        )
                 with solara.Row(style=row_style):
                     button = solara.IconButton(
                         "mdi-minus-circle",
@@ -208,8 +223,10 @@ def Page() -> None:  # noqa: C901, PLR0915
 
                                 field_data.item = new_current_field_data
                                 current_field_data.value = new_current_field_data
+                                current_medicines.value = new_medicines
 
-                            solara.Button(medicine.name, on_click=on_delete)
+                            with solara.Tooltip(f"Delete {medicine.name}"):
+                                solara.Button(medicine.name, on_click=on_delete)
 
                     with solara.Tooltip("Create a new medicine"):
                         solara.IconButton(
@@ -326,6 +343,26 @@ def Page() -> None:  # noqa: C901, PLR0915
                         disabled=is_disabled.value or current_medicines.index == 0,
                         on_click=on_previous,
                     )
+
+                rv.ProgressLinear(
+                    value=(current_medicines.index + 1) / len(current_medicines) * 100
+                    if current_medicines
+                    else 0,
+                    rounded=True,
+                    height=10,
+                    color="primary",
+                )
+
+                solara.Text(
+                    "0/0"
+                    if is_disabled.value
+                    else f"{current_medicines.index + 1}/{len(current_medicines)}",
+                    style={
+                        "font-weight": "bold",
+                        "font-size": "1.5rem",
+                    },
+                )
+
                 with solara.Tooltip("Move to the next medicine"):
                     solara.Button(
                         "Next",
@@ -416,7 +453,16 @@ def Page() -> None:  # noqa: C901, PLR0915
                 style={
                     "width": "100%",
                     "height": "100%",
+                    "border-radius": "0.2rem",
                 },
+            )
+
+            rv.ProgressLinear(
+                value=(field_data.index + 1) / len(field_data) * 100
+                if field_data
+                else 0,
+                rounded=True,
+                height=10,
             )
 
     def on_previous() -> None:
@@ -499,6 +545,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                     disabled=is_disabled.value or field_data.index == 0,
                     on_click=on_previous,
                 )
+
             with rv.RadioGroup(
                 row=True,
                 color=Color.primary,
