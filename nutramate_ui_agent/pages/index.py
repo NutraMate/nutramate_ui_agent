@@ -148,10 +148,17 @@ def Page() -> None:  # noqa: C901, PLR0915
 
         def get_item() -> kroll.Medicine:
             current_medicines.index = min(
-                len(current_medicines) - 1, current_medicines.index
+                max(0, len(current_medicines) - 1), current_medicines.index
             )
 
-            return current_medicines.item
+            return (
+                kroll.Medicine()
+                if current_medicines.is_empty()
+                else current_medicines.item
+            )
+
+        def is_medicine_disabled() -> bool:
+            return is_disabled.value or current_medicines.is_empty()
 
         can_go_next_medicine = solara.use_reactive(
             False if is_disabled.value else get_item().are_required_filled()
@@ -181,7 +188,10 @@ def Page() -> None:  # noqa: C901, PLR0915
 
             are_current_medicines_checked.value = (
                 not is_disabled.value
-                and current_medicines.index == len(current_medicines) - 1
+                and (
+                    current_medicines.is_empty()
+                    or current_medicines.index == len(current_medicines) - 1
+                )
                 and all(m.are_required_filled() for m in current_medicines)
             )
 
@@ -208,7 +218,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                             "border-radius": "0.2rem",
                         },
                     )
-                    if not is_disabled.value:
+                    if not is_disabled.value and not current_medicines.is_empty():
                         with solara.GridFixed(
                             columns=min(10, len(current_medicines)),
                         ) as group:
@@ -224,7 +234,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                 with solara.Row(style=row_style):
                     button = solara.IconButton(
                         "mdi-minus-circle",
-                        disabled=is_disabled.value or len(current_medicines) <= 1,
+                        disabled=is_medicine_disabled(),
                         large=True,
                         color="error",
                         on_click=lambda: None,
@@ -246,6 +256,8 @@ def Page() -> None:  # noqa: C901, PLR0915
                                 current_field_data.value = new_current_field_data
                                 current_medicines.value = new_medicines
 
+                                update_item()
+
                             with solara.Tooltip(f"Delete {medicine.name}"):
                                 solara.Button(medicine.name, on_click=on_delete)
 
@@ -263,19 +275,19 @@ def Page() -> None:  # noqa: C901, PLR0915
                 components.RequiredInputText(
                     "Medicine Name",
                     value=get_item().name,
-                    disabled=is_disabled.value,
+                    disabled=is_medicine_disabled(),
                     on_value=lambda value: update_item(name=value),
                 )
                 components.RequiredInputText(
                     "Strength",
                     value=get_item().strength,
-                    disabled=is_disabled.value,
+                    disabled=is_medicine_disabled(),
                     on_value=lambda value: update_item(strength=value),
                 )
                 components.RequiredInputText(
                     "Form",
                     value=get_item().form,
-                    disabled=is_disabled.value,
+                    disabled=is_medicine_disabled(),
                     on_value=lambda value: update_item(form=value),
                 )
 
@@ -283,7 +295,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                 components.RequiredInputText(
                     "Sig instruction",
                     value=get_item().sig_instruction,
-                    disabled=is_disabled.value,
+                    disabled=is_medicine_disabled(),
                     on_value=lambda value: update_item(sig_instruction=value),
                 )
 
@@ -291,7 +303,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                 components.InputInt(
                     "Quantity",
                     value=get_item().quantity,
-                    disabled=is_disabled.value,
+                    disabled=is_medicine_disabled(),
                     on_value=lambda value: update_item(quantity=value),
                 )
                 solara.Text("\u00d7", style=font_style)
@@ -299,7 +311,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                 components.InputInt(
                     "Refills",
                     value=get_item().refills,
-                    disabled=is_disabled.value,
+                    disabled=is_medicine_disabled(),
                     on_value=lambda value: update_item(refills=value),
                 )
                 solara.Text("+", style=font_style)
@@ -322,19 +334,19 @@ def Page() -> None:  # noqa: C901, PLR0915
                 components.InputInt(
                     "Days",
                     value=get_item().days,
-                    disabled=is_disabled.value,
+                    disabled=is_medicine_disabled(),
                     on_value=lambda value: update_item(days=value),
                 )
                 components.RequiredInputText(
                     "Route",
                     value=get_item().route,
-                    disabled=is_disabled.value,
+                    disabled=is_medicine_disabled(),
                     on_value=lambda value: update_item(route=value),
                 )
                 components.Checkbox(
                     label="Special case",
                     value=get_item().is_special_case,
-                    disabled=is_disabled.value,
+                    disabled=is_medicine_disabled(),
                     on_value=lambda value: update_item(is_special_case=value),
                 )
 
@@ -342,12 +354,12 @@ def Page() -> None:  # noqa: C901, PLR0915
                 components.InputText(
                     "Additional action",
                     value=get_item().additional_action,
-                    disabled=is_disabled.value,
+                    disabled=is_medicine_disabled(),
                     on_value=lambda value: update_item(additional_action=value),
                 )
                 components.Checkbox(
                     label="Dispense in pack size",
-                    disabled=is_disabled.value,
+                    disabled=is_medicine_disabled(),
                     value=get_item().dispense_in_pack_size,
                     on_value=lambda value: update_item(dispense_in_pack_size=value),
                 )
@@ -365,7 +377,10 @@ def Page() -> None:  # noqa: C901, PLR0915
                     update_item()
 
                 def on_next() -> None:
-                    if current_medicines.index >= len(current_medicines) - 1:
+                    if (
+                        not current_medicines.is_empty()
+                        and current_medicines.index >= len(current_medicines) - 1
+                    ):
                         return
 
                     current_medicines.index += 1
@@ -375,7 +390,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                 with solara.Tooltip("Move to the previous medicine"):
                     solara.Button(
                         "Previous",
-                        disabled=is_disabled.value or current_medicines.index == 0,
+                        disabled=is_medicine_disabled() or current_medicines.index == 0,
                         on_click=on_previous,
                     )
 
@@ -390,7 +405,7 @@ def Page() -> None:  # noqa: C901, PLR0915
 
                 solara.Text(
                     "0/0"
-                    if is_disabled.value
+                    if is_medicine_disabled()
                     else f"{current_medicines.index + 1}/{len(current_medicines)}",
                     style={
                         "font-weight": "bold",
@@ -400,7 +415,7 @@ def Page() -> None:  # noqa: C901, PLR0915
 
                 button = solara.Button(
                     "Next",
-                    disabled=is_disabled.value
+                    disabled=is_medicine_disabled()
                     or not can_go_next_medicine.value
                     or not current_medicines.index < len(current_medicines) - 1,
                     on_click=on_next,
@@ -413,7 +428,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                 )
 
                 if (
-                    is_disabled.value
+                    is_medicine_disabled()
                     or current_medicines.index >= len(current_medicines) - 1
                 ):
                     return

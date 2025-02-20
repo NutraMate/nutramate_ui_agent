@@ -77,7 +77,15 @@ class Reactive(Generic[T]):
         """Set the current index of the sequence.
 
         :param value: New index of the sequence
+        :raises TypeError: If the index is not an integer
+        :raises ValueError: If the index is negative
         """
+        if not isinstance(value, int):
+            raise TypeError("Index must be an integer")
+
+        if value < 0:
+            raise ValueError("Index must be non-negative")
+
         self._index.value = value
 
     def refresh(self) -> None:

@@ -63,7 +63,7 @@ class Data(RequiredMixin):
 
     doctor: Doctor = field(default_factory=Doctor)
     patient: Patient = field(default_factory=Patient)
-    medicines: list[Medicine] = field(default_factory=lambda: [Medicine()])
+    medicines: list[Medicine] = field(default_factory=list)
     prescription_date: datetime = field(default_factory=datetime.now)
     adjudication_decision: _AdjudicationDecision = get_args(_AdjudicationDecision)[0]
     prescription_file: File = field(default_factory=File)
