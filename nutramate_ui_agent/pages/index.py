@@ -460,11 +460,10 @@ def Page() -> None:  # noqa: C901, PLR0915
     def Viewer() -> None:
         color = "lightblue"
 
-        is_processing = solara.use_reactive(value=False)
+        progress: solara.Reactive[bool | int] = solara.use_reactive(value=False)
 
         def on_file(files: list[File]) -> None:
-            is_processing.value = True
-
+            progress.value = 1
             valid_files: list[File] = []
             invalid_files: list[File] = []
 
@@ -481,13 +480,16 @@ def Page() -> None:  # noqa: C901, PLR0915
                 )
 
             try:
-                prescriptions = [prescription.extract(f) for f in valid_files]
+                prescriptions: list[prescription.Prescription] = []
+                for i, file in enumerate(valid_files):
+                    prescriptions.append(prescription.extract(file))
+                    progress.value = int((i + 1) / len(valid_files) * 100)
             except PrescriptionError:
                 alert.error("Something went wrong. Please try again later.")
                 logger.exception("")
                 return
             finally:
-                is_processing.value = False
+                progress.value = False
 
             if len(prescriptions) == 0:
                 return
@@ -525,7 +527,7 @@ def Page() -> None:  # noqa: C901, PLR0915
         with Section(color=color, fill=True):
             if current_field_data.value.prescription_file.size == 0:
                 components.FileUpload(
-                    ACCEPTED_FILE_TYPES, is_loading=is_processing, on_change=on_file
+                    ACCEPTED_FILE_TYPES, is_loading=progress.value, on_change=on_file
                 )
                 return
 
@@ -636,7 +638,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                         f"border-radius: {Style.border_radius};",
                     ) as tabs,
                 ):
-                    for i, data in enumerate(field_data):
+                    for data in field_data:
                         if not are_current_medicines_checked.value:
                             tooltip = (
                                 "Check all medicines "
@@ -674,15 +676,14 @@ def Page() -> None:  # noqa: C901, PLR0915
                                 },
                             )
 
-                        if i != field_data.index:
-                            with solara.Tooltip(tooltip):
-                                solara.Div(
-                                    style={
-                                        "display": "flex",
-                                        "align-items": "center",
-                                    },
-                                    children=[tab],
-                                )
+                        with solara.Tooltip(tooltip):
+                            solara.Div(
+                                style={
+                                    "display": "flex",
+                                    "align-items": "center",
+                                },
+                                children=[tab],
+                            )
 
                 def on_tab_click(index: int) -> None:
                     if not isinstance(index, int) or not can_navigate():
@@ -712,7 +713,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                                     for field in data.get_missing_fields()
                                 ]
                             )
-                            + f" from prescription '{data.patient.full_name}' "
+                            + f" for the prescription of '{data.patient.full_name}' "
                             "before sending to Kroll"
                         )
                         are_required_filled = False

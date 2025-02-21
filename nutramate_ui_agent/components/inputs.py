@@ -162,7 +162,11 @@ class File:
 
 @solara.component_vue("file_upload.vue")
 def _FileUpload(
-    *, accept: str, is_loading: bool, event_on_change: Callable[[list[_File]], None]
+    *,
+    accept: str,
+    color: str,
+    is_loading: bool | int,
+    event_on_change: Callable[[list[_File]], None],
 ) -> None:
     pass
 
@@ -171,16 +175,18 @@ def _FileUpload(
 def FileUpload(
     file_types: Iterable[str] | None = None,
     *,
-    is_loading: bool | solara.Reactive[bool] = False,
+    is_loading: bool | int | solara.Reactive[bool | int] = False,
     on_change: Callable[[list[File]], None] | None = None,
 ) -> None:
     """Create a file upload component.
 
     :param file_types: File types to accept. Defaults to ["application/pdf"]
-    :param is_loading: Whether the file upload is loading
+    :param is_loading: Whether the file upload is loading.
+        If it is an integer, it will show the progress.
     :param on_change: Function to call when the files are given
     """
     is_loading = solara.use_reactive(is_loading)
+
     if file_types is None:
         file_types = ["application/pdf"]
 
@@ -202,6 +208,7 @@ def FileUpload(
 
     _FileUpload(
         accept=", ".join(file_types),
+        color=Color.primary,
         is_loading=is_loading.value,
         event_on_change=_on_change,
     )

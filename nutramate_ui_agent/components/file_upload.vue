@@ -9,7 +9,24 @@
     @drop="drop"
     :class="{ progress: is_loading }"
   >
-    <v-progress-circular v-if="is_loading" indeterminate></v-progress-circular>
+    <v-progress-circular
+      v-if="is_loading === 'boolean' && is_loading"
+      indeterminate
+      rotate="270"
+      :size="100"
+      :width="15"
+      :color="color"
+    ></v-progress-circular>
+    <v-progress-circular
+      v-else-if="typeof is_loading === 'number'"
+      :value="is_loading"
+      rotate="270"
+      :size="100"
+      :width="15"
+      :color="color"
+    >
+      {{ is_loading }}%
+    </v-progress-circular>
     <div v-else class="input-container">
       <input
         type="file"
@@ -49,6 +66,7 @@ export default {
   data() {
     return {
       accept: "",
+      color: "primary",
       disabled: false,
       isDragging: false,
       dragCounter: 0, // Used to prevent flickering
@@ -125,7 +143,11 @@ export default {
 
 .progress {
   cursor: progress;
+  font-size: 1.5rem;
+  text-align: center;
+  font-weight: bold;
 }
+
 
 .input-container {
   display: flex;
