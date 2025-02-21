@@ -146,12 +146,12 @@ class ProcessPrescription:
 
     def error_return(self, message: str) -> dict[str, str]:
         self.ui_action.alt_hotkey("tab")
-        logging.error(message)
+        logger.error(message)
         return {"error": message}
 
     def success_return(self, message: str) -> dict[str, str]:
         self.ui_action.alt_hotkey("tab")
-        logging.info(message)
+        logger.info(message)
         return {"success": message}
 
     def _update_kroll_coordinates(self) -> None | Literal[False]:
