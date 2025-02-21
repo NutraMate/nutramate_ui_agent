@@ -636,7 +636,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                         f"border-radius: {Style.border_radius};",
                     ) as tabs,
                 ):
-                    for data in field_data:
+                    for i, data in enumerate(field_data):
                         if not are_current_medicines_checked.value:
                             tooltip = (
                                 "Check all medicines "
@@ -661,19 +661,9 @@ def Page() -> None:  # noqa: C901, PLR0915
                                 f"'{data.patient.full_name}'"
                             )
 
-                        cursor = "pointer" if can_navigate() else "not-allowed"
-
-                        with (
-                            solara.Tooltip(tooltip),
-                            solara.Div(
-                                style={
-                                    "display": "flex",
-                                    "align-items": "center",
-                                    "cursor": cursor,
-                                },
-                            ),
-                            rv.Tab(disabled=not can_navigate()),
-                        ):
+                        with rv.Tab(
+                            disabled=not can_navigate(), style_="height: 100%;"
+                        ) as tab:
                             solara.Text(
                                 data.patient.full_name,
                                 style={
@@ -683,6 +673,16 @@ def Page() -> None:  # noqa: C901, PLR0915
                                     "max-width": "10rem",
                                 },
                             )
+
+                        if i != field_data.index:
+                            with solara.Tooltip(tooltip):
+                                solara.Div(
+                                    style={
+                                        "display": "flex",
+                                        "align-items": "center",
+                                    },
+                                    children=[tab],
+                                )
 
                 def on_tab_click(index: int) -> None:
                     if not isinstance(index, int) or not can_navigate():
