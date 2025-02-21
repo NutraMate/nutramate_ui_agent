@@ -229,10 +229,10 @@ def extract(file: File) -> Prescription:
     """
     # ruff: noqa: ERA001
 
-    return _json2prescription(
-        _MOCK_RESPONSE,
-        STORAGE_DIR / datetime.now().astimezone().isoformat(),
-    )
+    # return _json2prescription(
+    #     _MOCK_RESPONSE,
+    #     STORAGE_DIR / datetime.now().astimezone().isoformat(),
+    # )
 
     if not is_available():
         raise PrescriptionError("Prescription extraction server is not available")
