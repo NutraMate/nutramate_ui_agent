@@ -13,7 +13,6 @@ STORAGE_DIR = ROOT_DIR / "storage"
 class RequiredMixin(ABC):
     """Mixin to check required fields in dataclasses."""
 
-    @property
     @abstractmethod
     def required_fields(self) -> list[str]:
         """Get the list of required fields."""

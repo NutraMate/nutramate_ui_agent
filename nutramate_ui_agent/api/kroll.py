@@ -40,7 +40,7 @@ class Patient(prescription.Patient, RequiredMixin):
 
     @override
     def required_fields(self) -> list[str]:
-        return ["first_name", "last_name", "phone"]
+        return ["first_name", "last_name", "phn"]
 
 
 @dataclass(frozen=True)
