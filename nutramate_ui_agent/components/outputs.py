@@ -1,17 +1,17 @@
 """Output components."""
 
 import base64
+from pathlib import Path
 from typing import Literal
 
 import solara
 from reacton import ipyvuetify as rv
 
+from utils.themes import Style
+
 
 @solara.component
-def Alert(
-    text: str,
-    type_: Literal["success", "info", "warning", "error"]
-) -> None:
+def Alert(text: str, type_: Literal["success", "info", "warning", "error"]) -> None:
     """Alert component."""
     icons = {
         "success": "mdi-check-circle",
@@ -32,7 +32,7 @@ def Alert(
             "justify-content": "space-between",
             "align-items": "center",
             "padding": "0.5rem",
-            "border-radius": "0.2rem",
+            "border-radius": Style.border_radius,
             "box-shadow": "1px 1px 3px 0px rgba(0, 0, 0, 0.2)",
             "background-color": "white",
             "border": f"1px solid {colors[type_]}",
@@ -49,7 +49,9 @@ def Alert(
             icon_name="mdi-close-circle",
             style={
                 "color": colors[type_],
-            })
+            },
+        )
+
 
 @solara.component
 def PDFViewer(data: bytes | str, style: dict[str, str] | None = None) -> None:
@@ -61,8 +63,9 @@ def PDFViewer(data: bytes | str, style: dict[str, str] | None = None) -> None:
     if isinstance(data, bytes):
         data = base64.b64encode(data).decode()
 
-    style = ("; ".join([f"{key}: {value}" for key, value in style.items()])
-             if style else "")
+    style = (
+        "; ".join([f"{key}: {value}" for key, value in style.items()]) if style else ""
+    )
 
     solara.HTML(
         "iframe",
@@ -70,4 +73,21 @@ def PDFViewer(data: bytes | str, style: dict[str, str] | None = None) -> None:
             "src": f"data:application/pdf;base64,{data}",
         },
         style=style,
+    )
+
+
+def Image(path: str | Path, style: dict[str, str] | None = None) -> None:
+    """Image component.
+
+    :param path: Path to the image
+    :param style: CSS styles to apply
+    """
+    path = Path(path)
+    with path.open("rb") as f:
+        value = base64.b64encode(f.read()).decode()
+
+    solara.HTML(
+        "img",
+        style=style,
+        attributes={"src": f"data:image/{path.suffix};base64,{value}"},
     )

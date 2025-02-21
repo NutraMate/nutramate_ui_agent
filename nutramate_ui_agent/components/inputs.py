@@ -8,7 +8,7 @@ import solara
 from attr import dataclass
 from reacton import ipyvuetify as rv
 
-from utils.themes import Color
+from utils.themes import Color, Style
 
 
 @solara.component
@@ -29,7 +29,7 @@ def _InputText(
         error=bool(error),
         background_color="white",
         hide_details=True,
-        style_="border: 1px solid grey; border-radius: 0.2rem;",
+        style_=f"border: {Style.border}; border-radius: {Style.border_radius};",
     )
 
 

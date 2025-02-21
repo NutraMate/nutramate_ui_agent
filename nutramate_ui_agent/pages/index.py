@@ -15,7 +15,7 @@ from api import kroll, prescription
 from api.exceptions import KrollError, PrescriptionError
 from components.inputs import File
 from utils import alert, to_ordinal
-from utils.themes import Color
+from utils.themes import Color, Style
 
 logger = logging.getLogger(__name__)
 
@@ -42,7 +42,7 @@ def Section(
         "width": "100%",
         "background-color": color,
         "padding": "1rem",
-        "border-radius": "0.2rem",
+        "border-radius": Style.border_radius,
         "box-shadow": "1px 1px 3px 0px rgba(0, 0, 0, 0.2)",
     }
 
@@ -215,7 +215,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                             "background-color": "white",
                             "padding": "0 0.5rem",
                             "border": "1px solid grey",
-                            "border-radius": "0.2rem",
+                            "border-radius": Style.border_radius,
                         },
                     )
                     if not is_disabled.value and not current_medicines.is_empty():
@@ -324,8 +324,8 @@ def Page() -> None:  # noqa: C901, PLR0915
                         style={
                             **font_style,
                             "padding": "0 0.5rem",
-                            "border": "1px solid grey",
-                            "border-radius": "0.2rem",
+                            "border": Style.border,
+                            "border-radius": Style.border_radius,
                             "background-color": "white",
                         },
                     )
@@ -526,7 +526,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                 style={
                     "width": "100%",
                     "height": "100%",
-                    "border-radius": "0.2rem 0.2rem 0 0",
+                    "border-radius": f"{Style.border_radius} {Style.border_radius} 0 0",
                 },
             )
 
@@ -535,7 +535,9 @@ def Page() -> None:  # noqa: C901, PLR0915
                 if field_data
                 else 0,
                 height=10,
-                style_="border-radius: 0 0 0.2rem 0.2rem;",
+                color=Color.primary,
+                style_=""
+                f"border-radius: 0 0 {Style.border_radius} {Style.border_radius};",
             )
 
     def on_previous() -> None:
