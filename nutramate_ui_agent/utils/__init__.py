@@ -7,7 +7,7 @@ from .alert import *  # noqa: F403
 
 ROOT_DIR = Path(__file__).parent.parent
 LOGS_DIR = ROOT_DIR / "logs"
-TEMP_DIR = ROOT_DIR / "temp"
+STORAGE_DIR = ROOT_DIR / "storage"
 
 
 class RequiredMixin(ABC):

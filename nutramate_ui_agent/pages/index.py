@@ -505,6 +505,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                         data=df,
                         type="application/pdf",
                     ),
+                    storage_path=p.storage_path,
                 )
                 for f, df, p in zip(
                     valid_files, decoded_files, prescriptions, strict=True
@@ -533,23 +534,14 @@ def Page() -> None:  # noqa: C901, PLR0915
                 style={
                     "width": "100%",
                     "height": "100%",
-                    "border-radius": f"{Style.border_radius} {Style.border_radius} 0 0",
+                    "border-radius": Style.border_radius,
                 },
             )
 
-            rv.ProgressLinear(
-                value=(field_data.index + 1) / len(field_data) * 100
-                if field_data
-                else 0,
-                height=10,
-                color=Color.primary,
-                style_=""
-                f"border-radius: 0 0 {Style.border_radius} {Style.border_radius};",
-            )
-
     @solara.component
-    def AdjudicationDecision() -> None:
+    def Controller() -> None:  # noqa: C901, PLR0915
         color = "lightblue"
+        style = {"background-color": color, "align-items": "center"}
 
         options = current_field_data.value.get_adjudication_decision_options()
 
@@ -560,142 +552,201 @@ def Page() -> None:  # noqa: C901, PLR0915
             else current_field_data.value.adjudication_decision
         )
 
-        with (
-            Section(color=color),
-            rv.RadioGroup(
-                row=True,
-                color=Color.primary,
-                disabled=is_disabled.value,
-                v_model=data,
-                hide_details=True,
-                style_="margin: 0; padding: 0; display: flex; align-items: center;",
-            ) as group,
-            solara.Row(
-                justify="space-around",
-                style={"background-color": color, "width": "100%"},
-            ),
-        ):
-            for option in options:
-                rv.Radio(label=option, value=option, color=Color.primary)
-
-            def on_radio_click(value: str) -> None:
-                current_field_data.value = replace(
-                    current_field_data.value, adjudication_decision=value
-                )
-                field_data.item = current_field_data.value
-
-            rv.use_event(group, "change", lambda *args: on_radio_click(str(args[2])))
-
-    def on_previous() -> None:
-        if field_data.index <= 0:
-            return
-
-        field_data.index -= 1
-        current_field_data.value = field_data.item
-
-        current_medicines.index = 0
-        current_medicines.value = current_field_data.value.medicines
-
-        are_current_medicines_checked.value = False
-
-    def on_submit() -> None:
-        is_loading.value = True
-        is_disabled.value = True
-
-        last_success_index = -1
-
-        try:
-            for i, data in enumerate(field_data):
-                kroll.send(data)
-                last_success_index = i
-        except KrollError:
-            alert.error(
-                "Something went wrong for the "
-                f"{to_ordinal(last_success_index + 2)} prescription. "
-                "Please try again later."
-            )
-            logger.exception("")
-        else:
-            alert.success("Prescriptions sent successfully!")
-        finally:
-            is_loading.value = False
-
-            field_data.index = 0
-            field_data.value = field_data.value[last_success_index + 1 :]
-
-            if field_data.is_empty():
-                current_field_data.value = kroll.Data()
-
-                current_medicines.index = 0
-                current_medicines.value = current_field_data.value.medicines
-            else:
-                is_disabled.value = False
-
-    def is_submit() -> bool:
-        return field_data.index >= len(field_data) - 1
-
-    def on_next() -> None:
-        field_data.index += 1
-        current_field_data.value = field_data.item
-
-        current_medicines.index = 0
-        current_medicines.value = current_field_data.value.medicines
-
-        are_current_medicines_checked.value = False
-
-    @solara.component
-    def Controller() -> None:
-        color = "lightgrey"
-        style = {"background-color": color}
-
-        with Section(color=color), solara.Row(justify="space-between", style=style):
-            with solara.Tooltip("Move to the previous prescription"):
-                solara.Button(
-                    "Previous",
-                    disabled=is_disabled.value or field_data.index == 0,
-                    on_click=on_previous,
-                )
-
-            button = solara.Button(
-                "Submit" if is_submit() else "Next",
-                on_click=on_submit if is_submit() else on_next,
-                disabled=is_disabled.value
-                or not are_current_medicines_checked.value
-                or not current_field_data.value.are_required_filled(),
-                loading=is_loading.value,
-                color=Color.primary,
-                style={
-                    "color": "white",
-                    "pointer-events": "auto",  # show tooltip even when disabled
-                },
+        def can_navigate() -> bool:
+            return (
+                not is_disabled.value
+                and current_field_data.value.are_required_filled()
+                and are_current_medicines_checked.value
             )
 
-            if is_disabled.value:
-                return
+        def on_submit() -> None:
+            is_loading.value = True
+            is_disabled.value = True
 
-            if is_submit():
-                tooltip = "Send all prescriptions to Kroll"
-                tooltip_suffix = "sending to Kroll"
+            last_success_index = -1
+
+            try:
+                for i, data in enumerate(field_data):
+                    kroll.send(data)
+                    last_success_index = i
+            except KrollError:
+                alert.error(
+                    "Something went wrong for the "
+                    f"{to_ordinal(last_success_index + 2)} prescription. "
+                    "Please try again later."
+                )
+                logger.exception("")
             else:
-                tooltip = "Move to the next prescription"
-                tooltip_suffix = "moving to the next prescription"
+                alert.success("Prescriptions sent successfully!")
+            finally:
+                is_loading.value = False
 
-            if not are_current_medicines_checked.value:
-                tooltip = "Check all medicines before " + tooltip_suffix
-            elif not current_field_data.value.are_required_filled():
-                tooltip = (
-                    "Fill "
-                    + ", ".join(
-                        [
-                            f"'{field.title().replace('_', ' ')}'"
-                            for field in current_field_data.value.get_missing_fields()
-                        ]
+                field_data.index = 0
+                field_data.value = field_data.value[last_success_index + 1 :]
+
+                if field_data.is_empty():
+                    current_field_data.value = kroll.Data()
+
+                    current_medicines.index = 0
+                    current_medicines.value = current_field_data.value.medicines
+                else:
+                    is_disabled.value = False
+
+        with Section(color=color):
+            with (
+                rv.RadioGroup(
+                    row=True,
+                    color=Color.primary,
+                    disabled=is_disabled.value,
+                    v_model=data,
+                    hide_details=True,
+                    style_=f"margin: 0 0 {SECTION_GAP} 0; padding: 0;",
+                ) as group,
+                solara.Row(
+                    justify="space-evenly",
+                    style={
+                        "background-color": color,
+                        "width": "100%",
+                    },
+                ),
+            ):
+                for option in options:
+                    rv.Radio(label=option, value=option, color=Color.primary)
+
+                def on_radio_click(value: str) -> None:
+                    current_field_data.value = replace(
+                        current_field_data.value, adjudication_decision=value
                     )
-                    + " before "
-                    + tooltip_suffix
+                    field_data.item = current_field_data.value
+
+                rv.use_event(
+                    group, "change", lambda *args: on_radio_click(str(args[2]))
                 )
 
-            solara.Tooltip(tooltip, children=[button])
+            rv.Divider(style_=f"margin: 0 0 {SECTION_GAP} 0;")
+
+            with solara.Row(gap="0", justify="space-between", style=style):
+                with (
+                    rv.Tabs(
+                        color=Color.primary,
+                        center_active=True,
+                        show_arrows=True,
+                        v_model=field_data.index,
+                        style_=f"border: {Style.border};"
+                        f"border-radius: {Style.border_radius};",
+                    ) as tabs,
+                ):
+                    for data in field_data:
+                        if not are_current_medicines_checked.value:
+                            tooltip = (
+                                "Check all medicines "
+                                "before moving to the prescription of "
+                                f"'{data.patient.full_name}'"
+                            )
+                        elif not data.are_required_filled():
+                            tooltip = (
+                                "Fill "
+                                + ", ".join(
+                                    [
+                                        f"'{f.title().replace('_', ' ')}'"
+                                        for f in data.get_missing_fields()
+                                    ]
+                                )
+                                + " before moving to the prescription of "
+                                + f"'{data.patient.full_name}'"
+                            )
+                        else:
+                            tooltip = (
+                                "Move to the prescription of "
+                                f"'{data.patient.full_name}'"
+                            )
+
+                        cursor = "pointer" if can_navigate() else "not-allowed"
+
+                        with (
+                            solara.Tooltip(tooltip),
+                            solara.Div(
+                                style={
+                                    "display": "flex",
+                                    "align-items": "center",
+                                    "cursor": cursor,
+                                },
+                            ),
+                            rv.Tab(disabled=not can_navigate()),
+                        ):
+                            solara.Text(
+                                data.patient.full_name,
+                                style={
+                                    "overflow": "hidden",
+                                    "text-overflow": "ellipsis",
+                                    "white-space": "nowrap",
+                                    "max-width": "10rem",
+                                },
+                            )
+
+                def on_tab_click(index: int) -> None:
+                    if not isinstance(index, int) or not can_navigate():
+                        return
+
+                    field_data.index = index
+                    current_field_data.value = field_data.item
+
+                    current_medicines.index = 0
+                    current_medicines.value = current_field_data.value.medicines
+
+                    are_current_medicines_checked.value = False
+
+                rv.use_event(tabs, "change", lambda *args: on_tab_click(args[2]))
+
+                submit_disabled_reason = ""
+
+                are_required_filled = True
+
+                for data in field_data:
+                    if not data.are_required_filled():
+                        submit_disabled_reason = (
+                            "Fill "
+                            + ", ".join(
+                                [
+                                    f"'{field.title().replace('_', ' ')}'"
+                                    for field in data.get_missing_fields()
+                                ]
+                            )
+                            + f" from prescription '{data.patient.full_name}' "
+                            "before sending to Kroll"
+                        )
+                        are_required_filled = False
+                        break
+                if (
+                    not submit_disabled_reason
+                    and not are_current_medicines_checked.value
+                ):
+                    submit_disabled_reason = (
+                        "Check all medicines before sending to Kroll"
+                    )
+
+                button = solara.Button(
+                    "Submit",
+                    on_click=on_submit,
+                    disabled=is_disabled.value
+                    or not are_required_filled
+                    or not can_navigate(),
+                    loading=is_loading.value,
+                    color=Color.primary,
+                    style={
+                        "color": "white",
+                        "margin-left": SECTION_GAP,
+                        "pointer-events": "auto",  # show tooltip even when disabled
+                    },
+                )
+
+                if is_disabled.value:
+                    return
+
+                solara.Tooltip(
+                    submit_disabled_reason or "Send all prescriptions to Kroll",
+                    children=[button],
+                )
 
     with solara.Row(
         gap=SECTION_GAP,
@@ -729,5 +780,4 @@ def Page() -> None:  # noqa: C901, PLR0915
         ):
             Doctor().meta(ref="doctor")
             Medicines().meta(ref="medicines")
-            AdjudicationDecision().meta(ref="adjudication_decision")
             Controller().meta(ref="controller")

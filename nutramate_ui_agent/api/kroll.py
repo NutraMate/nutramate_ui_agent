@@ -1,26 +1,26 @@
 """Kroll API."""
 
+import json
 import logging
 import os
 import re
 import time
 import traceback
 from collections.abc import Iterable
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from typing import Any, Literal, get_args, override
 
 import numpy as np
+from anyio import Path
 
 from components.inputs import File
-from utils import TEMP_DIR, RequiredMixin
+from utils import RequiredMixin
 
 from . import prescription
 from .exceptions import KrollError
 from .ui_action import UIAction
 from .ui_analysis import UIAnalysis
-
-PRESCRIPTION_PATH = TEMP_DIR / "prescription.pdf"
 
 logger = logging.getLogger(__name__)
 
@@ -67,6 +67,7 @@ class Data(RequiredMixin):
     prescription_date: datetime = field(default_factory=datetime.now)
     adjudication_decision: _AdjudicationDecision = get_args(_AdjudicationDecision)[0]
     prescription_file: File = field(default_factory=File)
+    storage_path: Path = field(default_factory=Path)
 
     @override
     def required_fields(self) -> list[str]:
@@ -327,12 +328,8 @@ class ProcessPrescription:
                 logger.info("Updated RX usage details")
 
                 # upload prescription file
-                PRESCRIPTION_PATH.mkdir(parents=True, exist_ok=True)
-                with PRESCRIPTION_PATH.open("wb") as f:
-                    f.write(self.pr_data.prescription_file.data)
-
                 upload_status, upload_message = self._upload_pres_file(
-                    PRESCRIPTION_PATH
+                    self.pr_data.storage_path
                 )
                 if not upload_status:
                     return self.error_return(upload_message)
@@ -1023,7 +1020,30 @@ def send(data: Data) -> None:
     :param data: Data to send
     :raise: KrollError if sending data fails
     """
-    return print(data)
+    # ruff: noqa: ERA001
+
+    # return print(data)
+
+    try:
+        data.storage_path.mkdir(parents=True, exist_ok=True)
+
+        with (data.storage_path / "sample_pdf.pdf").open("wb") as f:
+            f.write(data.prescription_file.data)
+
+        data_dict = asdict(
+            data,
+            dict_factory=lambda fields: {
+                k: _date2str(v) if isinstance(v, datetime) else v for k, v in fields
+            },
+        )
+        data_dict.pop("prescription_file")
+        data_dict.pop("storage_path")
+
+        with (data.storage_path / "prescription.json").open("w") as f:
+            json.dump(data_dict, f, indent=4)
+    except Exception as e:
+        raise KrollError("Failed to save data") from e
+
     try:
         result = ProcessPrescription(data).execute()
     except Exception as e:

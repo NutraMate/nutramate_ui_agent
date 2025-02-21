@@ -1,15 +1,18 @@
 """Prescription API."""
 
+import json
 import logging
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
+from pathlib import Path
 from typing import Any
 
 import requests
 
 from api.exceptions import PrescriptionError
 from components.inputs import File
+from utils import STORAGE_DIR
 
 from . import BASE_URL
 
@@ -46,6 +49,11 @@ class Patient:
     phn: str = ""
     address: str = ""
 
+    @property
+    def full_name(self) -> str:
+        """Patient full name."""
+        return f"{self.first_name} {self.last_name}"
+
 
 @dataclass(frozen=True)
 class Medicine:
@@ -79,6 +87,7 @@ class Prescription:
     """Base64 encoded prescription file."""
 
     img2txt_score: float
+    storage_path: Path
 
 
 def is_available() -> bool:
@@ -161,7 +170,7 @@ _MOCK_RESPONSE = {
 }
 
 
-def _json2prescription(json: dict[str, Any]) -> Prescription:
+def _json2prescription(json: dict[str, Any], storage_path: Path) -> Prescription:
     doctor = json["Doctor-Details"]
     patient = json["Patient-Details"]
     medicines = json["Medicine-Details"]
@@ -207,6 +216,7 @@ def _json2prescription(json: dict[str, Any]) -> Prescription:
         ],
         file=json["PDF"],
         img2txt_score=json["Image2TextScore"],
+        storage_path=storage_path,
     )
 
 
@@ -217,7 +227,12 @@ def extract(file: File) -> Prescription:
     :returns: Extracted prescription
     :raises PrescriptionError: If the prescription could not be extracted
     """
-    return _json2prescription(_MOCK_RESPONSE)
+    # ruff: noqa: ERA001
+
+    return _json2prescription(
+        _MOCK_RESPONSE,
+        STORAGE_DIR / datetime.now().astimezone().isoformat(),
+    )
 
     if not is_available():
         raise PrescriptionError("Prescription extraction server is not available")
@@ -239,21 +254,44 @@ def extract(file: File) -> Prescription:
         raise PrescriptionError(response.text) from e
 
     try:
-        json = response.json()
+        response_json = response.json()
     except requests.exceptions.JSONDecodeError as e:
         raise PrescriptionError(
             f"Invalid JSON response from the server: {response.text}"
         ) from e
 
-    if "error" in json:
-        raise PrescriptionError(json["error"])
+    if not isinstance(response_json, dict):
+        raise PrescriptionError(
+            f"Invalid JSON response from the server: {response.text}"
+        )
+
+    if "error" in response_json:
+        raise PrescriptionError(response_json["error"])
+
+    storage_path = STORAGE_DIR / datetime.now().astimezone().isoformat()
 
     try:
-        return _json2prescription(json)
+        prescription = _json2prescription(response_json, storage_path)
     except Exception as e:
         raise PrescriptionError(
             "Unexpected JSON structure from the server response"
         ) from e
+
+    try:
+        storage_path.mkdir(parents=True, exist_ok=True)
+
+        with (storage_path / file.name).open("wb") as f:
+            f.write(file.data)
+
+        response_json.pop("PDF", None)
+
+        with (storage_path / "extraction.json").open("w") as f:
+            json.dump(response_json, f, indent=4)
+
+    except Exception as e:
+        raise PrescriptionError("Failed to store the extracted prescription") from e
+
+    return prescription
 
 
 __all__ = [
