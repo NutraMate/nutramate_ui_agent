@@ -117,8 +117,8 @@ export default {
   justify-content: center;
   width: 100%;
   height: 100%;
-  border: 2px dashed;
-  border-color: grey;
+  border: 2px dashed grey;
+  border-radius: 0.2rem;
   cursor: pointer;
   background-color: transparent;
 }

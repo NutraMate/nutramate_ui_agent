@@ -21,6 +21,8 @@ logger = logging.getLogger(__name__)
 
 ACCEPTED_FILE_TYPES = {"application/pdf", "image/jpeg", "image/png", "image/tiff"}
 
+SECTION_GAP = "0.5rem"
+
 
 @solara.component
 def Section(
@@ -41,7 +43,7 @@ def Section(
         "justify-content": "space-between",
         "width": "100%",
         "background-color": color,
-        "padding": "1rem",
+        "padding": "0.5rem",
         "border-radius": Style.border_radius,
         "box-shadow": "1px 1px 3px 0px rgba(0, 0, 0, 0.2)",
     }
@@ -79,7 +81,9 @@ def Page() -> None:  # noqa: C901, PLR0915
 
         with (
             Section(color=color),
-            solara.Row(style={"background-color": color, "width": "100%"}),
+            solara.Row(
+                gap=SECTION_GAP, style={"background-color": color, "width": "100%"}
+            ),
         ):
             components.RequiredInputText(
                 "Patient First Name",
@@ -111,7 +115,10 @@ def Page() -> None:  # noqa: C901, PLR0915
             )
             field_data.item = current_field_data.value
 
-        with Section(color=color), solara.Row(style={"background-color": color}):
+        with (
+            Section(color=color),
+            solara.Row(gap=SECTION_GAP, style={"background-color": color}),
+        ):
             components.RequiredInputText(
                 "Doctor First Name",
                 value=current_field_data.value.doctor.first_name,
@@ -271,7 +278,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                         )
             rv.Divider()
 
-            with solara.Row(style=row_style):
+            with solara.Row(gap=SECTION_GAP, style=row_style):
                 components.RequiredInputText(
                     "Medicine Name",
                     value=get_item().name,
@@ -291,7 +298,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                     on_value=lambda value: update_item(form=value),
                 )
 
-            with solara.Row(style=row_style):
+            with solara.Row(gap=SECTION_GAP, style=row_style):
                 components.RequiredInputText(
                     "Sig instruction",
                     value=get_item().sig_instruction,
@@ -299,7 +306,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                     on_value=lambda value: update_item(sig_instruction=value),
                 )
 
-            with solara.Row(style=row_style):
+            with solara.Row(gap=SECTION_GAP, style=row_style):
                 components.InputInt(
                     "Quantity",
                     value=get_item().quantity,
@@ -330,7 +337,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                         },
                     )
 
-            with solara.Row(style=row_style):
+            with solara.Row(gap=SECTION_GAP, style=row_style):
                 components.InputInt(
                     "Days",
                     value=get_item().days,
@@ -350,7 +357,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                     on_value=lambda value: update_item(is_special_case=value),
                 )
 
-            with solara.Row(style=row_style):
+            with solara.Row(gap=SECTION_GAP, style=row_style):
                 components.InputText(
                     "Additional action",
                     value=get_item().additional_action,
@@ -540,6 +547,45 @@ def Page() -> None:  # noqa: C901, PLR0915
                 f"border-radius: 0 0 {Style.border_radius} {Style.border_radius};",
             )
 
+    @solara.component
+    def AdjudicationDecision() -> None:
+        color = "lightblue"
+
+        options = current_field_data.value.get_adjudication_decision_options()
+
+        data = (
+            options[0]
+            if field_data.is_empty()
+            or not current_field_data.value.adjudication_decision
+            else current_field_data.value.adjudication_decision
+        )
+
+        with (
+            Section(color=color),
+            rv.RadioGroup(
+                row=True,
+                color=Color.primary,
+                disabled=is_disabled.value,
+                v_model=data,
+                hide_details=True,
+                style_="margin: 0; padding: 0; display: flex; align-items: center;",
+            ) as group,
+            solara.Row(
+                justify="space-around",
+                style={"background-color": color, "width": "100%"},
+            ),
+        ):
+            for option in options:
+                rv.Radio(label=option, value=option, color=Color.primary)
+
+            def on_radio_click(value: str) -> None:
+                current_field_data.value = replace(
+                    current_field_data.value, adjudication_decision=value
+                )
+                field_data.item = current_field_data.value
+
+            rv.use_event(group, "change", lambda *args: on_radio_click(str(args[2])))
+
     def on_previous() -> None:
         if field_data.index <= 0:
             return
@@ -602,42 +648,12 @@ def Page() -> None:  # noqa: C901, PLR0915
         color = "lightgrey"
         style = {"background-color": color}
 
-        options = current_field_data.value.get_adjudication_decision_options()
-
-        data = (
-            options[0]
-            if field_data.is_empty()
-            or not current_field_data.value.adjudication_decision
-            else current_field_data.value.adjudication_decision
-        )
-
         with Section(color=color), solara.Row(justify="space-between", style=style):
             with solara.Tooltip("Move to the previous prescription"):
                 solara.Button(
                     "Previous",
                     disabled=is_disabled.value or field_data.index == 0,
                     on_click=on_previous,
-                )
-
-            with rv.RadioGroup(
-                row=True,
-                color=Color.primary,
-                disabled=is_disabled.value,
-                v_model=data,
-                hide_details=True,
-                style_="margin: 0; padding: 0; display: flex; align-items: center;",
-            ) as group:
-                for option in options:
-                    rv.Radio(label=option, value=option, color=Color.primary)
-
-                def on_radio_click(value: str) -> None:
-                    current_field_data.value = replace(
-                        current_field_data.value, adjudication_decision=value
-                    )
-                    field_data.item = current_field_data.value
-
-                rv.use_event(
-                    group, "change", lambda *args: on_radio_click(str(args[2]))
                 )
 
             button = solara.Button(
@@ -682,10 +698,11 @@ def Page() -> None:  # noqa: C901, PLR0915
             solara.Tooltip(tooltip, children=[button])
 
     with solara.Row(
+        gap=SECTION_GAP,
         style={
             "width": "100%",
             "height": "100%",
-        }
+        },
     ):
         with solara.Div(style={"display": "none"}), solara.Head():
             solara.Title("NutraMate AI")
@@ -696,18 +713,21 @@ def Page() -> None:  # noqa: C901, PLR0915
             )
 
         with solara.Column(
+            gap=SECTION_GAP,
             style={
                 "width": "100%",
-            }
+            },
         ):
             Patient().meta(ref="patient")
             Viewer().meta(ref="viewer")
 
         with solara.Column(
+            gap=SECTION_GAP,
             style={
                 "width": "100%",
-            }
+            },
         ):
             Doctor().meta(ref="doctor")
             Medicines().meta(ref="medicines")
+            AdjudicationDecision().meta(ref="adjudication_decision")
             Controller().meta(ref="controller")
