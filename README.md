@@ -46,9 +46,3 @@ python main.py --production
 ```
 
 Visit [http://localhost:8765](http://localhost:8765)
-
-## TODOs
-
-- [ ] Add automated test scripts
-- [ ] Modify api.prescription.extract() to fetch the data from the server
-- [ ] Modify api.kroll.send() to send the data to the Kroll

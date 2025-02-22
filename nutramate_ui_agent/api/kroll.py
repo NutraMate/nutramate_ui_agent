@@ -9,10 +9,10 @@ import traceback
 from collections.abc import Iterable
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
+from pathlib import Path
 from typing import Any, Literal, get_args, override
 
 import numpy as np
-from anyio import Path
 
 from components.inputs import File
 from utils import RequiredMixin
@@ -114,8 +114,9 @@ class Data(RequiredMixin):
 
 class ProcessPrescription:
     @override
-    def __init__(self, data: Data) -> None:
+    def __init__(self, data: Data, prescription_path: Path) -> None:
         self.pr_data = data
+        self.pr_path = prescription_path
 
         self.ui_action = UIAction()
 
@@ -329,7 +330,7 @@ class ProcessPrescription:
 
                 # upload prescription file
                 upload_status, upload_message = self._upload_pres_file(
-                    self.pr_data.storage_path
+                    self.pr_path.absolute()
                 )
                 if not upload_status:
                     return self.error_return(upload_message)
@@ -1024,10 +1025,12 @@ def send(data: Data) -> None:
 
     # return print(data)
 
+    prescription_path = data.storage_path / "sample_pdf.pdf"
+
     try:
         data.storage_path.mkdir(parents=True, exist_ok=True)
 
-        with (data.storage_path / "sample_pdf.pdf").open("wb") as f:
+        with prescription_path.open("wb") as f:
             f.write(data.prescription_file.data)
 
         data_dict = asdict(
@@ -1045,7 +1048,7 @@ def send(data: Data) -> None:
         raise KrollError("Failed to save data") from e
 
     try:
-        result = ProcessPrescription(data).execute()
+        result = ProcessPrescription(data, prescription_path).execute()
     except Exception as e:
         raise KrollError("Failed to send data to kroll") from e
 
