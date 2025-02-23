@@ -12,7 +12,7 @@ from reacton import ipyvuetify as rv
 import components
 import hooks
 from api import kroll, prescription
-from api.exceptions import KrollError, PrescriptionError
+from api.exceptions import KrollError, PrescriptionError, RateLimitError
 from components.inputs import File
 from utils import alert, to_ordinal
 from utils.themes import Color, Style
@@ -484,6 +484,11 @@ def Page() -> None:  # noqa: C901, PLR0915
                 for i, file in enumerate(valid_files):
                     prescriptions.append(prescription.extract(file))
                     progress.value = int((i + 1) / len(valid_files) * 100)
+            except RateLimitError:
+                alert.error(
+                    "You have reached your daily limit. Please try again tomorrow."
+                )
+                return
             except PrescriptionError:
                 alert.error("Something went wrong. Please try again later.")
                 logger.exception("")

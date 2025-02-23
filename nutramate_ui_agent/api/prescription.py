@@ -10,7 +10,7 @@ from typing import Any
 
 import requests
 
-from api.exceptions import PrescriptionError
+from api.exceptions import PrescriptionError, RateLimitError
 from components.inputs import File
 from utils import STORAGE_DIR
 
@@ -237,21 +237,23 @@ def extract(file: File) -> Prescription:
     if not is_available():
         raise PrescriptionError("Prescription extraction server is not available")
 
-    try:
-        response = requests.post(
-            URL,
-            files={
-                "prescription_file": (
-                    file.name,
-                    file.data,
-                    file.type,
-                )
-            },
-            timeout=EXTRACTION_TIMEOUT.total_seconds(),
-        )
-        response.raise_for_status()
-    except Exception as e:
-        raise PrescriptionError(response.text) from e
+    response = requests.post(
+        URL,
+        files={
+            "prescription_file": (
+                file.name,
+                file.data,
+                file.type,
+            )
+        },
+        timeout=EXTRACTION_TIMEOUT.total_seconds(),
+    )
+
+    if response.status_code == HTTPStatus.TOO_MANY_REQUESTS:
+        raise RateLimitError("Rate limit exceeded")
+
+    if response.status_code not in {HTTPStatus.OK, HTTPStatus.CREATED}:
+        raise PrescriptionError(response.text)
 
     try:
         response_json = response.json()
