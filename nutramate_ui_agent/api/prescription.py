@@ -237,17 +237,20 @@ def extract(file: File) -> Prescription:
     if not is_available():
         raise PrescriptionError("Prescription extraction server is not available")
 
-    response = requests.post(
-        URL,
-        files={
-            "prescription_file": (
-                file.name,
-                file.data,
-                file.type,
-            )
-        },
-        timeout=EXTRACTION_TIMEOUT.total_seconds(),
-    )
+    try:
+        response = requests.post(
+            URL,
+            files={
+                "prescription_file": (
+                    file.name,
+                    file.data,
+                    file.type,
+                )
+            },
+            timeout=EXTRACTION_TIMEOUT.total_seconds(),
+        )
+    except Exception as e:
+        raise PrescriptionError("Error from sending request to extraction server") from e
 
     if response.status_code == HTTPStatus.TOO_MANY_REQUESTS:
         raise RateLimitError("Rate limit exceeded")
