@@ -199,7 +199,7 @@ def _json2prescription(json: dict[str, Any], storage_path: Path) -> Prescription
                 is_substitution_allowed=medicine["SubstitutionAllowed"],
                 name=medicine["Name"],
                 generic_name=medicine["GenericName"],
-                brand_name=medicine["DBBrandName"],
+                brand_name=medicine["OriginalName"],
                 strength=medicine["Strength"],
                 form=medicine["Form"],
                 is_special_case=medicine["Special_Case"],
@@ -273,7 +273,7 @@ def extract(file: File) -> Prescription:
     if "error" in response_json:
         raise PrescriptionError(response_json["error"])
 
-    storage_path = STORAGE_DIR / datetime.now().astimezone().isoformat()
+    storage_path = STORAGE_DIR / file.name
 
     try:
         prescription = _json2prescription(response_json, storage_path)

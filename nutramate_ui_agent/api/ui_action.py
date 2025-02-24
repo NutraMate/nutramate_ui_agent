@@ -1,29 +1,25 @@
 """UI actions."""
-
-import logging
 import time
 from typing import override
 
 import pyautogui
 from PIL.Image import Image
 
-logger = logging.getLogger(__name__)
-
 
 class UIAction:
     """Perform UI actions."""
 
     @override
-    def __init__(self) -> None:
+    def __init__(self, logger) -> None:
+        self.logger = logger
         self.s_width, self.s_height = pyautogui.size()
-        logger.info(f"Screen resolution: {self.s_width}x{self.s_height}")
+        self.logger.info(f"Screen resolution: {self.s_width}x{self.s_height}")
 
         self.kr_x, self.kr_y, self.kr_w, self.kr_h = [0 for _ in range(4)]
 
-    @staticmethod
-    def full_screenshot() -> Image:
+    def full_screenshot(self) -> Image:
         screenshot = pyautogui.screenshot()
-        logger.info("Capturing full window")
+        self.logger.info("Capturing full window")
         return screenshot
 
     def ss_kroll_window(self) -> Image:
@@ -31,17 +27,16 @@ class UIAction:
         screenshot = pyautogui.screenshot(region=(x, y, w, h))
         coors = [(x, y), (w, h)]
 
-        logger.info(f"Capturing Kroll window screenshot @ {coors}")
+        self.logger.info(f"Capturing Kroll window screenshot @ {coors}")
 
         return screenshot
 
-    @staticmethod
-    def ss_portion(x, y, w, h) -> Image:
+    def ss_portion(self, x, y, w, h) -> Image:
         x, y, w, h = int(x), int(y), int(w), int(h)
         screenshot = pyautogui.screenshot("portion.png", region=(x, y, w, h))
         coors = [(x, y), (x + w, y + h)]
 
-        logger.info(f"Capturing screenshot @ {coors}")
+        self.logger.info(f"Capturing screenshot @ {coors}")
 
         return screenshot
 
@@ -57,7 +52,7 @@ class UIAction:
         screenshot = pyautogui.screenshot(region=(x, y, w, h))
 
         coors = [(x, y), (x + w, y + h)]
-        logger.info(f"Capturing window's center screenshot @ {coors}")
+        self.logger.info(f"Capturing window's center screenshot @ {coors}")
 
         return screenshot, (x, y)
 
@@ -66,61 +61,53 @@ class UIAction:
             x, y = int(x), int(y)
             self.double_click_at(x, y)
             coors = (x, y)
-            logger.info(f"Writing Text: {text} @ {coors}")
+            self.logger.info(f"Writing Text: {text} @ {coors}")
             pyautogui.press("backspace")
         else:
-            logger.info(f"Writing Text: {text}")
+            self.logger.info(f"Writing Text: {text}")
 
         pyautogui.write(text)
         if action:
             pyautogui.press(action)
 
-    @staticmethod
-    def double_click_at(x, y) -> None:
+    def double_click_at(self, x, y) -> None:
         x, y = int(x), int(y)
         coors = (x, y)
-        logger.info(f"Double click @ {coors}")
+        self.logger.info(f"Double click @ {coors}")
 
         pyautogui.doubleClick(x, y)
 
-    @staticmethod
-    def move_cursor_at(x, y):
+    def move_cursor_at(self, x, y):
         x, y = int(x), int(y)
         coors = (x, y)
-        logger.info(f"Move Cursor @ {coors}")
+        self.logger.info(f"Move Cursor @ {coors}")
 
         pyautogui.moveTo(x, y, duration=1)
 
-    @staticmethod
-    def click_at(x, y) -> None:
+    def click_at(self, x, y) -> None:
         x, y = int(x), int(y)
         coors = (x, y)
-        logger.info(f"Single click @ {coors}")
+        self.logger.info(f"Single click @ {coors}")
 
         pyautogui.click(x, y)
 
-    @staticmethod
-    def action(action=None) -> None:
-        logger.info(f"Pressing button @ {action}")
+    def action(self, action=None) -> None:
+        self.logger.info(f"Pressing button @ {action}")
 
         pyautogui.press(action)
 
-    @staticmethod
-    def alt_hotkey(key) -> None:
-        logger.info(f"Pressing, Alt+{key}")
+    def alt_hotkey(self, key) -> None:
+        self.logger.info(f"Pressing, Alt+{key}")
         pyautogui.hotkey("alt", key)
 
-    @staticmethod
-    def ctrl_hotkey(key) -> None:
-        logger.info(f"Pressing, Ctrl+{key}")
+    def ctrl_hotkey(self, key) -> None:
+        self.logger.info(f"Pressing, Ctrl+{key}")
         pyautogui.hotkey("ctrl", key)
 
-    @staticmethod
-    def shift_hotkey(key) -> None:
-        logger.info(f"Pressing, Shift+{key}")
+    def shift_hotkey(self, key) -> None:
+        self.logger.info(f"Pressing, Shift+{key}")
         pyautogui.hotkey("shift", key)
 
-    @staticmethod
-    def sleep(sec) -> None:
-        logger.info(f"Waiting for {sec} sec")
+    def sleep(self, sec) -> None:
+        self.logger.info(f"Waiting for {sec} sec")
         time.sleep(sec)
