@@ -61,7 +61,17 @@ are_current_medicines_checked = solara.reactive(value=False)
 field_data = hooks.reactive_seq(kroll.Data)
 current_field_data = solara.reactive(kroll.Data())
 
-current_medicines = hooks.reactive_seq(current_field_data.value.medicines)
+current_medicines = hooks.reactive_seq(kroll.Medicine)
+
+
+def _clear_all_prescriptions() -> None:
+    field_data.clear()
+    current_field_data.value = kroll.Data()
+    current_medicines.clear()
+
+    is_disabled.value = True
+    is_loading.value = False
+    are_current_medicines_checked.value = False
 
 
 @solara.component
@@ -546,6 +556,8 @@ def Page() -> None:  # noqa: C901, PLR0915
 
         options = current_field_data.value.get_adjudication_decision_options()
 
+        is_clear_confirmation_open = solara.use_reactive(value=False)
+
         data = (
             options[0]
             if field_data.is_empty()
@@ -633,6 +645,19 @@ def Page() -> None:  # noqa: C901, PLR0915
             rv.Divider(style_=f"margin: 0 0 {SECTION_GAP} 0;")
 
             with solara.Row(gap="0", justify="space-between", style=style):
+                with solara.Tooltip("Clear all prescriptions"):
+                    solara.Button(
+                        "Clear",
+                        on_click=lambda: is_clear_confirmation_open.set(True),
+                        disabled=is_disabled.value,
+                        color="error",
+                    )
+                solara.lab.ConfirmationDialog(
+                    is_clear_confirmation_open,
+                    on_ok=_clear_all_prescriptions,
+                    content="Are you sure you want to clear all prescriptions?",
+                )
+
                 with (
                     rv.Tabs(
                         color=Color.primary,
@@ -640,7 +665,8 @@ def Page() -> None:  # noqa: C901, PLR0915
                         show_arrows=True,
                         v_model=field_data.index,
                         style_=f"border: {Style.border};"
-                        f"border-radius: {Style.border_radius};",
+                        f"border-radius: {Style.border_radius};"
+                        f"margin: 0 {SECTION_GAP};",
                     ) as tabs,
                 ):
                     for data in field_data:
@@ -741,7 +767,6 @@ def Page() -> None:  # noqa: C901, PLR0915
                     color=Color.primary,
                     style={
                         "color": "white",
-                        "margin-left": SECTION_GAP,
                         "pointer-events": "auto",  # show tooltip even when disabled
                     },
                 )
