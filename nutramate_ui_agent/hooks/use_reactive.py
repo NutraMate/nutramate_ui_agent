@@ -49,7 +49,7 @@ class Reactive(Generic[T]):
 
         :param value: New sequence
         """
-        self._seq.value = value
+        self._seq.value = list(value)
 
     @value.setter
     def value(self, value: Sequence[T]) -> None:
