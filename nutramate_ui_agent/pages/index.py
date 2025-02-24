@@ -572,7 +572,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                     last_success_index = i
             except KrollError as e:
                 alert.error(
-                    "Could not send "
+                    "Could not send the "
                     f"{to_ordinal(last_success_index + 2)} prescription to Kroll: {e}"
                 )
                 logger.exception("")

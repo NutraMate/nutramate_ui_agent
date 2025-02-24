@@ -17,6 +17,7 @@ export default {
   data() {
     return {
       state: null,
+      duration: null,
       backgroundColors: {
         success: "#4CAF50", // Lighter green
         info: "#2196F3", // Lighter blue
@@ -76,6 +77,9 @@ export default {
     },
   },
   mounted() {
+    if (!this.duration) {
+      return;
+    }
     setTimeout(() => {
       this.dismiss();
     }, this.duration);

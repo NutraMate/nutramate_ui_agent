@@ -8,7 +8,7 @@ from typing import Literal, TypedDict
 import solara
 import solara.lab
 
-DURATION = timedelta(seconds=7)
+DURATION: timedelta | None = None
 
 
 class AlertState(TypedDict):
@@ -28,7 +28,7 @@ class Alert:
         self.dismiss()
         alert_state.value = a
 
-        if not a:
+        if not a or not DURATION:
             return
 
         @solara.lab.task
@@ -76,7 +76,7 @@ alert = Alert()
 
 @solara.component_vue("alert.vue")
 def _Alert(
-    *, state: AlertState, duration: int, event_on_close: Callable[[], None]
+    *, state: AlertState, duration: int | None, event_on_close: Callable[[], None]
 ) -> None:
     pass
 
@@ -86,7 +86,7 @@ def AlertProvider() -> None:
     """Alert provider."""
     _Alert(
         state=alert_state.value,
-        duration=DURATION.total_seconds() * 1000,
+        duration=DURATION.total_seconds() * 1000 if DURATION else None,
         event_on_close=lambda _: alert.dismiss(),
     )
 

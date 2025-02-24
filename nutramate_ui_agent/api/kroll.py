@@ -399,16 +399,16 @@ class ProcessPrescription:
             class_name = self.__class__.__name__
             func_name = traceback.extract_tb(e.__traceback__)[-1][2]
 
-            error_message = {
-                "error": str(e),
+            error = self.error_return(str(e))
+
+            return {
+                **error,
                 "class": class_name,
                 "function": func_name,
                 "traceback": tb,  # Optional: Include full traceback in the response for debugging
             }
 
-            return self.error_return(error_message)
-
-    def _step1__on_kroll_screen(self):
+    def _step1__on_kroll_screen(self) -> bool:
         step_status = False
 
         # S2.0: open kroll window and check if it's correct window
@@ -423,7 +423,7 @@ class ProcessPrescription:
 
         return step_status
 
-    def _step2__update_kroll_coordinates(self):
+    def _step2__update_kroll_coordinates(self) -> bool:
         step_status = False
 
         search_for = ["Start Screen", "Calendar", "Counsel Rx"]
@@ -474,7 +474,7 @@ class ProcessPrescription:
 
         return step_status
 
-    def _step3__select_patient(self):
+    def _step3__select_patient(self) -> bool:
         step_status = False
 
         # search patient using phn
