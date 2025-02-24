@@ -2,7 +2,6 @@ import os
 import io
 import json
 import time
-import logging
 import requests
 
 UI_ANALYSIS_URL = os.getenv('SCREEN_ANALYSIS_URL')
@@ -20,10 +19,10 @@ def call_ui_analysis(screenshot, details):
 
         # Make the POST request
         response = requests.post(UI_ANALYSIS_URL, files=files, data=data)
-        logging.info(f"UI Analysis API Status Code: {response.status_code}")
+        # print(f"UI Analysis API Status Code: {response.status_code}")
 
         if response.status_code != 200:
-            logging.info(f"UI Analysis API Error: {response.json()}")
+            print(f"UI Analysis API Error: {response.json()}")
 
         # # print(response.json())
         return response.json()
@@ -36,12 +35,14 @@ def call_ui_analysis(screenshot, details):
 
 class UIAnalysis:
 
-    def __init__(self, image, win_corr=None, win_size=None, screen_section="full"):
+    def __init__(self, image, win_corr=None, win_size=None, screen_section="full", logger=None):
 
         self.image = image
         self.win_corr = [0, 0] if win_corr is None else win_corr
         self.win_size = [] if win_size is None else win_size
         self.screen_section = screen_section
+
+        self.logging = logger
 
     def request_format(self, operation=None, search_words=None, screen_checks=None,
                        column_keys=None, record_keys=None, return_params=None):
@@ -67,8 +68,8 @@ class UIAnalysis:
 
         request = self.request_format(return_params=return_params)
         response = call_ui_analysis(self.image, request)
-        et_time = time.time() - st_time
-        # print("screen_data", et_time)
+        et_time = format(time.time() - st_time, ".2f")
+        self.logging.info(f"screen_data ({et_time} sec): {response}")
 
         return response
 
@@ -77,8 +78,8 @@ class UIAnalysis:
         request = self.request_format(operation="find_words_positions", search_words=search_words,
                                       return_params=return_params)
         response = call_ui_analysis(self.image, request)
-        et_time = time.time() - st_time
-        # print("find_words_positions", et_time)
+        et_time = format(time.time() - st_time, ".2f")
+        self.logging.info(f"find_words_positions ({et_time} sec): {response}")
 
         return response
 
@@ -87,8 +88,8 @@ class UIAnalysis:
         request = self.request_format(operation="on_correct_screen", screen_checks=screen_checks,
                                       return_params=return_params)
         response = call_ui_analysis(self.image, request)
-        et_time = time.time() - st_time
-        # print("on_correct_screen", et_time)
+        et_time = format(time.time() - st_time, ".2f")
+        self.logging.info(f"on_correct_screen ({et_time} sec): {response}")
 
         return response
 
@@ -97,8 +98,8 @@ class UIAnalysis:
         request = self.request_format(operation="extract_table_data", column_keys=column_keys,
                                       return_params=return_params)
         response = call_ui_analysis(self.image, request)
-        et_time = time.time() - st_time
-        # print("extract_table_data", et_time)
+        et_time = format(time.time() - st_time, ".2f")
+        self.logging.info(f"extract_table_data ({et_time} sec): {response}")
 
         return response
 
@@ -108,7 +109,7 @@ class UIAnalysis:
                                       record_keys=record_keys,
                                       return_params=return_params)
         response = call_ui_analysis(self.image, request)
-        et_time = time.time() - st_time
-        # print("record_from_table_data", et_time)
+        et_time = format(time.time() - st_time, ".2f")
+        self.logging.info(f"record_from_table_data ({et_time} sec): {response}")
 
         return response

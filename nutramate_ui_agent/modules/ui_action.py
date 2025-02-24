@@ -1,20 +1,19 @@
 import time
-import logging
 import pyautogui
 
 
 class UIAction:
 
-    def __init__(self):
+    def __init__(self, logger):
+        self.logging = logger
         self.s_width, self.s_height = pyautogui.size()
-        logging.info(f"Screen resolution: {self.s_width}x{self.s_height}")
+        self.logging.info(f"Screen resolution: {self.s_width}x{self.s_height}")
 
         self.kr_x, self.kr_y, self.kr_w, self.kr_h = [0 for _ in range(0, 4)]
 
-    @staticmethod
-    def full_screenshot():
+    def full_screenshot(self):
         screenshot = pyautogui.screenshot()
-        logging.info(f"Capturing full window")
+        self.logging.info(f"Capturing full window")
         return screenshot
 
     def ss_kroll_window(self):
@@ -22,17 +21,16 @@ class UIAction:
         screenshot = pyautogui.screenshot(region=(x, y, w, h))
         coors = [(x, y), (w, h)]
 
-        logging.info(f"Capturing Kroll window screenshot @ {coors}")
+        self.logging.info(f"Capturing Kroll window screenshot @ {coors}")
 
         return screenshot
 
-    @staticmethod
-    def ss_portion(x, y, w, h):
+    def ss_portion(self, x, y, w, h):
         x, y, w, h = int(x), int(y), int(w), int(h)
         screenshot = pyautogui.screenshot("portion.png", region=(x, y, w, h))
         coors = [(x, y), (x+w, y+h)]
 
-        logging.info(f"Capturing screenshot @ {coors}")
+        self.logging.info(f"Capturing screenshot @ {coors}")
 
         return screenshot
 
@@ -46,7 +44,7 @@ class UIAction:
         screenshot = pyautogui.screenshot(region=(x, y, w, h))
 
         coors = [(x, y), (x + w, y + h)]
-        logging.info(f"Capturing window's center screenshot @ {coors}")
+        self.logging.info(f"Capturing window's center screenshot @ {coors}")
 
         return screenshot, (x, y)
 
@@ -56,61 +54,53 @@ class UIAction:
             x, y = int(x), int(y)
             self.double_click_at(x, y)
             coors = (x, y)
-            logging.info(f"Writing Text: {text} @ {coors}")
+            self.logging.info(f"Writing Text: {text} @ {coors}")
             pyautogui.press('backspace')
         else:
-            logging.info(f"Writing Text: {text}")
+            self.logging.info(f"Writing Text: {text}")
 
         pyautogui.write(text)
         if action:
             pyautogui.press(action)
 
-    @staticmethod
-    def double_click_at(x, y):
+    def double_click_at(self, x, y):
         x, y = int(x), int(y)
         coors = (x, y)
-        logging.info(f"Double click @ {coors}")
+        self.logging.info(f"Double click @ {coors}")
 
         pyautogui.doubleClick(x, y)
 
-    @staticmethod
-    def move_cursor_at(x, y):
+    def move_cursor_at(self, x, y):
         x, y = int(x), int(y)
         coors = (x, y)
-        logging.info(f"Move Cursor @ {coors}")
+        self.logging.info(f"Move Cursor @ {coors}")
 
         pyautogui.moveTo(x, y, duration=1)
 
-    @staticmethod
-    def click_at(x, y):
+    def click_at(self, x, y):
         x, y = int(x), int(y)
         coors = (x, y)
-        logging.info(f"Single click @ {coors}")
+        self.logging.info(f"Single click @ {coors}")
 
         pyautogui.click(x, y)
 
-    @staticmethod
-    def action(action=None):
-        logging.info(f"Pressing button @ {action}")
+    def action(self, action=None):
+        self.logging.info(f"Pressing button @ {action}")
 
         pyautogui.press(action)
 
-    @staticmethod
-    def alt_hotkey(key):
-        logging.info(f"Pressing, Alt+{key}")
+    def alt_hotkey(self, key):
+        self.logging.info(f"Pressing, Alt+{key}")
         pyautogui.hotkey('alt', key)
 
-    @staticmethod
-    def ctrl_hotkey(key):
-        logging.info(f"Pressing, Ctrl+{key}")
+    def ctrl_hotkey(self, key):
+        self.logging.info(f"Pressing, Ctrl+{key}")
         pyautogui.hotkey('ctrl', key)
 
-    @staticmethod
-    def shift_hotkey(key):
-        logging.info(f"Pressing, Shift+{key}")
+    def shift_hotkey(self, key):
+        self.logging.info(f"Pressing, Shift+{key}")
         pyautogui.hotkey('shift', key)
 
-    @staticmethod
-    def sleep(sec):
-        logging.info(f"Waiting for {sec} sec")
+    def sleep(self, sec):
+        self.logging.info(f"Waiting for {sec} sec")
         time.sleep(sec)

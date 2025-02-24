@@ -1,5 +1,6 @@
 import os
-import re
+import yaml
+import copy
 import json
 import base64
 import logging
@@ -16,6 +17,7 @@ from modules import ProcessPrescription
 
 DOC_EXT_URL = os.getenv('RXS_EXTRACTOR_URL')
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DEFAULT_FLOW_CONFIG = os.path.join(BASE_DIR, "nutramate_ui_agent", "configs", "patient_prescription_uploader_flow.yml")
 
 logging.basicConfig(
     filename=os.path.join(BASE_DIR, 'ui_agent.log'),
@@ -29,52 +31,23 @@ load_dotenv()
 
 # Define the folders for saving files
 STORAGE_FOLDER = os.path.join(BASE_DIR, "storage")
-IMAGE_FOLDER = os.path.join(STORAGE_FOLDER, "prescriptions")
-JSON_FOLDER = os.path.join(STORAGE_FOLDER, "annotations")
-EXT_FOLDER = os.path.join(STORAGE_FOLDER, "extractions")
-PDF_FOLDER = os.path.join(STORAGE_FOLDER, "pdf")
-
-# Create directories if they don't exist
-os.makedirs(IMAGE_FOLDER, exist_ok=True)
-os.makedirs(JSON_FOLDER, exist_ok=True)
-os.makedirs(EXT_FOLDER, exist_ok=True)
-os.makedirs(PDF_FOLDER, exist_ok=True)
-
-
-# Function to save image locally
-def save_file(up_file, file_name):
-    ext = up_file.name.split(".")[-1]
-    file_name = f"{file_name}.{ext}"
-    file_path = os.path.join(IMAGE_FOLDER, file_name)
-    with open(file_path, "wb") as pdf_f:
-        pdf_f.write(uploaded_file.getbuffer())
-
-    return file_path
 
 
 # Function to save JSON data locally
-def save_json_data(data, file_name, folder="json"):
+def save_json_data(data, json_file_path, pdf_loc=""):
 
-    pdf_loc = ""
     if "PDF" in data.keys():
         pdf_base64 = data.get("PDF", "").strip()
         if len(pdf_base64):
             pdf_data = base64.b64decode(pdf_base64)
-
-            pdf_name = f"{file_name}.pdf"
-            pdf_loc = os.path.join(PDF_FOLDER, pdf_name)
 
             with open(pdf_loc, 'wb') as pdf_file:
                 pdf_file.write(pdf_data)
 
         data.pop("PDF", None)
 
-    file_name = f"{file_name}.json"
-    file_path = os.path.join(JSON_FOLDER, file_name) if folder == "json" else os.path.join(EXT_FOLDER, file_name)
-    with open(file_path, "w") as fd:
+    with open(json_file_path, "w") as fd:
         json.dump(data, fd, indent=4)
-
-    return file_path, pdf_loc
 
 
 def load_pres_data(file_path):
@@ -112,8 +85,8 @@ def load_pres_data(file_path):
                     "Special_Case": "",
                     "Additional_Action": "",
                     "Sig-Instruction": "",
-                    "Quantity": "",
-                    "Refills": "",
+                    "Quantity": 0,
+                    "Refills": 0,
                     "Days": "",
                     "Route": "",
                     "Start-Date": "",
@@ -146,11 +119,20 @@ def process_prescription_on_server(file_path):
     return response.json()
 
 
-def process_automation(img_path, prs_path):
+def process_automation(img_path, prs_path, fc_path, lg_path, start_over_ask=False):
 
     try:
+        sample_config_path = copy.copy(fc_path)
         # Execute the ProcessPrescription task
-        process_rs = ProcessPrescription(img_path, prs_path).execute()
+        if not os.path.exists(fc_path) or start_over_ask:
+            fc_path = DEFAULT_FLOW_CONFIG
+
+        process_rs, updated_flow_config = ProcessPrescription(img_path, prs_path, fc_path, lg_path).execute()
+
+        with open(sample_config_path, "w") as yml_file:
+            yaml.dump(updated_flow_config, yml_file)
+        print(f"Configuration updated and saved @ {sample_config_path}")
+
         return process_rs
     except Exception as err:
         return {"error": str(err)}
@@ -179,7 +161,7 @@ if __name__ == '__main__':
         unsafe_allow_html=True
     )
 
-    sample_name, image_path, pres_path, ext_path, pdf_path = ["" for _ in range(0, 5)]
+    sample_name, up_file_path, pres_path, ext_path, pdf_path = ["" for _ in range(0, 5)]
 
     windows_sec = st.columns([2, 3])
     with windows_sec[1]:
@@ -192,11 +174,20 @@ if __name__ == '__main__':
         if uploaded_file is not None:
 
             # Display the image on the left
-            sample_name = uploaded_file.name.split(".")[0]
-            image_path = save_file(uploaded_file, sample_name)
-            pres_path = os.path.join(JSON_FOLDER, f"{sample_name}.json")
-            ext_path = os.path.join(EXT_FOLDER, f"{sample_name}.json")
-            pdf_path = os.path.join(PDF_FOLDER, f"{sample_name}.pdf")
+            sample_name, ext = uploaded_file.name.split(".")
+            storage_path = os.path.join(BASE_DIR, "storage", sample_name)
+            os.makedirs(storage_path, exist_ok=True)
+            storage_path = str(storage_path)
+
+            up_file_path = os.path.join(storage_path, f"uploaded_file.{ext}")
+            with open(up_file_path, "wb") as up_f:
+                up_f.write(uploaded_file.getbuffer())
+
+            pres_path = os.path.join(storage_path, "prescription.json")
+            ext_path = os.path.join(storage_path, "extraction.json")
+            pdf_path = os.path.join(storage_path, "sample.pdf")
+            config_path = os.path.join(storage_path, "automation_flow_config.yml")
+            logs_path = os.path.join(storage_path, "logs.log")
 
             if os.path.exists(pres_path):
                 os.remove(pres_path)
@@ -205,11 +196,11 @@ if __name__ == '__main__':
                 upload_to_server = st.button("Upload Prescription for Extraction")
                 if upload_to_server:
                     with st.spinner(f"Processing Prescription..."):
-                        pres_data = process_prescription_on_server(image_path)
+                        pres_data = process_prescription_on_server(up_file_path)
 
                     if len(list(pres_data.keys())):
-                        json_path, pdf_path = save_json_data(pres_data, sample_name, folder="ext")
-                        st.success(f"Prescription Data saved to {json_path}")
+                        save_json_data(pres_data, ext_path, pdf_path)
+                        st.success(f"Prescription Data saved to {ext_path}")
                     else:
                         st.error(f"Unable to process, some error occurred!")
 
@@ -393,11 +384,23 @@ if __name__ == '__main__':
 
             t_cols = st.columns([1, 1, 1])
             date = t_cols[0].date_input("PRESCRIPTION DATE", key="DATE")
-            adjudication_decision = t_cols[2].radio(
-                "Choose a adjudication option:",
-                options=["Ignore", "Fill Later", "Fill Now"],
-                index=0  # Default to "Option 2" (index starts at 0)
+            start_over = True
+            start_over_disabled = False if os.path.exists(config_path) else True
+            start_over_choice = t_cols[1].radio(
+                "Choose starting point:",
+                options=["Start from beginning", "Resume from last step"],
+                index=0,  # Default to "Option 2" (index starts at 0),
+                key="START-OVER",
+                disabled=start_over_disabled
             )
+            if start_over_choice == "Resume from last step":
+                start_over = False
+
+            adjudication_decision = t_cols[2].radio(
+                "Choose adjudication option:",
+                options=["Ignore", "Fill Later", "Fill Now", "Finalize Work Order"],
+                index=0  # Default to "Option 2" (index starts at 0)
+            )                       
 
             submitted = st.button("Submit")
 
@@ -426,8 +429,8 @@ if __name__ == '__main__':
                     },
                     "Medicine-Details": medicines_data,
                     "Prescription-Date": date.strftime('%Y-%m-%d'),
-                    "Judication-Decision": adjudication_decision,
-                    "Image-Path": image_path
+                    "Adjudication-Decision": adjudication_decision,
+                    "Image-Path": pdf_path
                 }
 
                 required_fild = {
@@ -452,8 +455,8 @@ if __name__ == '__main__':
 
                 if not len(missing_errors):
                     # Save JSON data locally
-                    json_path, _ = save_json_data(form_data, sample_name)
-                    st.success(f"Form Submitted! Data saved to {json_path}")
+                    save_json_data(form_data, pres_path)
+                    st.success(f"Form Submitted! Data saved to {pres_path}")
 
                     if os.path.exists(pres_path):
 
@@ -461,7 +464,10 @@ if __name__ == '__main__':
 
                             with ProcessPoolExecutor(max_workers=1) as executor:
                                 # Submit the automation task to the process pool
-                                future = executor.submit(process_automation, image_path, pres_path)
+
+                                future = executor.submit(
+                                    process_automation, pdf_path, pres_path, config_path, logs_path, start_over
+                                )
 
                                 try:
                                     # Wait for the result from the future
@@ -469,16 +475,16 @@ if __name__ == '__main__':
                                 except Exception as e:
                                     # Handle exceptions raised during the task execution
                                     st.error(f"An error occurred during processing: {e}")
+
+                                # Process the result
+                                if isinstance(result, dict):  # Check if the result is a dictionary
+                                    for key, message in result.items():
+                                        if key == "error":
+                                            st.error(message)
+                                        else:
+                                            st.success(message)
                                 else:
-                                    # Process the result
-                                    if isinstance(result, dict):  # Check if the result is a dictionary
-                                        for key, message in result.items():
-                                            if key == "error":
-                                                st.error(message)
-                                            else:
-                                                st.success(message)
-                                    else:
-                                        st.error("Unexpected result format. Expected a dictionary.")
+                                    st.error("Unexpected result format. Expected a dictionary.")
 
                             st.success(f"Completed, Thank You for Your Patience :-)")
 
