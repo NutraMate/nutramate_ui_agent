@@ -137,12 +137,6 @@ def Page() -> None:  # noqa: C901, PLR0915
                 disabled=is_disabled.value,
                 on_value=lambda value: on_change(phone=value),
             )
-            components.RequiredInputText(
-                "Suffix",
-                value=current_field_data.value.doctor.suffix,
-                disabled=is_disabled.value,
-                on_value=lambda value: on_change(suffix=value),
-            )
 
     @solara.component
     def Medicines() -> None:  # noqa: C901, PLR0915
@@ -576,7 +570,13 @@ def Page() -> None:  # noqa: C901, PLR0915
                 for i, data in enumerate(field_data):
                     kroll.send(data)
                     last_success_index = i
-            except KrollError:
+            except KrollError as e:
+                alert.error(
+                    "Could not send "
+                    f"{to_ordinal(last_success_index + 2)} prescription to Kroll: {e}"
+                )
+                logger.exception("")
+            except Exception:
                 alert.error(
                     "Something went wrong for the "
                     f"{to_ordinal(last_success_index + 2)} prescription. "
