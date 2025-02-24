@@ -5,8 +5,9 @@ from pathlib import Path
 
 from .alert import *  # noqa: F403
 
-ROOT_DIR = Path(__file__).parent.parent
-LOGS_DIR = ROOT_DIR / "logs"
+APP_DIR = Path(__file__).parent.parent
+ROOT_DIR = APP_DIR.parent
+LOGS_DIR = APP_DIR / "logs"
 STORAGE_DIR = ROOT_DIR / "storage"
 
 
