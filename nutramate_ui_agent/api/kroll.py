@@ -75,6 +75,7 @@ class Data(RequiredMixin):
     adjudication_decision: _AdjudicationDecision = get_args(_AdjudicationDecision)[0]
     prescription_file: File = field(default_factory=File)
     storage_path: Path = field(default_factory=Path)
+    is_sent: bool = False
 
     @override
     def required_fields(self) -> list[str]:
@@ -1223,6 +1224,7 @@ def send(data: Data) -> None:
     )
     data_dict.pop("prescription_file")
     data_dict.pop("storage_path")
+    data_dict.pop("is_sent")
 
     with (data.storage_path / "prescription.json").open("w") as f:
         json.dump(data_dict, f, indent=4)

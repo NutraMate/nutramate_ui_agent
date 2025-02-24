@@ -82,6 +82,8 @@ def Page() -> None:  # noqa: C901, PLR0915
     def Patient() -> None:
         color = "lightyellow"
 
+        is_patient_disabled = is_disabled.value or current_field_data.value.is_sent
+
         def on_change(**changes: dict[str, Any]) -> None:
             new_patient = replace(current_field_data.value.patient, **changes)
             current_field_data.value = replace(
@@ -98,25 +100,27 @@ def Page() -> None:  # noqa: C901, PLR0915
             components.RequiredInputText(
                 "Patient First Name",
                 value=current_field_data.value.patient.first_name,
-                disabled=is_disabled.value,
+                disabled=is_patient_disabled,
                 on_value=lambda value: on_change(first_name=value),
             )
             components.RequiredInputText(
                 "Patient Last Name",
                 value=current_field_data.value.patient.last_name,
-                disabled=is_disabled.value,
+                disabled=is_patient_disabled,
                 on_value=lambda value: on_change(last_name=value),
             )
             components.RequiredInputText(
                 "PHN",
                 value=current_field_data.value.patient.phn,
-                disabled=is_disabled.value,
+                disabled=is_patient_disabled,
                 on_value=lambda value: on_change(phn=value),
             )
 
     @solara.component
     def Doctor() -> None:
         color = "pink"
+
+        is_doctor_disabled = is_disabled.value or current_field_data.value.is_sent
 
         def on_change(**changes: dict[str, Any]) -> None:
             new_doctor = replace(current_field_data.value.doctor, **changes)
@@ -132,19 +136,19 @@ def Page() -> None:  # noqa: C901, PLR0915
             components.RequiredInputText(
                 "Doctor First Name",
                 value=current_field_data.value.doctor.first_name,
-                disabled=is_disabled.value,
+                disabled=is_doctor_disabled,
                 on_value=lambda value: on_change(first_name=value),
             )
             components.RequiredInputText(
                 "Doctor Last Name",
                 value=current_field_data.value.doctor.last_name,
-                disabled=is_disabled.value,
+                disabled=is_doctor_disabled,
                 on_value=lambda value: on_change(last_name=value),
             )
             components.RequiredInputText(
                 "Doctor Phone",
                 value=current_field_data.value.doctor.phone,
-                disabled=is_disabled.value,
+                disabled=is_doctor_disabled,
                 on_value=lambda value: on_change(phone=value),
             )
 
@@ -169,7 +173,11 @@ def Page() -> None:  # noqa: C901, PLR0915
             )
 
         def is_medicine_disabled() -> bool:
-            return is_disabled.value or current_medicines.is_empty()
+            return (
+                is_disabled.value
+                or current_medicines.is_empty()
+                or current_field_data.value.is_sent
+            )
 
         can_go_next_medicine = solara.use_reactive(
             False if is_disabled.value else get_item().are_required_filled()
@@ -276,7 +284,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                         solara.IconButton(
                             "mdi-plus-circle",
                             on_click=on_create,
-                            disabled=is_disabled.value,
+                            disabled=is_medicine_disabled(),
                             large=True,
                             color="info",
                         )
@@ -401,7 +409,9 @@ def Page() -> None:  # noqa: C901, PLR0915
                 with solara.Tooltip("Move to the previous medicine"):
                     solara.Button(
                         "Previous",
-                        disabled=is_medicine_disabled() or current_medicines.index == 0,
+                        disabled=is_disabled.value
+                        or current_medicines.is_empty()
+                        or current_medicines.index == 0,
                         on_click=on_previous,
                     )
 
@@ -416,7 +426,7 @@ def Page() -> None:  # noqa: C901, PLR0915
 
                 solara.Text(
                     "0/0"
-                    if is_medicine_disabled()
+                    if current_medicines.is_empty()
                     else f"{current_medicines.index + 1}/{len(current_medicines)}",
                     style={
                         "font-weight": "bold",
@@ -426,7 +436,8 @@ def Page() -> None:  # noqa: C901, PLR0915
 
                 button = solara.Button(
                     "Next",
-                    disabled=is_medicine_disabled()
+                    disabled=is_disabled.value
+                    or current_medicines.is_empty()
                     or not can_go_next_medicine.value
                     or not current_medicines.index < len(current_medicines) - 1,
                     on_click=on_next,
@@ -576,40 +587,40 @@ def Page() -> None:  # noqa: C901, PLR0915
             is_loading.value = True
             is_disabled.value = True
 
-            last_success_index = -1
+            for i, data in enumerate(field_data):
+                if data.is_sent:
+                    continue
 
-            try:
-                for i, data in enumerate(field_data):
+                try:
                     kroll.send(data)
-                    last_success_index = i
-            except KrollError as e:
-                alert.error(
-                    "Could not send the "
-                    f"{to_ordinal(last_success_index + 2)} prescription to Kroll: {e}"
-                )
-                logger.exception("")
-            except Exception:
-                alert.error(
-                    "Something went wrong for the "
-                    f"{to_ordinal(last_success_index + 2)} prescription. "
-                    "Please try again later."
-                )
-                logger.exception("")
-            else:
-                alert.success("Prescriptions sent successfully!")
-            finally:
-                is_loading.value = False
 
-                field_data.index = 0
-                field_data.value = field_data.value[last_success_index + 1 :]
+                    field_data.value = [
+                        *field_data.value[:i],
+                        replace(data, is_sent=True),
+                        *field_data.value[i + 1 :],
+                    ]
+                    if i == field_data.index:
+                        current_field_data.value = field_data.item
+                except Exception as e:
+                    if isinstance(e, KrollError):
+                        alert.error(
+                            f"Could not send the prescription of "
+                            f"'{data.patient.full_name}' to Kroll: {e}"
+                        )
+                    else:
+                        alert.error(
+                            "Something went wrong for the prescription of "
+                            f"'{data.patient.full_name}'. Please try again later."
+                        )
 
-                if field_data.is_empty():
-                    current_field_data.value = kroll.Data()
+                    logger.exception("")
 
-                    current_medicines.index = 0
-                    current_medicines.value = current_field_data.value.medicines
-                else:
+                    is_loading.value = False
                     is_disabled.value = False
+                    return
+
+            alert.success("Prescriptions sent successfully!")
+            _clear_all_prescriptions()
 
         with Section(color=color):
             with (
@@ -669,6 +680,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                         f"margin: 0 {SECTION_GAP};",
                     ) as tabs,
                 ):
+                    is_any_sent = any(data.is_sent for data in field_data)
                     for data in field_data:
                         if not are_current_medicines_checked.value:
                             tooltip = (
@@ -694,8 +706,16 @@ def Page() -> None:  # noqa: C901, PLR0915
                                 f"'{data.patient.full_name}'"
                             )
 
+                        if data.is_sent:
+                            bg_color = "lightgreen"
+                        elif is_any_sent:
+                            bg_color = "lightcoral"
+                        else:
+                            bg_color = "white"
+
                         with rv.Tab(
-                            disabled=not can_navigate(), style_="height: 100%;"
+                            disabled=not can_navigate(),
+                            style_=(f"height: 100%; background-color: {bg_color};"),
                         ) as tab:
                             solara.Text(
                                 data.patient.full_name,
