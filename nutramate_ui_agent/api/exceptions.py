@@ -5,7 +5,7 @@ class PrescriptionError(Exception):
     """Prescription error."""
 
 
-class RateLimitError(PrescriptionError):
+class RateLimitError(Exception):
     """Rate limit error."""
 
 
