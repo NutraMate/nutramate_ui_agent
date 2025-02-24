@@ -61,7 +61,9 @@ if __name__ == "__main__":
 
     env = os.environ.copy()
     env["SOLARA_THEME_SHOW_BANNER"] = "False"
-    env["PYTHONPATH"] = f"{ROOT_DIR}:{APP_DIR}:{env.get('PYTHONPATH', '')}"
+    env["PYTHONPATH"] = (
+        f"{ROOT_DIR}{os.pathsep}{APP_DIR}{os.pathsep}{env.get('PYTHONPATH', '')}"
+    )
 
     start = datetime.now(UTC)
 
