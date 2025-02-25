@@ -587,6 +587,7 @@ def Page() -> None:  # noqa: C901, PLR0915
             is_loading.value = True
             is_disabled.value = True
 
+            has_error = False
             for i, data in enumerate(field_data):
                 if data.is_sent:
                     continue
@@ -602,6 +603,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                     if i == field_data.index:
                         current_field_data.value = field_data.item
                 except Exception as e:
+                    has_error = True
                     if isinstance(e, KrollError):
                         alert.error(
                             f"Could not send the prescription of "
@@ -615,9 +617,11 @@ def Page() -> None:  # noqa: C901, PLR0915
 
                     logger.exception("")
 
-                    is_loading.value = False
-                    is_disabled.value = False
-                    return
+            is_loading.value = False
+            is_disabled.value = False
+
+            if has_error:
+                return
 
             alert.success("Prescriptions sent successfully!")
             _clear_all_prescriptions()
