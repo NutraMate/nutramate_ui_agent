@@ -602,6 +602,11 @@ def Page() -> None:  # noqa: C901, PLR0915
                     ]
                     if i == field_data.index:
                         current_field_data.value = field_data.item
+
+                    alert.success(
+                        "Prescription for "
+                        f"'{data.patient.full_name}' sent successfully!"
+                    )
                 except Exception as e:
                     has_error = True
                     if isinstance(e, KrollError):
@@ -623,7 +628,6 @@ def Page() -> None:  # noqa: C901, PLR0915
             if has_error:
                 return
 
-            alert.success("Prescriptions sent successfully!")
             _clear_all_prescriptions()
 
         with Section(color=color):
