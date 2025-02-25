@@ -1,14 +1,21 @@
 <template>
-  <div v-if="state" :style="alertStyle" class="alert-box">
-    <div style="display: flex; align-items: center">
-      <v-icon color="white" class="mr-2">
-        {{ alertIcon }}
-      </v-icon>
-      <span :style="textStyle">{{ state.text }}</span>
+  <div class="alert-container">
+    <div
+      v-for="(alert, index) in alerts"
+      :key="index"
+      :style="alertStyle(alert)"
+      class="alert-box"
+    >
+      <div style="display: flex; align-items: center">
+        <v-icon color="white" class="mr-2">
+          {{ iconName(alert) }}
+        </v-icon>
+        <span :style="textStyle">{{ alert.text }}</span>
+      </div>
+      <v-btn icon color="white" @click="dismiss(index)">
+        <v-icon>mdi-close-circle</v-icon>
+      </v-btn>
     </div>
-    <v-btn icon color="white" @click="dismiss" class="ml-10">
-      <v-icon>mdi-close-circle</v-icon>
-    </v-btn>
   </div>
 </template>
 
@@ -16,7 +23,7 @@
 export default {
   data() {
     return {
-      state: null,
+      alerts: [],
       duration: null,
       backgroundColors: {
         success: "#4CAF50", // Lighter green
@@ -39,57 +46,53 @@ export default {
     };
   },
   computed: {
-    alertStyle() {
-      return {
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          position: "fixed",
-          top: "0",
-          right: "0",
-          margin: "1rem",
-          zIndex: "1000",
-          minWidth: "25%",
-          padding: "0.5rem",
-          borderRadius: "0.2rem",
-          boxShadow: "1px 1px 3px 0px rgba(0, 0, 0, 0.2)",
-          color: "white",
-          backgroundColor: this.backgroundColors[this.state.type],
-          border: `1px solid ${this.borderColors[this.state.type]}`,
-        };
-    },
-    alertIcon() {
-      return this.iconNames[this.state ? this.state.type : "error"];
-    },
     textStyle() {
       return {
         fontWeight: "bold",
         fontSize: "1.2rem",
       };
-    },
+    }
   },
   methods: {
-    dismiss() {
-      this.state = null;
-
+    dismiss(index) {
       // Python's callback
-      this.on_close();
+      this.on_close(index);
+    },
+    iconName(alert) {
+      return this.iconNames[alert.type];
+    },
+        alertStyle(alert) {
+      return {
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          minWidth: "25%",
+          padding: "0.5rem",
+          borderRadius: "0.2rem",
+          boxShadow: "1px 1px 3px 0px rgba(0, 0, 0, 0.2)",
+          color: "white",
+          backgroundColor: this.backgroundColors[alert.type],
+          border: `1px solid ${this.borderColors[alert.type]}`,
+        };
     },
   },
   mounted() {
-    if (!this.duration) {
-      return;
-    }
-    setTimeout(() => {
-      this.dismiss();
-    }, this.duration);
-  },
+    console.log(this.alerts);
+  }
 };
 </script>
 
 <style scoped>
+.alert-container {
+  position: fixed;
+  top: 0;
+  right: 0;
+  margin: 1rem;
+  z-index: 1000;
+}
 .alert-box {
   animation: springIn 1s cubic-bezier(0.25, 0.46, 0.45, 0.94) both;
+  margin-bottom: 0.5rem;
 }
 
 @keyframes springIn {

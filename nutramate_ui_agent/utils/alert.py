@@ -1,14 +1,10 @@
 """Use alert hook."""
 
-import time
 from collections.abc import Callable
-from datetime import timedelta
 from typing import Literal, TypedDict
 
 import solara
 import solara.lab
-
-DURATION: timedelta | None = None
 
 
 class AlertState(TypedDict):
@@ -18,25 +14,16 @@ class AlertState(TypedDict):
     type: Literal["success", "info", "warning", "error"]
 
 
-alert_state: solara.Reactive[AlertState | None] = solara.reactive(None)
+alerts: solara.Reactive[list[AlertState]] = solara.reactive(
+    [],
+)
 
 
 class Alert:
     """Alert."""
 
     def _set(self, a: AlertState) -> None:
-        self.dismiss()
-        alert_state.value = a
-
-        if not a or not DURATION:
-            return
-
-        @solara.lab.task
-        def task() -> None:
-            time.sleep(DURATION.total_seconds())
-            self.dismiss()
-
-        task()
+        alerts.value = [*alerts.value, a]
 
     def info(self, text: str) -> None:
         """Show info alert.
@@ -66,18 +53,19 @@ class Alert:
         """
         self._set(AlertState(text=text, type="error"))
 
-    def dismiss(self) -> None:
-        """Immediately dismiss the alert."""
-        alert_state.value = None
+    def dismiss(self, index: int) -> None:
+        """Dismiss the alert.
+
+        :param index: Index of the alert to dismiss
+        """
+        alerts.value = [alert for i, alert in enumerate(alerts.value) if i != index]
 
 
 alert = Alert()
 
 
 @solara.component_vue("alert.vue")
-def _Alert(
-    *, state: AlertState, duration: int | None, event_on_close: Callable[[], None]
-) -> None:
+def _Alert(*, alerts: list[AlertState], event_on_close: Callable[[], None]) -> None:
     pass
 
 
@@ -85,9 +73,8 @@ def _Alert(
 def AlertProvider() -> None:
     """Alert provider."""
     _Alert(
-        state=alert_state.value,
-        duration=DURATION.total_seconds() * 1000 if DURATION else None,
-        event_on_close=lambda _: alert.dismiss(),
+        alerts=alerts.value,
+        event_on_close=lambda index: alert.dismiss(index),
     )
 
 
