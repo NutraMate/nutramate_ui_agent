@@ -528,24 +528,16 @@ def Page() -> None:  # noqa: C901, PLR0915
                 progress.value = int((i + 1) / len(selected_files) * 100)
 
             progress.value = 100
-            decoded_files = [base64.b64decode(p.file) for p in prescriptions]
 
             data = [
                 kroll.Data(
                     patient=kroll.Patient(**asdict(p.patient)),
                     doctor=kroll.Doctor(**asdict(p.doctor)),
                     medicines=[kroll.Medicine(**asdict(m)) for m in p.medicines],
-                    prescription_file=File(
-                        name=f"{f.name.split('.')[0]}.pdf",
-                        size=len(df),
-                        data=df,
-                        type="application/pdf",
-                    ),
+                    prescription_file=p.file,
                     storage_path=p.storage_path,
                 )
-                for f, df, p in zip(
-                    selected_files, decoded_files, prescriptions, strict=True
-                )
+                for p in prescriptions
             ]
 
             progress.value = False
@@ -565,6 +557,10 @@ def Page() -> None:  # noqa: C901, PLR0915
         @solara.component
         def FileSelector() -> None:
             with solara.Column(style={"background-color": color, "height": "100%"}):
+                solara.Text(
+                    "Select files to extract:",
+                    style={"font-weight": "bold", "font-size": "1.5rem"},
+                )
                 with rv.ChipGroup(
                     multiple=True,
                     mandatory=True,

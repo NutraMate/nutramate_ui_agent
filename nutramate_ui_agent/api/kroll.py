@@ -260,7 +260,8 @@ class ProcessPrescription:
                     break
 
                 if (
-                    str(rx_pos) not in self.automation_flow["step_6"]["rx_status"].keys()
+                    str(rx_pos)
+                    not in self.automation_flow["step_6"]["rx_status"].keys()
                 ):
                     self.automation_flow["step_6"]["rx_status"][str(rx_pos)] = False
 
@@ -1206,14 +1207,10 @@ def send(data: Data) -> None:
     """
     # ruff: noqa: ERA001
 
-    prescription_path = data.storage_path / "sample.pdf"
     flow_config_path = data.storage_path / "automation_flow_config.yml"
     logs_path = data.storage_path / "logs.log"
 
     data.storage_path.mkdir(parents=True, exist_ok=True)
-
-    with prescription_path.open("wb") as f:
-        f.write(data.prescription_file.data)
 
     data_dict = asdict(
         data,
@@ -1229,7 +1226,10 @@ def send(data: Data) -> None:
         json.dump(data_dict, f, indent=4)
 
     result = ProcessPrescription(
-        data, prescription_path, flow_config_path, logs_path
+        data,
+        data.storage_path / data.prescription_file.name,
+        flow_config_path,
+        logs_path,
     ).execute()
 
     if "error" in result:

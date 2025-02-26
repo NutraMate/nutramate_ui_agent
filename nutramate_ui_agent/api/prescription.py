@@ -1,5 +1,6 @@
 """Prescription API."""
 
+import base64
 import json
 import logging
 from dataclasses import dataclass
@@ -83,9 +84,7 @@ class Prescription:
     doctor: Doctor
     patient: Patient
     medicines: list[Medicine]
-    file: str
-    """Base64 encoded prescription file."""
-
+    file: File
     img2txt_score: float
     storage_path: Path
 
@@ -170,7 +169,9 @@ _MOCK_RESPONSE = {
 }
 
 
-def _json2prescription(json: dict[str, Any], storage_path: Path) -> Prescription:
+def _json2prescription(
+    json: dict[str, Any], prescription_file: File, storage_path: Path
+) -> Prescription:
     doctor = json["Doctor-Details"]
     patient = json["Patient-Details"]
     medicines = json["Medicine-Details"]
@@ -214,7 +215,7 @@ def _json2prescription(json: dict[str, Any], storage_path: Path) -> Prescription
             )
             for medicine in medicines
         ],
-        file=json["PDF"],
+        file=prescription_file,
         img2txt_score=json["Image2TextScore"],
         storage_path=storage_path,
     )
@@ -233,6 +234,26 @@ def extract(file: File) -> Prescription:
     #     _MOCK_RESPONSE,
     #     STORAGE_DIR / datetime.now().astimezone().isoformat(),
     # )
+
+    storage_path = STORAGE_DIR / file.name
+    extraction_path = storage_path / "extraction.json"
+    prescription_path = storage_path / "sample.pdf"
+
+    if extraction_path.exists():
+        with extraction_path.open("r") as f1, prescription_path.open("rb") as f2:
+            data = json.load(f1)
+            pdf = f2.read()
+
+        return _json2prescription(
+            data,
+            File(
+                name=prescription_path.name,
+                data=pdf,
+                size=len(pdf),
+                type="application/pdf",
+            ),
+            storage_path,
+        )
 
     if not is_available():
         raise PrescriptionError("Server is temporarily not available.")
@@ -263,8 +284,6 @@ def extract(file: File) -> Prescription:
     if "error" in response_json:
         raise RuntimeError(response_json["error"])
 
-    storage_path = STORAGE_DIR / file.name
-
     prescription = _json2prescription(response_json, storage_path)
 
     storage_path.mkdir(parents=True, exist_ok=True)
@@ -273,7 +292,7 @@ def extract(file: File) -> Prescription:
 
     response_json.pop("PDF", None)
 
-    with (storage_path / "extraction.json").open("w") as f:
+    with extraction_path.open("w") as f:
         json.dump(response_json, f, indent=4)
 
     return prescription
