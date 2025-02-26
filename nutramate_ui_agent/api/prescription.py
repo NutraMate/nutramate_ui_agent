@@ -1,5 +1,6 @@
 """Prescription API."""
 
+import base64
 import json
 import logging
 from dataclasses import dataclass
@@ -168,7 +169,7 @@ _MOCK_RESPONSE = {
 }
 
 
-def _json2prescription(
+def _create_prescription(
     json: dict[str, Any], prescription_file: File, storage_path: Path
 ) -> Prescription:
     doctor = json["Doctor-Details"]
@@ -220,10 +221,11 @@ def _json2prescription(
     )
 
 
-def extract(file: File) -> tuple[Prescription, bool]:
+def extract(file: File, *, from_cache: bool = True) -> tuple[Prescription, bool]:
     """Extract the prescription from the pdf.
 
     :param data: Bytes or base64 encoded string
+    :param from_cache: Whether to load from cache if present
     :returns: Extracted prescription, and whether it was loaded from cache or not
     :raises PrescriptionError: If the prescription could not be extracted
     """
@@ -238,12 +240,12 @@ def extract(file: File) -> tuple[Prescription, bool]:
     extraction_path = storage_path / "extraction.json"
     prescription_path = storage_path / "sample.pdf"
 
-    if extraction_path.exists():
+    if from_cache and extraction_path.exists():
         with extraction_path.open("r") as f1, prescription_path.open("rb") as f2:
             data = json.load(f1)
             pdf = f2.read()
 
-        return _json2prescription(
+        return _create_prescription(
             data,
             File(
                 name=prescription_path.name,
@@ -273,7 +275,7 @@ def extract(file: File) -> tuple[Prescription, bool]:
         raise RateLimitError("Rate limit exceeded.")
 
     if response.status_code not in {HTTPStatus.OK, HTTPStatus.CREATED}:
-        raise PrescriptionError(response.text)
+        raise RuntimeError(response.text)
 
     response_json = response.json()
 
@@ -283,11 +285,24 @@ def extract(file: File) -> tuple[Prescription, bool]:
     if "error" in response_json:
         raise RuntimeError(response_json["error"])
 
-    prescription = _json2prescription(response_json, storage_path)
+    pdf = base64.b64decode(response_json.pop("PDF"))
+    prescription = _create_prescription(
+        response_json,
+        File(
+            name=prescription_path.name,
+            data=pdf,
+            size=len(pdf),
+            type="application/pdf",
+        ),
+        storage_path,
+    )
 
     storage_path.mkdir(parents=True, exist_ok=True)
     with (storage_path / file.name).open("wb") as f:
         f.write(file.data)
+
+    with prescription_path.open("wb") as f:
+        f.write(pdf)
 
     response_json.pop("PDF", None)
 

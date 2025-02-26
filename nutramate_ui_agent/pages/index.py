@@ -1,6 +1,7 @@
 """Page to review the prescriptions."""
 
 import base64
+from collections.abc import Iterable
 import logging
 from dataclasses import asdict, replace
 from typing import Any
@@ -476,37 +477,34 @@ def Page() -> None:  # noqa: C901, PLR0915
         color = "lightblue"
 
         progress: solara.Reactive[bool | int] = solara.use_reactive(value=False)
-        files: solara.Reactive[set[File]] = solara.use_reactive(value=set())
-        selected_indexes: solara.Reactive[list[int]] = solara.use_reactive(value=[])
+        is_clear_confirmation_open = solara.use_reactive(value=False)
+        is_refresh_confirmation_open = solara.use_reactive(value=False)
 
-        def on_file(fs: list[File]) -> None:
-            fs = set(fs)
+        def on_file(files: list[File]) -> None:
+            files = set(files)
             removed = set()
 
-            for file in fs:
+            for file in files:
                 if file.type in ACCEPTED_FILE_TYPES:
                     continue
 
                 removed.add(file)
                 alert.warning(f"Ignored unsupported file: {file.name}")
 
-            if len(fs) == len(removed):
+            if len(files) == len(removed):
                 return
 
-            files.value = fs - removed
+            extract(files)
 
-        def extract() -> None:
+        @solara.lab.task
+        def extract(files: Iterable[File], *, from_cache: bool = True) -> None:
             progress.value = 1
-
-            indexes = set(selected_indexes.value)
-            selected_files = [
-                file for i, file in enumerate(files.value) if i in indexes
-            ]
+            is_disabled.value = True
 
             prescriptions: list[prescription.Prescription] = []
-            for i, file in enumerate(selected_files):
+            for i, file in enumerate(files):
                 try:
-                    p, is_from_cache = prescription.extract(file)
+                    p, is_from_cache = prescription.extract(file, from_cache=from_cache)
                     prescriptions.append(p)
                     if is_from_cache:
                         alert.info(
@@ -530,7 +528,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                     )
                     logger.exception("")
 
-                progress.value = int((i + 1) / len(selected_files) * 100)
+                progress.value = int((i + 1) / len(files) * 100)
 
             progress.value = 100
 
@@ -545,8 +543,6 @@ def Page() -> None:  # noqa: C901, PLR0915
                 for p in prescriptions
             ]
 
-            progress.value = False
-
             field_data.index = 0
             field_data.value = data
 
@@ -556,46 +552,7 @@ def Page() -> None:  # noqa: C901, PLR0915
             current_medicines.value = current_field_data.value.medicines
 
             is_disabled.value = False
-
-            files.value = set()
-
-        @solara.component
-        def FileSelector() -> None:
-            with solara.Column(style={"background-color": color, "height": "100%"}):
-                solara.Text(
-                    "Select files to extract:",
-                    style={"font-weight": "bold", "font-size": "1.5rem"},
-                )
-                with rv.ChipGroup(
-                    multiple=True,
-                    mandatory=True,
-                    column=True,
-                    style_="height: 100%",
-                ) as group:
-                    for file in files.value:
-                        rv.Chip(
-                            children=[file.name],
-                            filter=True,
-                        )
-
-                rv.use_event(
-                    group, "change", lambda *args: selected_indexes.set(args[2])
-                )
-
-                with solara.Row(
-                    justify="space-between",
-                    style={"background-color": color},
-                ):
-                    solara.Button(
-                        "Go Back",
-                        on_click=lambda: files.set(set()),
-                    )
-                    solara.Button(
-                        "Extract Prescriptions",
-                        on_click=extract,
-                        color=Color.primary,
-                        style={"color": "white"},
-                    )
+            progress.value = False
 
         with Section(color=color, fill=True):
             if progress.value:
@@ -622,21 +579,65 @@ def Page() -> None:  # noqa: C901, PLR0915
                         children=[f"{progress.value}%"],
                     )
                 return
-            if len(current_field_data.value.prescription_file.data) != 0:
-                components.PDFViewer(
-                    current_field_data.value.prescription_file.data,
-                    style={
-                        "width": "100%",
-                        "height": "100%",
-                        "border-radius": Style.border_radius,
-                    },
-                )
-                return
-            if len(files.value) == 0:
+            if len(current_field_data.value.prescription_file.data) == 0:
                 components.FileUpload(ACCEPTED_FILE_TYPES, on_change=on_file)
                 return
 
-            FileSelector()
+            components.PDFViewer(
+                current_field_data.value.prescription_file.data,
+                style={
+                    "width": "100%",
+                    "height": "100%",
+                    "border-radius": Style.border_radius,
+                },
+            )
+
+            with solara.Row(
+                justify="space-between",
+                style={"background-color": color, "padding-top": SECTION_GAP},
+            ):
+                with solara.Tooltip("Clear all prescriptions"):
+                    solara.Button(
+                        "Clear All",
+                        on_click=lambda: is_clear_confirmation_open.set(True),
+                        disabled=is_disabled.value,
+                        color="error",
+                    )
+                solara.lab.ConfirmationDialog(
+                    is_clear_confirmation_open,
+                    ok=solara.Button("Yes", color="error"),
+                    cancel="No",
+                    on_ok=_clear_all_prescriptions,
+                    content=(
+                        "Are you sure you want to clear all prescriptions? "
+                        "Your changes will be lost."
+                    ),
+                )
+
+                with solara.Tooltip("Re-extract all prescriptions from the files"):
+
+                    def on_ok() -> None:
+                        files = [d.prescription_file for d in field_data.value]
+                        _clear_all_prescriptions()
+                        extract(files, from_cache=False)
+
+                    solara.Button(
+                        "Re-extract All",
+                        on_click=lambda: is_refresh_confirmation_open.set(True),
+                        disabled=is_disabled.value,
+                        color="success",
+                    )
+
+                solara.lab.ConfirmationDialog(
+                    is_refresh_confirmation_open,
+                    ok=solara.Button("Yes", color="error"),
+                    cancel="No",
+                    on_ok=on_ok,
+                    content=(
+                        "Are you sure you want to re-extract all prescriptions? "
+                        "Your changes will be lost."
+                    ),
+                )
 
     @solara.component
     def Controller() -> None:  # noqa: C901, PLR0915
@@ -644,8 +645,6 @@ def Page() -> None:  # noqa: C901, PLR0915
         style = {"background-color": color, "align-items": "center"}
 
         options = current_field_data.value.get_adjudication_decision_options()
-
-        is_clear_confirmation_open = solara.use_reactive(value=False)
 
         data = (
             options[0]
@@ -661,6 +660,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                 and are_current_medicines_checked.value
             )
 
+        @solara.lab.task
         def on_submit() -> None:
             is_loading.value = True
             is_disabled.value = True
@@ -742,19 +742,6 @@ def Page() -> None:  # noqa: C901, PLR0915
             rv.Divider(style_=f"margin: 0 0 {SECTION_GAP} 0;")
 
             with solara.Row(gap="0", justify="space-between", style=style):
-                with solara.Tooltip("Clear all prescriptions"):
-                    solara.Button(
-                        "Clear",
-                        on_click=lambda: is_clear_confirmation_open.set(True),
-                        disabled=is_disabled.value,
-                        color="error",
-                    )
-                solara.lab.ConfirmationDialog(
-                    is_clear_confirmation_open,
-                    on_ok=_clear_all_prescriptions,
-                    content="Are you sure you want to clear all prescriptions?",
-                )
-
                 with (
                     rv.Tabs(
                         color=Color.primary,
