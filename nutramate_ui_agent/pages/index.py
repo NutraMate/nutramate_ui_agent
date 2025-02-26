@@ -506,7 +506,12 @@ def Page() -> None:  # noqa: C901, PLR0915
             prescriptions: list[prescription.Prescription] = []
             for i, file in enumerate(selected_files):
                 try:
-                    prescriptions.append(prescription.extract(file))
+                    p, is_from_cache = prescription.extract(file)
+                    prescriptions.append(p)
+                    if is_from_cache:
+                        alert.info(
+                            f"Prescription '{file.name}' was loaded from the storage."
+                        )
                 except RateLimitError:
                     alert.error(
                         "You have reached your daily limit for the prescription "

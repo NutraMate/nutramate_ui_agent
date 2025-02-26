@@ -1,6 +1,5 @@
 """Prescription API."""
 
-import base64
 import json
 import logging
 from dataclasses import dataclass
@@ -221,11 +220,11 @@ def _json2prescription(
     )
 
 
-def extract(file: File) -> Prescription:
+def extract(file: File) -> tuple[Prescription, bool]:
     """Extract the prescription from the pdf.
 
     :param data: Bytes or base64 encoded string
-    :returns: Extracted prescription
+    :returns: Extracted prescription, and whether it was loaded from cache or not
     :raises PrescriptionError: If the prescription could not be extracted
     """
     # ruff: noqa: ERA001
@@ -253,7 +252,7 @@ def extract(file: File) -> Prescription:
                 type="application/pdf",
             ),
             storage_path,
-        )
+        ), True
 
     if not is_available():
         raise PrescriptionError("Server is temporarily not available.")
@@ -295,7 +294,7 @@ def extract(file: File) -> Prescription:
     with extraction_path.open("w") as f:
         json.dump(response_json, f, indent=4)
 
-    return prescription
+    return prescription, False
 
 
 __all__ = [
