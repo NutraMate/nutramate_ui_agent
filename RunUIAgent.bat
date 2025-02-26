@@ -42,7 +42,7 @@ if errorlevel 1 (
 )
 
 REM Run the solara application
-python "%APP_PATH%"
+python "%APP_PATH%" --production
 if errorlevel 1 (
     echo Error: Failed to run the Application. Please contact support for assistance.
     pause
