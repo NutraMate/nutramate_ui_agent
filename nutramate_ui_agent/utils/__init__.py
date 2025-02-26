@@ -7,7 +7,7 @@ from .alert import *  # noqa: F403
 
 APP_DIR = Path(__file__).parent.parent
 ROOT_DIR = APP_DIR.parent
-LOGS_DIR = APP_DIR / "logs"
+LOGS_DIR = ROOT_DIR / "logs"
 STORAGE_DIR = ROOT_DIR / "storage"
 
 
