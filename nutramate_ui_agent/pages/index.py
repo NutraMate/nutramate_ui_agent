@@ -1,8 +1,7 @@
 """Page to review the prescriptions."""
 
-import base64
-from collections.abc import Iterable
 import logging
+from collections.abc import Iterable
 from dataclasses import asdict, replace
 from typing import Any
 

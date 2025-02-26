@@ -2,7 +2,7 @@
 
 import base64
 from collections.abc import Callable, Iterable
-from typing import TypedDict, override
+from typing import TypedDict
 
 import solara
 from attr import dataclass
