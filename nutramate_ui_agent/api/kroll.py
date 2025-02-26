@@ -1,12 +1,10 @@
 """Kroll API."""
 
+import copy
 import json
-import logging
 import os
 import re
-import copy
 import time
-import yaml
 import traceback
 from collections.abc import Iterable
 from dataclasses import asdict, dataclass, field
@@ -15,6 +13,7 @@ from pathlib import Path
 from typing import Any, Literal, get_args, override
 
 import numpy as np
+import yaml
 
 from components.inputs import File
 from utils import RequiredMixin
@@ -24,7 +23,6 @@ from .exceptions import KrollError
 from .logger import Logger
 from .ui_action import UIAction
 from .ui_analysis import UIAnalysis
-
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_FLOW_CONFIG = os.path.join(
@@ -61,7 +59,9 @@ class Medicine(prescription.Medicine, RequiredMixin):
     dispense_in_pack_size: bool = False
 
 
-_AdjudicationDecision = Literal["Ignore", "Fill Later", "Fill Now"]
+_AdjudicationDecision = Literal[
+    "Ignore", "Fill Later", "Fill Now", "Finalize Work Order"
+]
 
 
 @dataclass(frozen=True)
@@ -197,7 +197,7 @@ class ProcessPrescription:
                 return self.success_return("document already processed!")
 
             # [Automation Flow] Step 1
-            self.logging.info(f"Step 1 - Checking if opened windows is Kroll Software")
+            self.logging.info("Step 1 - Checking if opened windows is Kroll Software")
             step_details = self.automation_flow["step_1"]
             if not step_details["status"]:
                 method = getattr(self, step_details["action"], None)
@@ -208,7 +208,7 @@ class ProcessPrescription:
             self.logging.info(f"Step 1 Completed! {step_details['message']}")
 
             # [Automation Flow] Step 2
-            self.logging.info(f"Step 2 - Collecting Kroll windows coordinates")
+            self.logging.info("Step 2 - Collecting Kroll windows coordinates")
             step_details = self.automation_flow["step_2"]
             if not step_details["status"]:
                 method = getattr(self, step_details["action"], None)
@@ -219,7 +219,7 @@ class ProcessPrescription:
             self.logging.info(f"Step 2 Completed! {step_details['message']}")
 
             # [Automation Flow] Step 3
-            self.logging.info(f"Step 3 - Selecting patient")
+            self.logging.info("Step 3 - Selecting patient")
             step_details = self.automation_flow["step_3"]
             if not step_details["status"]:
                 method = getattr(self, step_details["action"], None)
@@ -230,7 +230,7 @@ class ProcessPrescription:
             self.logging.info(f"Step 3 Completed! {step_details['message']}")
 
             # [Automation Flow] Step 4
-            self.logging.info(f"Step 4 - Collecting patient details")
+            self.logging.info("Step 4 - Collecting patient details")
             step_details = self.automation_flow["step_4"]
             if not step_details["status"]:
                 method = getattr(self, step_details["action"], None)
@@ -241,7 +241,7 @@ class ProcessPrescription:
             self.logging.info(f"Step 4 Completed! {step_details['message']}")
 
             # [Automation Flow] Step 5
-            self.logging.info(f"Step 5 - Select doctor")
+            self.logging.info("Step 5 - Select doctor")
             step_details = self.automation_flow["step_5"]
             if not step_details["status"]:
                 method = getattr(self, step_details["action"], None)
@@ -260,8 +260,7 @@ class ProcessPrescription:
                     break
 
                 if (
-                    not str(rx_pos)
-                    in self.automation_flow["step_6"]["rx_status"].keys()
+                    str(rx_pos) not in self.automation_flow["step_6"]["rx_status"].keys()
                 ):
                     self.automation_flow["step_6"]["rx_status"][str(rx_pos)] = False
 
@@ -269,7 +268,7 @@ class ProcessPrescription:
                     self.drop_off_s_checks, action="f11"
                 )
                 if not drop_off_screen:
-                    return self.error_return(f"not on correct screen - drop-off screen")
+                    return self.error_return("not on correct screen - drop-off screen")
 
                 rx_step_details = self.automation_flow["step_6"]
                 if rx_step_details["rx_status"][str(rx_pos)]:
@@ -359,7 +358,7 @@ class ProcessPrescription:
                     drop_off_s_mini_checks, action="f11"
                 )
                 if not drop_off_screen:
-                    return self.error_return(f"not on correct screen - drop-off screen")
+                    return self.error_return("not on correct screen - drop-off screen")
 
                 self.ui_action.ctrl_hotkey("d")
                 self.ui_action.ctrl_hotkey("s")
@@ -369,7 +368,7 @@ class ProcessPrescription:
 
                 rx_step_details["rx_status"][str(rx_pos)] = True
                 rx_pos += 1
-                self.logging.info(f"Step 6 Updates Completed!")
+                self.logging.info("Step 6 Updates Completed!")
 
             # [Post Automation Flow] Perform Adjudication
             jd_call = self.pr_data["Adjudication-Decision"]
@@ -881,7 +880,7 @@ class ProcessPrescription:
         # self.ui_action.sleep(0.5)
         self.ui_action.action("y")
 
-        for _ in range(0, 5):
+        for _ in range(5):
             self.ui_action.action("c")
 
         drop_off_screen = self._on_correct_screen(self.drop_off_s_checks)
@@ -1018,7 +1017,7 @@ class ProcessPrescription:
 
             step_status = True
             return step_status
-        except Exception as e:
+        except Exception:
             return step_status
 
     def _handle_pop_ups(
@@ -1167,7 +1166,7 @@ class ProcessPrescription:
 
     def _collect_prescription_data(self, prescription_path):
         if os.path.exists(prescription_path):
-            with open(prescription_path, "r") as json_file:
+            with open(prescription_path) as json_file:
                 data = json.load(json_file)
                 self.logging.info(
                     f"Prescription data loaded successfully from, {prescription_path}"
@@ -1178,7 +1177,7 @@ class ProcessPrescription:
 
     def _load_flow_from_config(self, flow_config_path):
         if os.path.exists(flow_config_path):
-            with open(flow_config_path, "r") as yml_file:
+            with open(flow_config_path) as yml_file:
                 config = yaml.safe_load(yml_file)
                 self.logging.info(
                     f"Automation flow loaded successfully from, {flow_config_path}"

@@ -14,7 +14,7 @@ import hooks
 from api import kroll, prescription
 from api.exceptions import KrollError, PrescriptionError, RateLimitError
 from components.inputs import File
-from utils import alert, to_ordinal
+from utils import alert
 from utils.themes import Color, Style
 
 logger = logging.getLogger(__name__)
@@ -43,7 +43,7 @@ def Section(
         "justify-content": "space-between",
         "width": "100%",
         "background-color": color,
-        "padding": "0.5rem",
+        "padding": SECTION_GAP,
         "border-radius": Style.border_radius,
         "box-shadow": "1px 1px 3px 0px rgba(0, 0, 0, 0.2)",
     }
@@ -472,48 +472,62 @@ def Page() -> None:  # noqa: C901, PLR0915
                 solara.Tooltip(tooltip, children=[button])
 
     @solara.component
-    def Viewer() -> None:
+    def Viewer() -> None:  # noqa: C901, PLR0915
         color = "lightblue"
 
         progress: solara.Reactive[bool | int] = solara.use_reactive(value=False)
+        files: solara.Reactive[set[File]] = solara.use_reactive(value=set())
+        selected_indexes: solara.Reactive[list[int]] = solara.use_reactive(value=[])
 
-        def on_file(files: list[File]) -> None:
-            progress.value = 1
-            valid_files: list[File] = []
-            invalid_files: list[File] = []
+        def on_file(fs: list[File]) -> None:
+            fs = set(fs)
+            removed = set()
 
-            for file in files:
+            for file in fs:
                 if file.type in ACCEPTED_FILE_TYPES:
-                    valid_files.append(file)
-                else:
-                    invalid_files.append(file)
+                    continue
 
-            if len(invalid_files) > 0:
-                alert.warning(
-                    "Ignoring the unsupported files: "
-                    + ", ".join([f.name for f in invalid_files])
-                )
+                removed.add(file)
+                alert.warning(f"Ignored unsupported file: {file.name}")
 
-            try:
-                prescriptions: list[prescription.Prescription] = []
-                for i, file in enumerate(valid_files):
+            if len(fs) == len(removed):
+                return
+
+            files.value = fs - removed
+
+        def extract() -> None:
+            progress.value = 1
+
+            indexes = set(selected_indexes.value)
+            selected_files = [
+                file for i, file in enumerate(files.value) if i in indexes
+            ]
+
+            prescriptions: list[prescription.Prescription] = []
+            for i, file in enumerate(selected_files):
+                try:
                     prescriptions.append(prescription.extract(file))
-                    progress.value = int((i + 1) / len(valid_files) * 100)
-            except RateLimitError:
-                alert.error(
-                    "You have reached your daily limit. Please try again tomorrow."
-                )
-                return
-            except PrescriptionError:
-                alert.error("Something went wrong. Please try again later.")
-                logger.exception("")
-                return
-            finally:
-                progress.value = False
+                except RateLimitError:
+                    alert.error(
+                        "You have reached your daily limit for the prescription "
+                        f"'{file.name}'. Please try again tomorrow."
+                    )
+                    break
+                except PrescriptionError as e:
+                    alert.error(
+                        f"Failed to extract the prescription from '{file.name}': {e}"
+                    )
+                    logger.exception("")
+                except Exception:
+                    alert.error(
+                        "Something went wrong for the prescription "
+                        f"'{file.name}'. Please try again later."
+                    )
+                    logger.exception("")
 
-            if len(prescriptions) == 0:
-                return
+                progress.value = int((i + 1) / len(selected_files) * 100)
 
+            progress.value = 100
             decoded_files = [base64.b64decode(p.file) for p in prescriptions]
 
             data = [
@@ -530,9 +544,11 @@ def Page() -> None:  # noqa: C901, PLR0915
                     storage_path=p.storage_path,
                 )
                 for f, df, p in zip(
-                    valid_files, decoded_files, prescriptions, strict=True
+                    selected_files, decoded_files, prescriptions, strict=True
                 )
             ]
+
+            progress.value = False
 
             field_data.index = 0
             field_data.value = data
@@ -544,21 +560,82 @@ def Page() -> None:  # noqa: C901, PLR0915
 
             is_disabled.value = False
 
+            files.value = set()
+
+        @solara.component
+        def FileSelector() -> None:
+            with solara.Column(style={"background-color": color, "height": "100%"}):
+                with rv.ChipGroup(
+                    multiple=True,
+                    mandatory=True,
+                    column=True,
+                    style_="height: 100%",
+                ) as group:
+                    for file in files.value:
+                        rv.Chip(
+                            children=[file.name],
+                            filter=True,
+                        )
+
+                rv.use_event(
+                    group, "change", lambda *args: selected_indexes.set(args[2])
+                )
+
+                with solara.Row(
+                    justify="space-between",
+                    style={"background-color": color},
+                ):
+                    solara.Button(
+                        "Go Back",
+                        on_click=lambda: files.set(set()),
+                    )
+                    solara.Button(
+                        "Extract Prescriptions",
+                        on_click=extract,
+                        color=Color.primary,
+                        style={"color": "white"},
+                    )
+
         with Section(color=color, fill=True):
-            if current_field_data.value.prescription_file.size == 0:
-                components.FileUpload(
-                    ACCEPTED_FILE_TYPES, is_loading=progress.value, on_change=on_file
+            if progress.value:
+                with solara.Column(
+                    style={
+                        "width": "100%",
+                        "height": "100%",
+                        "display": "flex",
+                        "justify-content": "center",
+                        "align-items": "center",
+                        "font-size": "1.5rem",
+                        "text-align": "center",
+                        "font-weight": "bold",
+                        "background-color": color,
+                        "color": Color.primary,
+                    }
+                ):
+                    rv.ProgressCircular(
+                        value=progress.value,
+                        rotate=270,
+                        size=100,
+                        width=15,
+                        color=Color.primary,
+                        children=[f"{progress.value}%"],
+                    )
+                return
+            if len(current_field_data.value.prescription_file.data) != 0:
+                components.PDFViewer(
+                    current_field_data.value.prescription_file.data,
+                    style={
+                        "width": "100%",
+                        "height": "100%",
+                        "border-radius": Style.border_radius,
+                    },
                 )
                 return
+            if len(files.value) == 0:
+                components.FileUpload(ACCEPTED_FILE_TYPES, on_change=on_file)
+                return
 
-            components.PDFViewer(
-                current_field_data.value.prescription_file.data,
-                style={
-                    "width": "100%",
-                    "height": "100%",
-                    "border-radius": Style.border_radius,
-                },
-            )
+            FileSelector()
 
     @solara.component
     def Controller() -> None:  # noqa: C901, PLR0915

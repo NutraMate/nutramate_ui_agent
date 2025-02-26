@@ -235,66 +235,46 @@ def extract(file: File) -> Prescription:
     # )
 
     if not is_available():
-        raise PrescriptionError("Prescription extraction server is not available")
+        raise PrescriptionError("Server is temporarily not available.")
 
-    try:
-        response = requests.post(
-            URL,
-            files={
-                "prescription_file": (
-                    file.name,
-                    file.data,
-                    file.type,
-                )
-            },
-            timeout=EXTRACTION_TIMEOUT.total_seconds(),
-        )
-    except Exception as e:
-        raise PrescriptionError("Error from sending request to extraction server") from e
+    response = requests.post(
+        URL,
+        files={
+            "prescription_file": (
+                file.name,
+                file.data,
+                file.type,
+            )
+        },
+        timeout=EXTRACTION_TIMEOUT.total_seconds(),
+    )
 
     if response.status_code == HTTPStatus.TOO_MANY_REQUESTS:
-        raise RateLimitError("Rate limit exceeded")
+        raise RateLimitError("Rate limit exceeded.")
 
     if response.status_code not in {HTTPStatus.OK, HTTPStatus.CREATED}:
         raise PrescriptionError(response.text)
 
-    try:
-        response_json = response.json()
-    except requests.exceptions.JSONDecodeError as e:
-        raise PrescriptionError(
-            f"Invalid JSON response from the server: {response.text}"
-        ) from e
+    response_json = response.json()
 
     if not isinstance(response_json, dict):
-        raise PrescriptionError(
-            f"Invalid JSON response from the server: {response.text}"
-        )
+        raise TypeError(f"Invalid JSON response from the server: {response.text}")
 
     if "error" in response_json:
-        raise PrescriptionError(response_json["error"])
+        raise RuntimeError(response_json["error"])
 
     storage_path = STORAGE_DIR / file.name
 
-    try:
-        prescription = _json2prescription(response_json, storage_path)
-    except Exception as e:
-        raise PrescriptionError(
-            "Unexpected JSON structure from the server response"
-        ) from e
+    prescription = _json2prescription(response_json, storage_path)
 
-    try:
-        storage_path.mkdir(parents=True, exist_ok=True)
+    storage_path.mkdir(parents=True, exist_ok=True)
+    with (storage_path / file.name).open("wb") as f:
+        f.write(file.data)
 
-        with (storage_path / file.name).open("wb") as f:
-            f.write(file.data)
+    response_json.pop("PDF", None)
 
-        response_json.pop("PDF", None)
-
-        with (storage_path / "extraction.json").open("w") as f:
-            json.dump(response_json, f, indent=4)
-
-    except Exception as e:
-        raise PrescriptionError("Failed to store the extracted prescription") from e
+    with (storage_path / "extraction.json").open("w") as f:
+        json.dump(response_json, f, indent=4)
 
     return prescription
 

@@ -7,27 +7,8 @@
     @dragover="dragover"
     @dragleave="dragleave"
     @drop="drop"
-    :class="{ progress: is_loading }"
   >
-    <v-progress-circular
-      v-if="is_loading === 'boolean' && is_loading"
-      indeterminate
-      rotate="270"
-      :size="100"
-      :width="15"
-      :color="color"
-    ></v-progress-circular>
-    <v-progress-circular
-      v-else-if="typeof is_loading === 'number'"
-      :value="is_loading"
-      rotate="270"
-      :size="100"
-      :width="15"
-      :color="color"
-    >
-      {{ is_loading }}%
-    </v-progress-circular>
-    <div v-else class="input-container">
+    <div class="input-container">
       <input
         type="file"
         multiple
@@ -140,14 +121,6 @@ export default {
   cursor: pointer;
   background-color: transparent;
 }
-
-.progress {
-  cursor: progress;
-  font-size: 1.5rem;
-  text-align: center;
-  font-weight: bold;
-}
-
 
 .input-container {
   display: flex;
