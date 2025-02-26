@@ -14,10 +14,12 @@ class Reactive(Generic[T]):
     @override
     def __init__(
         self,
+        type_: type,
         seq: solara.Reactive[Sequence[T]],
         index: solara.Reactive[int],
         on_change: Callable[[Sequence[T]], None] | None = None,
     ) -> None:
+        self._type = type_
         self._seq = seq
         self._index = index
         self._on_change = on_change
@@ -49,6 +51,11 @@ class Reactive(Generic[T]):
 
         :param value: New sequence
         """
+        if len(value) != 0 and not isinstance(value[0], self._type):
+            raise TypeError(
+                f"It must be a sequence of {self._type}, not {type(value[0])}"
+            )
+
         self._seq.value = list(value)
 
     @value.setter
@@ -204,9 +211,18 @@ def reactive_seq(
     if not isinstance(type_or_sequence, Sequence | type):
         raise TypeError("value must be a sequence or a type")
 
+    if isinstance(type_or_sequence, Sequence) and len(type_or_sequence) == 0:
+        raise ValueError("Sequence must not be empty")
+
+    type_ = (
+        type_or_sequence
+        if isinstance(type_or_sequence, type)
+        else type(type_or_sequence[0])
+    )
+
     seq = solara.reactive(
         [] if isinstance(type_or_sequence, type) else list(type_or_sequence),
     )
     index = solara.reactive(0)
 
-    return Reactive(seq, index, on_change)
+    return Reactive(type_, seq, index, on_change)

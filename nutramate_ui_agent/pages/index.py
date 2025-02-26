@@ -496,7 +496,6 @@ def Page() -> None:  # noqa: C901, PLR0915
 
             extract(files)
 
-        @solara.lab.task
         def extract(files: Iterable[File], *, from_cache: bool = True) -> None:
             progress.value = 1
             is_disabled.value = True
@@ -531,6 +530,11 @@ def Page() -> None:  # noqa: C901, PLR0915
                 progress.value = int((i + 1) / len(files) * 100)
 
             progress.value = 100
+
+            if len(prescriptions) == 0:
+                is_disabled.value = False
+                progress.value = False
+                return
 
             data = [
                 kroll.Data(
