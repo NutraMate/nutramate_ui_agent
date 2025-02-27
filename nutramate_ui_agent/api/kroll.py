@@ -284,7 +284,7 @@ class ProcessPrescription:
 
                 clear_field = False
                 pack_size = 0
-                if rxs_details["Disp_In_Pack_Size"]:
+                if rxs_details.dispense_in_pack_size:
                     self.logging.info("Step 6 - Selecting RX for Pack Size")
                     method = getattr(self, rx_step_details["action"], None)
                     step_status = method(rxs_details, clear_field)
