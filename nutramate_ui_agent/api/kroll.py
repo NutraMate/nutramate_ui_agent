@@ -368,7 +368,7 @@ class ProcessPrescription:
                 self.ui_action.ctrl_hotkey("d")
                 self.ui_action.ctrl_hotkey("s")
                 self.logging.info(
-                    f"Saved RX, {rxs_details['Name']}, {rxs_details['Strength']}"
+                    f"Saved RX, {rxs_details.name}, {rxs_details.strength}"
                 )
 
                 rx_step_details["rx_status"][str(rx_pos)] = True
