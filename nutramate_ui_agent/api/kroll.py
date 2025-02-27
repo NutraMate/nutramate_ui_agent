@@ -987,7 +987,7 @@ class ProcessPrescription:
             days = "28"
             auth_qty = "30"
         else:
-            qty = quantity
+            qty = str(quantity)
             refills = str(rxs_details.refills)
             days = str(rxs_details.days)
             auth_qty = format(float(qty) + float(refills), ".2f")
