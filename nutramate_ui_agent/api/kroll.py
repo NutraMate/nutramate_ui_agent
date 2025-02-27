@@ -87,7 +87,7 @@ class Medicine(prescription.Medicine, RequiredMixin):
 
     @override
     def required_fields(self) -> list[str]:
-        return ["name", "strength", "form", "sig_instruction", "route"]
+        return ["name", "sig_instruction", "route"]
 
     dispense_in_pack_size: bool = False
 

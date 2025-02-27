@@ -298,13 +298,13 @@ def Page() -> None:  # noqa: C901, PLR0915
                     disabled=is_medicine_disabled(),
                     on_value=lambda value: update_item(name=value),
                 )
-                components.RequiredInputText(
+                components.InputText(
                     "Strength",
                     value=get_item().strength,
                     disabled=is_medicine_disabled(),
                     on_value=lambda value: update_item(strength=value),
                 )
-                components.RequiredInputText(
+                components.InputText(
                     "Form",
                     value=get_item().form,
                     disabled=is_medicine_disabled(),
