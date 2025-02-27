@@ -74,8 +74,11 @@ class UIAnalysis:
 
     def find_words_positions(self, search_words, return_params):
         st_time = time.time()
-        request = self.request_format(operation="find_words_positions", search_words=search_words,
-                                      return_params=return_params)
+        request = self.request_format(
+            operation="find_words_positions",
+            search_words=search_words,
+            return_params=return_params,
+        )
         response = call_ui_analysis(self.image, request)
         et_time = format(time.time() - st_time, ".2f")
         self.logging.info(f"find_words_positions ({et_time} sec): {response}")
@@ -84,8 +87,11 @@ class UIAnalysis:
 
     def on_correct_screen(self, screen_checks, return_params):
         st_time = time.time()
-        request = self.request_format(operation="on_correct_screen", screen_checks=screen_checks,
-                                      return_params=return_params)
+        request = self.request_format(
+            operation="on_correct_screen",
+            screen_checks=screen_checks,
+            return_params=return_params,
+        )
         response = call_ui_analysis(self.image, request)
         et_time = format(time.time() - st_time, ".2f")
         self.logging.info(f"on_correct_screen ({et_time} sec): {response}")
@@ -94,8 +100,11 @@ class UIAnalysis:
 
     def extract_table_data(self, column_keys, return_params):
         st_time = time.time()
-        request = self.request_format(operation="extract_table_data", column_keys=column_keys,
-                                      return_params=return_params)
+        request = self.request_format(
+            operation="extract_table_data",
+            column_keys=column_keys,
+            return_params=return_params,
+        )
         response = call_ui_analysis(self.image, request)
         et_time = format(time.time() - st_time, ".2f")
         self.logging.info(f"extract_table_data ({et_time} sec): {response}")
@@ -104,9 +113,12 @@ class UIAnalysis:
 
     def record_from_table_data(self, column_keys, record_keys, return_params):
         st_time = time.time()
-        request = self.request_format(operation="record_from_table_data", column_keys=column_keys,
-                                      record_keys=record_keys,
-                                      return_params=return_params)
+        request = self.request_format(
+            operation="record_from_table_data",
+            column_keys=column_keys,
+            record_keys=record_keys,
+            return_params=return_params,
+        )
         response = call_ui_analysis(self.image, request)
         et_time = format(time.time() - st_time, ".2f")
         self.logging.info(f"record_from_table_data ({et_time} sec): {response}")

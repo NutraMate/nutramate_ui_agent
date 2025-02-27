@@ -2,6 +2,7 @@
 
 import copy
 import json
+import logging
 import os
 import re
 import time
@@ -28,6 +29,9 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_FLOW_CONFIG = os.path.join(
     BASE_DIR, "configs", "patient_prescription_uploader_flow.yml"
 )
+
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -256,7 +260,7 @@ class ProcessPrescription:
                 # [Automation Flow] Step 6
                 self.logging.info("Step 6 - Selecting RX")
 
-                if rx_pos == len(self.pr_data["Medicine-Details"]) + 1:
+                if rx_pos == len(self.pr_data.medicines) + 1:
                     break
 
                 if (
@@ -276,7 +280,7 @@ class ProcessPrescription:
                     rx_pos += 1
                     continue
 
-                rxs_details = self.pr_data["Medicine-Details"][rx_pos - 1]
+                rxs_details = self.pr_data.medicines[rx_pos - 1]
 
                 clear_field = False
                 pack_size = 0
@@ -294,16 +298,16 @@ class ProcessPrescription:
                     pack_size = method()
                     if pack_size:
                         self.logging.info(
-                            f"Found Pack Size: {pack_size} for {rxs_details['Name']}, "
-                            f"{rxs_details['Strength']}"
+                            f"Found Pack Size: {pack_size} for {rxs_details.name}, "
+                            f"{rxs_details.strength}"
                         )
                     else:
                         self.logging.info(
-                            f"Unable to find Pack Size for {rxs_details['Name']}, {rxs_details['Strength']}"
+                            f"Unable to find Pack Size for {rxs_details.name}, {rxs_details.name}"
                         )
                         return self.error_return(
-                            f"Unable to find Pack Size for {rxs_details['Name']}, "
-                            f"{rxs_details['Strength']}"
+                            f"Unable to find Pack Size for {rxs_details.name}, "
+                            f"{rxs_details.strength}"
                         )
                     step_details["status"] = True
                     self.logging.info(f"Step 7 Completed! {step_details['message']}")
@@ -316,7 +320,7 @@ class ProcessPrescription:
                 if rx_existed:
                     clear_field = True
                     self.logging.info(
-                        f"Found RX {rxs_details['Name']} in patient's profile"
+                        f"Found RX {rxs_details.name} in patient's profile"
                     )
                     self._step5__select_doctor()
                 step_details["status"] = True
@@ -372,7 +376,7 @@ class ProcessPrescription:
                 self.logging.info("Step 6 Updates Completed!")
 
             # [Post Automation Flow] Perform Adjudication
-            jd_call = self.pr_data["Adjudication-Decision"]
+            jd_call = self.pr_data.adjudication_decision
             if jd_call != "Ignore":
                 self.ui_action.sleep(1)
 
@@ -397,18 +401,8 @@ class ProcessPrescription:
             self.logging.info("***** Completed Automation *****")
             return self.success_return("process completed")
         except Exception as e:
-            tb = traceback.format_exc()
-            class_name = self.__class__.__name__
-            func_name = traceback.extract_tb(e.__traceback__)[-1][2]
-
-            error = self.error_return(str(e))
-
-            return {
-                **error,
-                "class": class_name,
-                "function": func_name,
-                "traceback": tb,  # Optional: Include full traceback in the response for debugging
-            }
+            self.error_return(str(e))
+            raise
 
     def _step1__on_kroll_screen(self) -> bool:
         step_status = False
@@ -480,7 +474,7 @@ class ProcessPrescription:
         step_status = False
 
         # search patient using phn
-        patient_phn = self.pr_data["Patient-Details"]["PHN"]
+        patient_phn = self.pr_data.patient.phn
         if len(patient_phn):
             self.ui_action.write_text(text=patient_phn)
             self.ui_action.action(action="f3")
@@ -496,8 +490,8 @@ class ProcessPrescription:
         # search patient using name and dob
         self.ui_action.alt_hotkey("x")
 
-        patient_name = self.pr_data["Patient-Details"]["Last-Name"]
-        patient_dob = self.pr_data["Patient-Details"]["DOB"]
+        patient_name = self.pr_data.patient.last_name
+        patient_dob = self.pr_data.patient.date_of_birth
 
         if not len(patient_name) and not len(patient_dob):
             self.logging.info("Patient name and dob not available")
@@ -523,11 +517,11 @@ class ProcessPrescription:
                 "Age",
                 "Phone",
             ]
-            l_name = self.pr_data["Patient-Details"]["Last-Name"]
-            f_name = self.pr_data["Patient-Details"]["First-Name"]
-            phone = self.pr_data["Patient-Details"]["Phone"]
-            dob = self.pr_data["Patient-Details"]["DOB"]
-            address = self.pr_data["Patient-Details"]["Address"]
+            l_name = self.pr_data.patient.last_name
+            f_name = self.pr_data.patient.first_name
+            phone = self.pr_data.patient.phone
+            dob = self.pr_data.patient.date_of_birth
+            address = self.pr_data.patient.address
             rc_keys = [l_name, f_name, address, dob, phone]
             record_data = self._record_from_table_data(
                 col_checks, rc_keys, screen_section=crop_type, table_data=1
@@ -596,8 +590,8 @@ class ProcessPrescription:
 
         self.ui_action.action("f11")
 
-        doc_first_name = self.pr_data["Doctor-Details"]["First-Name"]
-        doc_last_name = self.pr_data["Doctor-Details"]["Last-Name"]
+        doc_first_name = self.pr_data.doctor.first_name
+        doc_last_name = self.pr_data.doctor.last_name
 
         doc_first_name = (
             doc_first_name[:2] if len(doc_first_name) > 2 else doc_first_name
@@ -631,10 +625,10 @@ class ProcessPrescription:
 
         crop_type = "upper_half"
         col_checks = ["Last Name", "First Name", "City", "Prov", "Phone"]
-        l_name = self.pr_data["Doctor-Details"]["Last-Name"]
-        f_name = self.pr_data["Doctor-Details"]["First-Name"]
-        phone = self.pr_data["Doctor-Details"]["Phone"]
-        address = self.pr_data["Doctor-Details"]["Address"]
+        l_name = self.pr_data.doctor.last_name
+        f_name = self.pr_data.doctor.first_name
+        phone = self.pr_data.doctor.phone
+        address = self.pr_data.doctor.address
         rc_keys = [l_name, f_name, address, phone]
         record_data = self._record_from_table_data(
             col_checks, rc_keys, screen_section=crop_type, table_data=1
@@ -668,13 +662,13 @@ class ProcessPrescription:
 
         return step_status
 
-    def _step6__select_rx(self, rxs_details, clear_field):
+    def _step6__select_rx(self, rxs_details: Medicine, clear_field):
         step_status = False
 
         self.ui_action.action("f11")
 
-        rx_name = rxs_details["Name"]
-        rx_strength = re.sub(r"\D", "", rxs_details["Strength"])
+        rx_name = rxs_details.name
+        rx_strength = re.sub(r"\D", "", rxs_details.strength)
         rx_search = f"{rx_name},{rx_strength}"
 
         self.ui_action.ctrl_hotkey("d")
@@ -711,7 +705,7 @@ class ProcessPrescription:
             "Form",
         ]
 
-        rx_form = rxs_details["Form"]
+        rx_form = rxs_details.form
         rc_keys = [rx_name, rx_strength, rx_form]
         record_data = self._record_from_table_data(
             col_checks, rc_keys, screen_section=crop_type, table_data=1
@@ -855,7 +849,7 @@ class ProcessPrescription:
 
         return False
 
-    def _step8__select_existed_rx(self, rxs_details):
+    def _step8__select_existed_rx(self, rxs_details: Medicine):
         rx_existed = False
         self.ui_action.action("f3")
         self.ui_action.sleep(1)
@@ -872,7 +866,7 @@ class ProcessPrescription:
         self.ui_action.alt_hotkey("o")
         self.ui_action.action("f")
 
-        rx_search = f"{rxs_details['Name']}"
+        rx_search = f"{rxs_details.name}"
         self.ui_action.write_text(text=rx_search)
 
         self.ui_action.action("tab")
@@ -896,25 +890,27 @@ class ProcessPrescription:
 
         return rx_existed
 
-    def _step9__rx_usage_update(self, rxs_details, pack_size, clear_field=False):
+    def _step9__rx_usage_update(
+        self, rxs_details: Medicine, pack_size, clear_field=False
+    ):
         step_status = False
 
-        if rxs_details["Disp_In_Pack_Size"] and pack_size:
-            new_disp_qty = float(rxs_details["Quantity"]) / float(pack_size)
+        if rxs_details.dispense_in_pack_size and pack_size:
+            new_disp_qty = float(rxs_details.quantity) / float(pack_size)
             if new_disp_qty % 1 == 0:
                 new_disp_qty = max(1, int(new_disp_qty))
             else:
                 new_disp_qty = int(float(new_disp_qty)) + 1
 
-            self.logging.info(f"Old Disp QTY: {rxs_details['Quantity']}")
-            rxs_details["Quantity"] = format(new_disp_qty * float(pack_size), ".2f")
+            self.logging.info(f"Old Disp QTY: {rxs_details.quantity}")
+            quantity = format(new_disp_qty * float(pack_size), ".2f")
 
         self.ui_action.ctrl_hotkey("d")
 
         sig = (
             "1T"
-            if not len(rxs_details["Sig-Instruction"])
-            else rxs_details["Sig-Instruction"]
+            if not len(rxs_details.sig_instruction)
+            else rxs_details.sig_instruction
         )
         if self.patient_age is not False and self.patient_age <= 14:
             sig = sig.replace("TAKE", "GIVE")
@@ -931,9 +927,9 @@ class ProcessPrescription:
             days = "28"
             auth_qty = "30"
         else:
-            qty = "1" if not len(rxs_details["Quantity"]) else rxs_details["Quantity"]
-            refills = "0" if not len(rxs_details["Refills"]) else rxs_details["Refills"]
-            days = "1" if not len(rxs_details["Days"]) else rxs_details["Days"]
+            qty = quantity
+            refills = str(rxs_details.refills)
+            days = str(rxs_details.days)
             auth_qty = format(float(qty) + float(refills), ".2f")
 
         self.logging.info(f"DISP QTY: {qty}")

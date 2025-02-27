@@ -69,9 +69,9 @@ class Medicine:
     is_special_case: bool = False
     additional_action: str = ""
     sig_instruction: str = ""
-    quantity: int = 0
+    quantity: int = 1
     refills: int = 0
-    days: int = 0
+    days: int = 1
     route: str = ""
     start_date: datetime = DEFAULT_DATE
     end_date: datetime = DEFAULT_DATE
