@@ -128,6 +128,7 @@ class Data(RequiredMixin):
     prescription_file: File = field(default_factory=File)
     storage_path: Path = field(default_factory=Path)
     is_sent: bool = False
+    start_over: bool = True
 
     @override
     def required_fields(self) -> list[str]:
@@ -1263,6 +1264,7 @@ def send(data: Data) -> None:
         data.storage_path / data.prescription_file.name,
         flow_config_path,
         logs_path,
+        data.start_over,
     ).execute()
 
     if "error" in result:

@@ -726,6 +726,10 @@ def Page() -> None:  # noqa: C901, PLR0915
 
             _clear_all_prescriptions()
 
+        def update(**changes: dict[str, Any]) -> None:
+            current_field_data.value = replace(current_field_data.value, **changes)
+            field_data.item = current_field_data.value
+
         with Section(color=color):
             with (
                 rv.RadioGroup(
@@ -747,19 +751,24 @@ def Page() -> None:  # noqa: C901, PLR0915
                 for option in options:
                     rv.Radio(label=option, value=option, color=Color.primary)
 
-                def on_radio_click(value: str) -> None:
-                    current_field_data.value = replace(
-                        current_field_data.value, adjudication_decision=value
-                    )
-                    field_data.item = current_field_data.value
-
                 rv.use_event(
-                    group, "change", lambda *args: on_radio_click(str(args[2]))
+                    group, "change", lambda *args: update(adjudication_decision=args[2])
                 )
 
             rv.Divider(style_=f"margin: 0 0 {SECTION_GAP} 0;")
 
             with solara.Row(gap="0", justify="space-between", style=style):
+                with solara.Tooltip(
+                    "Ignore the previous progress of sending the "
+                    f"prescription of '{current_field_data.value.patient.full_name}' "
+                    "to Kroll and start over from the beginning"
+                ):
+                    components.Checkbox(
+                        "Start over",
+                        value=current_field_data.value.start_over,
+                        disabled=is_disabled.value,
+                        on_value=lambda value: update(start_over=value),
+                    )
                 with (
                     rv.Tabs(
                         color=Color.primary,
