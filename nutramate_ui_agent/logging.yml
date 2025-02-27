@@ -39,7 +39,7 @@ handlers:
     class: logging.FileHandler
     level: DEBUG
     formatter: detailed
-    filename: logs/debug.log
+    filename: ../logs/debug.log
     mode: "a"
     filters:
       - only_debug
@@ -48,7 +48,7 @@ handlers:
     class: logging.FileHandler
     level: INFO
     formatter: detailed
-    filename: logs/info.log
+    filename: ../logs/info.log
     mode: "a"
     filters:
       - only_info
@@ -57,7 +57,7 @@ handlers:
     class: logging.FileHandler
     level: WARNING
     formatter: detailed
-    filename: logs/warning.log
+    filename: ../logs/warning.log
     mode: "a"
     filters:
       - only_warning
@@ -66,7 +66,7 @@ handlers:
     class: logging.FileHandler
     level: ERROR
     formatter: detailed
-    filename: logs/error.log
+    filename: ../logs/error.log
     mode: "a"
     filters:
       - only_error
@@ -75,7 +75,7 @@ handlers:
     class: logging.FileHandler
     level: CRITICAL
     formatter: detailed
-    filename: logs/critical.log
+    filename: ../logs/critical.log
     mode: "a"
     filters:
       - only_critical

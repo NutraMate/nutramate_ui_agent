@@ -55,16 +55,17 @@ if __name__ == "__main__":
         "logging.yml",
     ]
 
-    if args.production:
-        subprocess_args.append("--production")
-        subprocess_args.extend(["--host", "0.0.0.0"])  # noqa: S104
-
     env = os.environ.copy()
+
+    if args.production:
+        subprocess_args.extend(["--production"])
+
+        env["PRODUCTION"] = "1"
+
     env["SOLARA_THEME_SHOW_BANNER"] = "False"
     env["PYTHONPATH"] = (
         f"{ROOT_DIR}{os.pathsep}{APP_DIR}{os.pathsep}{env.get('PYTHONPATH', '')}"
     )
-
     start = datetime.now(UTC)
 
     with contextlib.suppress(KeyboardInterrupt):

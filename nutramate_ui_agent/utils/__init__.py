@@ -1,5 +1,6 @@
 """Utils for the application."""
 
+import os
 from abc import ABC, abstractmethod
 from pathlib import Path
 
@@ -9,6 +10,8 @@ APP_DIR = Path(__file__).parent.parent
 ROOT_DIR = APP_DIR.parent
 LOGS_DIR = ROOT_DIR / "logs"
 STORAGE_DIR = ROOT_DIR / "storage"
+
+IS_PRODUCTION = bool(os.getenv("PRODUCTION"))
 
 
 class RequiredMixin(ABC):

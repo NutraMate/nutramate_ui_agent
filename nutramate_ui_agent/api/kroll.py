@@ -16,7 +16,7 @@ import numpy as np
 import yaml
 
 from components.inputs import File
-from utils import RequiredMixin
+from utils import IS_PRODUCTION, RequiredMixin
 
 from . import prescription
 from .exceptions import KrollError
@@ -391,7 +391,8 @@ class ProcessPrescription:
 
                 px, py = jd_button_pos
                 self.ui_action.move_cursor_at(px, py)
-                self.ui_action.click_at(px, py)
+                if IS_PRODUCTION:
+                    self.ui_action.click_at(px, py)
 
             self.logging.info("***** Completed Automation *****")
             return self.success_return("process completed")
