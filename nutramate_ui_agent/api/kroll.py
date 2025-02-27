@@ -557,7 +557,7 @@ class ProcessPrescription:
         patient_name = self.pr_data.patient.last_name
         patient_dob = self.pr_data.patient.date_of_birth
 
-        if not len(patient_name) and not len(patient_dob):
+        if not len(patient_name) and not len(str(patient_dob)):
             self.logging.info("Patient name and dob not available")
             return step_status
 
@@ -802,12 +802,6 @@ class ProcessPrescription:
                 self.logging.info(al_drug_message)
                 return step_status
 
-        drug_profile_screen = self._on_correct_screen(self.drug_profile_s_checks)
-        if drug_profile_screen:
-            self.ui_action.action("esc")
-            self.ui_action.action("f11")
-            return step_status
-
         drop_off_screen = self._on_correct_screen(self.drop_off_s_checks, action="f11")
         if drop_off_screen:
             step_status = True
@@ -957,7 +951,7 @@ class ProcessPrescription:
     def _step9__rx_usage_update(
         self, rxs_details: Medicine, pack_size, clear_field=False
     ):
-        step_status = False
+        # step_status = False
 
         if rxs_details.dispense_in_pack_size and pack_size:
             new_disp_qty = float(rxs_details.quantity) / float(pack_size)
@@ -968,6 +962,8 @@ class ProcessPrescription:
 
             self.logging.info(f"Old Disp QTY: {rxs_details.quantity}")
             quantity = format(new_disp_qty * float(pack_size), ".2f")
+        else:
+            quantity = rxs_details.quantity
 
         self.ui_action.ctrl_hotkey("d")
 
@@ -1225,17 +1221,6 @@ class ProcessPrescription:
                 break
 
         return on_correct_screen
-
-    def _collect_prescription_data(self, prescription_path):
-        if os.path.exists(prescription_path):
-            with open(prescription_path) as json_file:
-                data = json.load(json_file)
-                self.logging.info(
-                    f"Prescription data loaded successfully from, {prescription_path}"
-                )
-                return data
-        else:
-            return False
 
     def _load_flow_from_config(self, flow_config_path):
         if os.path.exists(flow_config_path):
