@@ -733,7 +733,7 @@ class ProcessPrescription:
         self.ui_action.action("f11")
 
         rx_name = rxs_details.name
-        rx_strength = re.sub(r"\D", "", rxs_details.strength)
+        rx_strength = re.sub(r"[^\d\.]", "", rxs_details.strength)
         rx_search = f"{rx_name},{rx_strength}"
 
         self.ui_action.ctrl_hotkey("d")
