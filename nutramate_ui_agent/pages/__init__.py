@@ -84,7 +84,7 @@ def Header() -> None:
 
         try:
             email_.send(feedback.value)
-        except EmailError:
+        except Exception:
             alert.error("Something went wrong. Please try again later.")
             logger.exception("")
         else:
