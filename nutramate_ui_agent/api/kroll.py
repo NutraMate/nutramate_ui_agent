@@ -1070,7 +1070,9 @@ class ProcessPrescription:
             self.ui_action.action("o")
 
             self.ui_action.sleep(1)
-            self.ui_action.write_text(text=self.pres_path, action="enter")
+            self.ui_action.write_text(
+                text=str(self.pres_path.absolute()), action="enter"
+            )
             self.ui_action.ctrl_hotkey("s")
 
             step_status = True
