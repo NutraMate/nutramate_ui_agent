@@ -6,7 +6,6 @@ import logging
 import os
 import re
 import time
-import traceback
 from collections.abc import Iterable
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
@@ -42,6 +41,21 @@ class Doctor(prescription.Doctor, RequiredMixin):
     def required_fields(self) -> list[str]:
         return ["first_name", "last_name", "phone"]
 
+    def to_dict(self) -> dict[str, Any]:
+        """Convert this doctor to a dictionary.
+
+        :return: A dictionary representation of this doctor
+        """
+        return {
+            "Title": self.title,
+            "First-Name": self.first_name,
+            "Last-Name": self.last_name,
+            "Suffix": self.suffix,
+            "Phone": self.phone,
+            "Fax": self.fax,
+            "Address": self.address,
+        }
+
 
 @dataclass(frozen=True)
 class Patient(prescription.Patient, RequiredMixin):
@@ -50,6 +64,21 @@ class Patient(prescription.Patient, RequiredMixin):
     @override
     def required_fields(self) -> list[str]:
         return ["first_name", "last_name", "phn"]
+
+    def to_dict(self) -> dict[str, Any]:
+        """Convert this patient to a dictionary.
+
+        :return: A dictionary representation of this patient
+        """
+        return {
+            "First-Name": self.first_name,
+            "Last-Name": self.last_name,
+            "Phone": self.phone,
+            "Gender": self.gender,
+            "DOB": self.date_of_birth.strftime("%d/%m/%Y"),
+            "PHN": self.phn,
+            "Address": self.address,
+        }
 
 
 @dataclass(frozen=True)
@@ -61,6 +90,25 @@ class Medicine(prescription.Medicine, RequiredMixin):
         return ["name", "strength", "form", "sig_instruction", "route"]
 
     dispense_in_pack_size: bool = False
+
+    def to_dict(self) -> dict[str, Any]:
+        """Convert this medicine to a dictionary.
+
+        :return: A dictionary representation of this medicine
+        """
+        return {
+            "Name": self.name,
+            "Strength": self.strength,
+            "Form": self.form,
+            "Sig-Instruction": self.sig_instruction,
+            "Quantity": str(self.quantity),
+            "Refills": str(self.refills),
+            "Days": str(self.days),
+            "Route": self.route,
+            "Special_Case": self.is_special_case,
+            "Additional_Action": self.additional_action,
+            "Disp_In_Pack_Size": self.dispense_in_pack_size,
+        }
 
 
 _AdjudicationDecision = Literal[
@@ -122,6 +170,22 @@ class Data(RequiredMixin):
         :return: The adjudication decision options
         """
         return get_args(_AdjudicationDecision)
+
+    def to_dict(self) -> dict[str, Any]:
+        """Convert this data to a dictionary.
+
+        :return: A dictionary representation of this data
+        """
+        return {
+            "Doctor-Details": self.doctor.to_dict(),
+            "Patient-Details": self.patient.to_dict(),
+            "Medicine-Details": [m.to_dict() for m in self.medicines],
+            "Prescription-Date": self.prescription_date.strftime("%Y-%m-%d"),
+            "Adjudication-Decision": self.adjudication_decision,
+            "Image-Path": str(
+                (self.storage_path / self.prescription_file.name).absolute()
+            ),
+        }
 
 
 class ProcessPrescription:
@@ -1192,10 +1256,6 @@ class ProcessPrescription:
         )
 
 
-def _date2str(date: datetime) -> str:
-    return date.strftime("%d-%b-%Y")
-
-
 def send(data: Data) -> None:
     """Send data to Kroll.
 
@@ -1208,19 +1268,8 @@ def send(data: Data) -> None:
     logs_path = data.storage_path / "logs.log"
 
     data.storage_path.mkdir(parents=True, exist_ok=True)
-
-    data_dict = asdict(
-        data,
-        dict_factory=lambda fields: {
-            k: _date2str(v) if isinstance(v, datetime) else v for k, v in fields
-        },
-    )
-    data_dict.pop("prescription_file")
-    data_dict.pop("storage_path")
-    data_dict.pop("is_sent")
-
     with (data.storage_path / "prescription.json").open("w") as f:
-        json.dump(data_dict, f, indent=4)
+        json.dump(data.to_dict(), f, indent=4)
 
     result = ProcessPrescription(
         data,
