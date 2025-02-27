@@ -57,6 +57,7 @@ def Section(
 is_disabled = solara.reactive(value=True)
 is_loading = solara.reactive(value=False)
 are_current_medicines_checked = solara.reactive(value=False)
+continue_with_error = solara.reactive(value=False)
 
 field_data = hooks.reactive_seq(kroll.Data)
 current_field_data = solara.reactive(kroll.Data())
@@ -617,6 +618,17 @@ def Page() -> None:  # noqa: C901, PLR0915
                     ),
                 )
 
+                with solara.Tooltip(
+                    "Continue to send the next prescription to the Kroll "
+                    "even if the previous one failed"
+                ):
+                    components.Checkbox(
+                        "Continue when failed",
+                        disabled=is_disabled.value,
+                        value=continue_with_error.value,
+                        on_value=lambda value: continue_with_error.set(value),
+                    )
+
                 with solara.Tooltip("Re-extract all prescriptions from the files"):
 
                     def on_ok() -> None:
@@ -702,6 +714,9 @@ def Page() -> None:  # noqa: C901, PLR0915
                         )
 
                     logger.exception("")
+
+                    if not continue_with_error.value:
+                        break
 
             is_loading.value = False
             is_disabled.value = False
