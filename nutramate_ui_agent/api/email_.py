@@ -6,8 +6,6 @@ from email.message import EmailMessage
 
 from dotenv import load_dotenv
 
-from api.exceptions import EmailError
-
 load_dotenv()
 
 SMTP_SERVER = os.environ["SMTP_SERVER"]
