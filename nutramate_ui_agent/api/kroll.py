@@ -1060,10 +1060,10 @@ class ProcessPrescription:
 
         try:
             self._handle_pop_ups(
-                search_for=["Cancel"], screen_section="lower_half", timeout=30, sleep=1
+                search_for=["Cancel"], screen_section="lower_half", timeout=30, sleep=3
             )
             self._handle_pop_ups(
-                search_for=["OK"], screen_section="full", timeout=30, sleep=1
+                search_for=["OK"], screen_section="full", timeout=30, sleep=3
             )
 
             self.ui_action.ctrl_hotkey("l")
