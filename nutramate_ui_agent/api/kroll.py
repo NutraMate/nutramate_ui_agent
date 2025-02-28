@@ -130,6 +130,11 @@ class Data(RequiredMixin):
     is_sent: bool = False
     start_over: bool = True
 
+    @property
+    def title(self) -> str:
+        """Get the title of the prescription."""
+        return self.patient.full_name or self.prescription_file.name
+
     @override
     def required_fields(self) -> list[str]:
         return (

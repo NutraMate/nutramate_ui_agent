@@ -372,11 +372,18 @@ def Page() -> None:  # noqa: C901, PLR0915
                     disabled=is_medicine_disabled(),
                     on_value=lambda value: update_item(route=value),
                 )
+
+                def on_special_case(*, is_special_case: bool) -> None:
+                    if not is_special_case:
+                        update_item(dispense_in_pack_size=False)
+
+                    update_item(is_special_case=is_special_case)
+
                 components.Checkbox(
                     label="Special case",
                     value=get_item().is_special_case,
                     disabled=is_medicine_disabled(),
-                    on_value=lambda value: update_item(is_special_case=value),
+                    on_value=lambda value: on_special_case(is_special_case=value),
                 )
 
             with solara.Row(gap=SECTION_GAP, style=row_style):
@@ -386,12 +393,14 @@ def Page() -> None:  # noqa: C901, PLR0915
                     disabled=is_medicine_disabled(),
                     on_value=lambda value: update_item(additional_action=value),
                 )
-                components.Checkbox(
-                    label="Dispense in pack size",
-                    disabled=is_medicine_disabled(),
-                    value=get_item().dispense_in_pack_size,
-                    on_value=lambda value: update_item(dispense_in_pack_size=value),
-                )
+                if get_item().is_special_case:
+                    components.Checkbox(
+                        label="Dispense in pack size",
+                        disabled=is_medicine_disabled(),
+                        value=get_item().is_special_case
+                        and get_item().dispense_in_pack_size,
+                        on_value=lambda value: update_item(dispense_in_pack_size=value),
+                    )
 
             rv.Divider()
 
@@ -607,9 +616,6 @@ def Page() -> None:  # noqa: C901, PLR0915
 
                 @solara.component
                 def PrescriptionSelector() -> None:
-                    def get_prescription_name(data: kroll.Data) -> str:
-                        return data.patient.full_name or data.prescription_file.name
-
                     def on_prescription_selected(index: int) -> None:
                         if not isinstance(index, int) or not _can_navigate():
                             return
@@ -658,13 +664,11 @@ def Page() -> None:  # noqa: C901, PLR0915
                             label="Prescription",
                             disabled=not _can_navigate(),
                             value={
-                                "title": get_prescription_name(
-                                    current_field_data.value
-                                ),
+                                "title": current_field_data.value.title,
                                 "index": field_data.index,
                             },
                             items=[
-                                {"title": get_prescription_name(d), "index": i}
+                                {"title": d.title, "index": i}
                                 for i, d in enumerate(field_data.value)
                             ],
                             item_text="title",
