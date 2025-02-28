@@ -3,6 +3,7 @@
 import logging
 from collections.abc import Iterable
 from dataclasses import asdict, replace
+from textwrap import fill
 from typing import Any
 
 import solara
@@ -73,6 +74,14 @@ def _clear_all_prescriptions() -> None:
     is_disabled.value = True
     is_loading.value = False
     are_current_medicines_checked.value = False
+
+
+def _can_navigate() -> bool:
+    return (
+        not is_disabled.value
+        and current_field_data.value.are_required_filled()
+        and are_current_medicines_checked.value
+    )
 
 
 @solara.component
@@ -588,6 +597,110 @@ def Page() -> None:  # noqa: C901, PLR0915
                 components.FileUpload(ACCEPTED_FILE_TYPES, on_change=on_file)
                 return
 
+            with solara.Row(
+                style={
+                    "background-color": color,
+                    "padding-bottom": SECTION_GAP,
+                    "align-items": "center",
+                },
+            ):
+
+                @solara.component
+                def PrescriptionSelector() -> None:
+                    def get_prescription_name(data: kroll.Data) -> str:
+                        return data.patient.full_name or data.prescription_file.name
+
+                    def on_prescription_selected(index: int) -> None:
+                        if not isinstance(index, int) or not _can_navigate():
+                            return
+
+                        field_data.index = index
+                        current_field_data.value = field_data.item
+
+                        current_medicines.index = 0
+                        current_medicines.value = current_field_data.value.medicines
+
+                        are_current_medicines_checked.value = False
+
+                    is_any_sent = any(data.is_sent for data in field_data)
+
+                    if not are_current_medicines_checked.value:
+                        tooltip = "Check all medicines before moving to a different prescription"
+                    elif not current_field_data.value.are_required_filled():
+                        tooltip = (
+                            "Fill "
+                            + ", ".join(
+                                [
+                                    f"'{f.title().replace('_', ' ')}'"
+                                    for f in current_field_data.value.get_missing_fields()
+                                ]
+                            )
+                            + " before moving to a different prescription"
+                        )
+                    else:
+                        tooltip = "Move to a different prescription"
+
+                    if current_field_data.value.is_sent:
+                        bg_color = "#90EE90"  # light green
+                    elif is_any_sent:
+                        bg_color = "#F08080"  # light coral
+                    else:
+                        bg_color = "#FFFFE0"  # light yellow
+
+                    with (
+                        solara.Tooltip(
+                            solara.Text(tooltip, style={"color": "black"}),
+                            color="white",
+                        ),
+                        solara.Column(style={"width": "100%"}),
+                    ):
+                        select = rv.Select(
+                            label="Prescription",
+                            # disabled=not _can_navigate(),
+                            value={
+                                "title": get_prescription_name(
+                                    current_field_data.value
+                                ),
+                                "index": field_data.index,
+                            },
+                            items=[
+                                {"title": get_prescription_name(d), "index": i}
+                                for i, d in enumerate(field_data.value)
+                            ],
+                            item_text="title",
+                            item_value="index",
+                            hide_details=True,
+                            color=Color.primary,
+                            background_color=bg_color,
+                            filled=True,
+                            style_=(
+                                f"border: {Style.border}; "
+                                f"border-radius: {Style.border_radius}; "
+                            ),
+                        )
+
+                    rv.use_event(
+                        select,
+                        "change",
+                        lambda *args: on_prescription_selected(args[2]),
+                    )
+
+                PrescriptionSelector()
+
+                # with solara.Tooltip("Re-extract all prescriptions from the files"):
+
+                #     def on_ok() -> None:
+                #         files = [d.prescription_file for d in field_data.value]
+                #         _clear_all_prescriptions()
+                #         extract(files, from_cache=False)
+
+                #     solara.Button(
+                #         "Re-extract All",
+                #         on_click=lambda: is_refresh_confirmation_open.set(True),
+                #         disabled=is_disabled.value,
+                #         color="success",
+                #     )
+
             components.PDFViewer(
                 current_field_data.value.prescription_file.data,
                 style={
@@ -599,7 +712,11 @@ def Page() -> None:  # noqa: C901, PLR0915
 
             with solara.Row(
                 justify="space-between",
-                style={"background-color": color, "padding-top": SECTION_GAP},
+                style={
+                    "background-color": color,
+                    "padding-top": SECTION_GAP,
+                    "align-items": "center",
+                },
             ):
                 with solara.Tooltip("Clear all prescriptions"):
                     solara.Button(
@@ -624,7 +741,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                     "even if the previous one failed"
                 ):
                     components.Checkbox(
-                        "Continue when failed",
+                        "Continue When Failed",
                         disabled=is_disabled.value,
                         value=continue_with_error.value,
                         on_value=lambda value: continue_with_error.set(value),
@@ -658,7 +775,7 @@ def Page() -> None:  # noqa: C901, PLR0915
     @solara.component
     def Controller() -> None:  # noqa: C901, PLR0915
         color = "lightblue"
-        style = {"background-color": color, "align-items": "center"}
+        row_style = {"background-color": color, "align-items": "center"}
 
         options = current_field_data.value.get_adjudication_decision_options()
 
@@ -668,13 +785,6 @@ def Page() -> None:  # noqa: C901, PLR0915
             or not current_field_data.value.adjudication_decision
             else current_field_data.value.adjudication_decision
         )
-
-        def can_navigate() -> bool:
-            return (
-                not is_disabled.value
-                and current_field_data.value.are_required_filled()
-                and are_current_medicines_checked.value
-            )
 
         @solara.lab.task
         def on_submit() -> None:
@@ -731,7 +841,10 @@ def Page() -> None:  # noqa: C901, PLR0915
             current_field_data.value = replace(current_field_data.value, **changes)
             field_data.item = current_field_data.value
 
-        with Section(color=color):
+        with (
+            Section(color=color),
+            solara.Row(justify="space-between", style=row_style),
+        ):
             with (
                 rv.RadioGroup(
                     row=True,
@@ -739,14 +852,11 @@ def Page() -> None:  # noqa: C901, PLR0915
                     disabled=is_disabled.value,
                     v_model=data,
                     hide_details=True,
-                    style_=f"margin: 0 0 {SECTION_GAP} 0; padding: 0;",
+                    style_="margin: 0; padding: 0;",
                 ) as group,
                 solara.Row(
                     justify="space-evenly",
-                    style={
-                        "background-color": color,
-                        "width": "100%",
-                    },
+                    style=row_style,
                 ),
             ):
                 for option in options:
@@ -756,100 +866,18 @@ def Page() -> None:  # noqa: C901, PLR0915
                     group, "change", lambda *args: update(adjudication_decision=args[2])
                 )
 
-            rv.Divider(style_=f"margin: 0 0 {SECTION_GAP} 0;")
-
-            with solara.Row(gap="0", justify="space-between", style=style):
+            with solara.Row(style=row_style):
                 with solara.Tooltip(
                     "Ignore the previous progress of sending the "
                     f"prescription of '{current_field_data.value.patient.full_name}' "
                     "to Kroll and start over from the beginning"
                 ):
                     components.Checkbox(
-                        "Start over",
+                        "Start Over",
                         value=current_field_data.value.start_over,
                         disabled=is_disabled.value,
                         on_value=lambda value: update(start_over=value),
                     )
-                with (
-                    rv.Tabs(
-                        color=Color.primary,
-                        center_active=True,
-                        show_arrows=True,
-                        v_model=field_data.index,
-                        style_=f"border: {Style.border};"
-                        f"border-radius: {Style.border_radius};"
-                        f"margin: 0 {SECTION_GAP};",
-                    ) as tabs,
-                ):
-                    is_any_sent = any(data.is_sent for data in field_data)
-                    for data in field_data:
-                        if not are_current_medicines_checked.value:
-                            tooltip = (
-                                "Check all medicines "
-                                "before moving to the prescription of "
-                                f"'{data.patient.full_name}'"
-                            )
-                        elif not data.are_required_filled():
-                            tooltip = (
-                                "Fill "
-                                + ", ".join(
-                                    [
-                                        f"'{f.title().replace('_', ' ')}'"
-                                        for f in data.get_missing_fields()
-                                    ]
-                                )
-                                + " before moving to the prescription of "
-                                + f"'{data.patient.full_name}'"
-                            )
-                        else:
-                            tooltip = (
-                                "Move to the prescription of "
-                                f"'{data.patient.full_name}'"
-                            )
-
-                        if data.is_sent:
-                            bg_color = "lightgreen"
-                        elif is_any_sent:
-                            bg_color = "lightcoral"
-                        else:
-                            bg_color = "white"
-
-                        with rv.Tab(
-                            disabled=not can_navigate(),
-                            style_=(f"height: 100%; background-color: {bg_color};"),
-                        ) as tab:
-                            solara.Text(
-                                data.patient.full_name,
-                                style={
-                                    "overflow": "hidden",
-                                    "text-overflow": "ellipsis",
-                                    "white-space": "nowrap",
-                                    "max-width": "10rem",
-                                },
-                            )
-
-                        with solara.Tooltip(tooltip):
-                            solara.Div(
-                                style={
-                                    "display": "flex",
-                                    "align-items": "center",
-                                },
-                                children=[tab],
-                            )
-
-                def on_tab_click(index: int) -> None:
-                    if not isinstance(index, int) or not can_navigate():
-                        return
-
-                    field_data.index = index
-                    current_field_data.value = field_data.item
-
-                    current_medicines.index = 0
-                    current_medicines.value = current_field_data.value.medicines
-
-                    are_current_medicines_checked.value = False
-
-                rv.use_event(tabs, "change", lambda *args: on_tab_click(args[2]))
 
                 submit_disabled_reason = ""
 
@@ -883,7 +911,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                     on_click=on_submit,
                     disabled=is_disabled.value
                     or not are_required_filled
-                    or not can_navigate(),
+                    or not _can_navigate(),
                     loading=is_loading.value,
                     color=Color.primary,
                     style={
@@ -921,7 +949,6 @@ def Page() -> None:  # noqa: C901, PLR0915
                 "width": "100%",
             },
         ):
-            Patient().meta(ref="patient")
             Viewer().meta(ref="viewer")
 
         with solara.Column(
@@ -930,6 +957,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                 "width": "100%",
             },
         ):
+            Patient().meta(ref="patient")
             Doctor().meta(ref="doctor")
             Medicines().meta(ref="medicines")
             Controller().meta(ref="controller")
