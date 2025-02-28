@@ -554,6 +554,7 @@ def Page() -> None:  # noqa: C901, PLR0915
 
             current_medicines.index = 0
             current_medicines.value = current_field_data.value.medicines
+            are_current_medicines_checked.value = len(data) <= 1
 
             is_disabled.value = False
             progress.value = False
