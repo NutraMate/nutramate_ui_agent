@@ -495,7 +495,9 @@ def Page() -> None:  # noqa: C901, PLR0915
         color = "lightblue"
 
         progress: solara.Reactive[bool | int] = solara.use_reactive(value=False)
+
         is_clear_confirmation_open = solara.use_reactive(value=False)
+        is_refresh_all_confirmation_open = solara.use_reactive(value=False)
         is_refresh_confirmation_open = solara.use_reactive(value=False)
 
         def on_file(files: list[File]) -> None:
@@ -514,34 +516,41 @@ def Page() -> None:  # noqa: C901, PLR0915
 
             extract(files)
 
-        def extract(files: Iterable[File], *, from_cache: bool = True) -> None:
+        def extract(
+            files: Iterable[File], *, from_cache: bool | list[bool] = True
+        ) -> None:
+            if isinstance(from_cache, bool):
+                from_cache = [from_cache] * len(files)
+            elif len(from_cache) != len(files):
+                raise ValueError("'from_cache' must have the same length as 'files'")
+
             progress.value = 1
             is_disabled.value = True
 
             prescriptions: list[prescription.Prescription] = []
             for i, file in enumerate(files):
                 try:
-                    p, is_from_cache = prescription.extract(file, from_cache=from_cache)
+                    p, is_from_cache = prescription.extract(
+                        file, from_cache=from_cache[i]
+                    )
                     prescriptions.append(p)
                     if is_from_cache:
                         alert.info(
-                            f"Prescription '{file.name}' was loaded from the storage."
+                            f"Prescription '{p.title}' was loaded from the storage."
                         )
                 except RateLimitError:
                     alert.error(
                         "You have reached your daily limit for the prescription "
-                        f"'{file.name}'. Please try again tomorrow."
+                        f"'{p.title}'. Please try again tomorrow."
                     )
                     break
                 except PrescriptionError as e:
-                    alert.error(
-                        f"Failed to extract the prescription from '{file.name}': {e}"
-                    )
+                    alert.error(f"Failed to extract the prescription '{p.title}': {e}")
                     logger.exception("")
                 except Exception:
                     alert.error(
                         "Something went wrong for the prescription "
-                        f"'{file.name}'. Please try again later."
+                        f"'{p.title}'. Please try again later."
                     )
                     logger.exception("")
 
@@ -691,19 +700,35 @@ def Page() -> None:  # noqa: C901, PLR0915
 
                 PrescriptionSelector()
 
-                # with solara.Tooltip("Re-extract all prescriptions from the files"):
+                with solara.Tooltip("Re-extract the prescription from the file"):
 
-                #     def on_ok() -> None:
-                #         files = [d.prescription_file for d in field_data.value]
-                #         _clear_all_prescriptions()
-                #         extract(files, from_cache=False)
+                    def on_ok() -> None:
+                        files = [d.prescription_file for d in field_data.value]
+                        index = field_data.index
+                        _clear_all_prescriptions()
 
-                #     solara.Button(
-                #         "Re-extract All",
-                #         on_click=lambda: is_refresh_confirmation_open.set(True),
-                #         disabled=is_disabled.value,
-                #         color="success",
-                #     )
+                        from_cache = [True] * len(files)
+                        from_cache[index] = False
+                        extract(files, from_cache=from_cache)
+
+                    solara.Button(
+                        "Re-extract",
+                        on_click=lambda: is_refresh_confirmation_open.set(True),
+                        disabled=is_disabled.value,
+                        color="success",
+                    )
+
+                solara.lab.ConfirmationDialog(
+                    is_refresh_confirmation_open,
+                    ok=solara.Button("Yes", color="error"),
+                    cancel="No",
+                    on_ok=on_ok,
+                    content=(
+                        "Are you sure you want to re-extract the prescription "
+                        f"'{current_field_data.value.title}'? "
+                        "Your changes will be lost."
+                    ),
+                )
 
             components.PDFViewer(
                 current_field_data.value.prescription_file.data,
@@ -760,13 +785,13 @@ def Page() -> None:  # noqa: C901, PLR0915
 
                     solara.Button(
                         "Re-extract All",
-                        on_click=lambda: is_refresh_confirmation_open.set(True),
+                        on_click=lambda: is_refresh_all_confirmation_open.set(True),
                         disabled=is_disabled.value,
                         color="success",
                     )
 
                 solara.lab.ConfirmationDialog(
-                    is_refresh_confirmation_open,
+                    is_refresh_all_confirmation_open,
                     ok=solara.Button("Yes", color="error"),
                     cancel="No",
                     on_ok=on_ok,
@@ -777,7 +802,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                 )
 
     @solara.component
-    def Controller() -> None:  # noqa: C901, PLR0915
+    def Controller() -> None:  # noqa: C901
         color = "lightblue"
         row_style = {"background-color": color, "align-items": "center"}
 
@@ -811,21 +836,18 @@ def Page() -> None:  # noqa: C901, PLR0915
                     if i == field_data.index:
                         current_field_data.value = field_data.item
 
-                    alert.success(
-                        "Prescription for "
-                        f"'{data.patient.full_name}' sent successfully!"
-                    )
+                    alert.success(f"Prescription for '{data.title}' sent successfully!")
                 except Exception as e:
                     has_error = True
                     if isinstance(e, KrollError):
                         alert.error(
                             f"Could not send the prescription of "
-                            f"'{data.patient.full_name}' to Kroll: {e}"
+                            f"'{data.title}' to Kroll: {e}"
                         )
                     else:
                         alert.error(
                             "Something went wrong for the prescription of "
-                            f"'{data.patient.full_name}'. Please try again later."
+                            f"'{data.title}'. Please try again later."
                         )
 
                     logger.exception("")

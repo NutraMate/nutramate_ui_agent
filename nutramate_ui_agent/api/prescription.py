@@ -88,6 +88,11 @@ class Prescription:
     img2txt_score: float
     storage_path: Path
 
+    @property
+    def title(self) -> str:
+        """Get the title of the prescription."""
+        return self.patient.full_name or self.file.name
+
 
 def is_available() -> bool:
     """Check if the service is available.
@@ -233,7 +238,7 @@ def extract(file: File, *, from_cache: bool = True) -> tuple[Prescription, bool]
 
     # return _json2prescription(
     #     _MOCK_RESPONSE,
-    #     STORAGE_DIR / datetime.now().astimezone().isoformat(),
+    #     STORAGE_DIR / file.name,
     # )
 
     storage_path = STORAGE_DIR / file.name
