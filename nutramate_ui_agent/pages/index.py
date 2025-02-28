@@ -3,7 +3,6 @@
 import logging
 from collections.abc import Iterable
 from dataclasses import asdict, replace
-from textwrap import fill
 from typing import Any
 
 import solara
@@ -637,17 +636,20 @@ def Page() -> None:  # noqa: C901, PLR0915
 
                         are_current_medicines_checked.value = False
 
-                    is_any_sent = any(data.is_sent for data in field_data)
-
                     if not are_current_medicines_checked.value:
-                        tooltip = "Check all medicines before moving to a different prescription"
+                        tooltip = (
+                            "Check all medicines before moving to a "
+                            "different prescription"
+                        )
                     elif not current_field_data.value.are_required_filled():
                         tooltip = (
                             "Fill "
                             + ", ".join(
                                 [
                                     f"'{f.title().replace('_', ' ')}'"
-                                    for f in current_field_data.value.get_missing_fields()
+                                    for f in (
+                                        current_field_data.value.get_missing_fields()
+                                    )
                                 ]
                             )
                             + " before moving to a different prescription"
@@ -657,7 +659,7 @@ def Page() -> None:  # noqa: C901, PLR0915
 
                     if current_field_data.value.is_sent:
                         bg_color = "#90EE90"  # light green
-                    elif is_any_sent:
+                    elif any(data.is_sent for data in field_data):
                         bg_color = "#F08080"  # light coral
                     else:
                         bg_color = "#FFFFE0"  # light yellow
