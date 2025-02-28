@@ -656,7 +656,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                     ):
                         select = rv.Select(
                             label="Prescription",
-                            # disabled=not _can_navigate(),
+                            disabled=not _can_navigate(),
                             value={
                                 "title": get_prescription_name(
                                     current_field_data.value
