@@ -83,8 +83,7 @@ def Image(path: str | Path, style: dict[str, str] | None = None) -> None:
     :param style: CSS styles to apply
     """
     path = Path(path)
-    with path.open("rb") as f:
-        value = base64.b64encode(f.read()).decode()
+    value = base64.b64encode(path.read_bytes()).decode()
 
     solara.HTML(
         "img",

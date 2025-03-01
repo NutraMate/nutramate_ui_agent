@@ -1252,8 +1252,9 @@ def send(data: Data) -> None:
     logs_path = data.storage_path / "logs.log"
 
     data.storage_path.mkdir(parents=True, exist_ok=True)
-    with (data.storage_path / "prescription.json").open("w") as f:
-        json.dump(data.to_dict(), f, indent=4)
+    (data.storage_path / "prescription.json").write_text(
+        json.dumps(data.to_dict(), indent=4)
+    )
 
     result = ProcessPrescription(
         data,

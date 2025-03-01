@@ -236,8 +236,14 @@ def extract(file: File, *, from_cache: bool = True) -> tuple[Prescription, bool]
     """
     # ruff: noqa: ERA001
 
-    # return _json2prescription(
+    # return _create_prescription(
     #     _MOCK_RESPONSE,
+    #     File(
+    #         name="test.pdf",
+    #         data="",
+    #         size=0,
+    #         type="application/pdf",
+    #     ),
     #     STORAGE_DIR / file.name,
     # )
 
@@ -246,17 +252,16 @@ def extract(file: File, *, from_cache: bool = True) -> tuple[Prescription, bool]
     prescription_path = storage_path / "sample.pdf"
 
     if from_cache and extraction_path.exists():
-        with extraction_path.open("r") as f1, prescription_path.open("rb") as f2:
-            data = json.load(f1)
-            pdf = f2.read()
+        data = json.loads(extraction_path.read_text())
+        pdf = prescription_path.read_bytes()
 
         return _create_prescription(
             data,
             File(
                 name=prescription_path.name,
-                data=pdf,
                 size=len(pdf),
                 type="application/pdf",
+                data=prescription_path,
             ),
             storage_path,
         ), True
@@ -291,30 +296,22 @@ def extract(file: File, *, from_cache: bool = True) -> tuple[Prescription, bool]
         raise RuntimeError(response_json["error"])
 
     pdf = base64.b64decode(response_json.pop("PDF"))
-    prescription = _create_prescription(
+
+    storage_path.mkdir(parents=True, exist_ok=True)
+    (storage_path / file.name).write_bytes(file.data)
+    prescription_path.write_bytes(pdf)
+    extraction_path.write_text(json.dumps(response_json, indent=4))
+
+    return _create_prescription(
         response_json,
         File(
             name=prescription_path.name,
-            data=pdf,
             size=len(pdf),
             type="application/pdf",
+            data=prescription_path,
         ),
         storage_path,
-    )
-
-    storage_path.mkdir(parents=True, exist_ok=True)
-    with (storage_path / file.name).open("wb") as f:
-        f.write(file.data)
-
-    with prescription_path.open("wb") as f:
-        f.write(pdf)
-
-    response_json.pop("PDF", None)
-
-    with extraction_path.open("w") as f:
-        json.dump(response_json, f, indent=4)
-
-    return prescription, False
+    ), False
 
 
 __all__ = [

@@ -2,6 +2,7 @@
 
 import base64
 from collections.abc import Callable, Iterable
+from pathlib import Path
 from typing import TypedDict
 
 import solara
@@ -146,8 +147,8 @@ class _File(TypedDict):
 
     name: str
     size: int
-    data: str
     type: str
+    data: str
 
 
 @dataclass(frozen=True)
@@ -156,8 +157,13 @@ class File:
 
     name: str = ""
     size: int = 0
-    data: bytes = b""
     type: str = ""
+    _data: bytes | Path = b""
+
+    @property
+    def data(self) -> bytes:
+        """Get the data of the file."""
+        return self._data if isinstance(self._data, bytes) else self._data.read_bytes()
 
 
 @solara.component_vue("file_upload.vue")
@@ -172,17 +178,15 @@ def _FileUpload(
 
 @solara.component
 def FileUpload(
-    file_types: Iterable[str] | None = None,
+    file_types: Iterable[str],
     *,
     on_change: Callable[[list[File]], None] | None = None,
 ) -> None:
     """Create a file upload component.
 
-    :param file_types: File types to accept. Defaults to ["application/pdf"]
+    :param file_types: File types to accept.
     :param on_change: Function to call when the files are given
     """
-    if file_types is None:
-        file_types = ["application/pdf"]
 
     def _on_change(files: list[_File]) -> None:
         if not on_change:
@@ -192,8 +196,8 @@ def FileUpload(
             File(
                 name=f["name"],
                 size=f["size"],
-                data=base64.b64decode(f["data"]),
                 type=f["type"],
+                data=base64.b64decode(f["data"]),
             )
             for f in files
         ]
