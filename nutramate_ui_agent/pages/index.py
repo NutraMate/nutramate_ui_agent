@@ -200,11 +200,8 @@ def Page() -> None:  # noqa: C901, PLR0915
         def update_item(**changes: dict[str, Any]) -> None:
             current_medicines.item = replace(get_item(), **changes)
 
-            current_field_data.value = replace(
-                current_field_data.value, medicines=[*current_medicines.value]
-            )
-
-            field_data.item = current_field_data.value
+            field_data.item = replace(field_data.item, medicines=[*current_medicines])
+            current_field_data.value = field_data.item
 
             total_quantity.value = calculate_total_quantity(get_item())
 
@@ -617,12 +614,17 @@ def Page() -> None:  # noqa: C901, PLR0915
                 @solara.component
                 def PrescriptionSelector() -> None:
                     def on_prescription_selected(index: int) -> None:
-                        if not isinstance(index, int) or not _can_navigate():
+                        if (
+                            not isinstance(index, int)
+                            or not _can_navigate()
+                            or field_data.index == index
+                        ):
                             return
 
                         field_data.item = replace(
-                            field_data.item,
+                            current_field_data.value,
                             medicine_index=current_medicines.index,
+                            is_seen=True,
                         )
 
                         field_data.index = index
@@ -801,7 +803,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                 )
 
     @solara.component
-    def Controller() -> None:  # noqa: C901
+    def Controller() -> None:  # noqa: C901, PLR0915
         color = "lightblue"
         row_style = {"background-color": color, "align-items": "center"}
 
@@ -894,7 +896,7 @@ def Page() -> None:  # noqa: C901, PLR0915
             with solara.Row(style=row_style):
                 with solara.Tooltip(
                     "Ignore the previous progress of sending the "
-                    f"prescription of '{current_field_data.value.patient.full_name}' "
+                    f"prescription '{current_field_data.value.title}' "
                     "to Kroll and start over from the beginning"
                 ):
                     components.Checkbox(
@@ -906,9 +908,13 @@ def Page() -> None:  # noqa: C901, PLR0915
 
                 submit_disabled_reason = ""
 
-                are_required_filled = True
-
                 for data in field_data:
+                    if not data.is_seen:
+                        submit_disabled_reason = (
+                            "Check the prescription "
+                            f"'{data.title}' before sending to Kroll"
+                        )
+                        break
                     if not data.are_required_filled():
                         submit_disabled_reason = (
                             "Fill "
@@ -918,24 +924,21 @@ def Page() -> None:  # noqa: C901, PLR0915
                                     for field in data.get_missing_fields()
                                 ]
                             )
-                            + f" for the prescription of '{data.patient.full_name}' "
-                            "before sending to Kroll"
+                            + " for the prescription "
+                            + f"'{data.title}' before sending to Kroll"
                         )
-                        are_required_filled = False
                         break
-                if not submit_disabled_reason and not all(
-                    m.is_seen for m in current_medicines
-                ):
-                    submit_disabled_reason = (
-                        "Check all medicines before sending to Kroll"
-                    )
+                    if not all(m.is_seen for m in data.medicines):
+                        submit_disabled_reason = (
+                            "Check all medicines for the prescription "
+                            f"'{data.title}' before sending to Kroll"
+                        )
+                        break
 
                 button = solara.Button(
                     "Submit",
                     on_click=on_submit,
-                    disabled=is_disabled.value
-                    or not are_required_filled
-                    or not _can_navigate(),
+                    disabled=not _can_navigate() or bool(submit_disabled_reason),
                     loading=is_loading.value,
                     color=Color.primary,
                     style={

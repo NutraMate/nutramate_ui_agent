@@ -51,7 +51,7 @@ class Reactive(Generic[T]):
 
         :param value: New sequence
         """
-        if len(value) != 0 and not isinstance(value[0], self._type):
+        if len(value) > 0 and not isinstance(value[0], self._type):
             raise TypeError(
                 f"It must be a sequence of {self._type}, not {type(value[0])}"
             )
@@ -124,6 +124,9 @@ class Reactive(Generic[T]):
 
         :param value: New item of the sequence
         """
+        if not isinstance(value, self._type):
+            raise TypeError(f"Item must be a {self._type}, not {type(value)}")
+
         self._seq.value[self.index] = value
         self.refresh()
 
@@ -132,6 +135,9 @@ class Reactive(Generic[T]):
 
         :param value: Item to append
         """
+        if not isinstance(value, self._type):
+            raise TypeError(f"Value must be a {self._type}, not {type(value)}")
+
         self._seq.value = [*self._seq.value, value]
 
     def extend(self, values: Sequence[T]) -> None:
@@ -139,6 +145,11 @@ class Reactive(Generic[T]):
 
         :param values: Sequence of items to extend
         """
+        if not isinstance(values[0], self._type):
+            raise TypeError(
+                f"Values must be a sequence of {self._type}, not {type(values[0])}"
+            )
+
         self._seq.value = [*self._seq.value, *values]
 
     def remove(self) -> None:
