@@ -16,7 +16,7 @@ import numpy as np
 import yaml
 
 from components.inputs import File
-from utils import IS_PRODUCTION, RequiredMixin
+from utils import IS_PRODUCTION, DictLike, RequiredMixin
 
 from . import prescription
 from .exceptions import KrollError
@@ -34,18 +34,15 @@ logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
-class Doctor(prescription.Doctor, RequiredMixin):
+class Doctor(prescription.Doctor, RequiredMixin, DictLike):
     """Doctor for Kroll."""
 
     @override
     def required_fields(self) -> list[str]:
         return ["first_name", "last_name", "phone"]
 
+    @override
     def to_dict(self) -> dict[str, Any]:
-        """Convert this doctor to a dictionary.
-
-        :return: A dictionary representation of this doctor
-        """
         return {
             "Title": self.title,
             "First-Name": self.first_name,
@@ -58,18 +55,15 @@ class Doctor(prescription.Doctor, RequiredMixin):
 
 
 @dataclass(frozen=True)
-class Patient(prescription.Patient, RequiredMixin):
+class Patient(prescription.Patient, RequiredMixin, DictLike):
     """Patient for Kroll."""
 
     @override
     def required_fields(self) -> list[str]:
         return ["first_name", "last_name", "phn"]
 
+    @override
     def to_dict(self) -> dict[str, Any]:
-        """Convert this patient to a dictionary.
-
-        :return: A dictionary representation of this patient
-        """
         return {
             "First-Name": self.first_name,
             "Last-Name": self.last_name,
@@ -82,20 +76,18 @@ class Patient(prescription.Patient, RequiredMixin):
 
 
 @dataclass(frozen=True)
-class Medicine(prescription.Medicine, RequiredMixin):
+class Medicine(prescription.Medicine, RequiredMixin, DictLike):
     """Medicine for Kroll."""
 
     @override
     def required_fields(self) -> list[str]:
         return ["name", "sig_instruction", "route"]
 
+    is_seen: bool = False
     dispense_in_pack_size: bool = False
 
+    @override
     def to_dict(self) -> dict[str, Any]:
-        """Convert this medicine to a dictionary.
-
-        :return: A dictionary representation of this medicine
-        """
         return {
             "Name": self.name,
             "Strength": self.strength,
@@ -117,7 +109,7 @@ _AdjudicationDecision = Literal[
 
 
 @dataclass(frozen=True)
-class Data(RequiredMixin):
+class Data(RequiredMixin, DictLike):
     """Kroll data."""
 
     doctor: Doctor = field(default_factory=Doctor)
@@ -127,8 +119,10 @@ class Data(RequiredMixin):
     adjudication_decision: _AdjudicationDecision = get_args(_AdjudicationDecision)[0]
     prescription_file: File = field(default_factory=File)
     storage_path: Path = field(default_factory=Path)
+    is_seen: bool = False
     is_sent: bool = False
     start_over: bool = True
+    medicine_index: int = 0
 
     @property
     def title(self) -> str:
@@ -177,11 +171,8 @@ class Data(RequiredMixin):
         """
         return get_args(_AdjudicationDecision)
 
+    @override
     def to_dict(self) -> dict[str, Any]:
-        """Convert this data to a dictionary.
-
-        :return: A dictionary representation of this data
-        """
         return {
             "Doctor-Details": self.doctor.to_dict(),
             "Patient-Details": self.patient.to_dict(),

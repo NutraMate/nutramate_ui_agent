@@ -56,7 +56,6 @@ def Section(
 
 is_disabled = solara.reactive(value=True)
 is_loading = solara.reactive(value=False)
-are_current_medicines_checked = solara.reactive(value=False)
 continue_with_error = solara.reactive(value=False)
 
 field_data = hooks.reactive_seq(kroll.Data)
@@ -72,14 +71,13 @@ def _clear_all_prescriptions() -> None:
 
     is_disabled.value = True
     is_loading.value = False
-    are_current_medicines_checked.value = False
 
 
 def _can_navigate() -> bool:
     return (
         not is_disabled.value
         and current_field_data.value.are_required_filled()
-        and are_current_medicines_checked.value
+        and all(m.is_seen for m in current_medicines)
     )
 
 
@@ -212,15 +210,6 @@ def Page() -> None:  # noqa: C901, PLR0915
 
             can_go_next_medicine.value = (
                 not is_disabled.value and get_item().are_required_filled()
-            )
-
-            are_current_medicines_checked.value = (
-                not is_disabled.value
-                and (
-                    current_medicines.is_empty()
-                    or current_medicines.index == len(current_medicines) - 1
-                )
-                and all(m.are_required_filled() for m in current_medicines)
             )
 
         def on_create() -> None:
@@ -422,7 +411,7 @@ def Page() -> None:  # noqa: C901, PLR0915
 
                     current_medicines.index += 1
 
-                    update_item()
+                    update_item(is_seen=True)
 
                 with solara.Tooltip("Move to the previous medicine"):
                     solara.Button(
@@ -566,11 +555,15 @@ def Page() -> None:  # noqa: C901, PLR0915
                 kroll.Data(
                     patient=kroll.Patient(**asdict(p.patient)),
                     doctor=kroll.Doctor(**asdict(p.doctor)),
-                    medicines=[kroll.Medicine(**asdict(m)) for m in p.medicines],
+                    medicines=[
+                        kroll.Medicine(**asdict(m), is_seen=j == 0)
+                        for j, m in enumerate(p.medicines)
+                    ],
                     prescription_file=p.file,
                     storage_path=p.storage_path,
+                    is_seen=i == 0,
                 )
-                for p in prescriptions
+                for i, p in enumerate(prescriptions)
             ]
 
             field_data.index = 0
@@ -580,7 +573,6 @@ def Page() -> None:  # noqa: C901, PLR0915
 
             current_medicines.index = 0
             current_medicines.value = current_field_data.value.medicines
-            are_current_medicines_checked.value = len(data) <= 1
 
             is_disabled.value = False
             progress.value = False
@@ -628,15 +620,20 @@ def Page() -> None:  # noqa: C901, PLR0915
                         if not isinstance(index, int) or not _can_navigate():
                             return
 
+                        field_data.item = replace(
+                            field_data.item,
+                            medicine_index=current_medicines.index,
+                        )
+
                         field_data.index = index
                         current_field_data.value = field_data.item
 
-                        current_medicines.index = 0
+                        current_medicines.index = (
+                            current_field_data.value.medicine_index
+                        )
                         current_medicines.value = current_field_data.value.medicines
 
-                        are_current_medicines_checked.value = False
-
-                    if not are_current_medicines_checked.value:
+                    if not all(m.is_seen for m in current_medicines):
                         tooltip = (
                             "Check all medicines before moving to a "
                             "different prescription"
@@ -926,9 +923,8 @@ def Page() -> None:  # noqa: C901, PLR0915
                         )
                         are_required_filled = False
                         break
-                if (
-                    not submit_disabled_reason
-                    and not are_current_medicines_checked.value
+                if not submit_disabled_reason and not all(
+                    m.is_seen for m in current_medicines
                 ):
                     submit_disabled_reason = (
                         "Check all medicines before sending to Kroll"

@@ -3,6 +3,7 @@
 import os
 from abc import ABC, abstractmethod
 from pathlib import Path
+from typing import Any, Protocol
 
 from .alert import *  # noqa: F403
 
@@ -34,6 +35,16 @@ class RequiredMixin(ABC):
         :return: List of unfilled required fields
         """
         return [field for field in self.required_fields() if not getattr(self, field)]
+
+
+class DictLike(Protocol):
+    """Protocol for dict-like objects."""
+
+    def to_dict(self) -> dict[str, Any]:
+        """Convert this data to a dictionary.
+
+        :return: A dictionary representation of this data
+        """
 
 
 def to_ordinal(n: int) -> str:
