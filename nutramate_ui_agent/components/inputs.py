@@ -15,8 +15,9 @@ from utils.themes import Color, Style
 @solara.component
 def _InputText(
     label: str,
+    *,
     value: str | None = None,
-    disabled: bool = False,  # noqa: FBT001, FBT002
+    disabled: bool = False,
     on_value: Callable[[str], None] | None = None,
     error: str | None = None,
 ) -> None:
@@ -37,8 +38,9 @@ def _InputText(
 @solara.component
 def InputText(
     label: str,
+    *,
     value: str | None = None,
-    disabled: bool = False,  # noqa: FBT001, FBT002
+    disabled: bool = False,
     on_value: Callable[[str], None] | None = None,
 ) -> None:
     """Create an Input Text.
@@ -48,14 +50,15 @@ def InputText(
     :param disabled: Whether the input text is disabled
     :param on_value: Function to call when the input text changes
     """
-    _InputText(label, value, disabled, on_value)
+    _InputText(label, value=value, disabled=disabled, on_value=on_value)
 
 
 @solara.component
 def RequiredInputText(
     label: str,
+    *,
     value: str | None = None,
-    disabled: bool = False,  # noqa: FBT001, FBT002
+    disabled: bool = False,
     on_value: Callable[[str], None] | None = None,
 ) -> None:
     """Input text component that is required.
@@ -85,14 +88,21 @@ def RequiredInputText(
         if on_value:
             on_value(value)
 
-    _InputText(label + "*", reactive_value.value, disabled, on_change, error.value)
+    _InputText(
+        label + "*",
+        value=reactive_value.value,
+        disabled=disabled,
+        on_value=on_change,
+        error=error.value,
+    )
 
 
 @solara.component
 def InputInt(
     label: str,
+    *,
     value: int | None = None,
-    disabled: bool = False,  # noqa: FBT001, FBT002
+    disabled: bool = False,
     on_value: Callable[[int], None] | None = None,
 ) -> None:
     """Create an Input Int.
@@ -114,15 +124,22 @@ def InputInt(
         if on_value:
             on_value(int(value) if value else 0)
 
-    InputText(label + "*", str(reactive_value.value), disabled, on_change)
+    InputText(
+        label + "*",
+        value=str(reactive_value.value),
+        disabled=disabled,
+        on_value=on_change,
+    )
 
 
 @solara.component
 def Checkbox(
     label: str,
+    *,
     value: bool | None = None,
-    disabled: bool = False,  # noqa: FBT001, FBT002
+    disabled: bool = False,
     on_value: Callable[[bool], None] | None = None,
+    style: dict[str, str] | None = None,
 ) -> None:
     """Create a checkbox.
 
@@ -130,7 +147,9 @@ def Checkbox(
     :param value: Initial value of the checkbox
     :param disabled: Whether the checkbox is disabled
     :param on_value: Function to call when the checkbox changes
+    :param style: Style of the checkbox
     """
+    style = "; ".join([f"{k}: {v}" for k, v in style.items()]) if style else ""
     rv.Checkbox(
         label=label,
         disabled=disabled,
@@ -138,7 +157,7 @@ def Checkbox(
         on_v_model=on_value,
         color=Color.primary,
         hide_details=True,
-        style_="margin: 0;",
+        style_="margin: 0; " + style,
     )
 
 
