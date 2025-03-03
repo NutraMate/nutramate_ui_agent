@@ -641,12 +641,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                         )
                         current_medicines.value = current_field_data.value.medicines
 
-                    if not all(m.is_seen for m in current_medicines):
-                        tooltip = (
-                            "Check all medicines before moving to a "
-                            "different prescription"
-                        )
-                    elif not current_field_data.value.are_required_filled():
+                    if not current_field_data.value.are_required_filled():
                         tooltip = (
                             "Fill "
                             + ", ".join(
@@ -658,6 +653,11 @@ def Page() -> None:  # noqa: C901, PLR0915
                                 ]
                             )
                             + " before moving to a different prescription"
+                        )
+                    elif not all(m.is_seen for m in current_medicines):
+                        tooltip = (
+                            "Check all medicines before moving to a "
+                            "different prescription"
                         )
                     else:
                         tooltip = "Move to a different prescription"
