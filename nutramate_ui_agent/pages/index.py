@@ -624,16 +624,20 @@ def Page() -> None:  # noqa: C901, PLR0915
                         field_data.item = replace(
                             current_field_data.value,
                             medicine_index=current_medicines.index,
-                            is_seen=True,
                         )
-
-                        field_data.index = index
-                        current_field_data.value = field_data.item
 
                         current_medicines.index = (
                             current_field_data.value.medicine_index
                         )
                         current_medicines.value = current_field_data.value.medicines
+
+                        field_data.index = index
+                        field_data.item = replace(
+                            field_data.item,
+                            is_seen=True,
+                        )
+
+                        current_field_data.value = field_data.item
 
                     if not all(m.is_seen for m in current_medicines):
                         tooltip = (
@@ -909,6 +913,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                 submit_disabled_reason = ""
 
                 for data in field_data:
+                    print("is_seen: ", data.is_seen)
                     if not data.is_seen:
                         submit_disabled_reason = (
                             "Check the prescription "
