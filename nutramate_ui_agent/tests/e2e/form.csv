@@ -1,0 +1,41 @@
+Description,Steps,Pass / Fail
+# Medicine Operation
+Previous button disabled on the first medicine,,Pass
+Previous button doesn't show tooltip when disabled,1. Hover mouse over the button,Pass
+Previous button enabled on the non-first medicines,1. Move to the second medicine,Pass
+Previous button shows tooltip when enabled,"1. Move to the second medicine, 2. Hover mouse over the button",Pass
+Next button disabled if at least one of the required fields are empty,1. Make medicine name empty,Pass
+"Next button shows tooltip ""Fill {empty_field_names}""","1. Make medicine name empty, 2. Hover mouse over the button",Pass
+Next button disabled at the last medicine,1. Move to the last medicine,Pass
+Next button doesn't show tooltip at the last medicine,1. Move to the last medicine,Pass
+Show the list of medicine names,"1. Hover mouse over the number next to the text ""Number of medicines""",Pass
+Show a clickable menu to delete a medicine,"1. Click the ""-"" button, 2. Clickable list of medicines pops up, 3. Click any medicine",Pass
+"Each clickable menu shows tooltip ""Delete {medicine_name}""","1. Click the ""-"" button, 2. Clickable list of medicines pops up, 3. Hover mouse over any medicine",Pass
+"Add a new medicine with the name ""New""","1. Click the ""+"" button",Pass
+"Show checkbox ""Dispense in pack size"" only when checkbox ""Special case"" is selected","1. Tick ""Special case""",Pass
+"Unticking ""Special case"" sets ""Dispense in pack size"" to false","1. Tick ""Special case"", 2. Tick ""Dispense in pack size"", 3. Untick ""Special case"", 4. Tick ""Special case"" again",Pass
+"Removing all medicines disables all medicine fields and button, except for the ""+"" button",1. Delete all medicines,Pass
+Updating medicine name updates the list of medicines name in real-time,"1. Update medicine name, 2. Hover mouse over the number next to the ""Number of medicine"", 3. Observe the updated medicine name",Pass
+# Prescription Nagivation
+Select box is disabled when there are missing patient or doctor info,1. Empty Patient First Name,Pass
+"Select box shows tooltip ""Fill {empty_patient_doctor_fields}""","1. Empty Patient First Name, 2. Hover mouse over the select box",Pass
+Select box is disabled when any of the medicine pages weren't visited,1. Fill all patient and doctor info if missing,Pass
+"Select box shows tooltip ""Check all medicines""","1. Fill all patient and doctor info if missing, 2. Hover mouse over the select box",Pass
+Select box is enabled when all medicine pages of the presciption have been visited,"1. Fill all patient and doctor info if missing, 2. Move to the last medicine",Pass
+Selecting a prescription updates all fields in the page,1. Select a different prescription,Pass
+Each prescription remembers which medicine page the user was on,"1. Move to the last medicine for prescription 1, 2. Navigate to prescription 2, 3. Move to the last medicine for prescription 2, 4. Move to the first medicine for prescription 2, 5. Navigate back to prescription 1, 6. Observe that it shows the second medicine",Pass
+"""Re-extract"" button shows tooltip",1. Hover mouse over the button,Pass
+"Clicking ""Re-extract"" button shows a confirmation dialog",,Pass
+"Selecting ""yes"" from the confirmation dialog re-extract the selected prescription","1. Click ""Re-extract"" button, 2. Click ""yes"" button",Pass
+"""Re-extract all"" button shows tooltip",1. Hover mouse over the button,Pass
+"Clicking ""Re-extract all"" button shows a confirmation dialog",,Pass
+"Selecting ""yes"" from the confirmation dialog re-extract all prescriptions","1. Click ""Re-extract all"" button, 2. Click ""yes"" button",Pass
+Updating Patient First Name or Last Name updates the items in select box in real-time,"1. Update Patient First Name, 2. Observe the text changes in real-time",Pass
+# Sending to Kroll
+"Submit button shows tooltip ""Fill {missing_fields}"" when there are empty required fields","1. Empty Patient First Name, 2. Hover mouse over the submit button",Pass
+"Submit button shows tooltip ""Check all medicines"" when there are any unchecked medicines",1. Hover mouse over the submit button,Pass
+"Submit button shows tooltip ""Check {unchecked_prescription}"" when there are any unchecked prescription",1. Hover mouse over the submit button,Pass
+Submit button is enabled after filling all required fields and checking all prescriptions and medicines,"1. For each prescription, fill all required fields and check all medicines",Pass
+"Submit button shows tooltip ""Send all prescriptions to Kroll"" when enabled","1. For each prescription, fill all required fields and check all medicines, 2. Hover mouse over the submit button",Pass
+Clicking submit button disables all fields and buttons until the process is done,"1. For each prescription, fill all required fields and check all medicines, 2. Click the submit button",Pass
+Encountering errors while sending Kroll enables back disabled fields and buttons,"1. Modify the code such that sending to Kroll fails, 2. Press the submit button",Pass

@@ -944,7 +944,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                 button = solara.Button(
                     "Submit",
                     on_click=on_submit,
-                    disabled=not _can_navigate() or bool(submit_disabled_reason),
+                    disabled=not _can_navigate() or len(submit_disabled_reason) != 0,
                     loading=is_loading.value,
                     color=Color.primary,
                     style={
