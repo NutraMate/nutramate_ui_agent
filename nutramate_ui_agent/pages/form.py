@@ -1,4 +1,4 @@
-"""Page to review the prescriptions."""
+"""Page to update and send the prescriptions to Kroll."""
 
 import logging
 from collections.abc import Iterable

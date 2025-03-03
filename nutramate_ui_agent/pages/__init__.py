@@ -6,7 +6,7 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
-# Add the root directory of the project
+# Add the root directory of the app
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 import solara
@@ -16,7 +16,6 @@ from dotenv import load_dotenv
 import components
 import utils
 from api import email_
-from api.exceptions import EmailError
 from utils import alert
 from utils.themes import Color
 
