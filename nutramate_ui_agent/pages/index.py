@@ -913,7 +913,6 @@ def Page() -> None:  # noqa: C901, PLR0915
                 submit_disabled_reason = ""
 
                 for data in field_data:
-                    print("is_seen: ", data.is_seen)
                     if not data.is_seen:
                         submit_disabled_reason = (
                             "Check the prescription "
