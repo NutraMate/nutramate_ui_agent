@@ -1247,6 +1247,7 @@ def send(data: Data) -> None:
     :raise: KrollError if sending data fails
     """
     # ruff: noqa: ERA001
+    # return print(data)
 
     flow_config_path = data.storage_path / "automation_flow_config.yml"
     logs_path = data.storage_path / "logs.log"

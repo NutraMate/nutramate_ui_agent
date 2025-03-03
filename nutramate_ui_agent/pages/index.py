@@ -626,11 +626,6 @@ def Page() -> None:  # noqa: C901, PLR0915
                             medicine_index=current_medicines.index,
                         )
 
-                        current_medicines.index = (
-                            current_field_data.value.medicine_index
-                        )
-                        current_medicines.value = current_field_data.value.medicines
-
                         field_data.index = index
                         field_data.item = replace(
                             field_data.item,
@@ -638,6 +633,11 @@ def Page() -> None:  # noqa: C901, PLR0915
                         )
 
                         current_field_data.value = field_data.item
+
+                        current_medicines.index = (
+                            current_field_data.value.medicine_index
+                        )
+                        current_medicines.value = current_field_data.value.medicines
 
                     if not all(m.is_seen for m in current_medicines):
                         tooltip = (
