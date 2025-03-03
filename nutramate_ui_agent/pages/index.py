@@ -279,7 +279,9 @@ def Page() -> None:  # noqa: C901, PLR0915
                         solara.IconButton(
                             "mdi-plus-circle",
                             on_click=on_create,
-                            disabled=is_medicine_disabled(),
+                            disabled=(
+                                is_disabled.value or current_field_data.value.is_sent
+                            ),
                             large=True,
                             color="info",
                         )
