@@ -76,6 +76,7 @@ def PDFViewer(data: bytes | str, style: dict[str, str] | None = None) -> None:
     )
 
 
+@solara.component
 def Image(path: str | Path, style: dict[str, str] | None = None) -> None:
     """Image component.
 
@@ -89,4 +90,74 @@ def Image(path: str | Path, style: dict[str, str] | None = None) -> None:
         "img",
         style=style,
         attributes={"src": f"data:image/{path.suffix};base64,{value}"},
+    )
+
+
+@solara.component
+def Section(
+    *,
+    padding: str = Style.gap,
+    color: str = "white",
+    children: solara.Any | None = None,
+    fill: bool = False,
+) -> None:
+    """Section component.
+
+    :param padding: Padding of the section.
+    :param color: Background color of the section.
+    :param children: Children of the section.
+    :param fill: Whether to fill the section.
+    """
+    style = {
+        "display": "flex",
+        "flex-direction": "column",
+        "justify-content": "space-between",
+        "width": "100%",
+        "background-color": color,
+        "padding": padding,
+        "border-radius": Style.border_radius,
+        "box-shadow": "1px 1px 3px 0px rgba(0, 0, 0, 0.2)",
+    }
+
+    if fill:
+        style["height"] = "100%"
+
+    solara.Div(children=children, style=style)
+
+
+@solara.component
+def DataTable(
+    headers: list[str],
+    rows: list[list[str | solara.Element]],
+    style: dict[str, str] | None = None,
+) -> None:
+    """DataTable component.
+
+    :param headers: List of headers
+    :param rows: List of rows
+    :param style: CSS styles to apply
+    :raises ValueError: If the number of headers does not match the number of columns
+         in each row.
+    """
+    if style is None:
+        style = {}
+
+    style["height"] = "100%"
+
+    v_slots = []
+    for row in rows:
+        for header, col in zip(headers, row, strict=True):
+            v_slots.append(
+                {
+                    "name": f"item.{header}",
+                    "children": [col if isinstance(col, solara.Element) else str(col)],
+                }
+            )
+
+    rv.DataTable(
+        headers=[{"text": h, "value": h} for h in headers],
+        items=list(range(len(rows))),
+        fixed_header=True,
+        v_slots=v_slots,
+        style_="; ".join([f"{k}: {v}" for k, v in style.items()]),
     )

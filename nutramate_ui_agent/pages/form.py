@@ -21,38 +21,6 @@ logger = logging.getLogger(__name__)
 
 ACCEPTED_FILE_TYPES = {"application/pdf", "image/jpeg", "image/png", "image/tiff"}
 
-SECTION_GAP = "0.5rem"
-
-
-@solara.component
-def Section(
-    *,
-    color: str,
-    children: solara.Any | None = None,
-    fill: bool = False,
-) -> None:
-    """Section component for the review page.
-
-    :param color: Background color of the section.
-    :param children: Children of the section.
-    :param fill: Whether to fill the section.
-    """
-    style = {
-        "display": "flex",
-        "flex-direction": "column",
-        "justify-content": "space-between",
-        "width": "100%",
-        "background-color": color,
-        "padding": SECTION_GAP,
-        "border-radius": Style.border_radius,
-        "box-shadow": "1px 1px 3px 0px rgba(0, 0, 0, 0.2)",
-    }
-
-    if fill:
-        style["height"] = "100%"
-
-    solara.Div(children=children, style=style)
-
 
 is_disabled = solara.reactive(value=True)
 is_loading = solara.reactive(value=False)
@@ -82,7 +50,7 @@ def _can_navigate() -> bool:
 
 
 @solara.component
-def Page() -> None:  # noqa: C901, PLR0915
+def Page(work_id: str) -> None:  # noqa: C901, PLR0915
     """Review page."""
 
     @solara.component
@@ -99,9 +67,9 @@ def Page() -> None:  # noqa: C901, PLR0915
             field_data.item = current_field_data.value
 
         with (
-            Section(color=color),
+            components.Section(color=color),
             solara.Row(
-                gap=SECTION_GAP, style={"background-color": color, "width": "100%"}
+                gap=Style.gap, style={"background-color": color, "width": "100%"}
             ),
         ):
             components.RequiredInputText(
@@ -137,8 +105,8 @@ def Page() -> None:  # noqa: C901, PLR0915
             field_data.item = current_field_data.value
 
         with (
-            Section(color=color),
-            solara.Row(gap=SECTION_GAP, style={"background-color": color}),
+            components.Section(color=color),
+            solara.Row(gap=Style.gap, style={"background-color": color}),
         ):
             components.RequiredInputText(
                 "Doctor First Name",
@@ -214,7 +182,7 @@ def Page() -> None:  # noqa: C901, PLR0915
 
             update_item()
 
-        with Section(color=color, fill=True):
+        with components.Section(color=color, fill=True):
             with solara.Row(justify="space-between", style=row_style):
                 with solara.Row(style=row_style):
                     solara.Text(
@@ -287,7 +255,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                         )
             rv.Divider()
 
-            with solara.Row(gap=SECTION_GAP, style=row_style):
+            with solara.Row(gap=Style.gap, style=row_style):
                 components.RequiredInputText(
                     "Medicine Name",
                     value=get_item().name,
@@ -307,7 +275,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                     on_value=lambda value: update_item(form=value),
                 )
 
-            with solara.Row(gap=SECTION_GAP, style=row_style):
+            with solara.Row(gap=Style.gap, style=row_style):
                 components.RequiredInputText(
                     "Sig instruction",
                     value=get_item().sig_instruction,
@@ -315,7 +283,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                     on_value=lambda value: update_item(sig_instruction=value),
                 )
 
-            with solara.Row(gap=SECTION_GAP, style=row_style):
+            with solara.Row(gap=Style.gap, style=row_style):
                 components.InputInt(
                     "Quantity",
                     value=get_item().quantity,
@@ -346,7 +314,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                         },
                     )
 
-            with solara.Row(gap=SECTION_GAP, style=row_style):
+            with solara.Row(gap=Style.gap, style=row_style):
                 components.InputInt(
                     "Days",
                     value=get_item().days,
@@ -373,7 +341,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                     on_value=lambda value: on_special_case(is_special_case=value),
                 )
 
-            with solara.Row(gap=SECTION_GAP, style=row_style):
+            with solara.Row(gap=Style.gap, style=row_style):
                 components.InputText(
                     "Additional action",
                     value=get_item().additional_action,
@@ -576,7 +544,7 @@ def Page() -> None:  # noqa: C901, PLR0915
             is_disabled.value = False
             progress.value = False
 
-        with Section(color=color, fill=True):
+        with components.Section(color=color, fill=True):
             if progress.value:
                 with solara.Column(
                     style={
@@ -608,7 +576,7 @@ def Page() -> None:  # noqa: C901, PLR0915
             with solara.Row(
                 style={
                     "background-color": color,
-                    "padding-bottom": SECTION_GAP,
+                    "padding-bottom": Style.gap,
                     "align-items": "center",
                 },
             ):
@@ -750,7 +718,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                 justify="space-between",
                 style={
                     "background-color": color,
-                    "padding-top": SECTION_GAP,
+                    "padding-top": Style.gap,
                     "align-items": "center",
                 },
             ):
@@ -875,7 +843,7 @@ def Page() -> None:  # noqa: C901, PLR0915
             field_data.item = current_field_data.value
 
         with (
-            Section(color=color),
+            components.Section(color=color),
             solara.Row(justify="space-between", style=row_style),
         ):
             with (
@@ -962,22 +930,17 @@ def Page() -> None:  # noqa: C901, PLR0915
                 )
 
     with solara.Row(
-        gap=SECTION_GAP,
+        gap=Style.gap,
         style={
             "width": "100%",
             "height": "100%",
         },
     ):
-        with solara.Div(style={"display": "none"}), solara.Head():
-            solara.Title("NutraMate AI")
-            solara.Meta(
-                name="description",
-                property="og:description",
-                content="NutraMate AI Web Application",
-            )
+        with components.Head():
+            solara.Title(work_id)
 
         with solara.Column(
-            gap=SECTION_GAP,
+            gap=Style.gap,
             style={
                 "width": "100%",
             },
@@ -985,7 +948,7 @@ def Page() -> None:  # noqa: C901, PLR0915
             Viewer().meta(ref="viewer")
 
         with solara.Column(
-            gap=SECTION_GAP,
+            gap=Style.gap,
             style={
                 "width": "100%",
             },

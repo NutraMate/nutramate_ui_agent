@@ -38,6 +38,14 @@ def Header() -> None:
         lambda: is_button_disabled.set(not feedback.value.strip()), [feedback.value]
     )
 
+    with components.Head():
+        solara.Title("NutraMate AI")
+        solara.Meta(
+            name="description",
+            property="og:description",
+            content="NutraMate AI Web Application",
+        )
+
     with solara.Row(
         justify="space-between",
         gap="0",
