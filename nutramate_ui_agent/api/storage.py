@@ -4,14 +4,17 @@ import json
 import logging
 import shutil
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
+from typing import Any, Iterator, Literal, Self, get_args, override
 
+import dateutil.parser
+from solara import TypedDict
+
+from api import prescription
 from components.inputs import File
-from utils import STORAGE_DIR
-
-from . import kroll
+from utils import STORAGE_DIR, JsonLike, RequiredMixin
 
 STORAGE_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -23,42 +26,393 @@ logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
+class Doctor(prescription.Doctor, RequiredMixin, JsonLike):
+    """Doctor for Kroll."""
+
+    Json = TypedDict(
+        "Json",
+        {
+            "Title": str,
+            "First-Name": str,
+            "Last-Name": str,
+            "Suffix": str,
+            "Phone": str,
+            "Fax": str,
+            "Address": str,
+        },
+    )
+
+    @override
+    def required_fields(self) -> list[str]:
+        return ["first_name", "last_name", "phone"]
+
+    @override
+    @staticmethod
+    def from_json(json: Json, **kwargs: dict[str, Any]) -> Self:
+        return Doctor(
+            title=json["Title"],
+            first_name=json["First-Name"],
+            last_name=json["Last-Name"],
+            suffix=json["Suffix"],
+            phone=json["Phone"],
+            fax=json["Fax"],
+            address=json["Address"],
+            **kwargs,
+        )
+
+    @override
+    def to_json(self) -> Json:
+        return {
+            "Title": self.title,
+            "First-Name": self.first_name,
+            "Last-Name": self.last_name,
+            "Suffix": self.suffix,
+            "Phone": self.phone,
+            "Fax": self.fax,
+            "Address": self.address,
+        }
+
+
+@dataclass(frozen=True)
+class Patient(prescription.Patient, RequiredMixin, JsonLike):
+    """Patient for Kroll."""
+
+    Json = TypedDict(
+        "Json",
+        {
+            "First-Name": str,
+            "Last-Name": str,
+            "Phone": str,
+            "Gender": str,
+            "DOB": str,
+            "PHN": str,
+            "Address": str,
+        },
+    )
+
+    _DATETIME_FORMAT = "%d/%m/%Y"
+
+    @override
+    def required_fields(self) -> list[str]:
+        return ["first_name", "last_name", "phn"]
+
+    @override
+    @staticmethod
+    def from_json(json: Json, **kwargs: dict[str, Any]) -> Self:
+        return Patient(
+            first_name=json["First-Name"],
+            last_name=json["Last-Name"],
+            phone=json["Phone"],
+            gender=json["Gender"],
+            date_of_birth=dateutil.parser.parse(json["DOB"]),
+            phn=json["PHN"],
+            address=json["Address"],
+            **kwargs,
+        )
+
+    @override
+    def to_json(self) -> Json:
+        return {
+            "First-Name": self.first_name,
+            "Last-Name": self.last_name,
+            "Phone": self.phone,
+            "Gender": self.gender,
+            "DOB": self.date_of_birth.strftime(self._DATETIME_FORMAT),
+            "PHN": self.phn,
+            "Address": self.address,
+        }
+
+
+@dataclass(frozen=True)
+class Medicine(prescription.Medicine, RequiredMixin, JsonLike):
+    """Medicine for Kroll."""
+
+    is_seen: bool = False
+    dispense_in_pack_size: bool = False
+
+    Json = TypedDict(
+        "Json",
+        {
+            "Name": str,
+            "Strength": str,
+            "Form": str,
+            "Sig-Instruction": str,
+            "Quantity": str,
+            "Refills": str,
+            "Days": str,
+            "Route": str,
+            "Special_Case": bool,
+            "Additional_Action": str,
+            "Disp_In_Pack_Size": bool,
+        },
+    )
+
+    @override
+    def required_fields(self) -> list[str]:
+        return ["name", "sig_instruction", "route"]
+
+    @override
+    @staticmethod
+    def from_json(json: Json, **kwargs: dict[str, Any]) -> Self:
+        return Medicine(
+            name=json["Name"],
+            strength=json["Strength"],
+            form=json["Form"],
+            sig_instruction=json["Sig-Instruction"],
+            quantity=int(
+                json["Quantity"] if json["Quantity"] != "" else Medicine.quantity
+            ),
+            refills=int(json["Refills"] if json["Refills"] != "" else Medicine.refills),
+            days=int(json["Days"] if json["Days"] != "" else Medicine.days),
+            route=json["Route"],
+            is_special_case=bool(json["Special_Case"]),
+            additional_action=json["Additional_Action"],
+            dispense_in_pack_size=bool(json["Disp_In_Pack_Size"]),
+            **kwargs,
+        )
+
+    @override
+    def to_json(self) -> Json:
+        return {
+            "Name": self.name,
+            "Strength": self.strength,
+            "Form": self.form,
+            "Sig-Instruction": self.sig_instruction,
+            "Quantity": str(self.quantity),
+            "Refills": str(self.refills),
+            "Days": str(self.days),
+            "Route": self.route,
+            "Special_Case": self.is_special_case,
+            "Additional_Action": self.additional_action,
+            "Disp_In_Pack_Size": self.dispense_in_pack_size,
+        }
+
+
+_AdjudicationDecision = Literal[
+    "Ignore", "Fill Later", "Fill Now", "Finalize Work Order"
+]
+
+
+@dataclass(frozen=True)
+class Data(RequiredMixin, JsonLike):
+    """Storage data."""
+
+    name: str = ""
+    work_name: str = ""
+
+    doctor: Doctor = field(default_factory=Doctor)
+    patient: Patient = field(default_factory=Patient)
+    medicines: list[Medicine] = field(default_factory=list)
+    prescription_date: datetime = field(default_factory=datetime.now)
+    adjudication_decision: _AdjudicationDecision = get_args(_AdjudicationDecision)[0]
+    prescription_file: File = field(default_factory=File)
+
+    is_seen: bool = False
+    is_sent: bool = False
+    start_over: bool = True
+    medicine_index: int = 0
+
+    Json = TypedDict(
+        "Json",
+        {
+            "Doctor-Details": Doctor.Json,
+            "Patient-Details": Patient.Json,
+            "Medicine-Details": list[Medicine.Json],
+            "Prescription-Date": str,
+            "Adjudication-Decision": _AdjudicationDecision,
+            "Image-Path": str,
+        },
+    )
+
+    @property
+    def title(self) -> str:
+        """Get the title of the prescription."""
+        return self.patient.full_name or self.prescription_file.name
+
+    @property
+    def path(self) -> Path:
+        """Get the path of the data."""
+        return _get_path(self.work_name) / self.name
+
+    @override
+    def required_fields(self) -> list[str]:
+        return (
+            self.doctor.required_fields() + self.patient.required_fields() + []
+            if len(self.medicines) == 0
+            else self.medicines[0].required_fields()
+        )
+
+    @override
+    def are_required_filled(self) -> bool:
+        """Check if all required fields are filled.
+
+        :return: True if all required fields are filled, False otherwise
+        """
+        return all(
+            (
+                self.doctor.are_required_filled(),
+                self.patient.are_required_filled(),
+                all(m.are_required_filled() for m in self.medicines),
+            )
+        )
+
+    @override
+    def get_missing_fields(self) -> list[str]:
+        return (
+            [f"patient_{f}" for f in self.patient.get_missing_fields()]
+            + [f"doctor_{f}" for f in self.doctor.get_missing_fields()]
+            + [
+                f"medicine_{i + 1}_{f}"
+                for i, m in enumerate(self.medicines)
+                for f in m.get_missing_fields()
+            ]
+        )
+
+    @staticmethod
+    def get_adjudication_decision_options() -> tuple[str]:
+        """Return the adjudication decision options.
+
+        :return: The adjudication decision options
+        """
+        return get_args(_AdjudicationDecision)
+
+    @override
+    @staticmethod
+    def from_json(json: Json, **kwargs: dict[str, Any]) -> Self:
+        return Data(
+            doctor=Doctor.from_json(json["Doctor-Details"]),
+            patient=Patient.from_json(json["Patient-Details"]),
+            medicines=[Medicine.from_json(m) for m in json["Medicine-Details"]],
+            adjudication_decision=json["Adjudication-Decision"],
+            **kwargs,
+        )
+
+    @override
+    def to_json(self) -> Json:
+        return {
+            "Doctor-Details": self.doctor.to_json(),
+            "Patient-Details": self.patient.to_json(),
+            "Medicine-Details": [m.to_json() for m in self.medicines],
+            "Prescription-Date": self.prescription_date.strftime("%Y-%m-%d"),
+            "Adjudication-Decision": self.adjudication_decision,
+            "Image-Path": str((self.path / self.prescription_file.name).absolute()),
+        }
+
+    def replace(self, **changes: dict[str, Any]) -> Self:
+        """Return a new object replacing specified fields with new values.
+
+        :param changes: The changes to replace
+        :return: The replaced data
+        """
+        return replace(self, **changes)
+
+    def save(self) -> None:
+        """Save data to work."""
+        (self.path / _PRESCRIPTION_FILE_NAME).write_text(
+            json.dumps(
+                self.to_json(),
+                indent=4,
+            )
+        )
+
+
 class Work:
     """Work data."""
 
-    path: Path
-    data: Iterable[kroll.Data]
-    updated_at: datetime
+    _path: Path
+    _data: list[Data]
+
+    @override
+    def __init__(
+        self,
+        name: str,
+        *,
+        data: Iterable[Data],
+    ) -> None:
+        self._path = _get_path(name)
+        self._data = list(data)
+
+    @property
+    def data(self) -> Iterable[Data]:
+        """Get the data of the work."""
+        return self._data
 
     @property
     def name(self) -> str:
         """Get the name of the work."""
-        return self.path.name
+        return self._path.name
+
+    @property
+    def updated_at(self) -> datetime:
+        """Get the updated at of the work."""
+        return datetime.fromtimestamp(self._path.stat().st_mtime).astimezone()
+
+    def save(self) -> None:
+        """Save the work to storage."""
+        for d in self.data:
+            (
+                get_data_path(self.name, data_name=d.name) / _PRESCRIPTION_FILE_NAME
+            ).write_text(json.dumps(d.to_json(), indent=4))
+
+        logger.info("Work saved: %s", self.name)
+
+    def clear_data(self) -> None:
+        """Clear all prescriptions from this work."""
+        for d in self._path.iterdir():
+            shutil.rmtree(d)
+
+        self._data = []
+
+    def delete(self) -> None:
+        """Remove the work from storage."""
+        shutil.rmtree(self._path)
+
+        logger.info("Work removed: %s", self.name)
+
+    @override
+    def __len__(self) -> int:
+        return len(self.data)
+
+    @override
+    def __getitem__(self, index: int) -> Data:
+        return self.data[index]
+
+    @override
+    def __setitem__(self, index: int, value: Data) -> None:
+        self._data[index] = value
+
+    @override
+    def __iter__(self) -> Iterator[Data]:
+        return iter(self.data)
 
 
-def _get_updated_at(path: Path) -> datetime:
-    return datetime.fromtimestamp(path.stat().st_mtime).astimezone()
+def _is_empty(path: Path) -> bool:
+    return not path.glob("*")
 
 
-def get_path(name: str) -> Path:
-    """Get the path of a work.
-
-    :param name: Name of the work
-    :returns: Path
-    """
+def _get_path(name: str) -> Path:
     return STORAGE_DIR / name
 
 
-def get_prescription_path(name: str, prescription_name: str) -> Path:
-    """Get the path of a prescription.
+def get_data_path(name: str, *, data_name: str) -> Path:
+    """Get the path of a data.
 
     :param name: Name of the work
-    :param prescription_name: Name of the prescription
+    :param data_name: Name of the data
     :returns: Path
     """
-    path = get_path(name) / prescription_name
+    path = _get_path(name) / data_name
     path.mkdir(parents=True, exist_ok=True)
     return path
+
+
+def has(name: str) -> bool:
+    """Check if a work exists.
+
+    :param name: Name of the work
+    :returns: Whether the work exists
+    """
+    return _get_path(name).exists()
 
 
 def load(name: str) -> Work:
@@ -66,13 +420,16 @@ def load(name: str) -> Work:
 
     :param name: Name of the work
     :returns: Work
+    :raises ValueError: If the work with the given name does not exist
     """
-    path = get_path(name)
+    path = _get_path(name)
+    if not has(name):
+        raise ValueError(f"Work {name} does not exist")
 
     return Work(
-        path=path,
+        name,
         data=[
-            kroll.Data.from_json(
+            Data.from_json(
                 json.loads(
                     (d / _PRESCRIPTION_FILE_NAME).read_text(),
                 ),
@@ -82,35 +439,22 @@ def load(name: str) -> Work:
                     size=d.stat().st_size,
                     type="application/pdf",
                 ),
+                work_name=name,
+                name=d.name,
             )
             for d in path.iterdir()
-            if d.glob("*")
+            if not _is_empty(d)
         ],
-        updated_at=_get_updated_at(path),
     )
 
 
 def load_all() -> Iterable[Work]:
     """Load all works from storage."""
     for work_dir in STORAGE_DIR.iterdir():
-        if not work_dir.glob("*"):
+        if _is_empty(work_dir):
             continue
 
         yield load(work_dir.name)
-
-
-def save(data: kroll.Data) -> None:
-    """Save data to storage.
-
-    :param data: Data to save
-    """
-    path = (
-        get_prescription_path(data.work_name, data.prescription_name)
-        / _PRESCRIPTION_FILE_NAME
-    )
-    path.write_text(json.dumps(data.to_json(), indent=4))
-
-    logger.info("Prescription saved: %s", path)
 
 
 def create(name: str) -> Work:
@@ -119,29 +463,18 @@ def create(name: str) -> Work:
     :param name: Name of the work
     :returns: The created work
     """
-    path = get_path(name)
+    path = _get_path(name)
     path.mkdir(parents=True, exist_ok=True)
     return Work(
-        path=path,
+        name,
         data=[],
-        updated_at=_get_updated_at(path),
     )
 
 
-def delete(name: str) -> None:
-    """Delete a work.
-
-    :param name: Name of the work
-    """
-    shutil.rmtree(get_path(name))
-
-
 __all__ = [
+    "Data",
+    "Doctor",
+    "Medicine",
+    "Patient",
     "Work",
-    "create",
-    "get_path",
-    "get_prescription_path",
-    "load",
-    "load_all",
-    "save",
 ]

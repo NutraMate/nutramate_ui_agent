@@ -1,26 +1,20 @@
 """Kroll API."""
 
 import copy
-import json
 import logging
 import os
 import re
 import time
 from collections.abc import Iterable
-from dataclasses import dataclass, field
-from datetime import datetime
 from pathlib import Path
-from typing import Any, Literal, Self, TypedDict, get_args, override
+from typing import Any, override
 
-import dateutil.parser
 import numpy as np
 import yaml
 
-from components.inputs import File
-from nutramate_ui_agent.api import storage
-from utils import IS_PRODUCTION, JsonLike, RequiredMixin
+from api import storage
+from utils import IS_PRODUCTION
 
-from . import prescription
 from .exceptions import KrollError
 from .logger import Logger
 from .ui_action import UIAction
@@ -35,291 +29,11 @@ DEFAULT_FLOW_CONFIG = os.path.join(
 logger = logging.getLogger(__name__)
 
 
-@dataclass(frozen=True)
-class Doctor(prescription.Doctor, RequiredMixin, JsonLike):
-    """Doctor for Kroll."""
-
-    Json = TypedDict(
-        "Json",
-        {
-            "Title": str,
-            "First-Name": str,
-            "Last-Name": str,
-            "Suffix": str,
-            "Phone": str,
-            "Fax": str,
-            "Address": str,
-        },
-    )
-
-    @override
-    def required_fields(self) -> list[str]:
-        return ["first_name", "last_name", "phone"]
-
-    @override
-    @staticmethod
-    def from_json(json: Json, **kwargs: dict[str, Any]) -> Self:
-        return Doctor(
-            title=json["Title"],
-            first_name=json["First-Name"],
-            last_name=json["Last-Name"],
-            suffix=json["Suffix"],
-            phone=json["Phone"],
-            fax=json["Fax"],
-            address=json["Address"],
-            **kwargs,
-        )
-
-    @override
-    def to_json(self) -> Json:
-        return {
-            "Title": self.title,
-            "First-Name": self.first_name,
-            "Last-Name": self.last_name,
-            "Suffix": self.suffix,
-            "Phone": self.phone,
-            "Fax": self.fax,
-            "Address": self.address,
-        }
-
-
-@dataclass(frozen=True)
-class Patient(prescription.Patient, RequiredMixin, JsonLike):
-    """Patient for Kroll."""
-
-    Json = TypedDict(
-        "Json",
-        {
-            "First-Name": str,
-            "Last-Name": str,
-            "Phone": str,
-            "Gender": str,
-            "DOB": str,
-            "PHN": str,
-            "Address": str,
-        },
-    )
-
-    _DATETIME_FORMAT = "%d/%m/%Y"
-
-    @override
-    def required_fields(self) -> list[str]:
-        return ["first_name", "last_name", "phn"]
-
-    @override
-    @staticmethod
-    def from_json(json: Json, **kwargs: dict[str, Any]) -> Self:
-        return Patient(
-            first_name=json["First-Name"],
-            last_name=json["Last-Name"],
-            phone=json["Phone"],
-            gender=json["Gender"],
-            date_of_birth=dateutil.parser.parse(json["DOB"]),
-            phn=json["PHN"],
-            address=json["Address"],
-            **kwargs,
-        )
-
-    @override
-    def to_json(self) -> Json:
-        return {
-            "First-Name": self.first_name,
-            "Last-Name": self.last_name,
-            "Phone": self.phone,
-            "Gender": self.gender,
-            "DOB": self.date_of_birth.strftime(self._DATETIME_FORMAT),
-            "PHN": self.phn,
-            "Address": self.address,
-        }
-
-
-@dataclass(frozen=True)
-class Medicine(prescription.Medicine, RequiredMixin, JsonLike):
-    """Medicine for Kroll."""
-
-    is_seen: bool = False
-    dispense_in_pack_size: bool = False
-
-    Json = TypedDict(
-        "Json",
-        {
-            "Name": str,
-            "Strength": str,
-            "Form": str,
-            "Sig-Instruction": str,
-            "Quantity": str,
-            "Refills": str,
-            "Days": str,
-            "Route": str,
-            "Special_Case": bool,
-            "Additional_Action": str,
-            "Disp_In_Pack_Size": bool,
-        },
-    )
-
-    @override
-    def required_fields(self) -> list[str]:
-        return ["name", "sig_instruction", "route"]
-
-    @override
-    @staticmethod
-    def from_json(json: Json, **kwargs: dict[str, Any]) -> Self:
-        return Medicine(
-            name=json["Name"],
-            strength=json["Strength"],
-            form=json["Form"],
-            sig_instruction=json["Sig-Instruction"],
-            quantity=int(
-                json["Quantity"] if json["Quantity"] != "" else Medicine.quantity
-            ),
-            refills=int(json["Refills"] if json["Refills"] != "" else Medicine.refills),
-            days=int(json["Days"] if json["Days"] != "" else Medicine.days),
-            route=json["Route"],
-            is_special_case=bool(json["Special_Case"]),
-            additional_action=json["Additional_Action"],
-            dispense_in_pack_size=bool(json["Disp_In_Pack_Size"]),
-            **kwargs,
-        )
-
-    @override
-    def to_json(self) -> Json:
-        return {
-            "Name": self.name,
-            "Strength": self.strength,
-            "Form": self.form,
-            "Sig-Instruction": self.sig_instruction,
-            "Quantity": str(self.quantity),
-            "Refills": str(self.refills),
-            "Days": str(self.days),
-            "Route": self.route,
-            "Special_Case": self.is_special_case,
-            "Additional_Action": self.additional_action,
-            "Disp_In_Pack_Size": self.dispense_in_pack_size,
-        }
-
-
-_AdjudicationDecision = Literal[
-    "Ignore", "Fill Later", "Fill Now", "Finalize Work Order"
-]
-
-
-@dataclass(frozen=True)
-class Data(RequiredMixin, JsonLike):
-    """Kroll data."""
-
-    work_name: str = ""
-    prescription_name: str = ""
-
-    doctor: Doctor = field(default_factory=Doctor)
-    patient: Patient = field(default_factory=Patient)
-    medicines: list[Medicine] = field(default_factory=list)
-    prescription_date: datetime = field(default_factory=datetime.now)
-    adjudication_decision: _AdjudicationDecision = get_args(_AdjudicationDecision)[0]
-    prescription_file: File = field(default_factory=File)
-
-    is_seen: bool = False
-    is_sent: bool = False
-    start_over: bool = True
-    medicine_index: int = 0
-
-    Json = TypedDict(
-        "Json",
-        {
-            "Doctor-Details": Doctor.Json,
-            "Patient-Details": Patient.Json,
-            "Medicine-Details": list[Medicine.Json],
-            "Prescription-Date": str,
-            "Adjudication-Decision": _AdjudicationDecision,
-            "Image-Path": str,
-        },
-    )
-
-    @property
-    def title(self) -> str:
-        """Get the title of the prescription."""
-        return self.patient.full_name or self.prescription_file.name
-
-    @override
-    def required_fields(self) -> list[str]:
-        return (
-            self.doctor.required_fields() + self.patient.required_fields() + []
-            if len(self.medicines) == 0
-            else self.medicines[0].required_fields()
-        )
-
-    @override
-    def are_required_filled(self) -> bool:
-        """Check if all required fields are filled.
-
-        :return: True if all required fields are filled, False otherwise
-        """
-        return all(
-            (
-                self.doctor.are_required_filled(),
-                self.patient.are_required_filled(),
-                all(m.are_required_filled() for m in self.medicines),
-            )
-        )
-
-    @override
-    def get_missing_fields(self) -> list[str]:
-        return (
-            [f"patient_{f}" for f in self.patient.get_missing_fields()]
-            + [f"doctor_{f}" for f in self.doctor.get_missing_fields()]
-            + [
-                f"medicine_{i + 1}_{f}"
-                for i, m in enumerate(self.medicines)
-                for f in m.get_missing_fields()
-            ]
-        )
-
-    @staticmethod
-    def get_adjudication_decision_options() -> tuple[str]:
-        """Return the adjudication decision options.
-
-        :return: The adjudication decision options
-        """
-        return get_args(_AdjudicationDecision)
-
-    @override
-    @staticmethod
-    def from_json(json: Json, **kwargs: dict[str, Any]) -> Self:
-        return Data(
-            doctor=Doctor.from_json(json["Doctor-Details"]),
-            patient=Patient.from_json(json["Patient-Details"]),
-            medicines=[Medicine.from_json(m) for m in json["Medicine-Details"]],
-            adjudication_decision=json["Adjudication-Decision"],
-            **kwargs,
-        )
-
-    @override
-    def to_json(self) -> Json:
-        return {
-            "Doctor-Details": self.doctor.to_json(),
-            "Patient-Details": self.patient.to_json(),
-            "Medicine-Details": [m.to_json() for m in self.medicines],
-            "Prescription-Date": self.prescription_date.strftime("%Y-%m-%d"),
-            "Adjudication-Decision": self.adjudication_decision,
-            "Image-Path": str(
-                (
-                    storage.get_prescription_path(
-                        self.work_name, self.prescription_name
-                    )
-                    / self.prescription_file.name
-                ).absolute()
-            ),
-        }
-
-    def save(self) -> None:
-        """Save data to storage."""
-        storage.save(self)
-
-
 class ProcessPrescription:
     @override
     def __init__(
         self,
-        prescription_data: Data,
+        prescription_data: storage.Data,
         prescription_path: Path,
         flow_config_path: Path,
         logs_path: Path,
@@ -853,7 +567,7 @@ class ProcessPrescription:
 
         return step_status
 
-    def _step6__select_rx(self, rxs_details: Medicine, clear_field):
+    def _step6__select_rx(self, rxs_details: storage.Medicine, clear_field):
         step_status = False
 
         self.ui_action.action("f11")
@@ -1034,7 +748,7 @@ class ProcessPrescription:
 
         return False
 
-    def _step8__select_existed_rx(self, rxs_details: Medicine):
+    def _step8__select_existed_rx(self, rxs_details: storage.Medicine):
         rx_existed = False
         self.ui_action.action("f3")
         self.ui_action.sleep(1)
@@ -1076,7 +790,7 @@ class ProcessPrescription:
         return rx_existed
 
     def _step9__rx_usage_update(
-        self, rxs_details: Medicine, pack_size, clear_field=False
+        self, rxs_details: storage.Medicine, pack_size, clear_field=False
     ):
         # step_status = False
 
@@ -1370,7 +1084,7 @@ class ProcessPrescription:
         )
 
 
-def send(data: Data) -> None:
+def send(data: storage.Data) -> None:
     """Send data to Kroll.
 
     :param data: Data to send
@@ -1379,7 +1093,7 @@ def send(data: Data) -> None:
     # ruff: noqa: ERA001
     # return print(data)
 
-    storage_path = storage.get_prescription_path(data.work_name, data.prescription_name)
+    storage_path = data.path
     flow_config_path = storage_path / "automation_flow_config.yml"
     logs_path = storage_path / "logs.log"
 

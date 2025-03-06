@@ -21,70 +21,56 @@ logger = logging.getLogger(__name__)
 
 ACCEPTED_FILE_TYPES = {"application/pdf", "image/jpeg", "image/png", "image/tiff"}
 
+work = solara.reactive(storage.Work("", data=[]))
+data_index = solara.reactive(value=0)
+
+field_data = solara.reactive(storage.Data())
+field_medicines = hooks.reactive_seq(storage.Medicine)
 
 is_disabled = solara.reactive(value=True)
 is_loading = solara.reactive(value=False)
 continue_with_error = solara.reactive(value=False)
 
-field_data = hooks.reactive_seq(kroll.Data)
-current_field_data = solara.reactive(kroll.Data())
 
-current_medicines = hooks.reactive_seq(kroll.Medicine)
+def _init(work_name: str) -> None:
+    work.value = storage.load(work_name)
+
+    field_data.value = work.value.data[0] if len(work.value) > 0 else storage.Data()
+    field_medicines.value = field_data.value.medicines if len(work.value) > 0 else []
+    is_disabled.value = len(work.value) == 0
 
 
 def _clear_all_prescriptions() -> None:
-    storage.delete(current_field_data.value.work_name)
+    work.value.clear_data()
 
-    field_data.clear()
-    current_field_data.value = kroll.Data()
-    current_medicines.clear()
+    field_data.value = storage.Data()
+    field_medicines.clear()
 
     is_disabled.value = True
     is_loading.value = False
 
 
-def _save_all_prescriptions() -> None:
-    for data in field_data:
-        data.save()
-
-
 def _can_navigate() -> bool:
     return (
-        not is_disabled.value
-        and current_field_data.value.are_required_filled()
-        and all(m.is_seen for m in current_medicines)
+        not is_disabled.value and field_data.value.are_required_filled()
+        # and all(m.is_seen for m in field_medicines)
     )
 
 
 @solara.component
 def Page(work_name: str) -> None:  # noqa: C901, PLR0915
     """Form page."""
-
-    def effect() -> None:
-        field_data.value = storage.load(work_name).data
-
-        current_field_data.value = (
-            field_data[0] if len(field_data) > 0 else kroll.Data()
-        )
-        current_medicines.value = (
-            current_field_data.value.medicines if len(field_data) > 0 else []
-        )
-        is_disabled.value = len(field_data) == 0
-
-    solara.use_effect(effect, [])
+    solara.use_effect(lambda: _init(work_name), [])
 
     @solara.component
     def Patient() -> None:
         color = "lightyellow"
 
-        is_patient_disabled = is_disabled.value or current_field_data.value.is_sent
+        is_patient_disabled = is_disabled.value or field_data.value.is_sent
 
         def on_change(**changes: dict[str, Any]) -> None:
-            new_patient = replace(current_field_data.value.patient, **changes)
-            current_field_data.value = replace(
-                current_field_data.value, patient=new_patient
-            )
-            field_data.item = current_field_data.value
+            new_patient = replace(field_data.value.patient, **changes)
+            field_data.value = replace(field_data.value, patient=new_patient)
 
         with (
             components.Section(color=color),
@@ -94,19 +80,19 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
         ):
             components.RequiredInputText(
                 "Patient First Name",
-                value=current_field_data.value.patient.first_name,
+                value=field_data.value.patient.first_name,
                 disabled=is_patient_disabled,
                 on_value=lambda value: on_change(first_name=value),
             )
             components.RequiredInputText(
                 "Patient Last Name",
-                value=current_field_data.value.patient.last_name,
+                value=field_data.value.patient.last_name,
                 disabled=is_patient_disabled,
                 on_value=lambda value: on_change(last_name=value),
             )
             components.RequiredInputText(
                 "PHN",
-                value=current_field_data.value.patient.phn,
+                value=field_data.value.patient.phn,
                 disabled=is_patient_disabled,
                 on_value=lambda value: on_change(phn=value),
             )
@@ -115,14 +101,11 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
     def Doctor() -> None:
         color = "pink"
 
-        is_doctor_disabled = is_disabled.value or current_field_data.value.is_sent
+        is_doctor_disabled = is_disabled.value or field_data.value.is_sent
 
         def on_change(**changes: dict[str, Any]) -> None:
-            new_doctor = replace(current_field_data.value.doctor, **changes)
-            current_field_data.value = replace(
-                current_field_data.value, doctor=new_doctor
-            )
-            field_data.item = current_field_data.value
+            new_doctor = replace(field_data.value.doctor, **changes)
+            field_data.value = replace(field_data.value, doctor=new_doctor)
 
         with (
             components.Section(color=color),
@@ -130,19 +113,19 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
         ):
             components.RequiredInputText(
                 "Doctor First Name",
-                value=current_field_data.value.doctor.first_name,
+                value=field_data.value.doctor.first_name,
                 disabled=is_doctor_disabled,
                 on_value=lambda value: on_change(first_name=value),
             )
             components.RequiredInputText(
                 "Doctor Last Name",
-                value=current_field_data.value.doctor.last_name,
+                value=field_data.value.doctor.last_name,
                 disabled=is_doctor_disabled,
                 on_value=lambda value: on_change(last_name=value),
             )
             components.RequiredInputText(
                 "Doctor Phone",
-                value=current_field_data.value.doctor.phone,
+                value=field_data.value.doctor.phone,
                 disabled=is_doctor_disabled,
                 on_value=lambda value: on_change(phone=value),
             )
@@ -156,49 +139,48 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
         }
         font_style = {"font-size": "1.5rem"}
 
-        def get_item() -> kroll.Medicine:
-            current_medicines.index = min(
-                max(0, len(current_medicines) - 1), current_medicines.index
+        def get_item() -> storage.Medicine:
+            field_medicines.index = min(
+                max(0, len(field_medicines) - 1), field_medicines.index
             )
 
             return (
-                kroll.Medicine()
-                if current_medicines.is_empty()
-                else current_medicines.item
+                storage.Medicine()
+                if field_medicines.is_empty()
+                else field_medicines.item
             )
 
         def is_medicine_disabled() -> bool:
             return (
                 is_disabled.value
-                or current_medicines.is_empty()
-                or current_field_data.value.is_sent
+                or field_medicines.is_empty()
+                or field_data.value.is_sent
             )
 
         can_go_next_medicine = solara.use_reactive(
             False if is_disabled.value else get_item().are_required_filled()
         )
 
-        def calculate_total_quantity(medicine: kroll.Medicine) -> int:
+        def calculate_total_quantity(medicine: storage.Medicine) -> int:
             return medicine.quantity * (medicine.refills + 1)
 
         total_quantity = solara.use_reactive(
-            0 if current_medicines.is_empty() else calculate_total_quantity(get_item())
+            0 if field_medicines.is_empty() else calculate_total_quantity(get_item())
         )
 
         def update_item(**changes: dict[str, Any]) -> None:
-            current_medicines.item = replace(get_item(), **changes)
-
-            field_data.item = replace(field_data.item, medicines=[*current_medicines])
-            current_field_data.value = field_data.item
+            field_medicines.item = replace(get_item(), **changes)
+            field_data.value = replace(
+                field_data.value, medicines=[*field_medicines.value]
+            )
 
             total_quantity.value = calculate_total_quantity(get_item())
-
             can_go_next_medicine.value = (
                 not is_disabled.value and get_item().are_required_filled()
             )
 
         def on_create() -> None:
-            current_medicines.append(kroll.Medicine(name="New"))
+            field_medicines.append(storage.Medicine(name="New"))
 
             update_item()
 
@@ -211,7 +193,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                     )
 
                     text = solara.Text(
-                        f"{0 if is_disabled.value else len(current_medicines)}",
+                        f"{0 if is_disabled.value else len(field_medicines)}",
                         style={
                             **font_style,
                             "background-color": "white",
@@ -220,16 +202,16 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                             "border-radius": Style.border_radius,
                         },
                     )
-                    if not is_disabled.value and not current_medicines.is_empty():
+                    if not is_disabled.value and not field_medicines.is_empty():
                         with solara.GridFixed(
-                            columns=min(10, len(current_medicines)),
+                            columns=min(10, len(field_medicines)),
                         ) as group:
                             [
                                 rv.Chip(
                                     children=[rv.Text(children=[m.name])],
                                     color="white",
                                 )
-                                for m in current_medicines
+                                for m in field_medicines
                             ]
                         solara.Tooltip(group, children=[text])
 
@@ -243,20 +225,19 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                     )
 
                     with solara.lab.Menu(button), solara.Column(gap="0"):
-                        for i, medicine in enumerate(current_medicines):
+                        for i, medicine in enumerate(field_medicines):
 
                             def on_delete(i: int = i) -> None:
                                 new_medicines = [
-                                    m for j, m in enumerate(current_medicines) if j != i
+                                    m for j, m in enumerate(field_medicines) if j != i
                                 ]
 
                                 new_current_field_data = replace(
-                                    current_field_data.value, medicines=new_medicines
+                                    field_data.value, medicines=new_medicines
                                 )
 
-                                field_data.item = new_current_field_data
-                                current_field_data.value = new_current_field_data
-                                current_medicines.value = new_medicines
+                                field_data.value = new_current_field_data
+                                field_medicines.value = new_medicines
 
                                 update_item()
 
@@ -267,9 +248,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                         solara.IconButton(
                             "mdi-plus-circle",
                             on_click=on_create,
-                            disabled=(
-                                is_disabled.value or current_field_data.value.is_sent
-                            ),
+                            disabled=(is_disabled.value or field_data.value.is_sent),
                             large=True,
                             color="info",
                         )
@@ -382,21 +361,21 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
             with solara.Row(justify="space-between", style=row_style):
 
                 def on_previous() -> None:
-                    if current_medicines.index <= 0:
+                    if field_medicines.index <= 0:
                         return
 
-                    current_medicines.index -= 1
+                    field_medicines.index -= 1
 
                     update_item()
 
                 def on_next() -> None:
                     if (
-                        not current_medicines.is_empty()
-                        and current_medicines.index >= len(current_medicines) - 1
+                        not field_medicines.is_empty()
+                        and field_medicines.index >= len(field_medicines) - 1
                     ):
                         return
 
-                    current_medicines.index += 1
+                    field_medicines.index += 1
 
                     update_item(is_seen=True)
 
@@ -404,14 +383,14 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                     solara.Button(
                         "Previous",
                         disabled=is_disabled.value
-                        or current_medicines.is_empty()
-                        or current_medicines.index == 0,
+                        or field_medicines.is_empty()
+                        or field_medicines.index == 0,
                         on_click=on_previous,
                     )
 
                 rv.ProgressLinear(
-                    value=(current_medicines.index + 1) / len(current_medicines) * 100
-                    if current_medicines
+                    value=(field_medicines.index + 1) / len(field_medicines) * 100
+                    if field_medicines
                     else 0,
                     rounded=True,
                     height=10,
@@ -420,8 +399,8 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
 
                 solara.Text(
                     "0/0"
-                    if current_medicines.is_empty()
-                    else f"{current_medicines.index + 1}/{len(current_medicines)}",
+                    if field_medicines.is_empty()
+                    else f"{field_medicines.index + 1}/{len(field_medicines)}",
                     style={
                         "font-weight": "bold",
                         "font-size": "1.5rem",
@@ -431,9 +410,9 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                 button = solara.Button(
                     "Next",
                     disabled=is_disabled.value
-                    or current_medicines.is_empty()
+                    or field_medicines.is_empty()
                     or not can_go_next_medicine.value
-                    or not current_medicines.index < len(current_medicines) - 1,
+                    or not field_medicines.index < len(field_medicines) - 1,
                     on_click=on_next,
                     color=Color.primary,
                     style={
@@ -445,7 +424,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
 
                 if (
                     is_medicine_disabled()
-                    or current_medicines.index >= len(current_medicines) - 1
+                    or field_medicines.index >= len(field_medicines) - 1
                 ):
                     return
 
@@ -539,13 +518,13 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                 return
 
             data = [
-                kroll.Data(
+                storage.Data(
                     work_name=work_name,
-                    prescription_name=p.name,
-                    patient=kroll.Patient(**asdict(p.patient)),
-                    doctor=kroll.Doctor(**asdict(p.doctor)),
+                    name=p.name,
+                    patient=storage.Patient(**asdict(p.patient)),
+                    doctor=storage.Doctor(**asdict(p.doctor)),
                     medicines=[
-                        kroll.Medicine(**asdict(m), is_seen=j == 0)
+                        storage.Medicine(**asdict(m), is_seen=j == 0)
                         for j, m in enumerate(p.medicines)
                     ],
                     prescription_file=p.file,
@@ -554,14 +533,14 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                 for i, p in enumerate(prescriptions)
             ]
 
-            field_data.index = 0
-            field_data.value = data
-            _save_all_prescriptions()
+            work.value = storage.Work(work_name, data=data)
+            work.value.save()
 
-            current_field_data.value = data[0]
+            data_index.value = 0
+            field_data.value = data[0]
 
-            current_medicines.index = 0
-            current_medicines.value = current_field_data.value.medicines
+            field_medicines.index = 0
+            field_medicines.value = field_data.value.medicines
 
             is_disabled.value = False
             progress.value = False
@@ -591,7 +570,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                         children=[f"{progress.value}%"],
                     )
                 return
-            if len(current_field_data.value.prescription_file.data) == 0:
+            if len(field_data.value.prescription_file.data) == 0:
                 components.FileUpload(ACCEPTED_FILE_TYPES, on_change=on_file)
                 return
 
@@ -609,52 +588,43 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                         if (
                             not isinstance(index, int)
                             or not _can_navigate()
-                            or field_data.index == index
+                            or data_index.value == index
                         ):
                             return
 
-                        field_data.item = replace(
-                            current_field_data.value,
-                            medicine_index=current_medicines.index,
+                        work.value[data_index.value] = field_data.value.replace(
+                            medicines=[*field_medicines.value],
+                            medicine_index=field_medicines.index,
                         )
 
-                        field_data.index = index
-                        field_data.item = replace(
-                            field_data.item,
-                            is_seen=True,
-                        )
+                        field_data.value = work.value[index].replace(is_seen=True)
+                        data_index.value = index
 
-                        current_field_data.value = field_data.item
+                        field_medicines.index = field_data.value.medicine_index
+                        field_medicines.value = field_data.value.medicines
 
-                        current_medicines.index = (
-                            current_field_data.value.medicine_index
-                        )
-                        current_medicines.value = current_field_data.value.medicines
-
-                    if not current_field_data.value.are_required_filled():
+                    if not field_data.value.are_required_filled():
                         tooltip = (
                             "Fill "
                             + ", ".join(
                                 [
                                     f"'{f.title().replace('_', ' ')}'"
-                                    for f in (
-                                        current_field_data.value.get_missing_fields()
-                                    )
+                                    for f in (field_data.value.get_missing_fields())
                                 ]
                             )
                             + " before moving to a different prescription"
                         )
-                    elif not all(m.is_seen for m in current_medicines):
-                        tooltip = (
-                            "Check all medicines before moving to a "
-                            "different prescription"
-                        )
+                    # elif not all(m.is_seen for m in field_medicines):
+                    #     tooltip = (
+                    #         "Check all medicines before moving to a "
+                    #         "different prescription"
+                    #     )
                     else:
                         tooltip = "Move to a different prescription"
 
-                    if current_field_data.value.is_sent:
+                    if field_data.value.is_sent:
                         bg_color = "#90EE90"  # light green
-                    elif any(data.is_sent for data in field_data):
+                    elif any(data.is_sent for data in work.value):
                         bg_color = "#F08080"  # light coral
                     else:
                         bg_color = "#FFFFE0"  # light yellow
@@ -670,12 +640,12 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                             label="Prescription",
                             disabled=not _can_navigate(),
                             value={
-                                "title": current_field_data.value.title,
-                                "index": field_data.index,
+                                "title": field_data.value.title,
+                                "index": data_index.value,
                             },
                             items=[
                                 {"title": d.title, "index": i}
-                                for i, d in enumerate(field_data.value)
+                                for i, d in enumerate(work.value)
                             ],
                             item_text="title",
                             item_value="index",
@@ -700,8 +670,8 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                 with solara.Tooltip("Re-extract the prescription from the file"):
 
                     def on_ok() -> None:
-                        files = [d.prescription_file for d in field_data.value]
-                        index = field_data.index
+                        files = [d.prescription_file for d in work.value]
+                        index = data_index.value
                         _clear_all_prescriptions()
 
                         from_cache = [True] * len(files)
@@ -722,13 +692,13 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                     on_ok=on_ok,
                     content=(
                         "Are you sure you want to re-extract the prescription "
-                        f"'{current_field_data.value.title}'? "
+                        f"'{field_data.value.title}'? "
                         "Your changes will be lost."
                     ),
                 )
 
             components.PDFViewer(
-                current_field_data.value.prescription_file.data,
+                field_data.value.prescription_file.data,
                 style={
                     "width": "100%",
                     "height": "100%",
@@ -776,7 +746,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                 with solara.Tooltip("Re-extract all prescriptions from the files"):
 
                     def on_ok() -> None:
-                        files = [d.prescription_file for d in field_data.value]
+                        files = [d.prescription_file for d in work.value]
                         _clear_all_prescriptions()
                         extract(files, from_cache=False)
 
@@ -803,35 +773,31 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
         color = "lightblue"
         row_style = {"background-color": color, "align-items": "center"}
 
-        options = current_field_data.value.get_adjudication_decision_options()
+        options = field_data.value.get_adjudication_decision_options()
 
         data = (
             options[0]
-            if field_data.is_empty()
-            or not current_field_data.value.adjudication_decision
-            else current_field_data.value.adjudication_decision
+            if len(work.value) == 0 or not field_data.value.adjudication_decision
+            else field_data.value.adjudication_decision
         )
 
         @solara.lab.task
         def on_submit() -> None:
+            return print(work.value.data)
             is_loading.value = True
             is_disabled.value = True
 
             has_error = False
-            for i, data in enumerate(field_data):
+            for i, data in enumerate(work.value):
                 if data.is_sent:
                     continue
 
                 try:
                     kroll.send(data)
 
-                    field_data.value = [
-                        *field_data.value[:i],
-                        replace(data, is_sent=True),
-                        *field_data.value[i + 1 :],
-                    ]
-                    if i == field_data.index:
-                        current_field_data.value = field_data.item
+                    work.value[i] = data.replace(is_sent=True)
+                    if i == data_index.value:
+                        field_data.value = work.value[i]
 
                     alert.success(f"Prescription for '{data.title}' sent successfully!")
                 except Exception as e:
@@ -861,8 +827,8 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
             _clear_all_prescriptions()
 
         def update(**changes: dict[str, Any]) -> None:
-            current_field_data.value = replace(current_field_data.value, **changes)
-            field_data.item = current_field_data.value
+            field_data.value = replace(field_data.value, **changes)
+            work.value[data_index.value] = field_data.value
 
         with (
             components.Section(color=color),
@@ -892,19 +858,19 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
             with solara.Row(style=row_style):
                 with solara.Tooltip(
                     "Ignore the previous progress of sending the "
-                    f"prescription '{current_field_data.value.title}' "
+                    f"prescription '{field_data.value.title}' "
                     "to Kroll and start over from the beginning"
                 ):
                     components.Checkbox(
                         "Start Over",
-                        value=current_field_data.value.start_over,
+                        value=field_data.value.start_over,
                         disabled=is_disabled.value,
                         on_value=lambda value: update(start_over=value),
                     )
 
                 submit_disabled_reason = ""
 
-                for data in field_data:
+                for data in work.value:
                     if not data.is_seen:
                         submit_disabled_reason = (
                             "Check the prescription "

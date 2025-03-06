@@ -201,12 +201,18 @@ def use_reactive_seq(
     if not isinstance(type_or_sequence, Sequence | type):
         raise TypeError("value must be a sequence or a type")
 
+    type_ = (
+        type_or_sequence
+        if isinstance(type_or_sequence, type)
+        else type(type_or_sequence[0])
+    )
+
     seq = solara.use_reactive(
         [] if isinstance(type_or_sequence, type) else list(type_or_sequence),
     )
     index = solara.use_reactive(0)
 
-    return Reactive(seq, index, on_change)
+    return Reactive(type_, seq, index, on_change)
 
 
 def reactive_seq(

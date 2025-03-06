@@ -6,7 +6,6 @@ import logging
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from http import HTTPStatus
-from pathlib import Path
 from typing import Any
 
 import requests
@@ -14,7 +13,6 @@ import requests
 from api import storage
 from api.exceptions import PrescriptionError, RateLimitError
 from components.inputs import File
-from utils import STORAGE_DIR
 
 from . import BASE_URL
 
@@ -253,7 +251,7 @@ def extract(
     #     STORAGE_DIR / file.name,
     # )
 
-    storage_path = storage.get_prescription_path(work_name, name)
+    storage_path = storage.get_data_path(work_name, data_name=name)
     extraction_path = storage_path / "extraction.json"
     prescription_path = storage_path / storage.PDF_FILE_NAME
 
