@@ -58,12 +58,20 @@ def _can_navigate() -> bool:
 
 @solara.component
 def Page(work_name: str) -> None:  # noqa: C901, PLR0915
-    """Review page."""
-    field_data.value = storage.load(work_name).data
-    if len(field_data) > 0:
-        current_field_data.value = field_data[0]
-        current_medicines.value = current_field_data.value.medicines
-        is_disabled.value = False
+    """Form page."""
+
+    def effect() -> None:
+        field_data.value = storage.load(work_name).data
+
+        current_field_data.value = (
+            field_data[0] if len(field_data) > 0 else kroll.Data()
+        )
+        current_medicines.value = (
+            current_field_data.value.medicines if len(field_data) > 0 else []
+        )
+        is_disabled.value = len(field_data) == 0
+
+    solara.use_effect(effect, [])
 
     @solara.component
     def Patient() -> None:
