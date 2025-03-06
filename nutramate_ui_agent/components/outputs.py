@@ -126,9 +126,23 @@ def Section(
 
 
 @solara.component
+def DataTableRow(children: list[solara.Element | str]) -> None:
+    """DataTableRow component.
+
+    :param children: Children of the row.
+    """
+    with rv.Html(tag="tr"):
+        for child in children:
+            rv.Html(
+                tag="td",
+                children=[child if isinstance(child, solara.Element) else str(child)],
+            )
+
+
+@solara.component
 def DataTable(
     headers: list[str],
-    rows: list[list[str | solara.Element]],
+    children: list[DataTableRow],
     style: dict[str, str] | None = None,
 ) -> None:
     """DataTable component.
@@ -144,20 +158,10 @@ def DataTable(
 
     style["height"] = "100%"
 
-    v_slots = []
-    for row in rows:
-        for header, col in zip(headers, row, strict=True):
-            v_slots.append(
-                {
-                    "name": f"item.{header}",
-                    "children": [col if isinstance(col, solara.Element) else str(col)],
-                }
-            )
-
     rv.DataTable(
         headers=[{"text": h, "value": h} for h in headers],
-        items=list(range(len(rows))),
+        items=list(range(len(children))),
         fixed_header=True,
-        v_slots=v_slots,
+        v_slots=[{"name": "body", "children": rv.Html(tag="tbody", children=children)}],
         style_="; ".join([f"{k}: {v}" for k, v in style.items()]),
     )

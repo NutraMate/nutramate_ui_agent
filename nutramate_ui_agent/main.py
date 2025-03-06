@@ -7,7 +7,7 @@ import shutil
 import subprocess
 import sys
 from argparse import ArgumentParser
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import override
 
@@ -66,7 +66,7 @@ if __name__ == "__main__":
     env["PYTHONPATH"] = (
         f"{ROOT_DIR}{os.pathsep}{APP_DIR}{os.pathsep}{env.get('PYTHONPATH', '')}"
     )
-    start = datetime.now(UTC)
+    start = datetime.now().astimezone()
 
     with contextlib.suppress(KeyboardInterrupt):
         subprocess.run(  # noqa: S603
@@ -76,7 +76,7 @@ if __name__ == "__main__":
             env=env,
         )
 
-    if datetime.now(UTC) - start < timedelta(seconds=1):
+    if datetime.now().astimezone() - start < timedelta(seconds=1):
         sys.stderr.write(
             "Solara exited unexpectedly. "
             "Check the console output with running `solara run pages` "

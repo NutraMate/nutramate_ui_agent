@@ -3,9 +3,9 @@
 import os
 from abc import ABC, abstractmethod
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, Protocol, Self
 
-from .alert import *  # noqa: F403
+from .alert import *
 
 APP_DIR = Path(__file__).parent.parent
 ROOT_DIR = APP_DIR.parent
@@ -37,11 +37,20 @@ class RequiredMixin(ABC):
         return [field for field in self.required_fields() if not getattr(self, field)]
 
 
-class DictLike(Protocol):
-    """Protocol for dict-like objects."""
+class JsonLike(Protocol):
+    """Protocol for json-like objects."""
 
-    def to_dict(self) -> dict[str, Any]:
-        """Convert this data to a dictionary.
+    @staticmethod
+    def from_json(json: dict[str, Any], **kwargs: dict[str:Any]) -> Self:
+        """Create an object from a json-like dictionary.
+
+        :param json: The json-like dictionary
+        :param kwargs: Additional keyword arguments to pass to the constructor
+        :return: The object created from the json-like dictionary
+        """
+
+    def to_json(self) -> dict[str, Any]:
+        """Convert this data to a json-like dictionary.
 
         :return: A dictionary representation of this data
         """

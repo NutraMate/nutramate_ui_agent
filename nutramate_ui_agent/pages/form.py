@@ -11,7 +11,7 @@ from reacton import ipyvuetify as rv
 
 import components
 import hooks
-from api import kroll, prescription
+from api import kroll, prescription, storage
 from api.exceptions import KrollError, PrescriptionError, RateLimitError
 from components.inputs import File
 from utils import alert
@@ -33,12 +33,19 @@ current_medicines = hooks.reactive_seq(kroll.Medicine)
 
 
 def _clear_all_prescriptions() -> None:
+    storage.delete(current_field_data.value.work_name)
+
     field_data.clear()
     current_field_data.value = kroll.Data()
     current_medicines.clear()
 
     is_disabled.value = True
     is_loading.value = False
+
+
+def _save_all_prescriptions() -> None:
+    for data in field_data:
+        data.save()
 
 
 def _can_navigate() -> bool:
@@ -50,8 +57,13 @@ def _can_navigate() -> bool:
 
 
 @solara.component
-def Page(work_id: str) -> None:  # noqa: C901, PLR0915
+def Page(work_name: str) -> None:  # noqa: C901, PLR0915
     """Review page."""
+    field_data.value = storage.load(work_name).data
+    if len(field_data) > 0:
+        current_field_data.value = field_data[0]
+        current_medicines.value = current_field_data.value.medicines
+        is_disabled.value = False
 
     @solara.component
     def Patient() -> None:
@@ -486,7 +498,7 @@ def Page(work_id: str) -> None:  # noqa: C901, PLR0915
             for i, file in enumerate(files):
                 try:
                     p, is_from_cache = prescription.extract(
-                        file, from_cache=from_cache[i]
+                        file, work_name=work_name, from_cache=from_cache[i]
                     )
                     prescriptions.append(p)
                     if is_from_cache:
@@ -520,6 +532,8 @@ def Page(work_id: str) -> None:  # noqa: C901, PLR0915
 
             data = [
                 kroll.Data(
+                    work_name=work_name,
+                    prescription_name=p.name,
                     patient=kroll.Patient(**asdict(p.patient)),
                     doctor=kroll.Doctor(**asdict(p.doctor)),
                     medicines=[
@@ -527,7 +541,6 @@ def Page(work_id: str) -> None:  # noqa: C901, PLR0915
                         for j, m in enumerate(p.medicines)
                     ],
                     prescription_file=p.file,
-                    storage_path=p.storage_path,
                     is_seen=i == 0,
                 )
                 for i, p in enumerate(prescriptions)
@@ -535,6 +548,7 @@ def Page(work_id: str) -> None:  # noqa: C901, PLR0915
 
             field_data.index = 0
             field_data.value = data
+            _save_all_prescriptions()
 
             current_field_data.value = data[0]
 
@@ -937,7 +951,7 @@ def Page(work_id: str) -> None:  # noqa: C901, PLR0915
         },
     ):
         with components.Head():
-            solara.Title(work_id)
+            solara.Title(work_name)
 
         with solara.Column(
             gap=Style.gap,

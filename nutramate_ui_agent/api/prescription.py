@@ -4,13 +4,14 @@ import base64
 import json
 import logging
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from http import HTTPStatus
 from pathlib import Path
 from typing import Any
 
 import requests
 
+from api import storage
 from api.exceptions import PrescriptionError, RateLimitError
 from components.inputs import File
 from utils import STORAGE_DIR
@@ -18,7 +19,7 @@ from utils import STORAGE_DIR
 from . import BASE_URL
 
 URL = BASE_URL / "rxs_extractor/upload-prescription"
-DEFAULT_DATE = datetime(year=1970, month=1, day=1, tzinfo=UTC)
+DEFAULT_DATE = datetime(year=1970, month=1, day=1).astimezone()
 EXTRACTION_TIMEOUT = timedelta(minutes=1)
 
 
@@ -81,12 +82,13 @@ class Medicine:
 class Prescription:
     """Prescription data."""
 
+    name: str
+
     doctor: Doctor
     patient: Patient
     medicines: list[Medicine]
     file: File
     img2txt_score: float
-    storage_path: Path
 
     @property
     def title(self) -> str:
@@ -109,7 +111,7 @@ def is_available() -> bool:
 
 def _parse_date(date: str) -> datetime:
     try:
-        return datetime.strptime(date, "%d-%b-%Y").replace(tzinfo=UTC)
+        return datetime.strptime(date, "%d-%b-%Y").astimezone()
     except ValueError:
         return DEFAULT_DATE
 
@@ -175,13 +177,14 @@ _MOCK_RESPONSE = {
 
 
 def _create_prescription(
-    json: dict[str, Any], prescription_file: File, storage_path: Path
+    name: str, json: dict[str, Any], prescription_file: File
 ) -> Prescription:
     doctor = json["Doctor-Details"]
     patient = json["Patient-Details"]
     medicines = json["Medicine-Details"]
 
     return Prescription(
+        name=name,
         doctor=Doctor(
             title=doctor["Title"],
             first_name=doctor["First-Name"],
@@ -222,11 +225,12 @@ def _create_prescription(
         ],
         file=prescription_file,
         img2txt_score=json["Image2TextScore"],
-        storage_path=storage_path,
     )
 
 
-def extract(file: File, *, from_cache: bool = True) -> tuple[Prescription, bool]:
+def extract(
+    file: File, *, work_name: str, from_cache: bool = True
+) -> tuple[Prescription, bool]:
     """Extract the prescription from the pdf.
 
     :param data: Bytes or base64 encoded string
@@ -235,6 +239,8 @@ def extract(file: File, *, from_cache: bool = True) -> tuple[Prescription, bool]
     :raises PrescriptionError: If the prescription could not be extracted
     """
     # ruff: noqa: ERA001
+
+    name = file.name
 
     # return _create_prescription(
     #     _MOCK_RESPONSE,
@@ -247,9 +253,9 @@ def extract(file: File, *, from_cache: bool = True) -> tuple[Prescription, bool]
     #     STORAGE_DIR / file.name,
     # )
 
-    storage_path = STORAGE_DIR / file.name
+    storage_path = storage.get_prescription_path(work_name, name)
     extraction_path = storage_path / "extraction.json"
-    prescription_path = storage_path / "sample.pdf"
+    prescription_path = storage_path / storage.PDF_FILE_NAME
 
     if from_cache and extraction_path.exists():
         data = json.loads(extraction_path.read_text())
@@ -263,7 +269,6 @@ def extract(file: File, *, from_cache: bool = True) -> tuple[Prescription, bool]
                 type="application/pdf",
                 data=prescription_path,
             ),
-            storage_path,
         ), True
 
     if not is_available():
@@ -297,12 +302,12 @@ def extract(file: File, *, from_cache: bool = True) -> tuple[Prescription, bool]
 
     pdf = base64.b64decode(response_json.pop("PDF"))
 
-    storage_path.mkdir(parents=True, exist_ok=True)
     (storage_path / file.name).write_bytes(file.data)
     prescription_path.write_bytes(pdf)
     extraction_path.write_text(json.dumps(response_json, indent=4))
 
     return _create_prescription(
+        name,
         response_json,
         File(
             name=prescription_path.name,
@@ -310,7 +315,6 @@ def extract(file: File, *, from_cache: bool = True) -> tuple[Prescription, bool]
             type="application/pdf",
             data=prescription_path,
         ),
-        storage_path,
     ), False
 
 
