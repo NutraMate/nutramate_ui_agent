@@ -63,13 +63,21 @@ def Header() -> None:
             },
         )
 
-        components.Image(
-            "public/images/logo.webp",
+        with solara.Link(
+            "/",
             style={
                 "width": "20%",
-                "height": "auto",
+                "display": "flex",
+                "justify-content": "center",
             },
-        )
+        ):
+            components.Image(
+                "public/images/logo.webp",
+                style={
+                    "width": "100%",
+                    "height": "auto",
+                },
+            )
 
         with solara.Div(
             style={
