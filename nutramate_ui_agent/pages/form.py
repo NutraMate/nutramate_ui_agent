@@ -727,35 +727,6 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                     "align-items": "center",
                 },
             ):
-                with solara.Tooltip("Clear all prescriptions"):
-                    solara.Button(
-                        "Clear All",
-                        on_click=lambda: is_clear_confirmation_open.set(True),
-                        disabled=is_disabled.value,
-                        color="error",
-                    )
-                solara.lab.ConfirmationDialog(
-                    is_clear_confirmation_open,
-                    ok=solara.Button("Yes", color="error"),
-                    cancel="No",
-                    on_ok=_clear_all_prescriptions,
-                    content=(
-                        "Are you sure you want to clear all prescriptions? "
-                        "Your changes will be lost."
-                    ),
-                )
-
-                with solara.Tooltip(
-                    "Continue to send the next prescription to the Kroll "
-                    "even if the previous one failed"
-                ):
-                    components.Checkbox(
-                        "Continue When Failed",
-                        disabled=is_disabled.value,
-                        value=continue_with_error.value,
-                        on_value=lambda value: continue_with_error.set(value),
-                    )
-
                 with solara.Tooltip("Re-extract all prescriptions from the files"):
 
                     def on_ok() -> None:
@@ -777,6 +748,35 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                     on_ok=on_ok,
                     content=(
                         "Are you sure you want to re-extract all prescriptions? "
+                        "Your changes will be lost."
+                    ),
+                )
+
+                with solara.Tooltip(
+                    "Continue to send the next prescription to the Kroll "
+                    "even if the previous one failed"
+                ):
+                    components.Checkbox(
+                        "Continue When Failed",
+                        disabled=is_disabled.value,
+                        value=continue_with_error.value,
+                        on_value=lambda value: continue_with_error.set(value),
+                    )
+
+                with solara.Tooltip("Clear all prescriptions"):
+                    solara.Button(
+                        "Clear All",
+                        on_click=lambda: is_clear_confirmation_open.set(True),
+                        disabled=is_disabled.value,
+                        color="error",
+                    )
+                solara.lab.ConfirmationDialog(
+                    is_clear_confirmation_open,
+                    ok=solara.Button("Yes", color="error"),
+                    cancel="No",
+                    on_ok=_clear_all_prescriptions,
+                    content=(
+                        "Are you sure you want to clear all prescriptions? "
                         "Your changes will be lost."
                     ),
                 )

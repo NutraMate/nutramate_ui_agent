@@ -26,6 +26,66 @@ def Page() -> None:  # noqa: PLR0915
 
     solara.use_effect(lambda: works.set(list(storage.load_all())), [])
 
+    @solara.component
+    def WorkContainer() -> None:
+        if sort_by.value is not None:
+
+            def key(work: storage.Work) -> str | int | datetime:
+                if sort_by.value == 0:
+                    return work.name
+                if sort_by.value == 1:
+                    return len(work.data)
+
+                return work.updated_at
+
+            works.value = sorted(
+                works.value,
+                key=key,
+                reverse=is_descending.value,
+            )
+
+        with solara.GridFixed():
+            for i, work in enumerate(works.value):
+                if search_query.value not in work.name:
+                    continue
+
+                with solara.Card(title=work.name, margin=0):
+                    with solara.Column(style={"margin-bottom": "1rem !important"}):
+                        with solara.Row():
+                            solara.Text("Number of Documents:")
+                            solara.Text(str(len(work.data)))
+
+                        with solara.Row():
+                            solara.Text("Updated At:")
+                            rv.Html(
+                                tag="time",
+                                attributes={"datetime": work.updated_at.isoformat()},
+                                children=[
+                                    work.updated_at.strftime(
+                                        "%a, %b "
+                                        f"{to_ordinal(work.updated_at.day)}, "
+                                        "%Y, %I:%M%p"
+                                    ).replace(" 0", " ")
+                                ],
+                            )
+
+                    with solara.Row(justify="space-between"):
+                        with solara.Link(f"/form/{work.name}"):
+                            solara.Button(
+                                f"Go to {work.name}", color=Color.primary, outlined=True
+                            )
+
+                        def on_delete(i: int = i, work: storage.Work = work) -> None:
+                            works.value = [
+                                *works.value[:i],
+                                *works.value[i + 1 :],
+                            ]
+                            work.delete()
+
+                        solara.Button(
+                            "Delete", color="error", on_click=on_delete, outlined=True
+                        )
+
     def on_create() -> None:
         work = storage.create(work_name.value.strip())
         works.value = [
@@ -67,70 +127,16 @@ def Page() -> None:  # noqa: PLR0915
 
         rv.Divider()
 
-        with (
-            solara.Column(
-                style={
-                    "margin": f"{Style.gap} 0 !important",
-                    "height": "100%",
-                }
-            ),
-            solara.GridFixed(),
+        with solara.Column(
+            style={
+                "margin": f"{Style.gap} 0 !important",
+                "height": "100%",
+            }
         ):
-            if sort_by.value is not None:
-
-                def key(work: storage.Work) -> str | int | datetime:
-                    if sort_by.value == 0:
-                        return work.name
-                    if sort_by.value == 1:
-                        return len(work.data)
-
-                    return work.updated_at
-
-                works.value = sorted(
-                    works.value,
-                    key=key,
-                    reverse=is_descending.value,
-                )
-            for i, work in enumerate(works.value):
-                if search_query.value not in work.name:
-                    continue
-
-                with solara.Card(title=work.name, margin=0):
-                    with solara.Column(style={"margin-bottom": "1rem !important"}):
-                        with solara.Row():
-                            solara.Text("Number of Documents:")
-                            solara.Text(str(len(work.data)))
-
-                        with solara.Row():
-                            solara.Text("Updated At:")
-                            rv.Html(
-                                tag="time",
-                                attributes={"datetime": work.updated_at.isoformat()},
-                                children=[
-                                    work.updated_at.strftime(
-                                        "%a, %b "
-                                        f"{to_ordinal(work.updated_at.day)},"
-                                        " %Y, %I:%M%p"
-                                    ).replace(" 0", " ")
-                                ],
-                            )
-
-                    with solara.Row(justify="space-between"):
-                        with solara.Link(f"/form/{work.name}"):
-                            solara.Button(
-                                f"Go to {work.name}", color=Color.primary, outlined=True
-                            )
-
-                        def on_delete(i: int = i, work: storage.Work = work) -> None:
-                            works.value = [
-                                *works.value[:i],
-                                *works.value[i + 1 :],
-                            ]
-                            work.delete()
-
-                        solara.Button(
-                            "Delete", color="error", on_click=on_delete, outlined=True
-                        )
+            if len(works.value) > 0:
+                WorkContainer()
+            else:
+                solara.Text("No works found")
 
         rv.Divider()
 
