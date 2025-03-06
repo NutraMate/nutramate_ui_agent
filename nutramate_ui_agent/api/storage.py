@@ -363,6 +363,8 @@ class Work:
 
         self._data = []
 
+        logger.info("Removed all prescriptions from work: %s", self.name)
+
     def delete(self) -> None:
         """Remove the work from storage."""
         shutil.rmtree(self._path)

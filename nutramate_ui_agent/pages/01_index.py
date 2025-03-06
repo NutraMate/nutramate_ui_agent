@@ -12,7 +12,7 @@ from utils.themes import Color, Style
 
 
 @solara.component
-def Page() -> None:
+def Page() -> None:  # noqa: PLR0915
     """Page to manage all prescriptions."""
     headers = ["Name", "Number of Documents", "Updated At"]
 
@@ -20,14 +20,14 @@ def Page() -> None:
     work_name = solara.use_reactive("")
     search_query = solara.use_reactive("")
     sort_by = solara.use_reactive(0)
-    order_by_descending = solara.use_reactive(value=False)
+    is_descending = solara.use_reactive(value=False)
 
     is_input_dialog_open = solara.use_reactive(value=False)
 
     solara.use_effect(lambda: works.set(list(storage.load_all())), [])
 
     def on_create() -> None:
-        work = storage.create(work_name.value)
+        work = storage.create(work_name.value.strip())
         works.value = [
             *works.value,
             work,
@@ -59,19 +59,20 @@ def Page() -> None:
 
                 switch = rv.Switch(
                     label="Descending",
-                    value=order_by_descending.value,
+                    value=is_descending.value,
                     color=Color.primary,
                 )
 
-                rv.use_event(
-                    switch, "change", lambda *args: order_by_descending.set(args[2])
-                )
+                rv.use_event(switch, "change", lambda *args: is_descending.set(args[2]))
 
         rv.Divider()
 
         with (
             solara.Column(
-                style={"margin": f"{Style.gap} 0 !important", "height": "100%"}
+                style={
+                    "margin": f"{Style.gap} 0 !important",
+                    "height": "100%",
+                }
             ),
             solara.GridFixed(),
         ):
@@ -88,9 +89,9 @@ def Page() -> None:
                 works.value = sorted(
                     works.value,
                     key=key,
-                    reverse=order_by_descending.value,
+                    reverse=is_descending.value,
                 )
-            for work in works.value:
+            for i, work in enumerate(works.value):
                 if search_query.value not in work.name:
                     continue
 
@@ -116,9 +117,20 @@ def Page() -> None:
 
                     with solara.Row(justify="space-between"):
                         with solara.Link(f"/form/{work.name}"):
-                            solara.Button(f"Go to {work.name}")
+                            solara.Button(
+                                f"Go to {work.name}", color=Color.primary, outlined=True
+                            )
 
-                        solara.Button("Delete", color="error")
+                        def on_delete(i: int = i, work: storage.Work = work) -> None:
+                            works.value = [
+                                *works.value[:i],
+                                *works.value[i + 1 :],
+                            ]
+                            work.delete()
+
+                        solara.Button(
+                            "Delete", color="error", on_click=on_delete, outlined=True
+                        )
 
         rv.Divider()
 
@@ -132,9 +144,20 @@ def Page() -> None:
             )
 
         with solara.lab.ConfirmationDialog(
-            is_input_dialog_open, title="Add Work", on_ok=on_create
+            is_input_dialog_open,
+            title="Add Work",
+            ok=solara.Button(
+                "Add",
+                color=Color.primary,
+                disabled=len(work_name.value.strip()) == 0,
+                on_click=on_create,
+                style={"color": "white"},
+            ),
+            on_ok=on_create,
+            persistent=len(work_name.value.strip()) > 0,
         ):
             solara.InputText(
                 "Work Name",
                 on_value=work_name.set,
+                continuous_update=True,
             )
