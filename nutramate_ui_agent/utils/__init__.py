@@ -2,6 +2,7 @@
 
 import os
 from abc import ABC, abstractmethod
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Protocol, Self
 
@@ -69,3 +70,15 @@ def to_ordinal(n: int) -> str:
         suffix = suffix_map.get(n % 10, "th")
 
     return f"{n}{suffix}"
+
+
+class Replaceable:
+    """Class that its fields can be replaced."""
+
+    def replace(self, **changes: dict[str, Any]) -> Self:
+        """Return a new instance replacing specified fields with new values.
+
+        :param changes: The changes to replace
+        :return: The replaced instance
+        """
+        return replace(self, **changes)

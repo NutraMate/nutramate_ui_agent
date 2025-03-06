@@ -2,7 +2,7 @@
 
 import logging
 from collections.abc import Iterable
-from dataclasses import asdict, replace
+from dataclasses import asdict
 from typing import Any
 
 import solara
@@ -33,7 +33,17 @@ continue_with_error = solara.reactive(value=False)
 
 
 def _init(work_name: str) -> None:
-    work.value = storage.load(work_name)
+    loaded_work = storage.load(work_name)
+    if len(loaded_work) > 0:
+        first_data = loaded_work[0].replace(is_seen=True)
+        loaded_work.data[0] = first_data
+
+        for i, d in enumerate(loaded_work.data):
+            first_medicine = d.medicines[0].replace(is_seen=True)
+            new_d = d.replace(medicines=[first_medicine, *d.medicines[1:]])
+            loaded_work.data[i] = new_d
+
+    work.value = loaded_work
 
     field_data.value = work.value.data[0] if len(work.value) > 0 else storage.Data()
     field_medicines.value = field_data.value.medicines if len(work.value) > 0 else []
@@ -52,8 +62,9 @@ def _clear_all_prescriptions() -> None:
 
 def _can_navigate() -> bool:
     return (
-        not is_disabled.value and field_data.value.are_required_filled()
-        # and all(m.is_seen for m in field_medicines)
+        not is_disabled.value
+        and field_data.value.are_required_filled()
+        and all(m.is_seen for m in field_medicines)
     )
 
 
@@ -69,8 +80,8 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
         is_patient_disabled = is_disabled.value or field_data.value.is_sent
 
         def on_change(**changes: dict[str, Any]) -> None:
-            new_patient = replace(field_data.value.patient, **changes)
-            field_data.value = replace(field_data.value, patient=new_patient)
+            new_patient = field_data.value.patient.replace(**changes)
+            field_data.value = field_data.value.replace(patient=new_patient)
 
         with (
             components.Section(color=color),
@@ -104,8 +115,8 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
         is_doctor_disabled = is_disabled.value or field_data.value.is_sent
 
         def on_change(**changes: dict[str, Any]) -> None:
-            new_doctor = replace(field_data.value.doctor, **changes)
-            field_data.value = replace(field_data.value, doctor=new_doctor)
+            new_doctor = field_data.value.doctor.replace(**changes)
+            field_data.value = field_data.value.replace(doctor=new_doctor)
 
         with (
             components.Section(color=color),
@@ -169,9 +180,9 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
         )
 
         def update_item(**changes: dict[str, Any]) -> None:
-            field_medicines.item = replace(get_item(), **changes)
-            field_data.value = replace(
-                field_data.value, medicines=[*field_medicines.value]
+            field_medicines.item = get_item().replace(**changes)
+            field_data.value = field_data.value.replace(
+                medicines=[*field_medicines.value]
             )
 
             total_quantity.value = calculate_total_quantity(get_item())
@@ -232,8 +243,8 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                                     m for j, m in enumerate(field_medicines) if j != i
                                 ]
 
-                                new_current_field_data = replace(
-                                    field_data.value, medicines=new_medicines
+                                new_current_field_data = field_data.value.replace(
+                                    medicines=new_medicines
                                 )
 
                                 field_data.value = new_current_field_data
@@ -366,7 +377,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
 
                     field_medicines.index -= 1
 
-                    update_item()
+                    update_item(is_seen=True)
 
                 def on_next() -> None:
                     if (
@@ -600,6 +611,8 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                         field_data.value = work.value[index].replace(is_seen=True)
                         data_index.value = index
 
+                        work.value[data_index.value] = field_data.value
+
                         field_medicines.index = field_data.value.medicine_index
                         field_medicines.value = field_data.value.medicines
 
@@ -614,11 +627,11 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                             )
                             + " before moving to a different prescription"
                         )
-                    # elif not all(m.is_seen for m in field_medicines):
-                    #     tooltip = (
-                    #         "Check all medicines before moving to a "
-                    #         "different prescription"
-                    #     )
+                    elif not all(m.is_seen for m in field_medicines):
+                        tooltip = (
+                            "Check all medicines before moving to a "
+                            "different prescription"
+                        )
                     else:
                         tooltip = "Move to a different prescription"
 
@@ -769,7 +782,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                 )
 
     @solara.component
-    def Controller() -> None:  # noqa: C901, PLR0915
+    def Controller() -> None:  # noqa: C901
         color = "lightblue"
         row_style = {"background-color": color, "align-items": "center"}
 
@@ -783,11 +796,9 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
 
         @solara.lab.task
         def on_submit() -> None:
-            return print(work.value.data)
             is_loading.value = True
             is_disabled.value = True
 
-            has_error = False
             for i, data in enumerate(work.value):
                 if data.is_sent:
                     continue
@@ -801,7 +812,6 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
 
                     alert.success(f"Prescription for '{data.title}' sent successfully!")
                 except Exception as e:
-                    has_error = True
                     if isinstance(e, KrollError):
                         alert.error(
                             f"Could not send the prescription of "
@@ -821,13 +831,8 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
             is_loading.value = False
             is_disabled.value = False
 
-            if has_error:
-                return
-
-            _clear_all_prescriptions()
-
         def update(**changes: dict[str, Any]) -> None:
-            field_data.value = replace(field_data.value, **changes)
+            field_data.value = field_data.value.replace(**changes)
             work.value[data_index.value] = field_data.value
 
         with (
@@ -870,7 +875,12 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
 
                 submit_disabled_reason = ""
 
-                for data in work.value:
+                for i, d in enumerate(work.value):
+                    data = field_data.value if i == data_index.value else d
+                    medicines = (
+                        field_medicines.value if i == data_index.value else d.medicines
+                    )
+
                     if not data.is_seen:
                         submit_disabled_reason = (
                             "Check the prescription "
@@ -890,7 +900,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                             + f"'{data.title}' before sending to Kroll"
                         )
                         break
-                    if not all(m.is_seen for m in data.medicines):
+                    if not all(m.is_seen for m in medicines):
                         submit_disabled_reason = (
                             "Check all medicines for the prescription "
                             f"'{data.title}' before sending to Kroll"

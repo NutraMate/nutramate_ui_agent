@@ -1,18 +1,29 @@
 """Pages to manage all prescriptions."""
 
+from datetime import datetime
+
 import solara
+import solara.lab
+from reacton import ipyvuetify as rv
 
 import components
 from api import storage
 from utils import to_ordinal
-from utils.themes import Style
+from utils.themes import Color, Style
 
 
 @solara.component
 def Page() -> None:
     """Page to manage all prescriptions."""
+    headers = ["Name", "Number of Documents", "Updated At"]
+
     works: solara.Reactive[list[storage.Work]] = solara.use_reactive([])
     work_name = solara.use_reactive("")
+    search_query = solara.use_reactive("")
+    sort_by = solara.use_reactive(0)
+    order_by_descending = solara.use_reactive(value=False)
+
+    is_input_dialog_open = solara.use_reactive(value=False)
 
     solara.use_effect(lambda: works.set(list(storage.load_all())), [])
 
@@ -24,32 +35,105 @@ def Page() -> None:
         ]
         work_name.value = ""
 
-    with solara.Row(
-        gap=Style.gap,
-        style={
-            "width": "100%",
-            "height": "100%",
-        },
-    ):
-        with components.Section():
-            solara.Button("Add Work", on_click=on_create)
-            with solara.Div():
-                components.InputText(
-                    "Work Name", on_value=lambda value: work_name.set(value)
+    with solara.Column(style={"height": "100%", "width": "100%"}):
+        with solara.Row(justify="space-between"):
+            rv.TextField(
+                label="Search",
+                prepend_inner_icon="mdi-magnify",
+                color=Color.primary,
+                v_model=search_query.value,
+                on_v_model=search_query.set,
+            )
+
+            with solara.Row():
+                select = rv.Select(
+                    label="Sort By",
+                    color=Color.primary,
+                    value={"title": headers[sort_by.value], "value": sort_by.value},
+                    items=[{"title": h, "value": i} for i, h in enumerate(headers)],
+                    item_text="title",
+                    item_value="value",
+                    hide_details=True,
                 )
 
-        with (
-            components.Section(),
-            components.DataTable(headers=["Name", "Number of Documents", "Updated At"]),
-        ):
-            for work in works.value:
-                with components.DataTableRow():
-                    with solara.Link(f"form/{work.name}"):
-                        solara.Button(work.name)
+                rv.use_event(select, "change", lambda *args: sort_by.set(args[2]))
 
-                    solara.Text(str(len(work.data)))
-                    solara.Text(
-                        work.updated_at.strftime(
-                            f"%a %b {to_ordinal(work.updated_at.day)}, %Y, %I:%M%p"
-                        ).replace(" 0", " ")
-                    )
+                switch = rv.Switch(
+                    label="Descending",
+                    value=order_by_descending.value,
+                    color=Color.primary,
+                )
+
+                rv.use_event(switch, "change", lambda *args: sort_by.set(args[2]))
+
+        rv.Divider()
+
+        with (
+            solara.Column(
+                style={"margin": f"{Style.gap} 0 !important", "height": "100%"}
+            ),
+            solara.GridFixed(),
+        ):
+            if sort_by.value is not None:
+
+                def key(work: storage.Work) -> str | int | datetime:
+                    if sort_by.value == 0:
+                        return work.name
+                    if sort_by.value == 1:
+                        return len(work.data)
+
+                    return work.updated_at
+
+                works.value = sorted(
+                    works.value,
+                    key=key,
+                    reverse=order_by_descending.value,
+                )
+            for work in works.value:
+                if search_query.value not in work.name:
+                    continue
+
+                with solara.Card(title=work.name, margin=0):
+                    with solara.Column(style={"margin-bottom": "1rem !important"}):
+                        with solara.Row():
+                            solara.Text("Number of Documents:")
+                            solara.Text(str(len(work.data)))
+
+                        with solara.Row():
+                            solara.Text("Updated At:")
+                            rv.Html(
+                                tag="time",
+                                attributes={"datetime": work.updated_at.isoformat()},
+                                children=[
+                                    work.updated_at.strftime(
+                                        "%a, %b "
+                                        f"{to_ordinal(work.updated_at.day)},"
+                                        " %Y, %I:%M%p"
+                                    ).replace(" 0", " ")
+                                ],
+                            )
+
+                    with solara.Row(justify="space-between"):
+                        with solara.Link(f"/form/{work.name}"):
+                            solara.Button(f"Go to {work.name}")
+
+                        solara.Button("Delete", color="error")
+
+        rv.Divider()
+
+        with solara.Row(justify="space-between"):
+            rv.Pagination(length=10)
+            solara.Button(
+                "Add Work",
+                on_click=lambda: is_input_dialog_open.set(True),
+                color=Color.primary,
+                style={"color": "white"},
+            )
+
+        with solara.lab.ConfirmationDialog(
+            is_input_dialog_open, title="Add Work", on_ok=on_create
+        ):
+            solara.InputText(
+                "Work Name",
+                on_value=work_name.set,
+            )

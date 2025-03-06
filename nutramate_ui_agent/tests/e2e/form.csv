@@ -19,8 +19,8 @@ Updating medicine name updates the list of medicines name in real-time,"1. Updat
 # Prescription Nagivation
 Select box is disabled when there are missing patient or doctor info,1. Empty Patient First Name,Pass
 "Select box shows tooltip ""Fill {empty_patient_doctor_fields}""","1. Empty Patient First Name, 2. Hover mouse over the select box",Pass
-Select box is disabled when any of the medicine pages weren't visited,1. Fill all patient and doctor info if missing,Fail
-"Select box shows tooltip ""Check all medicines""","1. Fill all patient and doctor info if missing, 2. Hover mouse over the select box",Fail
+Select box is disabled when any of the medicine pages weren't visited,1. Fill all patient and doctor info if missing,Pass
+"Select box shows tooltip ""Check all medicines""","1. Fill all patient and doctor info if missing, 2. Hover mouse over the select box",Pass
 Select box is enabled when all medicine pages of the presciption have been visited,"1. Fill all patient and doctor info if missing, 2. Move to the last medicine",Pass
 Selecting a prescription updates all fields in the page,1. Select a different prescription,Pass
 Each prescription remembers which medicine page the user was on,"1. Move to the last medicine for prescription 1, 2. Navigate to prescription 2, 3. Move to the last medicine for prescription 2, 4. Move to the first medicine for prescription 2, 5. Navigate back to prescription 1, 6. Observe that it shows the second medicine",Pass

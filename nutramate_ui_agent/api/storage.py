@@ -3,18 +3,18 @@
 import json
 import logging
 import shutil
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Iterator, Literal, Self, get_args, override
+from typing import Any, Literal, Self, get_args, override
 
 import dateutil.parser
 from solara import TypedDict
 
 from api import prescription
 from components.inputs import File
-from utils import STORAGE_DIR, JsonLike, RequiredMixin
+from utils import STORAGE_DIR, JsonLike, Replaceable, RequiredMixin
 
 STORAGE_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -26,7 +26,7 @@ logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
-class Doctor(prescription.Doctor, RequiredMixin, JsonLike):
+class Doctor(prescription.Doctor, RequiredMixin, JsonLike, Replaceable):
     """Doctor for Kroll."""
 
     Json = TypedDict(
@@ -74,7 +74,7 @@ class Doctor(prescription.Doctor, RequiredMixin, JsonLike):
 
 
 @dataclass(frozen=True)
-class Patient(prescription.Patient, RequiredMixin, JsonLike):
+class Patient(prescription.Patient, RequiredMixin, JsonLike, Replaceable):
     """Patient for Kroll."""
 
     Json = TypedDict(
@@ -124,7 +124,7 @@ class Patient(prescription.Patient, RequiredMixin, JsonLike):
 
 
 @dataclass(frozen=True)
-class Medicine(prescription.Medicine, RequiredMixin, JsonLike):
+class Medicine(prescription.Medicine, RequiredMixin, JsonLike, Replaceable):
     """Medicine for Kroll."""
 
     is_seen: bool = False
@@ -194,7 +194,7 @@ _AdjudicationDecision = Literal[
 
 
 @dataclass(frozen=True)
-class Data(RequiredMixin, JsonLike):
+class Data(RequiredMixin, JsonLike, Replaceable):
     """Storage data."""
 
     name: str = ""
