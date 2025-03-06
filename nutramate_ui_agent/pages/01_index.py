@@ -6,7 +6,6 @@ import solara
 import solara.lab
 from reacton import ipyvuetify as rv
 
-import components
 from api import storage
 from utils import to_ordinal
 from utils.themes import Color, Style
@@ -64,7 +63,9 @@ def Page() -> None:
                     color=Color.primary,
                 )
 
-                rv.use_event(switch, "change", lambda *args: sort_by.set(args[2]))
+                rv.use_event(
+                    switch, "change", lambda *args: order_by_descending.set(args[2])
+                )
 
         rv.Divider()
 
