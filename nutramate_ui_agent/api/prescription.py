@@ -249,7 +249,7 @@ def extract(
     if IS_DEBUG:
         pdf = base64.b64decode(_MOCK_RESPONSE["PDF"])
 
-        (storage_path / file.name).write_bytes(file.data)
+        storage.get_data_file_path(work_name, data_name=name).write_bytes(file.data)
         prescription_path.write_bytes(pdf)
         extraction_path.write_text(json.dumps(_MOCK_RESPONSE, indent=4))
 
@@ -310,7 +310,7 @@ def extract(
 
     pdf = base64.b64decode(response_json.pop("PDF"))
 
-    (storage_path / file.name).write_bytes(file.data)
+    storage.get_data_file_path(work_name, data_name=name).write_bytes(file.data)
     prescription_path.write_bytes(pdf)
     extraction_path.write_text(json.dumps(response_json, indent=4))
 
