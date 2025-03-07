@@ -13,17 +13,14 @@ import numpy as np
 import yaml
 
 from api import storage
-from utils import IS_PRODUCTION
+from utils import APP_DIR, IS_PRODUCTION
 
 from .exceptions import KrollError
 from .logger import Logger
 from .ui_action import UIAction
 from .ui_analysis import UIAnalysis
 
-BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DEFAULT_FLOW_CONFIG = os.path.join(
-    BASE_DIR, "configs", "patient_prescription_uploader_flow.yml"
-)
+DEFAULT_FLOW_CONFIG = APP_DIR / "configs" / "patient_prescription_uploader_flow.yml"
 
 
 logger = logging.getLogger(__name__)
@@ -1093,13 +1090,14 @@ def send(data: storage.Data) -> None:
     # ruff: noqa: ERA001
     # return print(data)
 
-    storage_path = data.path
-    flow_config_path = storage_path / "automation_flow_config.yml"
-    logs_path = storage_path / "logs.log"
+    flow_config_path = storage.get_automation_progress_file_path(
+        data.work_name, data_name=data.name
+    )
+    logs_path = data.path / "logs.log"
 
     result = ProcessPrescription(
         data,
-        storage_path,
+        data.path,
         flow_config_path,
         logs_path,
         data.start_over,

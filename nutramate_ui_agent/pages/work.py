@@ -107,7 +107,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
     def Patient() -> None:
         color = "lightyellow"
 
-        is_patient_disabled = is_disabled.value or field_data.value.is_sent
+        is_patient_disabled = is_disabled.value or field_data.value.is_sent_successfully
 
         def on_change(**changes: dict[str, Any]) -> None:
             new_patient = field_data.value.patient.replace(**changes)
@@ -142,7 +142,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
     def Doctor() -> None:
         color = "pink"
 
-        is_doctor_disabled = is_disabled.value or field_data.value.is_sent
+        is_doctor_disabled = is_disabled.value or field_data.value.is_sent_successfully
 
         def on_change(**changes: dict[str, Any]) -> None:
             new_doctor = field_data.value.doctor.replace(**changes)
@@ -195,7 +195,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
             return (
                 is_disabled.value
                 or field_medicines.is_empty()
-                or field_data.value.is_sent
+                or field_data.value.is_sent_successfully
             )
 
         can_go_next_medicine = solara.use_reactive(
@@ -289,7 +289,10 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                         solara.IconButton(
                             "mdi-plus-circle",
                             on_click=on_create,
-                            disabled=(is_disabled.value or field_data.value.is_sent),
+                            disabled=(
+                                is_disabled.value
+                                or field_data.value.is_sent_successfully
+                            ),
                             large=True,
                             color="info",
                         )
@@ -665,9 +668,9 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                     else:
                         tooltip = "Move to a different prescription"
 
-                    if field_data.value.is_sent:
+                    if field_data.value.is_sent_successfully:
                         bg_color = "#90EE90"  # light green
-                    elif any(data.is_sent for data in work.value):
+                    elif field_data.value.is_sent_unsuccessfully:
                         bg_color = "#F08080"  # light coral
                     else:
                         bg_color = "#FFFFE0"  # light yellow
@@ -810,16 +813,17 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                     ),
                 )
 
-                with solara.Tooltip(
-                    "Continue to send the next prescription to the Kroll "
-                    "even if the previous one failed"
-                ):
-                    components.Checkbox(
-                        "Continue When Failed",
-                        disabled=is_disabled.value,
-                        value=continue_with_error.value,
-                        on_value=lambda value: continue_with_error.set(value),
-                    )
+                if len(work.value) > 1:
+                    with solara.Tooltip(
+                        "Continue to send the next prescription to the Kroll "
+                        "even if the previous one failed"
+                    ):
+                        components.Checkbox(
+                            "Continue When Failed",
+                            disabled=is_disabled.value,
+                            value=continue_with_error.value,
+                            on_value=lambda value: continue_with_error.set(value),
+                        )
 
                 with solara.Tooltip("Clear all prescriptions"):
                     solara.Button(
@@ -872,7 +876,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
             for i, d in enumerate(work.value):
                 data = d
 
-                if data.is_sent:
+                if data.is_sent_successfully:
                     continue
 
                 if i == data_index.value:
@@ -881,7 +885,6 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                 try:
                     _submit(data)
 
-                    work.value[i] = data.replace(is_sent=True)
                     if i == data_index.value:
                         field_data.value = work.value[i]
 
@@ -989,6 +992,9 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                         or f"Send prescription '{field_data.value.title}' to Kroll",
                         children=[button],
                     )
+
+                if len(work.value) <= 1:
+                    return
 
                 submit_all_disabled_reason = ""
 

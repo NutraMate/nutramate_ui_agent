@@ -237,7 +237,7 @@ def _FileUpload(  # noqa: PLR0913
     accept: str,
     color: str,
     event_on_change: Callable[[list[_File]], None],
-    multiple: bool = True,
+    multiple: bool,
     style: str = "",
 ) -> None:
     pass

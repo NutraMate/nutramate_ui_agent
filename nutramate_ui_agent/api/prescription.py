@@ -244,7 +244,7 @@ def extract(
 
     storage_path = storage.get_data_path(work_name, data_name=name)
     extraction_path = storage_path / "extraction.json"
-    prescription_path = storage_path / storage.PDF_FILE_NAME
+    prescription_path = storage.get_sample_path(work_name, data_name=name)
 
     if IS_DEBUG:
         pdf = base64.b64decode(_MOCK_RESPONSE["PDF"])

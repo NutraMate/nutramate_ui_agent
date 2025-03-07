@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any, Literal, Self, get_args, override
 
 import dateutil.parser
+import yaml
 from solara import TypedDict
 
 from api import prescription
@@ -18,8 +19,9 @@ from utils import STORAGE_DIR, JsonLike, Replaceable, RequiredMixin
 
 STORAGE_DIR.mkdir(parents=True, exist_ok=True)
 
-PDF_FILE_NAME = "sample.pdf"
+_SAMPLE_FILE_NAME = "sample.pdf"
 _PRESCRIPTION_FILE_NAME = "prescription.json"
+_AUTOMATION_PROGRESS_FILE_NAME = "automation_flow_config.yml"
 
 
 logger = logging.getLogger(__name__)
@@ -197,8 +199,8 @@ _AdjudicationDecision = Literal[
 class Data(RequiredMixin, JsonLike, Replaceable):
     """Storage data."""
 
-    name: str = ""
-    work_name: str = ""
+    name: str | None = None
+    work_name: str | None = None
 
     doctor: Doctor = field(default_factory=Doctor)
     patient: Patient = field(default_factory=Patient)
@@ -208,7 +210,6 @@ class Data(RequiredMixin, JsonLike, Replaceable):
     prescription_file: File = field(default_factory=File)
 
     is_seen: bool = False
-    is_sent: bool = False
     start_over: bool = True
     medicine_index: int = 0
 
@@ -233,6 +234,39 @@ class Data(RequiredMixin, JsonLike, Replaceable):
     def path(self) -> Path:
         """Get the path of the data."""
         return _get_path(self.work_name) / self.name
+
+    @property
+    def exists(self) -> bool:
+        """Check if the data exists in the storage."""
+        if self.name is None or self.work_name is None:
+            return False
+
+        return self.path.exists()
+
+    @property
+    def is_sent(self) -> bool:
+        """Check if the data is sent to Kroll. Returns True even if it failed.
+        To check if it was successful, use `is_sent_successfully`.
+        """
+        if not self.exists:
+            return False
+
+        return (self.path / _AUTOMATION_PROGRESS_FILE_NAME).exists()
+
+    @property
+    def is_sent_successfully(self) -> bool:
+        """Check if sending data was successful."""
+        if not self.exists:
+            return False
+
+        path = self.path / _AUTOMATION_PROGRESS_FILE_NAME
+
+        return self.is_sent and yaml.safe_load(path.read_text())["doc_status"]
+
+    @property
+    def is_sent_unsuccessfully(self) -> bool:
+        """Check if sending data was unsuccessful."""
+        return self.is_sent and not self.is_sent_successfully
 
     @override
     def required_fields(self) -> list[str]:
@@ -415,6 +449,10 @@ def get_data_path(name: str, *, data_name: str) -> Path:
     return path
 
 
+def get_sample_path(name: str, *, data_name: str) -> Path:
+    return get_data_path(name, data_name=data_name) / _SAMPLE_FILE_NAME
+
+
 def get_data_file_path(name: str, *, data_name: str) -> Path:
     """Get the path of a data file.
 
@@ -423,6 +461,16 @@ def get_data_file_path(name: str, *, data_name: str) -> Path:
     :returns: Path
     """
     return get_data_path(name, data_name=data_name) / data_name
+
+
+def get_automation_progress_file_path(name: str, *, data_name: str) -> Path:
+    """Get the path of the automation progress file.
+
+    :param name: Name of the work
+    :param data_name: Name of the data
+    :returns: Path
+    """
+    return get_data_path(name, data_name=data_name) / _AUTOMATION_PROGRESS_FILE_NAME
 
 
 def has(name: str) -> bool:
@@ -457,8 +505,8 @@ def load(name: str) -> Work:
                         (d / _PRESCRIPTION_FILE_NAME).read_text(),
                     ),
                     prescription_file=File(
-                        name=PDF_FILE_NAME,
-                        data=d / PDF_FILE_NAME,
+                        name=_SAMPLE_FILE_NAME,
+                        data=d / _SAMPLE_FILE_NAME,
                         size=d.stat().st_size,
                         type="application/pdf",
                     ),
