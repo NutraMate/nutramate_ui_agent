@@ -581,7 +581,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                         children=[f"{progress.value}%"],
                     )
                 return
-            if len(field_data.value.prescription_file.data) == 0:
+            if field_data.value.prescription_file.size == 0:
                 components.FileDrop(file_types=ACCEPTED_FILE_TYPES, on_change=on_file)
                 return
 
@@ -729,10 +729,19 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
             ):
 
                 def on_more(files: list[File]) -> None:
-                    files = [d.prescription_file for d in work.value] + files
-
+                    old_files = []
+                    for d in work.value:
+                        path = storage.get_data_file_path(d.work_name, data_name=d.name)
+                        old_files.append(
+                            File(
+                                name=d.name,
+                                data=path,
+                                size=path.stat().st_size,
+                                type=path.suffix,
+                            )
+                        )
                     extract(
-                        files,
+                        old_files + files,
                         from_cache=True,
                     )
 

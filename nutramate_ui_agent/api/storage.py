@@ -393,7 +393,7 @@ class Work:
 
 
 def _is_empty(path: Path) -> bool:
-    return not path.glob("*")
+    return not any(path.glob("*"))
 
 
 def _get_path(name: str) -> Path:
@@ -413,6 +413,16 @@ def get_data_path(name: str, *, data_name: str) -> Path:
     path = _get_path(name) / data_name
     path.mkdir(parents=True, exist_ok=True)
     return path
+
+
+def get_data_file_path(name: str, *, data_name: str) -> Path:
+    """Get the path of a data file.
+
+    :param name: Name of the work
+    :param data_name: Name of the data
+    :returns: Path
+    """
+    return get_data_path(name, data_name=data_name) / data_name
 
 
 def has(name: str) -> bool:
@@ -435,35 +445,45 @@ def load(name: str) -> Work:
     if not has(name):
         raise ValueError(f"Work {name} does not exist")
 
+    data = []
+    for d in path.iterdir():
+        if _is_empty(d):
+            continue
+
+        try:
+            data.append(
+                Data.from_json(
+                    json.loads(
+                        (d / _PRESCRIPTION_FILE_NAME).read_text(),
+                    ),
+                    prescription_file=File(
+                        name=PDF_FILE_NAME,
+                        data=d / PDF_FILE_NAME,
+                        size=d.stat().st_size,
+                        type="application/pdf",
+                    ),
+                    work_name=name,
+                    name=d.name,
+                )
+            )
+        except Exception:
+            logger.exception("Failed to load data: %s", d.name)
+            continue
+
     return Work(
         name,
-        data=[
-            Data.from_json(
-                json.loads(
-                    (d / _PRESCRIPTION_FILE_NAME).read_text(),
-                ),
-                prescription_file=File(
-                    name=PDF_FILE_NAME,
-                    data=d / PDF_FILE_NAME,
-                    size=d.stat().st_size,
-                    type="application/pdf",
-                ),
-                work_name=name,
-                name=d.name,
-            )
-            for d in path.iterdir()
-            if not _is_empty(d)
-        ],
+        data=data,
     )
 
 
 def load_all() -> Iterable[Work]:
     """Load all works from storage."""
     for work_dir in STORAGE_DIR.iterdir():
-        if _is_empty(work_dir):
+        try:
+            yield load(work_dir.name)
+        except Exception:
+            logger.exception("Failed to load work: %s", work_dir.name)
             continue
-
-        yield load(work_dir.name)
 
 
 def create(name: str) -> Work:

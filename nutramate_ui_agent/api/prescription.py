@@ -114,6 +114,8 @@ def _parse_date(date: str) -> datetime:
         return DEFAULT_DATE
 
 
+IS_DEBUG = True
+
 _MOCK_RESPONSE = {
     "Doctor-Details": {
         "Title": "Dr.",
@@ -138,7 +140,7 @@ _MOCK_RESPONSE = {
             "SubstitutionAllowed": True,
             "Name": "Ibuprofen",
             "GenericName": "Ibuprofen",
-            "DBBrandName": "Advil",
+            "OriginalName": "Advil",
             "Strength": "325mg",
             "Form": "Tablet",
             "Special_Case": False,
@@ -155,7 +157,7 @@ _MOCK_RESPONSE = {
             "SubstitutionAllowed": False,
             "Name": "Tylenol",
             "GenericName": "Tylenol",
-            "DBBrandName": "Tylenol",
+            "OriginalName": "Tylenol",
             "Strength": "325mg",
             "Form": "Tablet",
             "Special_Case": False,
@@ -169,7 +171,7 @@ _MOCK_RESPONSE = {
             "End-Date": "01-JAN-2022",
         },
     ],
-    "PDF": "base64 string",
+    "PDF": "",
     "Image2TextScore": 90,
 }
 
@@ -240,26 +242,34 @@ def extract(
 
     name = file.name
 
-    # return _create_prescription(
-    #     _MOCK_RESPONSE,
-    #     File(
-    #         name="test.pdf",
-    #         data="",
-    #         size=0,
-    #         type="application/pdf",
-    #     ),
-    #     STORAGE_DIR / file.name,
-    # )
-
     storage_path = storage.get_data_path(work_name, data_name=name)
     extraction_path = storage_path / "extraction.json"
     prescription_path = storage_path / storage.PDF_FILE_NAME
+
+    if IS_DEBUG:
+        pdf = base64.b64decode(_MOCK_RESPONSE["PDF"])
+
+        (storage_path / file.name).write_bytes(file.data)
+        prescription_path.write_bytes(pdf)
+        extraction_path.write_text(json.dumps(_MOCK_RESPONSE, indent=4))
+
+        return _create_prescription(
+            name,
+            _MOCK_RESPONSE,
+            File(
+                name=name,
+                data=prescription_path,
+                size=1,
+                type="application/pdf",
+            ),
+        ), True
 
     if from_cache and extraction_path.exists():
         data = json.loads(extraction_path.read_text())
         pdf = prescription_path.read_bytes()
 
         return _create_prescription(
+            name,
             data,
             File(
                 name=prescription_path.name,

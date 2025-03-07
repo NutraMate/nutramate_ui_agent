@@ -1112,9 +1112,5 @@ def send(data: storage.Data) -> None:
 
 
 __all__ = [
-    "Data",
-    "Doctor",
-    "Medicine",
-    "Patient",
     "send",
 ]
