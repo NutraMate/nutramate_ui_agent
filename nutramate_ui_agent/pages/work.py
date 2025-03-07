@@ -582,7 +582,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                     )
                 return
             if len(field_data.value.prescription_file.data) == 0:
-                components.FileUpload(ACCEPTED_FILE_TYPES, on_change=on_file)
+                components.FileDrop(file_types=ACCEPTED_FILE_TYPES, on_change=on_file)
                 return
 
             with solara.Row(
@@ -727,6 +727,25 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                     "align-items": "center",
                 },
             ):
+
+                def on_more(files: list[File]) -> None:
+                    files = [d.prescription_file for d in work.value] + files
+
+                    extract(
+                        files,
+                        from_cache=True,
+                    )
+
+                with (
+                    solara.Tooltip("Upload more files to this workspace"),
+                    solara.Column(),
+                ):
+                    components.FileUpload(
+                        "Upload More",
+                        file_types=ACCEPTED_FILE_TYPES,
+                        on_change=on_more,
+                    )
+
                 with solara.Tooltip("Re-extract all prescriptions from the files"):
 
                     def on_ok() -> None:

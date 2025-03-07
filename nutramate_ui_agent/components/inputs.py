@@ -185,8 +185,8 @@ class File:
         return self._data if isinstance(self._data, bytes) else self._data.read_bytes()
 
 
-@solara.component_vue("file_upload.vue")
-def _FileUpload(
+@solara.component_vue("file_drop.vue")
+def _FileDrop(
     *,
     accept: str,
     color: str,
@@ -196,10 +196,60 @@ def _FileUpload(
 
 
 @solara.component
-def FileUpload(
-    file_types: Iterable[str],
+def FileDrop(
     *,
+    file_types: Iterable[str],
     on_change: Callable[[list[File]], None] | None = None,
+) -> None:
+    """Create a file drop component.
+
+    :param file_types: File types to accept.
+    :param on_change: Function to call when the files are given
+    """
+
+    def _on_change(files: list[_File]) -> None:
+        if not on_change:
+            return
+
+        files = [
+            File(
+                name=f["name"],
+                size=f["size"],
+                type=f["type"],
+                data=base64.b64decode(f["data"]),
+            )
+            for f in files
+        ]
+
+        on_change(files)
+
+    _FileDrop(
+        accept=", ".join(file_types),
+        color=Color.primary,
+        event_on_change=_on_change,
+    )
+
+
+@solara.component_vue("file_upload.vue")
+def _FileUpload(  # noqa: PLR0913
+    *,
+    label: str,
+    accept: str,
+    color: str,
+    event_on_change: Callable[[list[_File]], None],
+    multiple: bool = True,
+    style: str = "",
+) -> None:
+    pass
+
+
+def FileUpload(
+    label: str,
+    *,
+    file_types: Iterable[str],
+    on_change: Callable[[list[File]], None],
+    multiple: bool = True,
+    style: dict[str, str] | None = None,
 ) -> None:
     """Create a file upload component.
 
@@ -224,15 +274,19 @@ def FileUpload(
         on_change(files)
 
     _FileUpload(
+        label=label,
         accept=", ".join(file_types),
         color=Color.primary,
+        multiple=multiple,
         event_on_change=_on_change,
+        style=" ;".join(f"{k}: {v}" for k, v in style.items()) if style else "",
     )
 
 
 __all__ = [
     "Checkbox",
     "File",
+    "FileDrop",
     "FileUpload",
     "InputInt",
     "InputText",
