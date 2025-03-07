@@ -3,7 +3,6 @@
 import logging
 import logging.config
 import sys
-from collections.abc import Sequence
 from pathlib import Path
 
 # Add the root directory of the app
@@ -138,7 +137,7 @@ def Header() -> None:
 
 
 @solara.component
-def Layout(children: Sequence[solara.Element]) -> solara.Element:
+def Layout(children: list[solara.Element]) -> None:
     """Layout for the pages."""
     padding = "1rem"
 
@@ -148,6 +147,7 @@ def Layout(children: Sequence[solara.Element]) -> solara.Element:
         style={
             "height": f"calc(100vh - {padding})",
             "padding": f"0 {padding}",
+            "overflow": "auto",
         },
     )
 

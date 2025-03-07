@@ -31,16 +31,17 @@ def Page() -> None:  # noqa: C901, PLR0915
     solara.use_effect(lambda: works.set(list(storage.load_all())), [])
 
     @solara.component
-    def WorkContainer() -> None:
+    def WorkContainer() -> None:  # noqa: C901
         if sort_by.value is not None:
 
             def key(work: storage.Work) -> str | int | datetime:
-                if sort_by.value == 0:
-                    return work.name
-                if sort_by.value == 1:
-                    return len(work.data)
-
-                return work.updated_at
+                match sort_by.value:
+                    case 0:
+                        return work.name
+                    case 1:
+                        return len(work.data)
+                    case _:
+                        return work.updated_at
 
             works.value = sorted(
                 works.value,
@@ -48,7 +49,10 @@ def Page() -> None:  # noqa: C901, PLR0915
                 reverse=is_descending.value,
             )
 
-        with solara.GridFixed():
+        with (
+            solara.Column(style={"height": "100%", "overflow": "auto"}),
+            solara.GridFixed(),
+        ):
             for i, work in enumerate(works.value):
                 if search_query.value not in work.name:
                     continue
@@ -56,11 +60,13 @@ def Page() -> None:  # noqa: C901, PLR0915
                 with solara.Card(title=work.name, margin=0):
                     with solara.Column(style={"margin-bottom": "1rem !important"}):
                         with solara.Row():
-                            solara.Text("Number of Documents:")
+                            solara.Text(
+                                "Number of Documents:", style={"font-weight": "bold"}
+                            )
                             solara.Text(str(len(work.data)))
 
                         with solara.Row():
-                            solara.Text("Updated At:")
+                            solara.Text("Updated At:", style={"font-weight": "bold"})
                             rv.Html(
                                 tag="time",
                                 attributes={"datetime": work.updated_at.isoformat()},

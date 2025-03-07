@@ -329,7 +329,7 @@ class Work:
         *,
         data: Iterable[Data],
     ) -> None:
-        self._path = _get_path(name)
+        self._path = _get_path(name) if len(name.strip()) > 0 else None
         self._data = list(data)
 
     @property
@@ -397,6 +397,9 @@ def _is_empty(path: Path) -> bool:
 
 
 def _get_path(name: str) -> Path:
+    if len(name.strip()) == 0:
+        raise ValueError("Work name cannot be empty")
+
     return STORAGE_DIR / name
 
 
