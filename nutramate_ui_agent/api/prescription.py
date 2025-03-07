@@ -114,7 +114,7 @@ def _parse_date(date: str) -> datetime:
         return DEFAULT_DATE
 
 
-IS_DEBUG = True
+IS_DEBUG = False
 
 _MOCK_RESPONSE = {
     "Doctor-Details": {

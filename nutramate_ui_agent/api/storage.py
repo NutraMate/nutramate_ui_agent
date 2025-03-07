@@ -447,7 +447,7 @@ def load(name: str) -> Work:
 
     data = []
     for d in path.iterdir():
-        if _is_empty(d):
+        if _is_empty(d) or d.is_file():
             continue
 
         try:
@@ -479,6 +479,9 @@ def load(name: str) -> Work:
 def load_all() -> Iterable[Work]:
     """Load all works from storage."""
     for work_dir in STORAGE_DIR.iterdir():
+        if work_dir.is_file():
+            continue
+
         try:
             yield load(work_dir.name)
         except Exception:
