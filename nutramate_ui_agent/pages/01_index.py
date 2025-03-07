@@ -1,5 +1,6 @@
 """Pages to manage all prescriptions."""
 
+import logging
 from datetime import datetime
 
 import solara
@@ -7,12 +8,14 @@ import solara.lab
 from reacton import ipyvuetify as rv
 
 from api import storage
-from utils import to_ordinal
+from utils import alert, to_ordinal
 from utils.themes import Color, Style
+
+logger = logging.getLogger(__name__)
 
 
 @solara.component
-def Page() -> None:  # noqa: PLR0915
+def Page() -> None:  # noqa: C901, PLR0915
     """Page to manage all prescriptions."""
     headers = ["Name", "Number of Documents", "Updated At"]
 
@@ -23,6 +26,7 @@ def Page() -> None:  # noqa: PLR0915
     is_descending = solara.use_reactive(value=False)
 
     is_input_dialog_open = solara.use_reactive(value=False)
+    is_delete_confirmation_open = solara.use_reactive(value=False)
 
     solara.use_effect(lambda: works.set(list(storage.load_all())), [])
 
@@ -70,28 +74,79 @@ def Page() -> None:  # noqa: PLR0915
                             )
 
                     with solara.Row(justify="space-between"):
-                        with solara.Link(f"/form/{work.name}"):
+                        with solara.Link(f"/work/{work.name}"):
                             solara.Button(
                                 f"Go to {work.name}", color=Color.primary, outlined=True
                             )
 
-                        def on_delete(i: int = i, work: storage.Work = work) -> None:
+                        def delete(i: int = i, work: storage.Work = work) -> None:
+                            try:
+                                work.delete()
+                            except Exception:
+                                alert.error(
+                                    "Something went wrong while deleting work "
+                                    f"'{work.name}'."
+                                )
+                                logger.exception("")
+                                return
+
                             works.value = [
                                 *works.value[:i],
                                 *works.value[i + 1 :],
                             ]
-                            work.delete()
+
+                            alert.success(f"Work '{work.name}' deleted.")
+
+                        def on_delete(work: storage.Work = work) -> None:
+                            if len(work.data) == 0:
+                                delete()
+                                return
+
+                            is_delete_confirmation_open.value = True
 
                         solara.Button(
-                            "Delete", color="error", on_click=on_delete, outlined=True
+                            "Delete",
+                            color="error",
+                            on_click=on_delete,
+                            outlined=True,
+                        )
+
+                        solara.lab.ConfirmationDialog(
+                            is_delete_confirmation_open,
+                            content="Are you sure you want to delete work "
+                            f"'{work.name}'?",
+                            ok=solara.Button(
+                                "Delete",
+                                color="error",
+                                on_click=delete,
+                            ),
                         )
 
     def on_create() -> None:
-        work = storage.create(work_name.value.strip())
+        work_name.value = work_name.value.strip()
+
+        if len(work_name.value) == 0:
+            alert.error("Work name cannot be empty.")
+            return
+
+        if storage.has(work_name.value):
+            alert.error(f"Work '{work_name.value}' already exists.")
+            return
+
+        try:
+            work = storage.create(work_name.value)
+        except Exception:
+            alert.error(f"Something went wrong while creating work '{work_name}'.")
+            logger.exception("")
+            return
+
         works.value = [
             *works.value,
             work,
         ]
+
+        alert.success(f"Work '{work_name.value}' created.")
+
         work_name.value = ""
 
     with solara.Column(style={"height": "100%", "width": "100%"}):
@@ -159,7 +214,6 @@ def Page() -> None:  # noqa: PLR0915
                 on_click=on_create,
                 style={"color": "white"},
             ),
-            on_ok=on_create,
             persistent=len(work_name.value.strip()) > 0,
         ):
             solara.InputText(

@@ -70,7 +70,7 @@ def _can_navigate() -> bool:
 
 @solara.component
 def Page(work_name: str) -> None:  # noqa: C901, PLR0915
-    """Form page."""
+    """Work page."""
     solara.use_effect(lambda: _init(work_name), [])
 
     @solara.component

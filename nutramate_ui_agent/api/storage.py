@@ -372,6 +372,10 @@ class Work:
         logger.info("Work removed: %s", self.name)
 
     @override
+    def __str__(self) -> str:
+        return self.name
+
+    @override
     def __len__(self) -> int:
         return len(self.data)
 
@@ -464,7 +468,15 @@ def create(name: str) -> Work:
 
     :param name: Name of the work
     :returns: The created work
+    :raises ValueError: If the work with the given name already exists
+    :raises ValueError: If the work name is empty
     """
+    if has(name):
+        raise ValueError(f"Work '{name}' already exists")
+
+    if len(name.strip()) == 0:
+        raise ValueError("Work name cannot be empty")
+
     path = _get_path(name)
     path.mkdir(parents=True, exist_ok=True)
     return Work(

@@ -2,14 +2,14 @@
 
 import pytest
 import solara
-from nutramate_ui_agent.pages import form
+from nutramate_ui_agent.pages import work
 from reacton.core import _RenderContext
 
 
 @pytest.fixture
 def rc() -> _RenderContext:
     """Fixture to render the index page before each test."""
-    return solara.render(form.Page())[1]
+    return solara.render(work.Page())[1]
 
 
 def test_viewer(rc: _RenderContext) -> None:
