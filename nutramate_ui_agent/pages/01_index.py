@@ -9,7 +9,7 @@ from reacton import ipyvuetify as rv
 
 from api import storage
 from utils import alert, to_ordinal
-from utils.themes import Color, Style
+from utils.themes import Color
 
 logger = logging.getLogger(__name__)
 
@@ -31,7 +31,74 @@ def Page() -> None:  # noqa: C901, PLR0915
     solara.use_effect(lambda: works.set(list(storage.load_all())), [])
 
     @solara.component
-    def WorkContainer() -> None:  # noqa: C901
+    def WorkCard(index: int, work: storage.Work) -> None:
+        with solara.Card(title=work.name):
+            with solara.Column(style={"margin-bottom": "1rem !important"}):
+                with solara.Row():
+                    solara.Text("Number of Documents:", style={"font-weight": "bold"})
+                    solara.Text(str(len(work.data)))
+
+                with solara.Row():
+                    solara.Text("Updated At:", style={"font-weight": "bold"})
+                    rv.Html(
+                        tag="time",
+                        attributes={"datetime": work.updated_at.isoformat()},
+                        children=[
+                            work.updated_at.strftime(
+                                f"%a, %b {to_ordinal(work.updated_at.day)}, %Y, %I:%M%p"
+                            ).replace(" 0", " ")
+                        ],
+                    )
+
+            with solara.Row(justify="space-between"):
+                with solara.Link(f"/work/{work.name}"):
+                    solara.Button(
+                        f"Go to {work.name}", color=Color.primary, outlined=True
+                    )
+
+                def delete() -> None:
+                    try:
+                        work.delete()
+                    except Exception:
+                        alert.error(
+                            f"Something went wrong while deleting work '{work.name}'."
+                        )
+                        logger.exception("")
+                        return
+
+                    works.value = [
+                        *works.value[:index],
+                        *works.value[index + 1 :],
+                    ]
+
+                    alert.success(f"Work '{work.name}' deleted.")
+
+                def on_delete(work: storage.Work = work) -> None:
+                    if len(work.data) == 0:
+                        delete()
+                        return
+
+                    is_delete_confirmation_open.value = True
+
+                solara.Button(
+                    "Delete",
+                    color="error",
+                    on_click=on_delete,
+                    outlined=True,
+                )
+
+                solara.lab.ConfirmationDialog(
+                    is_delete_confirmation_open,
+                    content=f"Are you sure you want to delete work '{work.name}'?",
+                    ok=solara.Button(
+                        "Delete",
+                        color="error",
+                        on_click=delete,
+                    ),
+                )
+
+    @solara.component
+    def WorkContainer() -> None:
         if sort_by.value is not None:
 
             def key(work: storage.Work) -> str | int | datetime:
@@ -49,84 +116,12 @@ def Page() -> None:  # noqa: C901, PLR0915
                 reverse=is_descending.value,
             )
 
-        with (
-            solara.Column(style={"height": "100%", "overflow": "auto"}),
-            solara.GridFixed(),
-        ):
+        with solara.GridFixed():
             for i, work in enumerate(works.value):
                 if search_query.value not in work.name:
                     continue
 
-                with solara.Card(title=work.name, margin=0):
-                    with solara.Column(style={"margin-bottom": "1rem !important"}):
-                        with solara.Row():
-                            solara.Text(
-                                "Number of Documents:", style={"font-weight": "bold"}
-                            )
-                            solara.Text(str(len(work.data)))
-
-                        with solara.Row():
-                            solara.Text("Updated At:", style={"font-weight": "bold"})
-                            rv.Html(
-                                tag="time",
-                                attributes={"datetime": work.updated_at.isoformat()},
-                                children=[
-                                    work.updated_at.strftime(
-                                        "%a, %b "
-                                        f"{to_ordinal(work.updated_at.day)}, "
-                                        "%Y, %I:%M%p"
-                                    ).replace(" 0", " ")
-                                ],
-                            )
-
-                    with solara.Row(justify="space-between"):
-                        with solara.Link(f"/work/{work.name}"):
-                            solara.Button(
-                                f"Go to {work.name}", color=Color.primary, outlined=True
-                            )
-
-                        def delete(i: int = i, work: storage.Work = work) -> None:
-                            try:
-                                work.delete()
-                            except Exception:
-                                alert.error(
-                                    "Something went wrong while deleting work "
-                                    f"'{work.name}'."
-                                )
-                                logger.exception("")
-                                return
-
-                            works.value = [
-                                *works.value[:i],
-                                *works.value[i + 1 :],
-                            ]
-
-                            alert.success(f"Work '{work.name}' deleted.")
-
-                        def on_delete(work: storage.Work = work) -> None:
-                            if len(work.data) == 0:
-                                delete()
-                                return
-
-                            is_delete_confirmation_open.value = True
-
-                        solara.Button(
-                            "Delete",
-                            color="error",
-                            on_click=on_delete,
-                            outlined=True,
-                        )
-
-                        solara.lab.ConfirmationDialog(
-                            is_delete_confirmation_open,
-                            content="Are you sure you want to delete work "
-                            f"'{work.name}'?",
-                            ok=solara.Button(
-                                "Delete",
-                                color="error",
-                                on_click=delete,
-                            ),
-                        )
+                WorkCard(i, work)
 
     def on_create() -> None:
         work_name.value = work_name.value.strip()
@@ -188,11 +183,18 @@ def Page() -> None:  # noqa: C901, PLR0915
 
         rv.Divider()
 
-        with solara.Column(
-            style={
-                "margin": f"{Style.gap} 0 !important",
-                "height": "100%",
-            }
+        with (
+            solara.Column(style={"position": "relative", "height": "100%"}),
+            solara.Column(
+                style={
+                    "position": "absolute",
+                    "top": "0",
+                    "left": "0",
+                    "right": "0",
+                    "bottom": "0",
+                    "overflow": "auto",
+                }
+            ),
         ):
             if len(works.value) > 0:
                 WorkContainer()
@@ -201,8 +203,7 @@ def Page() -> None:  # noqa: C901, PLR0915
 
         rv.Divider()
 
-        with solara.Row(justify="space-between"):
-            rv.Pagination(length=10)
+        with solara.Row(justify="end"):
             solara.Button(
                 "Add Work",
                 on_click=lambda: is_input_dialog_open.set(True),
