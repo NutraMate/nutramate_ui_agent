@@ -1097,8 +1097,6 @@ def send(data: storage.Data) -> None:
     flow_config_path = storage_path / "automation_flow_config.yml"
     logs_path = storage_path / "logs.log"
 
-    data.save()
-
     result = ProcessPrescription(
         data,
         storage_path,

@@ -1,7 +1,7 @@
 """Page to update and send the prescriptions to Kroll."""
 
 import logging
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import asdict
 from typing import Any
 
@@ -66,6 +66,36 @@ def _can_navigate() -> bool:
         and field_data.value.are_required_filled()
         and all(m.is_seen for m in field_medicines)
     )
+
+
+@solara.lab.task
+def _submit(data: storage.Data) -> None:
+    try:
+        data.save()
+    except Exception:
+        alert.error(
+            "Something went wrong while saving the prescription "
+            f"'{field_data.value.title}'."
+        )
+        raise
+
+    try:
+        kroll.send(data)
+    except Exception as e:
+        if isinstance(e, KrollError):
+            alert.error(
+                f"Could not send the prescription "
+                f"'{field_data.value.title}' to Kroll: {e}"
+            )
+        else:
+            alert.error(
+                "Something went wrong while sending the prescription "
+                f"'{field_data.value.title}' to Kroll. Please try again later."
+            )
+
+        raise
+    else:
+        alert.success("Prescription(s) sent successfully!")
 
 
 @solara.component
@@ -822,35 +852,41 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
             else field_data.value.adjudication_decision
         )
 
-        @solara.lab.task
         def on_submit() -> None:
             is_loading.value = True
             is_disabled.value = True
 
-            for i, data in enumerate(work.value):
+            try:
+                _submit(field_data.value)
+            except Exception:
+                logger.exception(msg="")
+            finally:
+                is_loading.value = False
+                is_disabled.value = False
+
+        @solara.lab.task
+        def on_submit_all() -> None:
+            is_loading.value = True
+            is_disabled.value = True
+
+            for i, d in enumerate(work.value):
+                data = d
+
                 if data.is_sent:
                     continue
 
+                if i == data_index.value:
+                    data = field_data.value
+
                 try:
-                    kroll.send(data)
+                    _submit(data)
 
                     work.value[i] = data.replace(is_sent=True)
                     if i == data_index.value:
                         field_data.value = work.value[i]
 
                     alert.success(f"Prescription for '{data.title}' sent successfully!")
-                except Exception as e:
-                    if isinstance(e, KrollError):
-                        alert.error(
-                            f"Could not send the prescription of "
-                            f"'{data.title}' to Kroll: {e}"
-                        )
-                    else:
-                        alert.error(
-                            "Something went wrong for the prescription of "
-                            f"'{data.title}'. Please try again later."
-                        )
-
+                except Exception:
                     logger.exception("")
 
                     if not continue_with_error.value:
@@ -862,6 +898,31 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
         def update(**changes: dict[str, Any]) -> None:
             field_data.value = field_data.value.replace(**changes)
             work.value[data_index.value] = field_data.value
+
+        def get_submit_disabled_reason(
+            data: storage.Data, medicines: Sequence[storage.Medicine]
+        ) -> str | None:
+            if not data.is_seen:
+                return f"Check the prescription '{data.title}' before sending to Kroll"
+            if not data.are_required_filled():
+                return (
+                    "Fill "
+                    + ", ".join(
+                        [
+                            f"'{field.title().replace('_', ' ')}'"
+                            for field in data.get_missing_fields()
+                        ]
+                    )
+                    + " for the prescription "
+                    + f"'{data.title}' before sending to Kroll"
+                )
+            if not all(m.is_seen for m in medicines):
+                return (
+                    "Check all medicines for the prescription "
+                    f"'{data.title}' before sending to Kroll"
+                )
+
+            return None
 
         with (
             components.Section(color=color),
@@ -901,57 +962,60 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                         on_value=lambda value: update(start_over=value),
                     )
 
-                submit_disabled_reason = ""
+                submit_disabled_reason = (
+                    get_submit_disabled_reason(field_data.value, field_medicines.value)
+                    or ""
+                )
+
+                submit_button_kwargs = {
+                    "loading": is_loading.value,
+                    "color": Color.primary,
+                    "style": {
+                        "color": "white",
+                        "pointer-events": "auto",  # show tooltip even when disabled
+                    },
+                }
+
+                button = solara.Button(
+                    "Submit",
+                    on_click=on_submit,
+                    disabled=not _can_navigate() or len(submit_disabled_reason) != 0,
+                    **submit_button_kwargs,
+                )
+
+                if not is_disabled.value:
+                    solara.Tooltip(
+                        submit_disabled_reason
+                        or f"Send prescription '{field_data.value.title}' to Kroll",
+                        children=[button],
+                    )
+
+                submit_all_disabled_reason = ""
 
                 for i, d in enumerate(work.value):
                     data = field_data.value if i == data_index.value else d
                     medicines = (
                         field_medicines.value if i == data_index.value else d.medicines
                     )
-
-                    if not data.is_seen:
-                        submit_disabled_reason = (
-                            "Check the prescription "
-                            f"'{data.title}' before sending to Kroll"
-                        )
-                        break
-                    if not data.are_required_filled():
-                        submit_disabled_reason = (
-                            "Fill "
-                            + ", ".join(
-                                [
-                                    f"'{field.title().replace('_', ' ')}'"
-                                    for field in data.get_missing_fields()
-                                ]
-                            )
-                            + " for the prescription "
-                            + f"'{data.title}' before sending to Kroll"
-                        )
-                        break
-                    if not all(m.is_seen for m in medicines):
-                        submit_disabled_reason = (
-                            "Check all medicines for the prescription "
-                            f"'{data.title}' before sending to Kroll"
-                        )
+                    submit_all_disabled_reason = (
+                        get_submit_disabled_reason(data, medicines) or ""
+                    )
+                    if submit_all_disabled_reason:
                         break
 
                 button = solara.Button(
-                    "Submit",
-                    on_click=on_submit,
-                    disabled=not _can_navigate() or len(submit_disabled_reason) != 0,
-                    loading=is_loading.value,
-                    color=Color.primary,
-                    style={
-                        "color": "white",
-                        "pointer-events": "auto",  # show tooltip even when disabled
-                    },
+                    "Submit All",
+                    on_click=on_submit_all,
+                    disabled=not _can_navigate()
+                    or len(submit_all_disabled_reason) != 0,
+                    **submit_button_kwargs,
                 )
 
                 if is_disabled.value:
                     return
 
                 solara.Tooltip(
-                    submit_disabled_reason or "Send all prescriptions to Kroll",
+                    submit_all_disabled_reason or "Send all prescriptions to Kroll",
                     children=[button],
                 )
 
