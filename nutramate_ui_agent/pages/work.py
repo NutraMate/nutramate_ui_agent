@@ -35,9 +35,7 @@ continue_with_error = solara.reactive(value=False)
 
 def _reset() -> None:
     work.value[data_index.value] = field_data.value
-
-    for data in work.value:
-        data.save()
+    work.value.save()
 
     work.value = storage.Work("", data=[])
     data_index.value = 0

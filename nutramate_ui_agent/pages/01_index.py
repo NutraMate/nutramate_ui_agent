@@ -53,7 +53,9 @@ def Page() -> None:  # noqa: C901, PLR0915
             with solara.Row(justify="space-between"):
                 with solara.Link(f"/work/{work.name}"):
                     solara.Button(
-                        f"Go to {work.name}", color=Color.primary, outlined=True
+                        "Go",
+                        color=Color.primary,
+                        outlined=True,
                     )
 
                 def delete() -> None:
