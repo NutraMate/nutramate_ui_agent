@@ -28,6 +28,9 @@ def Page() -> None:  # noqa: C901, PLR0915
     is_input_dialog_open = solara.use_reactive(value=False)
     is_delete_confirmation_open = solara.use_reactive(value=False)
 
+    is_loading = solara.use_reactive(value=False)
+    work_name_error = solara.use_reactive("")
+
     solara.use_effect(lambda: works.set(list(storage.load_all())), [])
 
     @solara.component
@@ -59,6 +62,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                     )
 
                 def delete() -> None:
+                    is_loading.value = True
                     try:
                         work.delete()
                     except Exception:
@@ -66,6 +70,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                             f"Something went wrong while deleting work '{work.name}'."
                         )
                         logger.exception("")
+                        is_loading.value = False
                         return
 
                     works.value = [
@@ -74,6 +79,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                     ]
 
                     alert.success(f"Work '{work.name}' deleted.")
+                    is_loading.value = False
 
                 def on_delete(work: storage.Work = work) -> None:
                     if len(work.data) == 0:
@@ -92,9 +98,12 @@ def Page() -> None:  # noqa: C901, PLR0915
                 solara.lab.ConfirmationDialog(
                     is_delete_confirmation_open,
                     content=f"Are you sure you want to delete work '{work.name}'?",
+                    cancel=solara.Button("Cancel", disabled=is_loading.value),
                     ok=solara.Button(
                         "Delete",
                         color="error",
+                        disabled=is_loading.value,
+                        loading=is_loading.value,
                         on_click=delete,
                     ),
                 )
@@ -126,10 +135,11 @@ def Page() -> None:  # noqa: C901, PLR0915
                 WorkCard(i, work)
 
     def on_create() -> None:
+        is_loading.value = True
         work_name.value = work_name.value.strip()
 
         if len(work_name.value) == 0:
-            alert.error("Work name cannot be empty.")
+            alert.error("Work Name cannot be empty.")
             return
 
         if storage.has(work_name.value):
@@ -141,6 +151,7 @@ def Page() -> None:  # noqa: C901, PLR0915
         except Exception:
             alert.error(f"Something went wrong while creating work '{work_name}'.")
             logger.exception("")
+            is_loading.value = False
             return
 
         works.value = [
@@ -151,6 +162,7 @@ def Page() -> None:  # noqa: C901, PLR0915
         alert.success(f"Work '{work_name.value}' created.")
 
         work_name.value = ""
+        is_loading.value = False
 
     with solara.Column(style={"height": "100%", "width": "100%"}):
         with solara.Row(justify="space-between"):
@@ -201,7 +213,7 @@ def Page() -> None:  # noqa: C901, PLR0915
             if len(works.value) > 0:
                 WorkContainer()
             else:
-                solara.Text("No works found")
+                solara.Text("No works found. Add a work to get started.")
 
         rv.Divider()
 
@@ -216,17 +228,34 @@ def Page() -> None:  # noqa: C901, PLR0915
         with solara.lab.ConfirmationDialog(
             is_input_dialog_open,
             title="Add Work",
+            cancel=solara.Button("Cancel", disabled=is_loading.value),
             ok=solara.Button(
                 "Add",
                 color=Color.primary,
-                disabled=len(work_name.value.strip()) == 0,
+                disabled=is_loading.value
+                or len(work_name.value.strip()) == 0
+                or len(work_name_error.value) > 0,
+                loading=is_loading.value,
                 on_click=on_create,
                 style={"color": "white"},
             ),
             persistent=len(work_name.value.strip()) > 0,
         ):
+
+            def on_work_name_change(value: str) -> None:
+                work_name.value = value.strip()
+                if len(work_name.value) == 0:
+                    work_name_error.value = "Work Name cannot be empty."
+                elif storage.has(work_name.value):
+                    work_name_error.value = f"Work '{work_name.value}' already exists."
+                else:
+                    work_name_error.value = ""
+
             solara.InputText(
                 "Work Name",
-                on_value=work_name.set,
+                value=work_name.value,
+                on_value=on_work_name_change,
+                disabled=is_loading.value,
+                error=work_name_error.value,
                 continuous_update=True,
             )

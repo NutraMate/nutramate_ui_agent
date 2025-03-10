@@ -50,7 +50,7 @@ class Doctor(prescription.Doctor, RequiredMixin, JsonLike, Replaceable):
 
     @override
     @staticmethod
-    def from_json(json: Json, **kwargs: dict[str, Any]) -> Self:
+    def from_json(json: Json, **kwargs: dict[str, Any]) -> "Doctor":
         return Doctor(
             title=json["Title"],
             first_name=json["First-Name"],
@@ -100,7 +100,7 @@ class Patient(prescription.Patient, RequiredMixin, JsonLike, Replaceable):
 
     @override
     @staticmethod
-    def from_json(json: Json, **kwargs: dict[str, Any]) -> Self:
+    def from_json(json: Json, **kwargs: dict[str, Any]) -> "Patient":
         return Patient(
             first_name=json["First-Name"],
             last_name=json["Last-Name"],
@@ -155,7 +155,7 @@ class Medicine(prescription.Medicine, RequiredMixin, JsonLike, Replaceable):
 
     @override
     @staticmethod
-    def from_json(json: Json, **kwargs: dict[str, Any]) -> Self:
+    def from_json(json: Json, **kwargs: dict[str, Any]) -> "Medicine":
         return Medicine(
             name=json["Name"],
             strength=json["Strength"],
@@ -320,7 +320,7 @@ class Data(RequiredMixin, JsonLike, Replaceable):
 
     @override
     @staticmethod
-    def from_json(json: Json, **kwargs: dict[str, Any]) -> Self:
+    def from_json(json: Json, **kwargs: dict[str, Any]) -> "Data":
         return Data(
             doctor=Doctor.from_json(json["Doctor-Details"]),
             patient=Patient.from_json(json["Patient-Details"]),
@@ -358,13 +358,13 @@ class Data(RequiredMixin, JsonLike, Replaceable):
                 indent=4,
             )
         )
-        logger.info("Data saved: %s", self.title)
+        logger.info("Data %s saved: %s", self.title, self.path)
 
 
 class Work:
     """Work data."""
 
-    _path: Path
+    _path: Path | None
     _data: list[Data]
 
     @override
@@ -404,7 +404,7 @@ class Work:
         for d in self.data:
             d.save()
 
-        logger.info("Work saved: %s", self.name)
+        logger.info("Work %s saved: %s", self.name, self._path)
 
     def clear_data(self) -> None:
         """Clear all prescriptions from this work."""
@@ -413,13 +413,13 @@ class Work:
 
         self._data = []
 
-        logger.info("Removed all prescriptions from work: %s", self.name)
+        logger.info("Removed all prescriptions from work %s: %s", self.name, self._path)
 
     def delete(self) -> None:
         """Remove the work from storage."""
         shutil.rmtree(self._path)
 
-        logger.info("Work removed: %s", self.name)
+        logger.info("Work %s removed: %s", self.name, self._path)
 
     @override
     def __str__(self) -> str:
@@ -575,6 +575,9 @@ def create(name: str) -> Work:
 
     path = _get_path(name)
     path.mkdir(parents=True, exist_ok=True)
+
+    logger.info("Work created: %s", name)
+
     return Work(
         name,
         data=[],
