@@ -1,7 +1,5 @@
 """Kroll API."""
 import logging
-import os.path
-import subprocess
 
 from api import storage
 from utils import APP_DIR, IS_PRODUCTION
