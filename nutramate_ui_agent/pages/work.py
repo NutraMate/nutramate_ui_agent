@@ -558,7 +558,6 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                     alert.error(
                         f"Failed to extract the {to_ordinal(i + 1)} prescription: {e}"
                     )
-                    logger.exception("")
                 except Exception:
                     alert.error(
                         "Something went wrong for the "
@@ -572,7 +571,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
             progress.value = 100
 
             if len(prescriptions) == 0:
-                is_disabled.value = False
+                is_disabled.value = True
                 progress.value = False
                 return
 

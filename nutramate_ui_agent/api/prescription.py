@@ -4,11 +4,13 @@ import base64
 import json
 import logging
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from http import HTTPStatus
-from typing import Any
+from typing import Any, Self, TypedDict, override
 
+import dateutil.parser
 import requests
+from nutramate_ui_agent.utils import JsonLike
 
 from api import storage
 from api.exceptions import PrescriptionError, RateLimitError
@@ -17,7 +19,7 @@ from components.inputs import File
 from . import BASE_URL
 
 URL = BASE_URL / "rxs_extractor/upload-prescription"
-DEFAULT_DATE = datetime(year=1970, month=1, day=1, tzinfo=timezone.utc)
+DEFAULT_DATE = datetime(year=1970, month=1, day=1).astimezone()
 EXTRACTION_TIMEOUT = timedelta(minutes=1)
 
 
@@ -25,7 +27,7 @@ logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
-class Doctor:
+class Doctor(JsonLike):
     """Doctor data."""
 
     title: str = ""
@@ -36,9 +38,51 @@ class Doctor:
     fax: str = ""
     address: str = ""
 
+    Json = TypedDict(
+        "Json",
+        {
+            "Title": str,
+            "First-Name": str,
+            "Last-Name": str,
+            "Suffix": str,
+            "Phone": str,
+            "Fax": str,
+            "Address": str,
+        },
+    )
+
+    @override
+    @staticmethod
+    def from_json(json: Json, **kwargs: dict[str, Any]) -> Self:
+        if len(json) == 0:
+            raise ValueError("Json is empty")
+
+        return Doctor(
+            title=json["Title"],
+            first_name=json["First-Name"],
+            last_name=json["Last-Name"],
+            suffix=json["Suffix"],
+            phone=json["Phone"],
+            fax=json["Fax"],
+            address=json["Address"],
+            **kwargs,
+        )
+
+    @override
+    def to_json(self) -> Json:
+        return {
+            "Title": self.title,
+            "First-Name": self.first_name,
+            "Last-Name": self.last_name,
+            "Suffix": self.suffix,
+            "Phone": self.phone,
+            "Fax": self.fax,
+            "Address": self.address,
+        }
+
 
 @dataclass(frozen=True)
-class Patient:
+class Patient(JsonLike):
     """Patient data."""
 
     first_name: str = ""
@@ -49,14 +93,44 @@ class Patient:
     phn: str = ""
     address: str = ""
 
+    Json = TypedDict(
+        "Json",
+        {
+            "First-Name": str,
+            "Last-Name": str,
+            "Phone": str,
+            "Gender": str,
+            "DOB": str,
+            "PHN": str,
+            "Address": str,
+        },
+    )
+
     @property
     def full_name(self) -> str:
         """Patient full name."""
         return f"{self.first_name} {self.last_name}"
 
+    @override
+    @staticmethod
+    def from_json(json: Json, **kwargs: dict[str, Any]) -> Self:
+        if len(json) == 0:
+            raise ValueError("Json is empty")
+
+        return Patient(
+            first_name=json["First-Name"],
+            last_name=json["Last-Name"],
+            phone=json["Phone"],
+            gender=json["Gender"],
+            date_of_birth=_parse_date(json["DOB"]),
+            phn=json["PHN"],
+            address=json["Address"],
+            **kwargs,
+        )
+
 
 @dataclass(frozen=True)
-class Medicine:
+class Medicine(JsonLike):
     """Medicine data."""
 
     is_substitution_allowed: bool = False
@@ -75,9 +149,75 @@ class Medicine:
     start_date: datetime = DEFAULT_DATE
     end_date: datetime = DEFAULT_DATE
 
+    Json = TypedDict(
+        "Json",
+        {
+            "SubstitutionAllowed": bool,
+            "Name": str,
+            "GenericName": str,
+            "OriginalName": str,
+            "Strength": str,
+            "Form": str,
+            "Special_Case": bool,
+            "Additional_Action": str,
+            "Sig-Instruction": str,
+            "Quantity": int,
+            "Refills": int,
+            "Days": int,
+            "Route": str,
+            "Start-Date": str,
+            "End-Date": str,
+        },
+    )
+
+    @override
+    @staticmethod
+    def from_json(json: Json, **kwargs: dict[str, Any]) -> Self:
+        if len(json) == 0:
+            raise ValueError("Json is empty")
+
+        return Medicine(
+            is_substitution_allowed=bool(json["SubstitutionAllowed"]),
+            name=json["Name"],
+            generic_name=json["GenericName"],
+            brand_name=json["OriginalName"],
+            strength=json["Strength"],
+            form=json["Form"],
+            is_special_case=bool(json["Special_Case"]),
+            additional_action=json["Additional_Action"],
+            sig_instruction=json["Sig-Instruction"],
+            quantity=int(json["Quantity"] or 1),
+            refills=int(json["Refills"] or 0),
+            days=int(json["Days"] or 1),
+            route=json["Route"],
+            start_date=_parse_date(json["Start-Date"]),
+            end_date=_parse_date(json["End-Date"]),
+            **kwargs,
+        )
+
+    @override
+    def to_json(self) -> Json:
+        return {
+            "SubstitutionAllowed": self.is_substitution_allowed,
+            "Name": self.name,
+            "GenericName": self.generic_name,
+            "OriginalName": self.brand_name,
+            "Strength": self.strength,
+            "Form": self.form,
+            "Special_Case": self.is_special_case,
+            "Additional_Action": self.additional_action,
+            "Sig-Instruction": self.sig_instruction,
+            "Quantity": self.quantity,
+            "Refills": self.refills,
+            "Days": self.days,
+            "Route": self.route,
+            "Start-Date": self.start_date.isoformat(),
+            "End-Date": self.end_date.isoformat(),
+        }
+
 
 @dataclass(frozen=True)
-class Prescription:
+class Prescription(JsonLike):
     """Prescription data."""
 
     name: str
@@ -93,6 +233,31 @@ class Prescription:
         """Get the title of the prescription."""
         return self.patient.full_name or self.file.name
 
+    Json = TypedDict(
+        "Json",
+        {
+            "Name": str,
+            "Doctor-Details": Doctor.Json,
+            "Patient-Details": Patient.Json,
+            "Medicine-Details": list[Medicine.Json],
+            "PDF": str,
+            "Image2TextScore": float,
+        },
+    )
+
+    @override
+    @staticmethod
+    def from_json(json: Json, **kwargs: dict[str, Any]) -> Self:
+        return Prescription(
+            doctor=Doctor.from_json(json["Doctor-Details"]),
+            patient=Patient.from_json(json["Patient-Details"]),
+            medicines=[
+                Medicine.from_json(medicine) for medicine in json["Medicine-Details"]
+            ],
+            img2txt_score=json["Img2Txt-Score"],
+            **kwargs,
+        )
+
 
 def is_available() -> bool:
     """Check if the service is available.
@@ -107,16 +272,19 @@ def is_available() -> bool:
     return response.status_code == HTTPStatus.OK
 
 
-def _parse_date(date: str) -> datetime:
-    try:
-        return datetime.strptime(date, "%d-%b-%Y").astimezone()
-    except ValueError:
+def _parse_date(date: str | datetime) -> datetime:
+    if isinstance(date, datetime):
+        return date
+
+    if len(date.strip()) == 0:
         return DEFAULT_DATE
+
+    return dateutil.parser.parse(date).astimezone()
 
 
 IS_DEBUG = False
 
-_MOCK_RESPONSE = {
+_MOCK_RESPONSE: Prescription.Json = {
     "Doctor-Details": {
         "Title": "Dr.",
         "First-Name": "John",
@@ -176,58 +344,6 @@ _MOCK_RESPONSE = {
 }
 
 
-def _create_prescription(
-    name: str, json: dict[str, Any], prescription_file: File
-) -> Prescription:
-    doctor = json["Doctor-Details"]
-    patient = json["Patient-Details"]
-    medicines = json["Medicine-Details"]
-
-    return Prescription(
-        name=name,
-        doctor=Doctor(
-            title=doctor["Title"],
-            first_name=doctor["First-Name"],
-            last_name=doctor["Last-Name"],
-            suffix=doctor["Suffix"],
-            phone=doctor["Phone"],
-            fax=doctor["Fax"],
-            address=doctor["Address"],
-        ),
-        patient=Patient(
-            first_name=patient["First-Name"],
-            last_name=patient["Last-Name"],
-            phone=patient["Phone"],
-            gender=patient["Gender"],
-            date_of_birth=_parse_date(patient["DOB"]),
-            phn=patient["PHN"],
-            address=patient["Address"],
-        ),
-        medicines=[
-            Medicine(
-                is_substitution_allowed=bool(medicine["SubstitutionAllowed"]),
-                name=medicine["Name"],
-                generic_name=medicine["GenericName"],
-                brand_name=medicine["OriginalName"],
-                strength=medicine["Strength"],
-                form=medicine["Form"],
-                is_special_case=bool(medicine["Special_Case"]),
-                additional_action=medicine["Additional_Action"],
-                sig_instruction=medicine["Sig-Instruction"],
-                quantity=int(medicine["Quantity"] or 0),
-                refills=int(medicine["Refills"] or 0),
-                days=int(medicine["Days"] or 0),
-                route=medicine["Route"],
-                start_date=_parse_date(medicine["Start-Date"]),
-                end_date=_parse_date(medicine["End-Date"]),
-            )
-            for medicine in medicines
-        ],
-        file=prescription_file,
-        img2txt_score=json["Image2TextScore"],
-    )
-
-
 def extract(
     file: File, *, work_name: str, from_cache: bool = True
 ) -> tuple[Prescription, bool]:
@@ -253,10 +369,10 @@ def extract(
         prescription_path.write_bytes(pdf)
         extraction_path.write_text(json.dumps(_MOCK_RESPONSE, indent=4))
 
-        return _create_prescription(
-            name,
+        return Prescription.from_json(
             _MOCK_RESPONSE,
-            File(
+            name=name,
+            file=File(
                 name=name,
                 data=prescription_path,
                 size=1,
@@ -268,14 +384,14 @@ def extract(
         data = json.loads(extraction_path.read_text())
         pdf = prescription_path.read_bytes()
 
-        return _create_prescription(
-            name,
+        return Prescription.from_json(
             data,
-            File(
-                name=prescription_path.name,
-                size=len(pdf),
-                type="application/pdf",
+            name=name,
+            file=File(
+                name=name,
                 data=prescription_path,
+                size=1,
+                type="application/pdf",
             ),
         ), True
 
@@ -310,25 +426,31 @@ def extract(
 
     pdf = base64.b64decode(response_json.pop("PDF"))
 
-    storage.get_data_file_path(work_name, data_name=name).write_bytes(file.data)
-    prescription_path.write_bytes(pdf)
-    extraction_path.write_text(json.dumps(response_json, indent=4))
-
     try:
-        return _create_prescription(
-            name,
+        prescription = Prescription.from_json(
             response_json,
-            File(
-                name=prescription_path.name,
+            name=name,
+            file=File(
+                name=name,
                 size=len(pdf),
-                type="application/pdf",
                 data=prescription_path,
+                type="application/pdf",
             ),
-        ), False
+        )
+    except ValueError:
+        raise PrescriptionError(
+            response_json.get("AIAgent-Message", "Unknown Reason")
+        ) from None
     except KeyError as e:
         raise RuntimeError(
             f"Invalid JSON response from the server: {response.text}"
         ) from e
+    else:
+        storage.get_data_file_path(work_name, data_name=name).write_bytes(file.data)
+        prescription_path.write_bytes(pdf)
+        extraction_path.write_text(json.dumps(response_json, indent=4))
+
+    return prescription, False
 
 
 __all__ = [
