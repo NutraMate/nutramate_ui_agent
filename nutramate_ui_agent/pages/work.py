@@ -34,7 +34,9 @@ continue_with_error = solara.reactive(value=False)
 
 
 def _reset() -> None:
-    work.value[data_index.value] = field_data.value
+    if len(work.value) > 0:
+        work.value[data_index.value] = field_data.value
+
     work.value.save()
 
     work.value = storage.Work("", data=[])
@@ -64,11 +66,6 @@ def _init(work_name: str) -> None:
     field_data.value = work.value.data[0] if len(work.value) > 0 else storage.Data()
     field_medicines.value = field_data.value.medicines if len(work.value) > 0 else []
     is_disabled.value = len(work.value) == 0
-
-
-def _clear_all_prescriptions() -> None:
-    _reset()
-    work.value.clear_data()
 
 
 def _can_navigate() -> bool:
@@ -545,18 +542,16 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                 except RateLimitError:
                     alert.error(
                         "You have reached your daily limit for the "
-                        f"{to_ordinal(i + 1)} prescription. "
+                        f"prescription '{file.name}'. "
                         "Please try again tomorrow."
                     )
                     break
                 except PrescriptionError as e:
-                    alert.error(
-                        f"Failed to extract the {to_ordinal(i + 1)} prescription: {e}"
-                    )
+                    alert.error(f"Failed to extract the prescription {file.name}: {e}")
                 except Exception:
                     alert.error(
                         "Something went wrong for the "
-                        f"{to_ordinal(i + 1)} prescription. "
+                        f"prescription {file.name}. "
                         f"Please try again later."
                     )
                     logger.exception("")
@@ -581,6 +576,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                         for j, m in enumerate(p.medicines)
                     ],
                     prescription_file=p.file,
+                    corrected_prescription_file=p.corrected_file,
                     is_seen=i == 0,
                 )
                 for i, p in enumerate(prescriptions)
@@ -623,7 +619,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                         children=[f"{progress.value}%"],
                     )
                 return
-            if field_data.value.prescription_file.size == 0:
+            if field_data.value.corrected_prescription_file.size == 0:
                 components.FileDrop(file_types=ACCEPTED_FILE_TYPES, on_change=on_file)
                 return
 
@@ -727,7 +723,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                     def on_ok() -> None:
                         files = [d.prescription_file for d in work.value]
                         index = data_index.value
-                        _clear_all_prescriptions()
+                        _reset()
 
                         from_cache = [True] * len(files)
                         from_cache[index] = False
@@ -753,7 +749,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                 )
 
             components.PDFViewer(
-                field_data.value.prescription_file.data,
+                field_data.value.corrected_prescription_file.data,
                 style={
                     "width": "100%",
                     "height": "100%",
@@ -802,7 +798,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
 
                         def on_ok() -> None:
                             files = [d.prescription_file for d in work.value]
-                            _clear_all_prescriptions()
+                            _reset()
                             extract(files, from_cache=False)
 
                         solara.Button(
@@ -841,11 +837,17 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                         disabled=is_disabled.value,
                         color="error",
                     )
+
+                def on_clear_all() -> None:
+                    old_work = work.value
+                    _reset()
+                    old_work.clear_data()
+
                 solara.lab.ConfirmationDialog(
                     is_clear_confirmation_open,
                     ok=solara.Button("Yes", color="error"),
                     cancel="No",
-                    on_ok=_clear_all_prescriptions,
+                    on_ok=on_clear_all,
                     content=(
                         "Are you sure you want to clear all prescriptions? "
                         "Your changes will be lost."

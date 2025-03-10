@@ -208,6 +208,7 @@ class Data(RequiredMixin, JsonLike, Replaceable):
     prescription_date: datetime = field(default_factory=datetime.now)
     adjudication_decision: _AdjudicationDecision = get_args(_AdjudicationDecision)[0]
     prescription_file: File = field(default_factory=File)
+    corrected_prescription_file: File = field(default_factory=File)
 
     is_seen: bool = False
     start_over: bool = True
@@ -228,7 +229,7 @@ class Data(RequiredMixin, JsonLike, Replaceable):
     @property
     def title(self) -> str:
         """Get the title of the prescription."""
-        return self.patient.full_name or self.prescription_file.name
+        return self.patient.full_name or self.corrected_prescription_file.name
 
     @property
     def path(self) -> Path:
@@ -336,7 +337,9 @@ class Data(RequiredMixin, JsonLike, Replaceable):
             "Medicine-Details": [m.to_json() for m in self.medicines],
             "Prescription-Date": self.prescription_date.strftime("%Y-%m-%d"),
             "Adjudication-Decision": self.adjudication_decision,
-            "Image-Path": str((self.path / self.prescription_file.name).absolute()),
+            "Image-Path": str(
+                (self.path / self.corrected_prescription_file.name).absolute()
+            ),
         }
 
     def replace(self, **changes: dict[str, Any]) -> Self:
@@ -518,9 +521,15 @@ def load(name: str) -> Work:
                         (d / _PRESCRIPTION_FILE_NAME).read_text(),
                     ),
                     prescription_file=File(
+                        name=d.name,
+                        data=d / d.name,
+                        size=(d / d.name).stat().st_size,
+                        type=d.suffix,
+                    ),
+                    corrected_prescription_file=File(
                         name=_SAMPLE_FILE_NAME,
                         data=d / _SAMPLE_FILE_NAME,
-                        size=d.stat().st_size,
+                        size=(d / _SAMPLE_FILE_NAME).stat().st_size,
                         type="application/pdf",
                     ),
                     work_name=name,

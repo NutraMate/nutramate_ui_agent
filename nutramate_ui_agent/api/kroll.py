@@ -15,7 +15,9 @@ def send(data: storage.Data) -> None:
     # ruff: noqa: ERA001
     # return print(data)
 
-    result = KrollUploadPrescription(data.path, data.start_over).execute()
+    result = KrollUploadPrescription(
+        storage.get_data_path(data.work_name, data_name=data.name), data.start_over
+    ).execute()
 
     if "error" in result:
         raise KrollError(result["error"])

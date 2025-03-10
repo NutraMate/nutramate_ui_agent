@@ -6,6 +6,7 @@ import logging
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
+from pathlib import Path
 from typing import Any, Self, TypedDict, override
 
 import dateutil.parser
@@ -226,6 +227,7 @@ class Prescription(JsonLike):
     patient: Patient
     medicines: list[Medicine]
     file: File
+    corrected_file: File
     img2txt_score: float
 
     @property
@@ -257,19 +259,6 @@ class Prescription(JsonLike):
             img2txt_score=json["Image2TextScore"],
             **kwargs,
         )
-
-
-def is_available() -> bool:
-    """Check if the service is available.
-
-    :return: True if the service is available, False otherwise
-    """
-    try:
-        response = requests.get(URL, timeout=1)
-    except requests.exceptions.Timeout:
-        return False
-
-    return response.status_code == HTTPStatus.OK
 
 
 def _parse_date(date: str | datetime) -> datetime:
@@ -344,12 +333,52 @@ _MOCK_RESPONSE: Prescription.Json = {
 }
 
 
+def _get_extraction_path(name: str, *, data_name: str) -> Path:
+    return storage.get_data_path(name, data_name=data_name) / "extraction.json"
+
+
+def _save(file: File, response: Prescription.Json, sample: str, work_name: str) -> None:
+    path = storage.get_data_file_path(work_name, data_name=file.name)
+    path.write_bytes(file.data)
+    logger.info("Saved %s to %s", file.name, path)
+
+    path = storage.get_sample_path(work_name, data_name=file.name)
+    path.write_bytes(sample)
+    logger.info("Saved sample to %s", path)
+
+    path = _get_extraction_path(work_name, data_name=file.name)
+    path.write_text(json.dumps(response, indent=4))
+    logger.info("Saved extraction to %s", path)
+
+
+def _raise_for_response(response: requests.Response) -> None:
+    if response.status_code == HTTPStatus.TOO_MANY_REQUESTS:
+        raise RateLimitError("Rate limit exceeded.")
+
+    if response.status_code not in (HTTPStatus.OK, HTTPStatus.CREATED):
+        raise RuntimeError(response.text)
+
+
+def is_available() -> bool:
+    """Check if the service is available.
+
+    :return: True if the service is available, False otherwise
+    """
+    try:
+        response = requests.get(URL, timeout=1)
+    except requests.exceptions.Timeout:
+        return False
+
+    return response.status_code == HTTPStatus.OK
+
+
 def extract(
     file: File, *, work_name: str, from_cache: bool = True
 ) -> tuple[Prescription, bool]:
     """Extract the prescription from the pdf.
 
-    :param data: Bytes or base64 encoded string
+    :param file: The file object to extract a prescription from
+    :param work_name: The name of the work
     :param from_cache: Whether to load from cache if present
     :returns: Extracted prescription, and whether it was loaded from cache or not
     :raises PrescriptionError: If the prescription could not be extracted
@@ -357,39 +386,34 @@ def extract(
     # ruff: noqa: ERA001
 
     name = file.name
-
-    storage_path = storage.get_data_path(work_name, data_name=name)
-    extraction_path = storage_path / "extraction.json"
-    prescription_path = storage.get_sample_path(work_name, data_name=name)
+    sample_path = storage.get_sample_path(work_name, data_name=name)
 
     if IS_DEBUG:
-        pdf = base64.b64decode(_MOCK_RESPONSE["PDF"])
-
-        storage.get_data_file_path(work_name, data_name=name).write_bytes(file.data)
-        prescription_path.write_bytes(pdf)
-        extraction_path.write_text(json.dumps(_MOCK_RESPONSE, indent=4))
+        _save(file, _MOCK_RESPONSE, base64.b64decode(_MOCK_RESPONSE["PDF"]), work_name)
 
         return Prescription.from_json(
             _MOCK_RESPONSE,
             name=name,
-            file=File(
+            file=file,
+            corrected_file=File(
                 name=name,
-                data=prescription_path,
+                data=sample_path,
                 size=1,
                 type="application/pdf",
             ),
         ), True
 
-    if from_cache and extraction_path.exists():
-        data = json.loads(extraction_path.read_text())
-        pdf = prescription_path.read_bytes()
+    if from_cache and _get_extraction_path(work_name, data_name=name).exists():
+        data = json.loads(_get_extraction_path(work_name, data_name=name).read_text())
+        pdf = sample_path.read_bytes()
 
         return Prescription.from_json(
             data,
             name=name,
-            file=File(
+            file=file,
+            corrected_file=File(
                 name=name,
-                data=prescription_path,
+                data=sample_path,
                 size=1,
                 type="application/pdf",
             ),
@@ -397,6 +421,8 @@ def extract(
 
     if not is_available():
         raise PrescriptionError("Server is temporarily not available.")
+
+    logger.info("Sending file to the server for extraction: %s", file.name)
 
     response = requests.post(
         URL,
@@ -410,16 +436,12 @@ def extract(
         timeout=EXTRACTION_TIMEOUT.total_seconds(),
     )
 
-    if response.status_code == HTTPStatus.TOO_MANY_REQUESTS:
-        raise RateLimitError("Rate limit exceeded.")
-
-    if response.status_code not in {HTTPStatus.OK, HTTPStatus.CREATED}:
-        raise RuntimeError(response.text)
+    _raise_for_response(response)
 
     response_json = response.json()
 
     if not isinstance(response_json, dict):
-        raise TypeError(f"Invalid JSON response from the server: {response.text}")
+        raise TypeError(f"Invalid response format from the server: {response.text}")
 
     if "error" in response_json:
         raise RuntimeError(response_json["error"])
@@ -430,10 +452,11 @@ def extract(
         prescription = Prescription.from_json(
             response_json,
             name=name,
-            file=File(
+            file=file,
+            corrected_file=File(
                 name=name,
                 size=len(pdf),
-                data=prescription_path,
+                data=sample_path,
                 type="application/pdf",
             ),
         )
@@ -446,9 +469,7 @@ def extract(
             f"Invalid JSON response from the server: {response.text}"
         ) from e
     else:
-        storage.get_data_file_path(work_name, data_name=name).write_bytes(file.data)
-        prescription_path.write_bytes(pdf)
-        extraction_path.write_text(json.dumps(response_json, indent=4))
+        _save(file, response_json, pdf, work_name)
 
     return prescription, False
 
