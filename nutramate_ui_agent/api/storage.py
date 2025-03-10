@@ -236,6 +236,13 @@ class Data(RequiredMixin, JsonLike, Replaceable):
         return _get_path(self.work_name) / self.name
 
     @property
+    def updated_at(self) -> datetime:
+        """Get the updated at of the data."""
+        return datetime.fromtimestamp(
+            (self.path / _PRESCRIPTION_FILE_NAME).stat().st_mtime
+        ).astimezone()
+
+    @property
     def exists(self) -> bool:
         """Check if the data exists in the storage."""
         if self.name is None or self.work_name is None:
@@ -380,14 +387,16 @@ class Work:
     @property
     def updated_at(self) -> datetime:
         """Get the updated at of the work."""
-        return datetime.fromtimestamp(self._path.stat().st_mtime).astimezone()
+        latest = self._path.stat().st_mtime
+        for d in self.data:
+            latest = max(latest, d.updated_at.timestamp())
+
+        return datetime.fromtimestamp(latest).astimezone()
 
     def save(self) -> None:
         """Save the work to storage."""
         for d in self.data:
-            (
-                get_data_path(self.name, data_name=d.name) / _PRESCRIPTION_FILE_NAME
-            ).write_text(json.dumps(d.to_json(), indent=4))
+            d.save()
 
         logger.info("Work saved: %s", self.name)
 
