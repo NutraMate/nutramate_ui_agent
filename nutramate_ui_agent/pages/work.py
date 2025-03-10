@@ -7,7 +7,6 @@ from typing import Any
 
 import solara
 import solara.lab
-from nutramate_ui_agent.pages import on_home
 from reacton import ipyvuetify as rv
 
 import components
@@ -15,6 +14,7 @@ import hooks
 from api import kroll, prescription, storage
 from api.exceptions import KrollError, PrescriptionError, RateLimitError
 from components.inputs import File
+from pages import on_home
 from utils import alert, to_ordinal
 from utils.themes import Color, Style
 
