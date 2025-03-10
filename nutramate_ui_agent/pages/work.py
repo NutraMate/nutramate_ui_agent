@@ -67,13 +67,8 @@ def _init(work_name: str) -> None:
 
 
 def _clear_all_prescriptions() -> None:
+    _reset()
     work.value.clear_data()
-
-    field_data.value = storage.Data()
-    field_medicines.clear()
-
-    is_disabled.value = True
-    is_loading.value = False
 
 
 def _can_navigate() -> bool:

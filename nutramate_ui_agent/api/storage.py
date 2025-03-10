@@ -395,6 +395,9 @@ class Work:
 
     def save(self) -> None:
         """Save the work to storage."""
+        if len(self.data) == 0:
+            return
+
         for d in self.data:
             d.save()
 
