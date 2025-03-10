@@ -790,12 +790,12 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                 with (
                     solara.Tooltip("Upload more files to this workspace"),
                     solara.Column(),
-                ):
                     components.FileUpload(
-                        "Upload More",
                         file_types=ACCEPTED_FILE_TYPES,
                         on_change=on_more,
-                    )
+                    ),
+                ):
+                    solara.Button("Upload More", disabled=is_disabled.value)
 
                 if len(work.value) > 1:
                     with solara.Tooltip("Re-extract all prescriptions from the files"):

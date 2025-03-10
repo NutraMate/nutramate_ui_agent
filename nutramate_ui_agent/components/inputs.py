@@ -233,28 +233,32 @@ def FileDrop(
 @solara.component_vue("file_upload.vue")
 def _FileUpload(  # noqa: PLR0913
     *,
-    label: str,
     accept: str,
     color: str,
     event_on_change: Callable[[list[_File]], None],
     multiple: bool,
+    children: list[solara.Element],
     style: str = "",
 ) -> None:
     pass
 
 
+@solara.component
 def FileUpload(
-    label: str,
     *,
     file_types: Iterable[str],
     on_change: Callable[[list[File]], None],
     multiple: bool = True,
+    children: list[solara.Element],
     style: dict[str, str] | None = None,
 ) -> None:
     """Create a file upload component.
 
     :param file_types: File types to accept.
     :param on_change: Function to call when the files are given
+    :param multiple: Whether to allow multiple files
+    :param children: Children of the component=
+    :param style: Style of the component
     """
 
     def _on_change(files: list[_File]) -> None:
@@ -274,11 +278,11 @@ def FileUpload(
         on_change(files)
 
     _FileUpload(
-        label=label,
         accept=", ".join(file_types),
         color=Color.primary,
         multiple=multiple,
         event_on_change=_on_change,
+        children=children,
         style=" ;".join(f"{k}: {v}" for k, v in style.items()) if style else "",
     )
 

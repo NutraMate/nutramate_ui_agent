@@ -10,7 +10,9 @@
       ref="file"
       :accept="accept"
     />
-    <v-btn :style="style" @click="onClick">{{ label }}</v-btn>
+    <div v-for="(element, index) in children" :key="index">
+      <jupyter-widget :widget="element"></jupyter-widget>
+    </div>
   </div>
 </template>
 
@@ -21,7 +23,6 @@ export default {
       accept: "",
       color: "primary",
       multiple: true,
-      label: "Upload File",
       style: ""
     };
   },
