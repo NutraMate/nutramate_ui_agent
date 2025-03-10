@@ -437,10 +437,10 @@ def extract(
                 type="application/pdf",
             ),
         )
-    except ValueError:
+    except ValueError as e:
         raise PrescriptionError(
             response_json.get("AIAgent-Message", "Unknown Reason")
-        ) from None
+        ) from e
     except KeyError as e:
         raise RuntimeError(
             f"Invalid JSON response from the server: {response.text}"
