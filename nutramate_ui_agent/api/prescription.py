@@ -254,7 +254,7 @@ class Prescription(JsonLike):
             medicines=[
                 Medicine.from_json(medicine) for medicine in json["Medicine-Details"]
             ],
-            img2txt_score=json["Img2Txt-Score"],
+            img2txt_score=json["Image2TextScore"],
             **kwargs,
         )
 
