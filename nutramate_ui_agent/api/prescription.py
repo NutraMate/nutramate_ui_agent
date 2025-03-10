@@ -10,11 +10,11 @@ from typing import Any, Self, TypedDict, override
 
 import dateutil.parser
 import requests
-from nutramate_ui_agent.utils import JsonLike
 
 from api import storage
 from api.exceptions import PrescriptionError, RateLimitError
 from components.inputs import File
+from utils import JsonLike
 
 from . import BASE_URL
 
