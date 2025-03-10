@@ -15,7 +15,7 @@ import hooks
 from api import kroll, prescription, storage
 from api.exceptions import KrollError, PrescriptionError, RateLimitError
 from components.inputs import File
-from utils import alert
+from utils import alert, to_ordinal
 from utils.themes import Color, Style
 
 logger = logging.getLogger(__name__)
@@ -549,17 +549,21 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                         )
                 except RateLimitError:
                     alert.error(
-                        "You have reached your daily limit for the prescription "
-                        f"'{p.title}'. Please try again tomorrow."
+                        "You have reached your daily limit for the "
+                        f"{to_ordinal(i + 1)} prescription. "
+                        "Please try again tomorrow."
                     )
                     break
                 except PrescriptionError as e:
-                    alert.error(f"Failed to extract the prescription '{p.title}': {e}")
+                    alert.error(
+                        f"Failed to extract the {to_ordinal(i + 1)} prescription: {e}"
+                    )
                     logger.exception("")
                 except Exception:
                     alert.error(
-                        "Something went wrong for the prescription "
-                        f"'{p.title}'. Please try again later."
+                        "Something went wrong for the "
+                        f"{to_ordinal(i + 1)} prescription. "
+                        f"Please try again later."
                     )
                     logger.exception("")
 

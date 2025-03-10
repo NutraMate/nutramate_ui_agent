@@ -314,16 +314,21 @@ def extract(
     prescription_path.write_bytes(pdf)
     extraction_path.write_text(json.dumps(response_json, indent=4))
 
-    return _create_prescription(
-        name,
-        response_json,
-        File(
-            name=prescription_path.name,
-            size=len(pdf),
-            type="application/pdf",
-            data=prescription_path,
-        ),
-    ), False
+    try:
+        return _create_prescription(
+            name,
+            response_json,
+            File(
+                name=prescription_path.name,
+                size=len(pdf),
+                type="application/pdf",
+                data=prescription_path,
+            ),
+        ), False
+    except KeyError as e:
+        raise RuntimeError(
+            f"Invalid JSON response from the server: {response.text}"
+        ) from e
 
 
 __all__ = [
