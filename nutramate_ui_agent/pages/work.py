@@ -7,6 +7,7 @@ from typing import Any
 
 import solara
 import solara.lab
+from nutramate_ui_agent.pages import on_home
 from reacton import ipyvuetify as rv
 
 import components
@@ -30,6 +31,23 @@ field_medicines = hooks.reactive_seq(storage.Medicine)
 is_disabled = solara.reactive(value=True)
 is_loading = solara.reactive(value=False)
 continue_with_error = solara.reactive(value=False)
+
+
+def _reset() -> None:
+    work.value[data_index.value] = field_data.value
+
+    for data in work.value:
+        data.save()
+
+    work.value = storage.Work("", data=[])
+    data_index.value = 0
+
+    field_data.value = storage.Data()
+    field_medicines.clear()
+
+    is_disabled.value = True
+    is_loading.value = False
+    continue_with_error.value = False
 
 
 def _init(work_name: str) -> None:
@@ -68,40 +86,35 @@ def _can_navigate() -> bool:
     )
 
 
-@solara.lab.task
 def _submit(data: storage.Data) -> None:
     try:
         data.save()
     except Exception:
         alert.error(
-            "Something went wrong while saving the prescription "
-            f"'{field_data.value.title}'."
+            f"Something went wrong while saving the prescription '{data.title}'."
         )
         raise
 
     try:
         kroll.send(data)
-    except Exception as e:
-        if isinstance(e, KrollError):
-            alert.error(
-                f"Could not send the prescription "
-                f"'{field_data.value.title}' to Kroll: {e}"
-            )
-        else:
-            alert.error(
-                "Something went wrong while sending the prescription "
-                f"'{field_data.value.title}' to Kroll. Please try again later."
-            )
-
+    except KrollError as e:
+        alert.error(f"Could not send the prescription '{data.title}' to Kroll: {e}")
+        raise
+    except Exception:
+        alert.error(
+            "Something went wrong while sending the prescription "
+            f"'{data.title}' to Kroll. Please try again later."
+        )
         raise
     else:
-        alert.success("Prescription(s) sent successfully!")
+        alert.success(f"Prescription '{data.title}' sent successfully!")
 
 
 @solara.component
 def Page(work_name: str) -> None:  # noqa: C901, PLR0915
     """Work page."""
     solara.use_effect(lambda: _init(work_name), [])
+    solara.use_effect(lambda: on_home(_reset), [])
 
     @solara.component
     def Patient() -> None:
@@ -788,32 +801,32 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                         on_change=on_more,
                     )
 
-                with solara.Tooltip("Re-extract all prescriptions from the files"):
+                if len(work.value) > 1:
+                    with solara.Tooltip("Re-extract all prescriptions from the files"):
 
-                    def on_ok() -> None:
-                        files = [d.prescription_file for d in work.value]
-                        _clear_all_prescriptions()
-                        extract(files, from_cache=False)
+                        def on_ok() -> None:
+                            files = [d.prescription_file for d in work.value]
+                            _clear_all_prescriptions()
+                            extract(files, from_cache=False)
 
-                    solara.Button(
-                        "Re-extract All",
-                        on_click=lambda: is_refresh_all_confirmation_open.set(True),
-                        disabled=is_disabled.value,
-                        color="success",
+                        solara.Button(
+                            "Re-extract All",
+                            on_click=lambda: is_refresh_all_confirmation_open.set(True),
+                            disabled=is_disabled.value,
+                            color="success",
+                        )
+
+                    solara.lab.ConfirmationDialog(
+                        is_refresh_all_confirmation_open,
+                        ok=solara.Button("Yes", color="error"),
+                        cancel="No",
+                        on_ok=on_ok,
+                        content=(
+                            "Are you sure you want to re-extract all prescriptions? "
+                            "Your changes will be lost."
+                        ),
                     )
 
-                solara.lab.ConfirmationDialog(
-                    is_refresh_all_confirmation_open,
-                    ok=solara.Button("Yes", color="error"),
-                    cancel="No",
-                    on_ok=on_ok,
-                    content=(
-                        "Are you sure you want to re-extract all prescriptions? "
-                        "Your changes will be lost."
-                    ),
-                )
-
-                if len(work.value) > 1:
                     with solara.Tooltip(
                         "Continue to send the next prescription to the Kroll "
                         "even if the previous one failed"
@@ -844,7 +857,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                 )
 
     @solara.component
-    def Controller() -> None:  # noqa: C901
+    def Controller() -> None:  # noqa: C901, PLR0915
         color = "lightblue"
         row_style = {"background-color": color, "align-items": "center"}
 

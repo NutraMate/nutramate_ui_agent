@@ -256,12 +256,12 @@ class Data(RequiredMixin, JsonLike, Replaceable):
     @property
     def is_sent_successfully(self) -> bool:
         """Check if sending data was successful."""
-        if not self.exists:
+        if not self.is_sent:
             return False
 
         path = self.path / _AUTOMATION_PROGRESS_FILE_NAME
 
-        return self.is_sent and yaml.safe_load(path.read_text())["doc_status"]
+        return yaml.safe_load(path.read_text())["doc_status"]
 
     @property
     def is_sent_unsuccessfully(self) -> bool:
@@ -348,6 +348,7 @@ class Data(RequiredMixin, JsonLike, Replaceable):
                 indent=4,
             )
         )
+        logger.info("Data saved: %s", self.title)
 
 
 class Work:

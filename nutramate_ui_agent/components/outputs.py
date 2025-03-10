@@ -63,16 +63,12 @@ def PDFViewer(data: bytes | str, style: dict[str, str] | None = None) -> None:
     if isinstance(data, bytes):
         data = base64.b64encode(data).decode()
 
-    style = (
-        "; ".join([f"{key}: {value}" for key, value in style.items()]) if style else ""
-    )
-
     solara.HTML(
         "iframe",
         attributes={
             "src": f"data:application/pdf;base64,{data}",
         },
-        style=style,
+        style="; ".join(f"{k}: {v}" for k, v in style.items()) if style else None,
     )
 
 
@@ -86,9 +82,9 @@ def Image(path: str | Path, style: dict[str, str] | None = None) -> None:
     path = Path(path)
     value = base64.b64encode(path.read_bytes()).decode()
 
-    solara.HTML(
-        "img",
-        style=style,
+    rv.Html(
+        tag="img",
+        style_="; ".join(f"{k}: {v}" for k, v in style.items()) if style else None,
         attributes={"src": f"data:image/{path.suffix};base64,{value}"},
     )
 

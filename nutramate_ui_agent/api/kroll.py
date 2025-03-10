@@ -1,16 +1,9 @@
 """Kroll API."""
-import logging
 
 from api import storage
-from utils import APP_DIR, IS_PRODUCTION
 
-from .upload_prescription import upload
+from .automation_engine.kroll_upload_prescription import KrollUploadPrescription
 from .exceptions import KrollError
-
-DEFAULT_FLOW_CONFIG = APP_DIR / "configs" / "patient_prescription_uploader_flow.yml"
-
-
-logger = logging.getLogger(__name__)
 
 
 def send(data: storage.Data) -> None:
@@ -22,7 +15,7 @@ def send(data: storage.Data) -> None:
     # ruff: noqa: ERA001
     # return print(data)
 
-    result = upload(data.path, start_over=True)
+    result = KrollUploadPrescription(data.path, data.start_over).execute()
 
     if "error" in result:
         raise KrollError(result["error"])

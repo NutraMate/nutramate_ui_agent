@@ -3,6 +3,7 @@
 import logging
 import logging.config
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 # Add the root directory of the app
@@ -11,6 +12,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 import solara
 import solara.lab
 from dotenv import load_dotenv
+from reacton import ipyvuetify as rv
 
 import components
 import utils
@@ -21,6 +23,19 @@ from utils.themes import Color
 load_dotenv()
 
 logger = logging.getLogger(__name__)
+
+OnHomeListener = Callable[..., None]
+_on_home_listeners: set[OnHomeListener] = set()
+
+
+def on_home(func: OnHomeListener) -> OnHomeListener:
+    """Register a function to be called when navigating to the home page."""
+    _on_home_listeners.add(func)
+
+    return func
+
+
+solara.lab.theme.themes.light.primary = Color.primary
 
 
 @solara.component
@@ -70,13 +85,19 @@ def Header() -> None:
                 "justify-content": "center",
             },
         ):
-            components.Image(
+            image = components.Image(
                 "public/images/logo.webp",
                 style={
                     "width": "100%",
                     "height": "auto",
                 },
             )
+
+            def on_click() -> None:
+                for func in _on_home_listeners:
+                    func()
+
+            rv.use_event(image, "click", lambda *_: on_click())
 
         with solara.Div(
             style={
@@ -152,4 +173,6 @@ def Layout(children: list[solara.Element]) -> None:
     )
 
 
-solara.lab.theme.themes.light.primary = Color.primary
+__all__ = [
+    "on_home",
+]
