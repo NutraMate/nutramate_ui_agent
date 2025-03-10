@@ -4,7 +4,7 @@ import base64
 import json
 import logging
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from http import HTTPStatus
 from typing import Any
 
@@ -17,7 +17,7 @@ from components.inputs import File
 from . import BASE_URL
 
 URL = BASE_URL / "rxs_extractor/upload-prescription"
-DEFAULT_DATE = datetime(year=1970, month=1, day=1).astimezone()
+DEFAULT_DATE = datetime(year=1970, month=1, day=1, tzinfo=timezone.utc)
 EXTRACTION_TIMEOUT = timedelta(minutes=1)
 
 

@@ -1,14 +1,13 @@
 """UI actions."""
 import time
-from typing import override
 
 import pyautogui
 from PIL.Image import Image
+from typing import override
 
 
 class UIAction:
     """Perform UI actions."""
-
     @override
     def __init__(self, logger) -> None:
         self.logger = logger
@@ -40,9 +39,7 @@ class UIAction:
 
         return screenshot
 
-    def screenshot_to_center(
-        self, x_ratio=0.5, y_ratio=0.5
-    ) -> tuple[Image, tuple[int, int]]:
+    def screenshot_to_center(self, x_ratio=0.5, y_ratio=0.5) -> tuple[Image, tuple[int, int]]:
         x_ratio, y_ratio = x_ratio / 2, y_ratio / 2
         x, y = int(self.s_width * x_ratio), int(self.s_height * y_ratio)
         xx, yy = self.s_width - x, self.s_height - y
