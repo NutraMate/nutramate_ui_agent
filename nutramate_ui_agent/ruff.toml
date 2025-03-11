@@ -27,6 +27,7 @@ exclude = [
     "site-packages",
     "venv",
     "migrations",
+    "**/automation_engine",
 ]
 
 line-length = 88

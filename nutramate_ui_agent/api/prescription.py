@@ -268,7 +268,7 @@ def _parse_date(date: str | datetime) -> datetime:
     if len(date.strip()) == 0:
         return DEFAULT_DATE
 
-    return dateutil.parser.parse(date).astimezone()
+    return datetime.strptime(date, "%d-%b-%Y").replace(tzinfo=UTC)
 
 
 IS_DEBUG = False

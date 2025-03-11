@@ -76,7 +76,7 @@ if __name__ == "__main__":
             env=env,
         )
 
-    if datetime.now().astimezone() - start < timedelta(seconds=1):
+    if datetime.now().astimezone() - start < timedelta(seconds=5):
         sys.stderr.write(
             "Solara exited unexpectedly. "
             "Check the console output with running `solara run pages` "

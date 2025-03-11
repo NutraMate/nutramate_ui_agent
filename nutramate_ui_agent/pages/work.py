@@ -15,7 +15,7 @@ from api import kroll, prescription, storage
 from api.exceptions import KrollError, PrescriptionError, RateLimitError
 from components.inputs import File
 from pages import on_home
-from utils import alert, to_ordinal
+from utils import alert
 from utils.themes import Color, Style
 
 logger = logging.getLogger(__name__)
@@ -695,7 +695,12 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                                 "index": data_index.value,
                             },
                             items=[
-                                {"title": d.title, "index": i}
+                                {
+                                    "title": field_data.value.title
+                                    if i == data_index.value
+                                    else d.title,
+                                    "index": i,
+                                }
                                 for i, d in enumerate(work.value)
                             ],
                             item_text="title",

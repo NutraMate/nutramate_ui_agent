@@ -1,19 +1,11 @@
 """Utils for the application."""
 
-import os
 from abc import ABC, abstractmethod
-from dataclasses import dataclass, replace
-from pathlib import Path
+from dataclasses import replace
 from typing import Any, Protocol, Self
 
 from .alert import *
-
-APP_DIR = Path(__file__).parent.parent
-ROOT_DIR = APP_DIR.parent
-LOGS_DIR = ROOT_DIR / "logs"
-STORAGE_DIR = ROOT_DIR / "storage"
-
-IS_PRODUCTION = bool(os.getenv("PRODUCTION"))
+from .constants import *
 
 
 class RequiredMixin(ABC):
@@ -42,7 +34,7 @@ class JsonLike(Protocol):
     """Protocol for json-like objects."""
 
     @staticmethod
-    def from_json(json: dict[str, Any], **kwargs: dict[str:Any]) -> Self:
+    def from_json(json: dict[str, Any], **kwargs: dict[str:Any]) -> "JsonLike":
         """Create an object from a json-like dictionary.
 
         :param json: The json-like dictionary

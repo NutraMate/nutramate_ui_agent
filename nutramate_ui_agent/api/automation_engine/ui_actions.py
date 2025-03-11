@@ -1,13 +1,14 @@
 """UI actions."""
 import time
+from typing import override
 
 import pyautogui
 from PIL.Image import Image
-from typing import override
 
 
 class UIAction:
     """Perform UI actions."""
+
     @override
     def __init__(self, logger) -> None:
         self.logger = logger
