@@ -10,7 +10,7 @@
       ref="file"
       :accept="accept"
     />
-    <div v-for="(element, index) in children" :key="index">
+    <div v-for="(element, index) in children" :key="index" @click="onClick">
       <jupyter-widget :widget="element"></jupyter-widget>
     </div>
   </div>
