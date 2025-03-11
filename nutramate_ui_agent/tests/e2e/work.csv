@@ -1,4 +1,12 @@
 Description,Steps,Pass / Fail
+# Viewer Operation
+Upload More button shows tooltip when enabled,1. Hover mouse over the button,Pass
+Clicking Upload More button shows a file browser,,Pass
+Selecting files in the browser appends to the existing list of files,"1. Drag and Drop a file to the FileDrop element, 2. Click Upload More button, 3. Select a different file from the file browser, 4. Check if there are 2 prescription files in the selection menu.",Pass
+Re-extract button shows a tooltip,1. Hover mouse over the button,Pass
+Clicking Re-extract button only re-extract the currently selected prescription,"1. Load 2 prescriptions, 2. Modify Patient First Name for all prescriptions, 3. Select prescription 1 and click the Re-extract button, 4. Check if only the Patient First Name of the prescription 1 is reverted back to original.",Pass
+Clicking Re-extract All button extract all of prescriptions,"1. Load 2 prescriptions, 2. Modify Patient First Name for all prescriptions, 3. Click Re-extract All button, 4. Check if the Patient First Name of all of the prescriptions are reverted back to original",Pass
+Clicking Clear All button removes all prescriptions from the list,"1. Load 2 prescriptions, 2. Click Clear All button, 3. Check if the uploaded prescriptions are gone.",Pass
 # Medicine Operation
 Previous button disabled on the first medicine,,Pass
 Previous button doesn't show tooltip when disabled,1. Hover mouse over the button,Pass
@@ -30,7 +38,7 @@ Each prescription remembers which medicine page the user was on,"1. Move to the 
 """Re-extract all"" button shows tooltip",1. Hover mouse over the button,Pass
 "Clicking ""Re-extract all"" button shows a confirmation dialog",,Pass
 "Selecting ""yes"" from the confirmation dialog re-extract all prescriptions","1. Click ""Re-extract all"" button, 2. Click ""yes"" button",Pass
-Updating Patient First Name or Last Name updates the items in select box in real-time,"1. Update Patient First Name, 2. Observe the text changes in real-time",Fail
+Updating Patient First Name or Last Name updates the items in select box in real-time,"1. Update Patient First Name, 2. Observe the text changes in real-time",Pass
 # Sending to Kroll
 "Submit button shows tooltip ""Fill {missing_fields}"" when there are empty required fields","1. Empty Patient First Name, 2. Hover mouse over the submit button",Pass
 "Submit button shows tooltip ""Check all medicines"" when there are any unchecked medicines",1. Hover mouse over the submit button,Pass
