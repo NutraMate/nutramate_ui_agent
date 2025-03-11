@@ -68,6 +68,21 @@ def _init(work_name: str) -> None:
     is_disabled.value = len(work.value) == 0
 
 
+def _save() -> None:
+    field_data.value = field_data.value.replace(
+        medicines=[*field_medicines.value],
+        medicine_index=field_medicines.index,
+    )
+
+    work.value[data_index.value] = field_data.value
+    field_data.value.save()
+
+
+def _save_all() -> None:
+    _save()
+    work.value.save()
+
+
 def _can_navigate() -> bool:
     return (
         not is_disabled.value
@@ -516,6 +531,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                 return
 
             extract(files)
+            work.value.save()
 
         def extract(
             files: Iterable[File], *, from_cache: bool | list[bool] = True
@@ -583,12 +599,8 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
             ]
 
             work.value = storage.Work(work_name, data=data)
-            work.value.save()
 
-            data_index.value = 0
-            field_data.value = data[0]
-
-            field_medicines.index = 0
+            field_data.value = data[data_index.value]
             field_medicines.value = field_data.value.medicines
 
             is_disabled.value = False
@@ -653,6 +665,8 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
 
                         field_medicines.index = field_data.value.medicine_index
                         field_medicines.value = field_data.value.medicines
+
+                        _save_all()
 
                     if not field_data.value.are_required_filled():
                         tooltip = (
@@ -726,13 +740,15 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                 with solara.Tooltip("Re-extract the prescription from the file"):
 
                     def on_ok() -> None:
-                        files = [d.prescription_file for d in work.value]
-                        index = data_index.value
-                        _reset()
+                        _save_all()
+                        old_work = work.value
+                        file = field_data.value.prescription_file
 
-                        from_cache = [True] * len(files)
-                        from_cache[index] = False
-                        extract(files, from_cache=from_cache)
+                        extract([file], from_cache=False)
+
+                        old_work[data_index.value] = field_data.value
+                        work.value = old_work
+                        work.value.save()
 
                     solara.Button(
                         "Re-extract",
@@ -772,21 +788,21 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
             ):
 
                 def on_more(files: list[File]) -> None:
-                    old_files = []
-                    for d in work.value:
-                        path = storage.get_data_file_path(d.work_name, data_name=d.name)
-                        old_files.append(
-                            File(
-                                name=d.name,
-                                data=path,
-                                size=path.stat().st_size,
-                                type=path.suffix,
-                            )
-                        )
+                    _save_all()
+                    old_work = work.value
+
                     extract(
-                        old_files + files,
+                        files,
                         from_cache=True,
                     )
+
+                    for d in work.value:
+                        old_work.append(d)
+
+                    work.value = old_work
+                    field_data.value = old_work[data_index.value]
+                    field_medicines.value = field_data.value.medicines
+                    work.value.save()
 
                 with (
                     solara.Tooltip("Upload more files to this workspace"),
@@ -802,9 +818,12 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                     with solara.Tooltip("Re-extract all prescriptions from the files"):
 
                         def on_ok() -> None:
-                            files = [d.prescription_file for d in work.value]
-                            _reset()
-                            extract(files, from_cache=False)
+                            _save_all()
+                            extract(
+                                [d.prescription_file for d in work.value],
+                                from_cache=False,
+                            )
+                            work.value.save()
 
                         solara.Button(
                             "Re-extract All",
@@ -1069,3 +1088,6 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
             Doctor().meta(ref="doctor")
             Medicines().meta(ref="medicines")
             Controller().meta(ref="controller")
+
+
+__all__ = ["Page"]

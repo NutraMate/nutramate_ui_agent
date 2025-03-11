@@ -1,7 +1,7 @@
 """Hooks related to states."""
 
 from collections.abc import Callable, Iterator, Sequence
-from typing import Generic, TypeVar, override
+from typing import Generic, Self, TypeVar, override
 
 import solara
 
@@ -151,6 +151,13 @@ class Reactive(Generic[T]):
             )
 
         self._seq.value = [*self._seq.value, *values]
+
+    def copy(self) -> Self:
+        """Create a copy of this object.
+
+        :return: A copy of this object
+        """
+        return type(self)(self._type, [*self._seq], self._index, self._on_change)
 
     def remove(self) -> None:
         """Remove the current item of the sequence."""

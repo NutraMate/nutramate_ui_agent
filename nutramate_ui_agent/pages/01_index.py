@@ -259,3 +259,8 @@ def Page() -> None:  # noqa: C901, PLR0915
                 error=work_name_error.value,
                 continuous_update=True,
             )
+
+
+__all__ = [
+    "Page",
+]

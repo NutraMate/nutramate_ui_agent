@@ -396,6 +396,13 @@ class Work:
 
         return datetime.fromtimestamp(latest).astimezone()
 
+    def append(self, data: Data) -> None:
+        """Append a data to the work.
+
+        :param data: The data to append.
+        """
+        self._data.append(data)
+
     def save(self) -> None:
         """Save the work to storage."""
         if len(self.data) == 0:

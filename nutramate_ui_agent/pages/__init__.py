@@ -1,5 +1,6 @@
 """Layout for the pages."""
 
+from starlette.exceptions import HTTPException
 import logging
 import logging.config
 import sys
@@ -11,6 +12,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 import solara
 import solara.lab
+import solara.server.starlette
 from dotenv import load_dotenv
 from reacton import ipyvuetify as rv
 
@@ -33,9 +35,6 @@ def on_home(func: OnHomeListener) -> OnHomeListener:
     _on_home_listeners.add(func)
 
     return func
-
-
-solara.lab.theme.themes.light.primary = Color.primary
 
 
 @solara.component
@@ -162,6 +161,7 @@ def Layout(children: list[solara.Element]) -> None:
     """Layout for the pages."""
     padding = "1rem"
 
+    solara.lab.theme.themes.light.primary = Color.primary
     solara.Column(
         gap="0",
         children=[utils.AlertProvider(), Header(), *children],
