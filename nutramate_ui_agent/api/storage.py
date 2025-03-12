@@ -295,7 +295,9 @@ class Data(RequiredMixin, JsonLike, Replaceable):
             (
                 self.doctor.are_required_filled(),
                 self.patient.are_required_filled(),
-                all(m.are_required_filled() for m in self.medicines),
+                all(
+                    m.are_required_filled() for m in self.medicines if not m.is_deleted
+                ),
             )
         )
 
@@ -307,6 +309,7 @@ class Data(RequiredMixin, JsonLike, Replaceable):
             + [
                 f"medicine_{i + 1}_{f}"
                 for i, m in enumerate(self.medicines)
+                if not m.is_deleted
                 for f in m.get_missing_fields()
             ]
         )
