@@ -17,12 +17,14 @@ Next button disabled if at least one of the required fields are empty,1. Make me
 Next button disabled at the last medicine,1. Move to the last medicine,Pass
 Next button doesn't show tooltip at the last medicine,1. Move to the last medicine,Pass
 Show the list of medicine names,"1. Hover mouse over the number next to the text ""Number of medicines""",Pass
+"""-"" button shows tooltip ""Open the menu""","1. Hover mouse over the ""-"" button",Pass
 Show a clickable menu to delete a medicine,"1. Click the ""-"" button, 2. Clickable list of medicines pops up, 3. Click any medicine",Pass
 "Each clickable menu shows tooltip ""Delete {medicine_name}""","1. Click the ""-"" button, 2. Clickable list of medicines pops up, 3. Hover mouse over any medicine",Pass
 Clicking the first medicine in the menu deletes the medicine,"1. Click the ""-"" button, 2. Click the first menu item, 3. Check if the first medicine is deleted",Pass
-Clicking the last medicine in the menu deletes the medicine,"1. Click the ""-"" button, 2. Click the last menu item, 3. Check if the last medicine is deleted",
+Clicking the last medicine in the menu deletes the medicine,"1. Click the ""-"" button, 2. Click the last menu item, 3. Check if the last medicine is deleted",Pass
+"""+"" button shows tooltip ""Open the menu""","1. Hover mouse over the ""+"" button",Pass
 "Clicking the ""+"" button shows the menu with ""New""","1. Click the ""+"" button, 2. Check if there is a menu item with ""New""",Pass
-"Clicking ""New"" in the menu creates a new medicine","1. Click the ""+"" button, 2. Click menu item ""New"", 3. Check if a new medicine has been created",
+"Clicking ""New"" in the menu creates a new medicine","1. Click the ""+"" button, 2. Click menu item ""New"", 3. Check if a new medicine has been created",Pass
 "Deleted medicines are listed in the menu of ""+"", and clicking the medicine re-adds back with unmodified fields","1. Click the ""-"" button, 2. Click the first menu item, 3. Click the ""+"" button, 4. Click the newly added menu item, 5. Check if the deleted medicine is back unmodified",Pass
 "Show checkbox ""Dispense in pack size"" only when checkbox ""Special case"" is selected","1. Tick ""Special case""",Pass
 "Unticking ""Special case"" sets ""Dispense in pack size"" to false","1. Tick ""Special case"", 2. Tick ""Dispense in pack size"", 3. Untick ""Special case"", 4. Tick ""Special case"" again",Pass

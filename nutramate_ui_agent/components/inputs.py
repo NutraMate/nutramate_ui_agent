@@ -11,6 +11,8 @@ from reacton import ipyvuetify as rv
 
 from utils.themes import Color, Style
 
+# ruff: noqa: PLR0913
+
 
 @solara.component
 def _InputText(
@@ -231,7 +233,7 @@ def FileDrop(
 
 
 @solara.component_vue("file_upload.vue")
-def _FileUpload(  # noqa: PLR0913
+def _FileUpload(
     *,
     accept: str,
     color: str,
@@ -283,7 +285,70 @@ def FileUpload(
         multiple=multiple,
         event_on_change=_on_change,
         children=children,
-        style=" ;".join(f"{k}: {v}" for k, v in style.items()) if style else "",
+        style="; ".join(f"{k}: {v}" for k, v in style.items()) if style else "",
+    )
+
+
+@solara.component_vue("menu.vue")
+def _Menu(
+    *,
+    activator: solara.Element,
+    children: list[solara.Element],
+    show_menu: bool,
+    disabled: bool,
+    on_show_menu: Callable[[bool], None],
+    close_on_content_click: bool,
+    open_on_click: bool,
+    persistent: bool,
+) -> None:
+    pass
+
+
+@solara.component
+def Menu(
+    activator: solara.Element,
+    *,
+    children: list[solara.Element],
+    show_menu: bool = False,
+    disabled: bool = False,
+    on_open: Callable[[], None] | None = None,
+    on_close: Callable[[], None] | None = None,
+    close_on_content_click: bool = True,
+    open_on_click: bool = True,
+    persistent: bool = False,
+) -> None:
+    """Create a menu component that shows a menu at the position of the activator.
+
+    :param activator: The overlay's activator
+    :param children: Menu items
+    :param disabled: Removes the ability to click or target the component
+    :param show_menu: Weather to show the menu or not
+    :param on_open: Function to be called when the menu is opened
+    :param on_close: Function to be called when the menu is closed
+    :param close_on_content_click: Whether to close the menu when clicking on the
+        content
+    :param open_on_hover: Whether to open the menu while hovering the activator
+    :param open_on_click: Whether to open the menu when clicking the activator
+    :param persistent: Whether to keep the menu open even when clicking outside of the
+        element or pressing the escape key
+    """
+
+    def on_show_menu(*, value: bool) -> None:
+        if value and on_open:
+            on_open()
+
+        if not value and on_close:
+            on_close()
+
+    _Menu(
+        activator=activator,
+        children=children,
+        show_menu=show_menu,
+        disabled=disabled,
+        on_show_menu=lambda value: on_show_menu(value=value),
+        close_on_content_click=close_on_content_click,
+        open_on_click=open_on_click,
+        persistent=persistent,
     )
 
 
@@ -294,5 +359,6 @@ __all__ = [
     "FileUpload",
     "InputInt",
     "InputText",
+    "Menu",
     "RequiredInputText",
 ]

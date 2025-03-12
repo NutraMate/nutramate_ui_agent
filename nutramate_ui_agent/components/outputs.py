@@ -9,6 +9,8 @@ from reacton import ipyvuetify as rv
 
 from utils.themes import Style
 
+# ruff: noqa: PLR0913
+
 
 @solara.component
 def Alert(text: str, type_: Literal["success", "info", "warning", "error"]) -> None:

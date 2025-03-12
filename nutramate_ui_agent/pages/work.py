@@ -310,7 +310,12 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                         on_click=lambda: None,
                     )
 
-                    with solara.lab.Menu(button), solara.Column(gap="0"):
+                    with (
+                        solara.Tooltip("Open the menu to select a medicine to delete"),
+                        solara.Column(style=row_style),
+                        components.Menu(button, open_on_click=True),
+                        solara.Column(gap="0"),
+                    ):
                         for i, medicine in enumerate(field_medicines):
                             if medicine.is_deleted:
                                 continue
@@ -348,7 +353,12 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                         on_click=lambda: None,
                     )
 
-                    with solara.lab.Menu(button):
+                    with (
+                        solara.Tooltip("Open the menu to add a new medicine"),
+                        solara.Column(style=row_style),
+                        components.Menu(button),
+                        solara.Column(gap="0"),
+                    ):
                         for i, medicine in enumerate(
                             [
                                 storage.Medicine(name="New", is_deleted=True),
