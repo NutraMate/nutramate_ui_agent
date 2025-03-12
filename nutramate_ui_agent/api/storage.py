@@ -130,6 +130,7 @@ class Medicine(prescription.Medicine, RequiredMixin, JsonLike, Replaceable):
     """Medicine for Kroll."""
 
     is_seen: bool = False
+    is_deleted: bool = False
     dispense_in_pack_size: bool = False
 
     Json = TypedDict(
@@ -334,7 +335,9 @@ class Data(RequiredMixin, JsonLike, Replaceable):
         return {
             "Doctor-Details": self.doctor.to_json(),
             "Patient-Details": self.patient.to_json(),
-            "Medicine-Details": [m.to_json() for m in self.medicines],
+            "Medicine-Details": [
+                m.to_json() for m in self.medicines if not m.is_deleted
+            ],
             "Prescription-Date": self.prescription_date.strftime("%Y-%m-%d"),
             "Adjudication-Decision": self.adjudication_decision,
             "Image-Path": str(

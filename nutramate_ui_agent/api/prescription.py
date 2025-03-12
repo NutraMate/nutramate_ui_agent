@@ -9,7 +9,6 @@ from http import HTTPStatus
 from pathlib import Path
 from typing import Any, Self, TypedDict, override
 
-import dateutil.parser
 import requests
 
 from api import storage

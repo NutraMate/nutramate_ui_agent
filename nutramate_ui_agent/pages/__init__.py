@@ -1,6 +1,5 @@
 """Layout for the pages."""
 
-from starlette.exceptions import HTTPException
 import logging
 import logging.config
 import sys
