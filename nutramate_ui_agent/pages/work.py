@@ -112,7 +112,7 @@ def _can_navigate() -> bool:
     return (
         not is_disabled.value
         and field_data.value.are_required_filled()
-        and all(m.is_seen for m in field_medicines)
+        and all(m.is_seen for m in _get_medicines())
     )
 
 
@@ -499,7 +499,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
 
                 def on_next() -> None:
                     if (
-                        not field_medicines.is_empty()
+                        not any(_get_medicines())
                         and field_medicines.index >= len(list(_get_medicines())) - 1
                     ):
                         return
@@ -748,7 +748,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                             )
                             + " before moving to a different prescription"
                         )
-                    elif not all(m.is_seen for m in field_medicines):
+                    elif not all(m.is_seen for m in _get_medicines()):
                         tooltip = (
                             "Check all medicines before moving to a "
                             "different prescription"
