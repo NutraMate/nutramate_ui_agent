@@ -332,6 +332,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                                     len(list(_get_medicines())) - 1,
                                 )
 
+                                _save()
                                 update()
 
                             with solara.Tooltip(f"Delete {medicine.name}"):
@@ -376,6 +377,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                                 )
                                 field_medicines.value = new_medicines
 
+                                _save()
                                 update()
 
                             with solara.Tooltip(f"Add {medicine.name}"):
@@ -495,6 +497,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
 
                     field_medicines.index -= 1
 
+                    _save()
                     update_item(is_seen=True)
 
                 def on_next() -> None:
@@ -506,6 +509,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
 
                     field_medicines.index += 1
 
+                    _save()
                     update_item(is_seen=True)
 
                 with solara.Tooltip("Move to the previous medicine"):
