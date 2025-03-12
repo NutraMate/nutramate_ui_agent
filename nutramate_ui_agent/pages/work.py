@@ -99,8 +99,8 @@ def _save() -> None:
 
 
 def _save_all() -> None:
-    _save()
     try:
+        _save()
         work.value.save()
     except Exception:
         alert.error(f"Something went wrong while saving the work '{work.value.name}'.")
