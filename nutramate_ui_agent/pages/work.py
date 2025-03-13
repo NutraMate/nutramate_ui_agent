@@ -406,7 +406,6 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                 }
 
                 with solara.Row(
-                    gap="24px",
                     style=row_style,
                 ):
                     components.RequiredInputText(
