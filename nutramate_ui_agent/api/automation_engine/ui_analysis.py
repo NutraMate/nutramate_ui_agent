@@ -19,31 +19,30 @@ def call_ui_analysis(screenshot, details: dict[str, Any]) -> dict[str, Any]:
         
     Returns:
         JSON response from API or error dict
-
     """
     if not screenshot:
         return {"error": "No screenshot provided"}
-
+        
     try:
         # Use context manager for automatic cleanup
         screenshot = screenshot.convert("L")
         with io.BytesIO() as image_io:
             screenshot.save(image_io, format="JPEG", optimize=True)
-            screenshot.save("screenshot.jpg")
+            # screenshot.save("screenshot.jpg")
             image_io.seek(0)
-
+            
             files = {"screenshot": ("screenshot.jpg", image_io, "image/jpeg")}
             data = {"details": json.dumps(details)}
-
+            
             response = requests.post(URL, files=files, data=data, timeout=30)
             response.raise_for_status()
-
+            
             return response.json()
-
+            
     except requests.exceptions.RequestException as e:
-        return {"error": f"API request failed: {e!s}"}
+        return {"error": f"API request failed: {str(e)}"}
     except (ValueError, AttributeError) as e:
-        return {"error": f"Invalid screenshot or details: {e!s}"}
+        return {"error": f"Invalid screenshot or details: {str(e)}"}
 
 
 class UIAnalysis:
