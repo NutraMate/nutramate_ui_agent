@@ -131,6 +131,15 @@ class Medicine(prescription.Medicine, RequiredMixin, JsonLike, Replaceable):
 
     is_seen: bool = False
     is_deleted: bool = False
+
+    _Status = Literal[
+        "Fill",
+        "Unfill",
+        "Not Disp",
+        "Stock Trans",
+    ]
+
+    status: _Status = get_args(_Status)[0]
     dispense_in_pack_size: bool = False
 
     Json = TypedDict(
@@ -149,6 +158,11 @@ class Medicine(prescription.Medicine, RequiredMixin, JsonLike, Replaceable):
             "Disp_In_Pack_Size": bool,
         },
     )
+
+    @staticmethod
+    def get_status_options() -> tuple[str]:
+        """Return the status options."""
+        return get_args(Medicine._Status)
 
     @override
     def required_fields(self) -> list[str]:
@@ -188,17 +202,17 @@ class Medicine(prescription.Medicine, RequiredMixin, JsonLike, Replaceable):
             "Special_Case": self.is_special_case,
             "Additional_Action": self.additional_action,
             "Disp_In_Pack_Size": self.dispense_in_pack_size,
+            "Rx-Status": self.status,
         }
-
-
-_AdjudicationDecision = Literal[
-    "Ignore", "Fill Later", "Fill Now", "Finalize Work Order"
-]
 
 
 @dataclass(frozen=True)
 class Data(RequiredMixin, JsonLike, Replaceable):
     """Storage data."""
+
+    _AdjudicationDecision = Literal[
+        "Ignore", "Fill Later", "Fill Now", "Finalize Work Order"
+    ]
 
     name: str | None = None
     work_name: str | None = None
@@ -320,7 +334,7 @@ class Data(RequiredMixin, JsonLike, Replaceable):
 
         :return: The adjudication decision options
         """
-        return get_args(_AdjudicationDecision)
+        return get_args(Data._AdjudicationDecision)
 
     @override
     @staticmethod
@@ -365,6 +379,10 @@ class Data(RequiredMixin, JsonLike, Replaceable):
             )
         )
         logger.info("Data %s saved: %s", self.title, self.path)
+
+    @override
+    def __str__(self) -> str:
+        return self.title
 
 
 class Work:

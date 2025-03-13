@@ -1,9 +1,9 @@
 """Input components."""
 
 import base64
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from pathlib import Path
-from typing import TypedDict
+from typing import Any, TypedDict, TypeVar
 
 import solara
 from attr import dataclass
@@ -13,10 +13,12 @@ from utils.themes import Color, Style
 
 # ruff: noqa: PLR0913
 
+T = TypeVar("T")
+
 
 @solara.component
-def _InputText(
-    label: str,
+def _InputTextInnerLabel(
+    label: str | None = None,
     *,
     value: str | None = None,
     disabled: bool = False,
@@ -29,6 +31,7 @@ def _InputText(
         disabled=disabled,
         on_v_model=on_value,
         filled=True,
+        dense=True,
         color=Color.primary,
         error=bool(error),
         background_color="white",
@@ -38,11 +41,54 @@ def _InputText(
 
 
 @solara.component
+def _InputTextOuterLabel(
+    label: str,
+    *,
+    value: str | None = None,
+    disabled: bool = False,
+    on_value: Callable[[str], None] | None = None,
+    error: str | None = None,
+) -> None:
+    with solara.Row(
+        style={
+            "width": "100%",
+            "align-items": "center",
+            "background-color": "transparent",
+        }
+    ):
+        solara.Text(label, style={"font-size": "0.8rem"})
+        _InputTextInnerLabel(
+            value=value, disabled=disabled, on_value=on_value, error=error
+        )
+
+
+@solara.component
+def _InputText(
+    label: str,
+    *,
+    value: str | None = None,
+    disabled: bool = False,
+    outer_label: bool = False,
+    on_value: Callable[[str], None] | None = None,
+    error: str | None = None,
+) -> None:
+    if outer_label:
+        _InputTextOuterLabel(
+            label, value=value, disabled=disabled, on_value=on_value, error=error
+        )
+    else:
+        _InputTextInnerLabel(
+            label, value=value, disabled=disabled, on_value=on_value, error=error
+        )
+
+
+@solara.component
 def InputText(
     label: str,
     *,
     value: str | None = None,
     disabled: bool = False,
+    outer_label: bool = False,
     on_value: Callable[[str], None] | None = None,
 ) -> None:
     """Create an Input Text.
@@ -50,9 +96,16 @@ def InputText(
     :param label: Label of the input text
     :param value: Initial value of the input text
     :param disabled: Whether the input text is disabled
+    :param outer_label: Whether the label is outside the input text
     :param on_value: Function to call when the input text changes
     """
-    _InputText(label, value=value, disabled=disabled, on_value=on_value)
+    _InputText(
+        label,
+        value=value,
+        disabled=disabled,
+        outer_label=outer_label,
+        on_value=on_value,
+    )
 
 
 @solara.component
@@ -61,6 +114,7 @@ def RequiredInputText(
     *,
     value: str | None = None,
     disabled: bool = False,
+    outer_label: bool = False,
     on_value: Callable[[str], None] | None = None,
 ) -> None:
     """Input text component that is required.
@@ -68,6 +122,7 @@ def RequiredInputText(
     :param label: Label of the input text
     :param value: Initial value of the input text
     :param disabled: Whether the input text is disabled
+    :param outer_label: Whether the label is outside the input text
     :param on_value: Function to call when the input text changes
     """
     required_message = f"'{label}' is required"
@@ -94,6 +149,7 @@ def RequiredInputText(
         label + "*",
         value=reactive_value.value,
         disabled=disabled,
+        outer_label=outer_label,
         on_value=on_change,
         error=error.value,
     )
@@ -105,6 +161,7 @@ def InputInt(
     *,
     value: int | None = None,
     disabled: bool = False,
+    outer_label: bool = False,
     on_value: Callable[[int], None] | None = None,
 ) -> None:
     """Create an Input Int.
@@ -112,6 +169,7 @@ def InputInt(
     :param label: Label of the input int
     :param value: Initial value of the input int
     :param disabled: Whether the input int is disabled
+    :param outer_label: Whether the label is outside the input int
     :param on_value: Function to call when the input int changes
     """
     reactive_value = solara.use_reactive(value if value is not None else 0)
@@ -130,6 +188,7 @@ def InputInt(
         label + "*",
         value=str(reactive_value.value),
         disabled=disabled,
+        outer_label=outer_label,
         on_value=on_change,
     )
 
@@ -352,6 +411,56 @@ def Menu(
     )
 
 
+@solara.component
+def Select(
+    label: str,
+    *,
+    index: int,
+    values: Sequence[T],
+    on_value: Callable[[int, T], None],
+    disabled: bool = False,
+    style: dict[str, str] | None = None,
+    **kwargs: dict[str, Any],
+) -> None:
+    """Create a select component.
+
+    :param label: Label of the select
+    :param index: The index of the selected value
+    :param values: List of selectable values
+    :param on_value: Function to call when the select item changes
+    :param disabled: Whether the component is disabled or not
+    :param style: Style of the component
+    :param kwargs: Additional keyword arguments to pass to the component
+    """
+    select = rv.Select(
+        label=label,
+        disabled=disabled,
+        value={
+            "title": str(values[index]),
+            "index": index,
+        },
+        items=[
+            {
+                "title": str(v),
+                "index": i,
+            }
+            for i, v in enumerate(values)
+        ],
+        item_text="title",
+        item_value="index",
+        hide_details=True,
+        color=Color.primary,
+        style_="; ".join([f"{k}: {v}" for k, v in style.items()]) if style else None,
+        **kwargs,
+    )
+
+    rv.use_event(
+        select,
+        "change",
+        lambda *args: on_value(args[2], values[args[2]]),
+    )
+
+
 __all__ = [
     "Checkbox",
     "File",
@@ -361,4 +470,5 @@ __all__ = [
     "InputText",
     "Menu",
     "RequiredInputText",
+    "Select",
 ]
