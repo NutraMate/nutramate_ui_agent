@@ -379,7 +379,10 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
 
                                     if i == 0:
                                         new_medicines.append(
-                                            medicine.replace(is_deleted=False)
+                                            medicine.replace(
+                                                is_deleted=False,
+                                                is_seen=len(new_medicines) == 0,
+                                            )
                                         )
                                     else:
                                         new_medicines[i - 1] = new_medicines[
