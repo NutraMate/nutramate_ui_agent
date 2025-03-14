@@ -47,8 +47,8 @@ def _reset() -> None:
 
     work.value.save()
 
-    work.value = storage.Work("", data=[])
     data_index.value = 0
+    work.value = storage.Work("", data=[])
 
     field_data.value = storage.Data()
     field_medicines.clear()
@@ -817,7 +817,10 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                         solara.Column(style={"width": "100%"}),
                     ):
                         values = list(work.value.data)
-                        values[data_index.value] = field_data.value
+
+                        if len(values) > 1:
+                            values[data_index.value] = field_data.value
+
                         components.Select(
                             label="Prescription",
                             disabled=not _can_navigate(),
@@ -935,6 +938,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                         ),
                     )
 
+                if len(work.value.data) > 1:
                     with solara.Tooltip(
                         "Continue to send the next prescription to the Kroll "
                         "even if the previous one failed"
