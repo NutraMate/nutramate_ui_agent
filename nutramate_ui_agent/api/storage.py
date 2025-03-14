@@ -94,6 +94,11 @@ class Patient(prescription.Patient, RequiredMixin, JsonLike, Replaceable):
 
     _DATETIME_FORMAT = "%d/%m/%Y"
 
+    @property
+    def full_name(self) -> str:
+        """Patient full name."""
+        return f"{self.first_name} {self.last_name}".strip()
+
     @override
     def required_fields(self) -> list[str]:
         return ["first_name", "last_name", "phn"]
@@ -244,7 +249,7 @@ class Data(RequiredMixin, JsonLike, Replaceable):
     @property
     def title(self) -> str:
         """Get the title of the prescription."""
-        return self.patient.full_name.strip() or self.prescription_file.name
+        return self.patient.full_name or self.prescription_file.name
 
     @property
     def path(self) -> Path:

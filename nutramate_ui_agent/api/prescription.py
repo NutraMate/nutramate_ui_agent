@@ -108,11 +108,6 @@ class Patient(JsonLike):
         },
     )
 
-    @property
-    def full_name(self) -> str:
-        """Patient full name."""
-        return f"{self.first_name} {self.last_name}"
-
     @override
     @staticmethod
     def from_json(json: Json, **kwargs: dict[str, Any]) -> Self:
@@ -230,11 +225,6 @@ class Prescription(JsonLike):
     file: File
     corrected_file: File
     img2txt_score: float
-
-    @property
-    def title(self) -> str:
-        """Get the title of the prescription."""
-        return self.patient.full_name or self.file.name
 
     Json = TypedDict(
         "Json",
