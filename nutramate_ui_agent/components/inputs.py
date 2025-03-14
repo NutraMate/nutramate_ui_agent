@@ -129,13 +129,21 @@ def InputText(
     :param outer_label: Whether the label is outside the input text
     :param on_value: Function to call when the input text changes
     """
+    reactive_value = solara.use_reactive(value or "")
+
+    def on_change(value: str) -> None:
+        reactive_value.value = value
+
+        if on_value:
+            on_value(value)
+
     _InputText(
         label,
         label_right_margin=label_right_margin,
-        value=value,
+        value=reactive_value.value,
         disabled=disabled,
         outer_label=outer_label,
-        on_value=on_value,
+        on_value=on_change,
     )
 
 
