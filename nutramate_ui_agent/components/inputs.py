@@ -438,7 +438,9 @@ def Select(
         value={
             "title": str(values[index]),
             "index": index,
-        },
+        }
+        if len(values) > 0
+        else None,
         items=[
             {
                 "title": str(v),
