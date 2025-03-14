@@ -150,7 +150,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
     def Patient() -> None:
         color = "lightyellow"
 
-        is_patient_disabled = is_disabled.value or field_data.value.is_sent_successfully
+        is_patient_disabled = is_disabled.value
 
         def on_change(**changes: dict[str, Any]) -> None:
             new_patient = field_data.value.patient.replace(**changes)
@@ -185,7 +185,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
     def Doctor() -> None:
         color = "pink"
 
-        is_doctor_disabled = is_disabled.value or field_data.value.is_sent_successfully
+        is_doctor_disabled = is_disabled.value
 
         def on_change(**changes: dict[str, Any]) -> None:
             new_doctor = field_data.value.doctor.replace(**changes)
@@ -237,11 +237,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
             )
 
         def is_medicine_disabled() -> bool:
-            return (
-                is_disabled.value
-                or not any(_get_medicines())
-                or field_data.value.is_sent_successfully
-            )
+            return is_disabled.value or not any(_get_medicines())
 
         can_go_next_medicine = solara.use_reactive(
             False if is_disabled.value else get_item().are_required_filled()
