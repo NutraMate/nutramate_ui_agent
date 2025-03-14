@@ -159,7 +159,8 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
         with (
             components.Section(color=color),
             solara.Row(
-                gap=Style.gap, style={"background-color": color, "width": "100%"}
+                gap=Style.gap,
+                style={"background-color": "transparent", "width": "100%"},
             ),
         ):
             components.RequiredInputText(
@@ -193,7 +194,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
 
         with (
             components.Section(color=color),
-            solara.Row(gap=Style.gap, style={"background-color": color}),
+            solara.Row(gap=Style.gap, style={"background-color": "transparent"}),
         ):
             components.RequiredInputText(
                 "Doctor First Name",
@@ -218,7 +219,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
     def Medicines() -> None:  # noqa: C901, PLR0915
         color = "lightgreen"
         row_style = {
-            "background-color": color,
+            "background-color": "transparent",
             "align-items": "center",
         }
         font_style = {"font-size": "1.5rem"}
@@ -265,7 +266,12 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
             update()
 
         with solara.Column(gap="0", style={"height": "100%"}):
-            with components.Section(color=color):
+            with components.Section(
+                color=color,
+                style={
+                    "border-radius": f"{Style.border_radius} {Style.border_radius} 0 0",
+                },
+            ):
                 with solara.Row(justify="space-between", style=row_style):
                     with solara.Row(style=row_style):
                         solara.Text(
@@ -429,11 +435,16 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                         on_value=lambda value: update_item(form=value),
                     )
 
-            color = "lightgrey"
-            with components.Section(color=color, fill=True):
+            with components.Section(
+                color="lightgrey",
+                fill=True,
+                style={
+                    "border-radius": f"0 0 {Style.border_radius} {Style.border_radius}"
+                },
+            ):
                 row_style = {
                     **row_style,
-                    "background-color": color,
+                    "background-color": "transparent",
                 }
                 with solara.Row(
                     gap=Style.gap,
@@ -733,7 +744,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                         "font-size": "1.5rem",
                         "text-align": "center",
                         "font-weight": "bold",
-                        "background-color": color,
+                        "background-color": "transparent",
                         "color": Color.primary,
                     }
                 ):
@@ -752,7 +763,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
 
             with solara.Row(
                 style={
-                    "background-color": color,
+                    "background-color": "transparent",
                     "padding-bottom": Style.gap,
                     "align-items": "center",
                 },
@@ -873,7 +884,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
             with solara.Row(
                 justify="space-between",
                 style={
-                    "background-color": color,
+                    "background-color": "transparent",
                     "padding-top": Style.gap,
                     "align-items": "center",
                 },
@@ -980,7 +991,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
     @solara.component
     def Controller() -> None:  # noqa: C901, PLR0915
         color = "lightblue"
-        row_style = {"background-color": color, "align-items": "center"}
+        row_style = {"background-color": "transparent", "align-items": "center"}
 
         options = field_data.value.get_adjudication_decision_options()
 

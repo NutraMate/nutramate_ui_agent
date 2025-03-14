@@ -98,6 +98,7 @@ def Section(
     color: str = "white",
     children: solara.Any | None = None,
     fill: bool = False,
+    style: dict[str, str] | None = None,
 ) -> None:
     """Section component.
 
@@ -105,7 +106,11 @@ def Section(
     :param color: Background color of the section.
     :param children: Children of the section.
     :param fill: Whether to fill the section.
+    :param style: Style of the section.
     """
+    if style is None:
+        style = {}
+
     style = {
         "display": "flex",
         "flex-direction": "column",
@@ -115,6 +120,7 @@ def Section(
         "padding": padding,
         "border-radius": Style.border_radius,
         "box-shadow": "1px 1px 3px 0px rgba(0, 0, 0, 0.2)",
+        **style,
     }
 
     if fill:
