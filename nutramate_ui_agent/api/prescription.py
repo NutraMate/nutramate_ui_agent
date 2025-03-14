@@ -5,12 +5,11 @@ import json
 import logging
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-import dateutil.parser
-
 from http import HTTPStatus
 from pathlib import Path
 from typing import Any, Self, TypedDict, override
 
+import dateutil.parser
 import requests
 
 from api import storage
