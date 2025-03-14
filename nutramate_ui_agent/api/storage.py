@@ -244,7 +244,7 @@ class Data(RequiredMixin, JsonLike, Replaceable):
     @property
     def title(self) -> str:
         """Get the title of the prescription."""
-        return self.patient.full_name or self.corrected_prescription_file.name
+        return self.patient.full_name.strip() or self.prescription_file.name
 
     @property
     def path(self) -> Path:

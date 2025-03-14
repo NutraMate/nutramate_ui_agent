@@ -816,11 +816,13 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                         ),
                         solara.Column(style={"width": "100%"}),
                     ):
+                        values = list(work.value.data)
+                        values[data_index.value] = field_data.value
                         components.Select(
                             label="Prescription",
                             disabled=not _can_navigate(),
                             index=data_index.value,
-                            values=work.value.data,
+                            values=values,
                             on_value=on_prescription_selected,
                             background_color=bg_color,
                         )
