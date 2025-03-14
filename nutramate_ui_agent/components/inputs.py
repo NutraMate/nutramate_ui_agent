@@ -412,7 +412,7 @@ def Menu(
 
 
 @solara.component
-def Select(
+def _SelectInnerLabel(
     label: str,
     *,
     index: int,
@@ -422,16 +422,15 @@ def Select(
     style: dict[str, str] | None = None,
     **kwargs: dict[str, Any],
 ) -> None:
-    """Create a select component.
+    if style is None:
+        style = {}
 
-    :param label: Label of the select
-    :param index: The index of the selected value
-    :param values: List of selectable values
-    :param on_value: Function to call when the select item changes
-    :param disabled: Whether the component is disabled or not
-    :param style: Style of the component
-    :param kwargs: Additional keyword arguments to pass to the component
-    """
+    style = {
+        "border": Style.border,
+        "border-radius": Style.border_radius,
+        **style,
+    }
+
     select = rv.Select(
         label=label,
         disabled=disabled,
@@ -452,7 +451,8 @@ def Select(
         item_value="index",
         hide_details=True,
         color=Color.primary,
-        style_="; ".join([f"{k}: {v}" for k, v in style.items()]) if style else None,
+        filled=True,
+        style_="; ".join([f"{k}: {v}" for k, v in style.items()]),
         **kwargs,
     )
 
@@ -460,6 +460,39 @@ def Select(
         select,
         "change",
         lambda *args: on_value(args[2], values[args[2]]),
+    )
+
+
+@solara.component
+def Select(
+    label: str,
+    *,
+    index: int,
+    values: Sequence[T],
+    on_value: Callable[[int, T], None],
+    disabled: bool = False,
+    outer_label: bool = False,
+    style: dict[str, str] | None = None,
+    **kwargs: dict[str, Any],
+) -> None:
+    """Create a select component.
+
+    :param label: Label of the select
+    :param index: The index of the selected value
+    :param values: List of selectable values
+    :param on_value: Function to call when the select item changes
+    :param disabled: Whether the component is disabled or not
+    :param style: Style of the component
+    :param kwargs: Additional keyword arguments to pass to the component
+    """
+    _SelectInnerLabel(
+        label=label,
+        index=index,
+        values=values,
+        on_value=on_value,
+        disabled=disabled,
+        style=style,
+        **kwargs,
     )
 
 

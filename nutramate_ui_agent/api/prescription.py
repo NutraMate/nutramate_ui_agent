@@ -5,6 +5,8 @@ import json
 import logging
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+import dateutil.parser
+
 from http import HTTPStatus
 from pathlib import Path
 from typing import Any, Self, TypedDict, override
@@ -16,9 +18,10 @@ from api.exceptions import PrescriptionError, RateLimitError
 from components.inputs import File
 from utils import JsonLike
 
-from . import BASE_URL
+from . import BASE_URL, USE_GPT
 
 URL = BASE_URL / "rxs_extractor/upload-prescription"
+
 DEFAULT_DATE = datetime(year=1970, month=1, day=1, tzinfo=UTC)
 EXTRACTION_TIMEOUT = timedelta(minutes=1)
 
@@ -267,7 +270,7 @@ def _parse_date(date: str | datetime) -> datetime:
     if len(date.strip()) == 0:
         return DEFAULT_DATE
 
-    return datetime.strptime(date, "%d-%b-%Y").replace(tzinfo=UTC)
+    return dateutil.parser.parse(date).replace(tzinfo=UTC)
 
 
 IS_DEBUG = False
@@ -425,6 +428,9 @@ def extract(
 
     response = requests.post(
         URL,
+        data={
+            "use_gpt": USE_GPT,
+        },
         files={
             "prescription_file": (
                 file.name,
@@ -445,6 +451,9 @@ def extract(
     if "error" in response_json:
         raise RuntimeError(response_json["error"])
 
+    if "AIAgent-Message" in response_json:
+        logger.info("AIAgent-Message: %s", response_json["AIAgent-Message"])
+
     pdf = base64.b64decode(response_json.pop("PDF"))
 
     try:
@@ -459,10 +468,6 @@ def extract(
                 type="application/pdf",
             ),
         )
-    except ValueError as e:
-        raise PrescriptionError(
-            response_json.get("AIAgent-Message", "Unknown Reason")
-        ) from e
     except KeyError as e:
         raise RuntimeError(
             f"Invalid JSON response from the server: {response.text}"

@@ -500,6 +500,8 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                         values=storage.Medicine.get_status_options(),
                         disabled=is_medicine_disabled(),
                         on_value=lambda _, value: update_item(status=value),
+                        dense=True,
+                        background_color="white",
                     )
                 with solara.Row(gap=Style.gap, style=row_style):
 
@@ -820,12 +822,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                             index=data_index.value,
                             values=work.value.data,
                             on_value=on_prescription_selected,
-                            style={
-                                "border": Style.border,
-                                "border-radius": Style.border_radius,
-                            },
                             background_color=bg_color,
-                            filled=True,
                         )
 
                 PrescriptionSelector()
