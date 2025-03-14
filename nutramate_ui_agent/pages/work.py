@@ -882,6 +882,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                 def on_more(files: list[File]) -> None:
                     _save_all()
                     old_work = work.value
+                    old_len = len(old_work)
 
                     extract(
                         files,
@@ -892,9 +893,11 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                         old_work.append(d)
 
                     work.value = old_work
+                    data_index.value = old_len
                     field_data.value = old_work[data_index.value]
                     field_medicines.value = field_data.value.medicines
-                    work.value.save()
+
+                    _save_all()
 
                 with (
                     solara.Tooltip("Upload more files to this workspace"),

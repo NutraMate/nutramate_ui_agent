@@ -443,9 +443,9 @@ def extract(
     if "AIAgent-Message" in response_json:
         logger.info("AIAgent-Message: %s", response_json["AIAgent-Message"])
 
-    pdf = base64.b64decode(response_json.pop("PDF"))
-
     try:
+        pdf = base64.b64decode(response_json.pop("PDF"))
+
         prescription = Prescription.from_json(
             response_json,
             name=name,
@@ -459,9 +459,9 @@ def extract(
                 type_="application/pdf",
             ),
         )
-    except KeyError as e:
+    except Exception as e:
         raise RuntimeError(
-            f"Invalid JSON response from the server: {response.text}"
+            f"Invalid JSON response from the server: {response_json}"
         ) from e
     else:
         _save(file, response_json, pdf, work_name)
