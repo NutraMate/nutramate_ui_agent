@@ -818,7 +818,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                     ):
                         values = list(work.value.data)
 
-                        if len(values) > 1:
+                        if len(values) > 0:
                             values[data_index.value] = field_data.value
 
                         components.Select(
