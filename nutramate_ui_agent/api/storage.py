@@ -7,15 +7,15 @@ from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Literal, Self, get_args, override
+from typing import Any, Literal, Self, TypedDict, get_args, override
 
 import dateutil.parser
 import yaml
-from solara import TypedDict
 
-from . import prescription
 from components.inputs import File
 from utils import STORAGE_DIR, JsonLike, Replaceable, RequiredMixin
+
+from . import prescription
 
 STORAGE_DIR.mkdir(parents=True, exist_ok=True)
 
