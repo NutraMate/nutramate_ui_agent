@@ -23,7 +23,7 @@ def _InputTextInnerLabel(
     value: str | None = None,
     disabled: bool = False,
     on_value: Callable[[str], None] | None = None,
-    error: str | None = None,
+    error: bool = False,
 ) -> None:
     rv.TextField(
         label=label,
@@ -33,7 +33,7 @@ def _InputTextInnerLabel(
         filled=True,
         dense=True,
         color=Color.primary,
-        error=bool(error),
+        error=error,
         background_color="white",
         hide_details=True,
         style_=f"border: {Style.border}; border-radius: {Style.border_radius};",
@@ -45,6 +45,8 @@ def _Label(
     label: str,
     *,
     right_margin: str | None = None,
+    disabled: bool = False,
+    error: bool = False,
 ) -> None:
     solara.Text(
         label,
@@ -52,6 +54,8 @@ def _Label(
             "font-size": "0.8rem",
             "white-space": "nowrap",
             "margin-right": right_margin or "0.5rem",
+            "color": "red" if not disabled and error else "black",
+            "opacity": "0.3" if disabled else "1",
         },
     )
 
@@ -64,7 +68,7 @@ def _InputTextOuterLabel(
     value: str | None = None,
     disabled: bool = False,
     on_value: Callable[[str], None] | None = None,
-    error: str | None = None,
+    error: bool = False,
 ) -> None:
     with solara.Row(
         gap="0",
@@ -74,7 +78,7 @@ def _InputTextOuterLabel(
             "background-color": "transparent",
         },
     ):
-        _Label(label, right_margin=label_right_margin)
+        _Label(label, right_margin=label_right_margin, disabled=disabled, error=error)
         _InputTextInnerLabel(
             None, value=value, disabled=disabled, on_value=on_value, error=error
         )
@@ -89,7 +93,7 @@ def _InputText(
     disabled: bool = False,
     outer_label: bool = False,
     on_value: Callable[[str], None] | None = None,
-    error: str | None = None,
+    error: bool = False,
 ) -> None:
     if outer_label:
         _InputTextOuterLabel(
@@ -154,22 +158,13 @@ def RequiredInputText(
     :param outer_label: Whether the label is outside the input text
     :param on_value: Function to call when the input text changes
     """
-    required_message = f"'{label}' is required"
-
     reactive_value = solara.use_reactive(value or "")
-    error = solara.use_reactive(required_message if not label.strip() else "")
-
-    def handle_error() -> None:
-        if reactive_value.value.strip():
-            error.value = ""
-            return
-
-        error.value = required_message
-
-    solara.use_effect(handle_error, [reactive_value.value])
+    error = solara.use_reactive(len(reactive_value.value.strip()) == 0)
 
     def on_change(value: str) -> None:
         reactive_value.value = value
+
+        error.value = len(value.strip()) == 0
 
         if on_value:
             on_value(value)
@@ -243,7 +238,14 @@ def Checkbox(
     :param on_value: Function to call when the checkbox changes
     :param style: Style of the checkbox
     """
-    style = "; ".join([f"{k}: {v}" for k, v in style.items()]) if style else ""
+    if style is None:
+        style = {}
+
+    style = {
+        "margin": "0",
+        **style,
+    }
+
     rv.Checkbox(
         label=label,
         disabled=disabled,
@@ -251,7 +253,7 @@ def Checkbox(
         on_v_model=on_value,
         color=Color.primary,
         hide_details=True,
-        style_="margin: 0; " + style,
+        style_="; ".join(f"{k}: {v}" for k, v in style.items()),
     )
 
 
@@ -550,7 +552,7 @@ def _SelectOuterLabel(
             "background-color": "transparent",
         },
     ):
-        _Label(label, right_margin=label_right_margin)
+        _Label(label, right_margin=label_right_margin, disabled=disabled)
         _SelectInnerLabel(
             None,
             index=index,
