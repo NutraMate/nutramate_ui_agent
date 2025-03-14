@@ -437,6 +437,8 @@ def extract(
 
     _raise_for_response(response)
 
+    logger.info("Received response from the server: %s", response.text)
+
     response_json = response.json()
 
     if not isinstance(response_json, dict):
