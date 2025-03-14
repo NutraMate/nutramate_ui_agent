@@ -1008,9 +1008,6 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
             for i, d in enumerate(work.value):
                 data = d
 
-                if data.is_sent_successfully:
-                    continue
-
                 if i == data_index.value:
                     data = field_data.value
 
