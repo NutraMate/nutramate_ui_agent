@@ -390,7 +390,7 @@ def extract(
                 name=name,
                 data=sample_path,
                 size=1,
-                type="application/pdf",
+                type_="application/pdf",
             ),
         ), True
 
@@ -406,7 +406,7 @@ def extract(
                 name=name,
                 data=sample_path,
                 size=1,
-                type="application/pdf",
+                type_="application/pdf",
             ),
         ), True
 
@@ -449,12 +449,14 @@ def extract(
         prescription = Prescription.from_json(
             response_json,
             name=name,
-            file=file,
+            file=file.replace(
+                data=storage.get_data_file_path(work_name, data_name=file.name)
+            ),
             corrected_file=File(
                 name=name,
                 size=len(pdf),
                 data=sample_path,
-                type="application/pdf",
+                type_="application/pdf",
             ),
         )
     except KeyError as e:

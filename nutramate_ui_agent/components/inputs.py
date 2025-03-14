@@ -3,12 +3,12 @@
 import base64
 from collections.abc import Callable, Iterable, Sequence
 from pathlib import Path
-from typing import Any, TypedDict, TypeVar
+from typing import Any, Self, TypedDict, TypeVar, override
 
 import solara
-from attr import dataclass
 from reacton import ipyvuetify as rv
 
+from utils import Replaceable
 from utils.themes import Color, Style
 
 # ruff: noqa: PLR0913
@@ -231,19 +231,53 @@ class _File(TypedDict):
     data: str
 
 
-@dataclass(frozen=True)
-class File:
+class File(Replaceable):
     """A file."""
 
-    name: str = ""
-    size: int = 0
-    type: str = ""
-    _data: bytes | Path = b""
+    @override
+    def __init__(
+        self,
+        *,
+        name: str = "",
+        size: int = 0,
+        type_: str = "",
+        data: bytes | Path = b"",
+    ) -> None:
+        """Create a file.
+
+        :param name: Name of the file
+        :param size: Size of the file in bytes
+        :param type_: Type of the file, e.g. "image/png"
+        :param data: Binary data of the file or Path to the file
+        """
+        self._name = name
+        self._size = size
+        self._type = type_
+        self._data = data
+
+    @property
+    def name(self) -> str:
+        """Get the name of the file."""
+        return self._name
+
+    @property
+    def size(self) -> int:
+        """Get the size of the file."""
+        return self._size
+
+    @property
+    def type(self) -> str:
+        """Get the type of the file."""
+        return self._type
 
     @property
     def data(self) -> bytes:
         """Get the data of the file."""
         return self._data if isinstance(self._data, bytes) else self._data.read_bytes()
+
+    @override
+    def replace(self, **changes: dict[str, Any]) -> Self:
+        return File(**changes)
 
 
 @solara.component_vue("file_drop.vue")
@@ -276,7 +310,7 @@ def FileDrop(
             File(
                 name=f["name"],
                 size=f["size"],
-                type=f["type"],
+                type_=f["type"],
                 data=base64.b64decode(f["data"]),
             )
             for f in files
@@ -330,7 +364,7 @@ def FileUpload(
             File(
                 name=f["name"],
                 size=f["size"],
-                type=f["type"],
+                type_=f["type"],
                 data=base64.b64decode(f["data"]),
             )
             for f in files
