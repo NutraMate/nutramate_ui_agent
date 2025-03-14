@@ -348,10 +348,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
 
                         button = solara.IconButton(
                             "mdi-plus-circle",
-                            disabled=(
-                                is_disabled.value
-                                or field_data.value.is_sent_successfully
-                            ),
+                            disabled=(is_disabled.value),
                             large=True,
                             color="info",
                             on_click=lambda: None,
