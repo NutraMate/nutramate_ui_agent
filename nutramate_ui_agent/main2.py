@@ -1,11 +1,9 @@
 """Main entry point of the application."""
 
-import contextlib
 import logging
 import logging.config
 import os
 import shutil
-import subprocess
 from argparse import ArgumentParser
 from pathlib import Path
 from typing import override
@@ -86,7 +84,7 @@ if __name__ == "__main__":
     uvicorn.run(app, port=8765)
 
     # with contextlib.suppress(KeyboardInterrupt):
-    #     subprocess.run(  # noqa: S603
+    #     subprocess.run(
     #         subprocess_args,
     #         check=True,
     #         cwd=Path(__file__).parent,

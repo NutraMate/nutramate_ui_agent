@@ -593,7 +593,9 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                     solara.Text(
                         "0/0"
                         if not any(_get_medicines())
-                        else f"{field_medicines.index + 1}/{len(list(_get_medicines()))}",
+                        else (
+                            f"{field_medicines.index + 1}/{len(list(_get_medicines()))}"
+                        ),
                         style={
                             "font-weight": "bold",
                             "font-size": "1.5rem",
