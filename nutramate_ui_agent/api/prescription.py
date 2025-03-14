@@ -55,7 +55,7 @@ class Doctor(JsonLike):
     @staticmethod
     def from_json(json: Json, **kwargs: dict[str, Any]) -> Self:
         if len(json) == 0:
-            raise ValueError("Json is empty")
+            return Doctor()
 
         return Doctor(
             title=json["Title"],
@@ -115,7 +115,7 @@ class Patient(JsonLike):
     @staticmethod
     def from_json(json: Json, **kwargs: dict[str, Any]) -> Self:
         if len(json) == 0:
-            raise ValueError("Json is empty")
+            return Patient()
 
         return Patient(
             first_name=json["First-Name"],
@@ -174,7 +174,7 @@ class Medicine(JsonLike):
     @staticmethod
     def from_json(json: Json, **kwargs: dict[str, Any]) -> Self:
         if len(json) == 0:
-            raise ValueError("Json is empty")
+            return Medicine()
 
         return Medicine(
             is_substitution_allowed=bool(json["SubstitutionAllowed"]),

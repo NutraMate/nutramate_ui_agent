@@ -13,7 +13,7 @@ import dateutil.parser
 import yaml
 from solara import TypedDict
 
-from api import prescription
+from . import prescription
 from components.inputs import File
 from utils import STORAGE_DIR, JsonLike, Replaceable, RequiredMixin
 
