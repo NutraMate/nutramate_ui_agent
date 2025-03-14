@@ -18,7 +18,7 @@ T = TypeVar("T")
 
 @solara.component
 def _InputTextInnerLabel(
-    label: str | None = None,
+    label: str,
     *,
     value: str | None = None,
     disabled: bool = False,
@@ -41,24 +41,42 @@ def _InputTextInnerLabel(
 
 
 @solara.component
+def _Label(
+    label: str,
+    *,
+    right_margin: str | None = None,
+) -> None:
+    solara.Text(
+        label,
+        style={
+            "font-size": "0.8rem",
+            "white-space": "nowrap",
+            "margin-right": right_margin or "0.5rem",
+        },
+    )
+
+
+@solara.component
 def _InputTextOuterLabel(
     label: str,
     *,
+    label_right_margin: str | None = None,
     value: str | None = None,
     disabled: bool = False,
     on_value: Callable[[str], None] | None = None,
     error: str | None = None,
 ) -> None:
     with solara.Row(
+        gap="0",
         style={
             "width": "100%",
             "align-items": "center",
             "background-color": "transparent",
-        }
+        },
     ):
-        solara.Text(label, style={"font-size": "0.8rem"})
+        _Label(label, right_margin=label_right_margin)
         _InputTextInnerLabel(
-            value=value, disabled=disabled, on_value=on_value, error=error
+            None, value=value, disabled=disabled, on_value=on_value, error=error
         )
 
 
@@ -66,6 +84,7 @@ def _InputTextOuterLabel(
 def _InputText(
     label: str,
     *,
+    label_right_margin: str | None = None,
     value: str | None = None,
     disabled: bool = False,
     outer_label: bool = False,
@@ -74,7 +93,12 @@ def _InputText(
 ) -> None:
     if outer_label:
         _InputTextOuterLabel(
-            label, value=value, disabled=disabled, on_value=on_value, error=error
+            label,
+            label_right_margin=label_right_margin,
+            value=value,
+            disabled=disabled,
+            on_value=on_value,
+            error=error,
         )
     else:
         _InputTextInnerLabel(
@@ -86,6 +110,7 @@ def _InputText(
 def InputText(
     label: str,
     *,
+    label_right_margin: str | None = None,
     value: str | None = None,
     disabled: bool = False,
     outer_label: bool = False,
@@ -94,6 +119,7 @@ def InputText(
     """Create an Input Text.
 
     :param label: Label of the input text
+    :param label_right_margin: Right margin of the label
     :param value: Initial value of the input text
     :param disabled: Whether the input text is disabled
     :param outer_label: Whether the label is outside the input text
@@ -101,6 +127,7 @@ def InputText(
     """
     _InputText(
         label,
+        label_right_margin=label_right_margin,
         value=value,
         disabled=disabled,
         outer_label=outer_label,
@@ -112,6 +139,7 @@ def InputText(
 def RequiredInputText(
     label: str,
     *,
+    label_right_margin: str | None = None,
     value: str | None = None,
     disabled: bool = False,
     outer_label: bool = False,
@@ -120,6 +148,7 @@ def RequiredInputText(
     """Input text component that is required.
 
     :param label: Label of the input text
+    :param label_right_margin: Right margin of the label
     :param value: Initial value of the input text
     :param disabled: Whether the input text is disabled
     :param outer_label: Whether the label is outside the input text
@@ -147,6 +176,7 @@ def RequiredInputText(
 
     _InputText(
         label + "*",
+        label_right_margin=label_right_margin,
         value=reactive_value.value,
         disabled=disabled,
         outer_label=outer_label,
@@ -159,6 +189,7 @@ def RequiredInputText(
 def InputInt(
     label: str,
     *,
+    label_right_margin: str | None = None,
     value: int | None = None,
     disabled: bool = False,
     outer_label: bool = False,
@@ -167,6 +198,7 @@ def InputInt(
     """Create an Input Int.
 
     :param label: Label of the input int
+    :param label_right_margin: Right margin of the label
     :param value: Initial value of the input int
     :param disabled: Whether the input int is disabled
     :param outer_label: Whether the label is outside the input int
@@ -186,6 +218,7 @@ def InputInt(
 
     InputText(
         label + "*",
+        label_right_margin=label_right_margin,
         value=str(reactive_value.value),
         disabled=disabled,
         outer_label=outer_label,
@@ -447,7 +480,7 @@ def Menu(
 
 @solara.component
 def _SelectInnerLabel(
-    label: str,
+    label: str | None,
     *,
     index: int,
     values: Sequence[T],
@@ -498,9 +531,42 @@ def _SelectInnerLabel(
 
 
 @solara.component
+def _SelectOuterLabel(
+    label: str,
+    *,
+    label_right_margin: str | None = None,
+    index: int,
+    values: Sequence[T],
+    on_value: Callable[[int, T], None],
+    disabled: bool = False,
+    style: dict[str, str] | None = None,
+    **kwargs: dict[str, Any],
+) -> None:
+    with solara.Row(
+        gap="0",
+        style={
+            "width": "100%",
+            "align-items": "center",
+            "background-color": "transparent",
+        },
+    ):
+        _Label(label, right_margin=label_right_margin)
+        _SelectInnerLabel(
+            None,
+            index=index,
+            values=values,
+            on_value=on_value,
+            disabled=disabled,
+            style=style,
+            **kwargs,
+        )
+
+
+@solara.component
 def Select(
     label: str,
     *,
+    label_right_margin: str | None = None,
     index: int,
     values: Sequence[T],
     on_value: Callable[[int, T], None],
@@ -512,22 +578,36 @@ def Select(
     """Create a select component.
 
     :param label: Label of the select
+    :param label_right_margin: Right margin of the label
     :param index: The index of the selected value
     :param values: List of selectable values
     :param on_value: Function to call when the select item changes
     :param disabled: Whether the component is disabled or not
+    :param outer_label: Whether the label is outside the select
     :param style: Style of the component
     :param kwargs: Additional keyword arguments to pass to the component
     """
-    _SelectInnerLabel(
-        label=label,
-        index=index,
-        values=values,
-        on_value=on_value,
-        disabled=disabled,
-        style=style,
-        **kwargs,
-    )
+    if outer_label:
+        _SelectOuterLabel(
+            label=label,
+            label_right_margin=label_right_margin,
+            index=index,
+            values=values,
+            on_value=on_value,
+            disabled=disabled,
+            style=style,
+            **kwargs,
+        )
+    else:
+        _SelectInnerLabel(
+            label=label,
+            index=index,
+            values=values,
+            on_value=on_value,
+            disabled=disabled,
+            style=style,
+            **kwargs,
+        )
 
 
 __all__ = [

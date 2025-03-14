@@ -413,6 +413,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                 ):
                     components.RequiredInputText(
                         "Name",
+                        label_right_margin="1.3rem",
                         value=get_item().name,
                         disabled=is_medicine_disabled(),
                         outer_label=True,
@@ -422,6 +423,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                 with solara.Row(gap=f"calc({Style.gap} * 2)", style=row_style):
                     components.InputText(
                         "Strength",
+                        label_right_margin="0.8rem",
                         value=get_item().strength,
                         disabled=is_medicine_disabled(),
                         outer_label=True,
@@ -452,6 +454,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                 ):
                     components.RequiredInputText(
                         "Sig",
+                        label_right_margin="2.4rem",
                         value=get_item().sig_instruction,
                         disabled=is_medicine_disabled(),
                         outer_label=True,
@@ -463,7 +466,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                     style=row_style,
                 ):
                     components.InputInt(
-                        "Qty",
+                        "Disp Qty",
                         value=get_item().quantity,
                         disabled=is_medicine_disabled(),
                         outer_label=True,
@@ -478,7 +481,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                         on_value=lambda value: update_item(refills=value),
                     )
                     solara.Text("=", style=font_style)
-                    components.InputText(
+                    components.InputInt(
                         "Auth Qty",
                         value=total_quantity.value,
                         disabled=is_medicine_disabled(),
@@ -493,6 +496,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                 ):
                     components.InputInt(
                         "Days",
+                        label_right_margin="1.7rem",
                         value=get_item().days,
                         disabled=is_medicine_disabled(),
                         outer_label=True,
@@ -510,6 +514,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                         index=0,
                         values=storage.Medicine.get_status_options(),
                         disabled=is_medicine_disabled(),
+                        outer_label=True,
                         on_value=lambda _, value: update_item(status=value),
                         dense=True,
                         background_color="white",
@@ -1088,7 +1093,12 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                 ),
             ):
                 for option in options:
-                    rv.Radio(label=option, value=option, color=Color.primary)
+                    rv.Radio(
+                        label=option,
+                        value=option,
+                        color=Color.primary,
+                        style_="white-space: nowrap;",
+                    )
 
                 rv.use_event(
                     group, "change", lambda *args: update(adjudication_decision=args[2])
@@ -1105,6 +1115,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                         value=field_data.value.start_over,
                         disabled=is_disabled.value,
                         on_value=lambda value: update(start_over=value),
+                        style={"white-space": "nowrap"},
                     )
 
                 submit_disabled_reason = (
