@@ -478,7 +478,11 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                         on_value=lambda *_: None,
                     )
 
-                with solara.Row(gap=f"calc({Style.gap} * 2)", style=row_style):
+                with solara.Row(
+                    gap=f"calc({Style.gap} * 2)",
+                    justify="space-between",
+                    style=row_style,
+                ):
                     components.InputInt(
                         "Days",
                         value=get_item().days,
@@ -493,7 +497,6 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                         outer_label=True,
                         on_value=lambda value: update_item(route=value),
                     )
-                with solara.Row(gap=Style.gap, style=row_style):
                     components.Select(
                         "Rx Status",
                         index=0,
@@ -501,6 +504,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                         disabled=is_medicine_disabled(),
                         on_value=lambda _, value: update_item(status=value),
                     )
+                with solara.Row(gap=Style.gap, style=row_style):
 
                     def on_special_case(*, is_special_case: bool) -> None:
                         if not is_special_case:
@@ -829,34 +833,30 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
 
                 PrescriptionSelector()
 
-                with solara.Tooltip("Re-extract the prescription from the file"):
+                with solara.Tooltip("Re-extract all prescriptions from the files"):
 
                     def on_ok() -> None:
                         _save_all()
-                        old_work = work.value
-                        file = field_data.value.prescription_file
-
-                        extract([file], from_cache=False)
-
-                        old_work[data_index.value] = field_data.value
-                        work.value = old_work
+                        extract(
+                            [d.prescription_file for d in work.value],
+                            from_cache=False,
+                        )
                         work.value.save()
 
                     solara.Button(
-                        "Re-extract",
-                        on_click=lambda: is_refresh_confirmation_open.set(True),
+                        "Re-extract All",
+                        on_click=lambda: is_refresh_all_confirmation_open.set(True),
                         disabled=is_disabled.value,
                         color="success",
                     )
 
                 solara.lab.ConfirmationDialog(
-                    is_refresh_confirmation_open,
+                    is_refresh_all_confirmation_open,
                     ok=solara.Button("Yes", color="error"),
                     cancel="No",
                     on_ok=on_ok,
                     content=(
-                        "Are you sure you want to re-extract the prescription "
-                        f"'{field_data.value.title}'? "
+                        "Are you sure you want to re-extract all prescriptions? "
                         "Your changes will be lost."
                     ),
                 )
@@ -907,30 +907,34 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                     solara.Button("Upload More", disabled=is_disabled.value)
 
                 if len(work.value) > 1:
-                    with solara.Tooltip("Re-extract all prescriptions from the files"):
+                    with solara.Tooltip("Re-extract the prescription from the file"):
 
                         def on_ok() -> None:
                             _save_all()
-                            extract(
-                                [d.prescription_file for d in work.value],
-                                from_cache=False,
-                            )
+                            old_work = work.value
+                            file = field_data.value.prescription_file
+
+                            extract([file], from_cache=False)
+
+                            old_work[data_index.value] = field_data.value
+                            work.value = old_work
                             work.value.save()
 
                         solara.Button(
-                            "Re-extract All",
-                            on_click=lambda: is_refresh_all_confirmation_open.set(True),
+                            "Re-extract",
+                            on_click=lambda: is_refresh_confirmation_open.set(True),
                             disabled=is_disabled.value,
                             color="success",
                         )
 
                     solara.lab.ConfirmationDialog(
-                        is_refresh_all_confirmation_open,
+                        is_refresh_confirmation_open,
                         ok=solara.Button("Yes", color="error"),
                         cancel="No",
                         on_ok=on_ok,
                         content=(
-                            "Are you sure you want to re-extract all prescriptions? "
+                            "Are you sure you want to re-extract the prescription "
+                            f"'{field_data.value.title}'? "
                             "Your changes will be lost."
                         ),
                     )
