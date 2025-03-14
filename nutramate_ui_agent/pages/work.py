@@ -306,6 +306,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                                     for m in medicines
                                 ]
                             solara.Tooltip(group, children=[text])
+
                         button = solara.IconButton(
                             "mdi-minus-circle",
                             disabled=is_medicine_disabled(),
