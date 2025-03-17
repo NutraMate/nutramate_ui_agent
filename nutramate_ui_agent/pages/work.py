@@ -946,6 +946,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                     work.value = old_work
                     data_index.value = old_len
                     field_data.value = old_work[data_index.value]
+                    field_medicines.index = 0
                     field_medicines.value = field_data.value.medicines
 
                     _save_all()
