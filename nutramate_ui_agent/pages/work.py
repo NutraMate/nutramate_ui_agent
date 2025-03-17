@@ -10,7 +10,6 @@ import solara.lab
 from reacton import ipyvuetify as rv
 
 import components
-import hooks
 from api import kroll, prescription, storage
 from api.exceptions import KrollError, PrescriptionError, RateLimitError
 from components.inputs import File
@@ -24,9 +23,10 @@ ACCEPTED_FILE_TYPES = {"application/pdf", "image/jpeg", "image/png", "image/tiff
 
 work = solara.reactive(storage.Work("", data=[]))
 data_index = solara.reactive(value=0)
+medicine_index = solara.reactive(value=0)
 
 field_data = solara.reactive(storage.Data())
-field_medicines = hooks.reactive_seq(storage.Medicine)
+field_medicines: solara.Reactive[list[storage.Medicine]] = solara.reactive([])
 
 is_disabled = solara.reactive(value=True)
 is_loading = solara.reactive(value=False)
@@ -34,7 +34,7 @@ continue_with_error = solara.reactive(value=False)
 
 
 def _get_medicines() -> Iterable[storage.Medicine]:
-    for m in field_medicines:
+    for m in field_medicines.value:
         if m.is_deleted:
             continue
 
@@ -65,7 +65,7 @@ def _init(work_name: str) -> None:
 def _save() -> None:
     field_data.value = field_data.value.replace(
         medicines=[*field_medicines.value],
-        medicine_index=field_medicines.index,
+        medicine_index=medicine_index.value,
     )
 
     work.value[data_index.value] = field_data.value
@@ -95,10 +95,11 @@ def _reset() -> None:
     _save_all()
 
     data_index.value = 0
+    medicine_index.value = 0
     work.value = storage.Work("", data=[])
 
     field_data.value = storage.Data()
-    field_medicines.clear()
+    field_medicines.value = []
 
     is_disabled.value = True
     is_loading.value = False
@@ -224,14 +225,12 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
         def get_item() -> storage.Medicine:
             medicines = list(_get_medicines())
 
-            field_medicines.index = min(
-                max(0, len(medicines) - 1), field_medicines.index
-            )
+            medicine_index.value = min(max(0, len(medicines) - 1), medicine_index.value)
 
             return (
                 storage.Medicine()
                 if len(medicines) == 0
-                else medicines[field_medicines.index]
+                else medicines[medicine_index.value]
             )
 
         def is_medicine_disabled() -> bool:
@@ -255,7 +254,10 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
             )
 
         def update_item(**changes: dict[str, Any]) -> None:
-            field_medicines.item = get_item().replace(**changes)
+            new_medicines = field_medicines.value.copy()
+
+            new_medicines[medicine_index.value] = get_item().replace(**changes)
+            field_medicines.value = new_medicines
             field_data.value = field_data.value.replace(
                 medicines=[*field_medicines.value]
             )
@@ -271,9 +273,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
             ):
                 with solara.Row(justify="space-between", style=row_style):
                     with solara.Row(style=row_style):
-                        solara.Text(
-                            f"Rx #{field_medicines.index + 1}", style=font_style
-                        )
+                        solara.Text(f"Rx #{medicine_index.value + 1}", style=font_style)
 
                     with solara.Row(style=row_style):
                         solara.Text(
@@ -322,12 +322,12 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                             components.Menu(button, open_on_click=True),
                             solara.Column(gap="0"),
                         ):
-                            for i, medicine in enumerate(field_medicines):
+                            for i, medicine in enumerate(field_medicines.value):
                                 if medicine.is_deleted:
                                     continue
 
                                 def on_delete(i: int = i) -> None:
-                                    new_medicines = list(field_medicines.value).copy()
+                                    new_medicines = field_medicines.value.copy()
 
                                     new_medicines[i] = new_medicines[i].replace(
                                         is_deleted=True
@@ -338,8 +338,8 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                                     )
                                     field_medicines.value = new_medicines
 
-                                    field_medicines.index = min(
-                                        field_medicines.index,
+                                    medicine_index.value = min(
+                                        medicine_index.value,
                                         len(list(_get_medicines())) - 1,
                                     )
 
@@ -366,7 +366,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                             for i, medicine in enumerate(
                                 [
                                     storage.Medicine(name="New", is_deleted=True),
-                                    *field_medicines,
+                                    *field_medicines.value,
                                 ]
                             ):
                                 if not medicine.is_deleted:
@@ -375,7 +375,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                                 def on_add(
                                     i: int = i, medicine: storage.Medicine = medicine
                                 ) -> None:
-                                    new_medicines = list(field_medicines.value).copy()
+                                    new_medicines = field_medicines.value.copy()
 
                                     if i == 0:
                                         new_medicines.append(
@@ -547,10 +547,10 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                 with solara.Row(justify="space-between", style=row_style):
 
                     def on_previous() -> None:
-                        if field_medicines.index <= 0:
+                        if medicine_index.value <= 0:
                             return
 
-                        field_medicines.index -= 1
+                        medicine_index.value -= 1
 
                         _save()
                         update_item(is_seen=True)
@@ -558,11 +558,11 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                     def on_next() -> None:
                         if (
                             not any(_get_medicines())
-                            and field_medicines.index >= len(list(_get_medicines())) - 1
+                            and medicine_index.value >= len(list(_get_medicines())) - 1
                         ):
                             return
 
-                        field_medicines.index += 1
+                        medicine_index.value += 1
 
                         _save()
                         update_item(is_seen=True)
@@ -572,14 +572,14 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                             "Previous",
                             disabled=is_disabled.value
                             or not any(_get_medicines())
-                            or field_medicines.index == 0,
+                            or medicine_index.value == 0,
                             on_click=on_previous,
                         )
 
                     medicines = list(_get_medicines())
 
                     rv.ProgressLinear(
-                        value=(field_medicines.index + 1) / len(medicines) * 100
+                        value=(medicine_index.value + 1) / len(medicines) * 100
                         if len(medicines) > 0
                         else 0,
                         rounded=True,
@@ -591,7 +591,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                         "0/0"
                         if not any(_get_medicines())
                         else (
-                            f"{field_medicines.index + 1}/{len(list(_get_medicines()))}"
+                            f"{medicine_index.value + 1}/{len(list(_get_medicines()))}"
                         ),
                         style={
                             "font-weight": "bold",
@@ -604,7 +604,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                         disabled=is_disabled.value
                         or not any(_get_medicines())
                         or not can_go_next_medicine.value
-                        or not field_medicines.index < len(list(_get_medicines())) - 1,
+                        or not medicine_index.value < len(list(_get_medicines())) - 1,
                         on_click=on_next,
                         color=Color.primary,
                         style={
@@ -616,7 +616,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
 
                     if (
                         is_medicine_disabled()
-                        or field_medicines.index >= len(list(_get_medicines())) - 1
+                        or medicine_index.value >= len(list(_get_medicines())) - 1
                     ):
                         return
 
@@ -665,7 +665,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
 
             data_index.value = 0
             field_data.value = work.value[data_index.value]
-            field_medicines.index = field_data.value.medicine_index
+            medicine_index.value = field_data.value.medicine_index
             field_medicines.value = field_data.value.medicines
 
         def extract(
@@ -709,10 +709,9 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
 
                 progress.value = int((i + 1) / len(files) * 100)
 
-            is_disabled.value = False
-            progress.value = False
+            progress.value = 100
 
-            return [
+            data = [
                 storage.Data(
                     work_name=work_name,
                     name=p.name,
@@ -728,6 +727,11 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                 )
                 for i, p in enumerate(prescriptions)
             ]
+
+            is_disabled.value = False
+            progress.value = False
+
+            return data
 
         with components.Section(color=color, fill=True):
             if progress.value:
@@ -779,7 +783,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
 
                         work.value[data_index.value] = field_data.value.replace(
                             medicines=[*field_medicines.value],
-                            medicine_index=field_medicines.index,
+                            medicine_index=medicine_index.value,
                         )
 
                         field_data.value = work.value[index].replace(is_seen=True)
@@ -787,7 +791,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
 
                         work.value[data_index.value] = field_data.value
 
-                        field_medicines.index = field_data.value.medicine_index
+                        medicine_index.value = field_data.value.medicine_index
                         field_medicines.value = field_data.value.medicines
 
                         _save_all()
@@ -838,10 +842,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                             bg_color = "#FFFFE0"  # light yellow
 
                         with (
-                            solara.Tooltip(
-                                solara.Text(tooltip, style={"color": "black"}),
-                                color="white",
-                            ),
+                            solara.Tooltip(tooltip),
                             solara.Column(style={"width": "100%"}),
                         ):
                             values = list(work.value.data)
@@ -887,7 +888,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
 
                             data_index.value = 0
                             field_data.value = work.value[data_index.value]
-                            field_medicines.index = 0
+                            medicine_index.value = 0
                             field_medicines.value = field_data.value.medicines
 
                             _save_all()
@@ -938,7 +939,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
 
                     data_index.value = len(old_work)
                     field_data.value = work.value[data_index.value]
-                    field_medicines.index = 0
+                    medicine_index.value = 0
                     field_medicines.value = field_data.value.medicines
 
                     _save_all()
@@ -964,7 +965,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
 
                         work.value[data_index.value] = data[0]
                         field_data.value = work.value[data_index.value]
-                        field_medicines.index = 0
+                        medicine_index.value = 0
                         field_medicines.value = field_data.value.medicines
 
                         _save_all()
@@ -988,7 +989,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                         ),
                     )
 
-                if len(work.value.data) > 1:
+                if len(work.value) > 1:
                     with solara.Tooltip(
                         "Continue to send the next prescription to the Kroll "
                         "even if the previous one failed"

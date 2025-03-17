@@ -336,6 +336,22 @@ class File(Replaceable):
             f"type={self._type})"
         )
 
+    @override
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, File):
+            return False
+
+        return (
+            self._name == other._name
+            and self._size == other._size
+            and self._type == other._type
+            and self._data == other._data
+        )
+
+    @override
+    def __hash__(self) -> int:
+        return hash((self._name, self._size, self._type, self._data))
+
 
 @solara.component_vue("file_drop.vue")
 def _FileDrop(

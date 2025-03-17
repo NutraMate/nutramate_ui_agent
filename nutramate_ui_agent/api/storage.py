@@ -471,6 +471,13 @@ class Work(Replaceable):
         return self.name
 
     @override
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, Work):
+            return False
+
+        return self.name == other.name and self.data == other.data
+
+    @override
     def __len__(self) -> int:
         return len(self.data)
 
