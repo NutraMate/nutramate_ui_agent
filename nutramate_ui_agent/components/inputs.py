@@ -320,7 +320,21 @@ class File(Replaceable):
 
     @override
     def replace(self, **changes: dict[str, Any]) -> Self:
-        return File(**changes)
+        kwargs = {
+            "name": changes.get("name", self._name),
+            "size": changes.get("size", self._size),
+            "type_": changes.get("type", self._type),
+            "data": changes.get("data", self._data),
+        }
+
+        return type(self)(**kwargs)
+
+    @override
+    def __str__(self) -> str:
+        return (
+            f"{self.__class__.__name__}(name={self._name}, size={self._size}, "
+            f"type={self._type})"
+        )
 
 
 @solara.component_vue("file_drop.vue")

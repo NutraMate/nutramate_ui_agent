@@ -390,7 +390,7 @@ class Data(RequiredMixin, JsonLike, Replaceable):
         return self.title
 
 
-class Work:
+class Work(Replaceable):
     """Work data."""
 
     _path: Path | None
@@ -458,6 +458,15 @@ class Work:
         logger.info("Work %s removed: %s", self.name, self._path)
 
     @override
+    def replace(self, **changes: dict[str, Any]) -> Self:
+        kwargs = {
+            "name": changes.get("name", self.name),
+            "data": changes.get("data", self.data),
+        }
+
+        return type(self)(**kwargs)
+
+    @override
     def __str__(self) -> str:
         return self.name
 
@@ -499,6 +508,16 @@ def get_data_path(name: str, *, data_name: str) -> Path:
     path = _get_path(name) / data_name
     path.mkdir(parents=True, exist_ok=True)
     return path
+
+
+def has_data(name: str, *, data_name: str) -> bool:
+    """Check if a data exists.
+
+    :param name: Name of the work
+    :param data_name: Name of the data
+    :returns: Whether the data exists
+    """
+    return (get_data_path(name, data_name=data_name) / data_name).exists()
 
 
 def get_sample_path(name: str, *, data_name: str) -> Path:

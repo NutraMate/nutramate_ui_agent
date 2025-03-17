@@ -41,23 +41,6 @@ def _get_medicines() -> Iterable[storage.Medicine]:
         yield m
 
 
-def _reset() -> None:
-    if len(work.value) > 0:
-        work.value[data_index.value] = field_data.value
-
-    work.value.save()
-
-    data_index.value = 0
-    work.value = storage.Work("", data=[])
-
-    field_data.value = storage.Data()
-    field_medicines.clear()
-
-    is_disabled.value = True
-    is_loading.value = False
-    continue_with_error.value = False
-
-
 def _init(work_name: str) -> None:
     loaded_work = storage.load(work_name)
     if len(loaded_work) > 0:
@@ -106,6 +89,20 @@ def _save_all() -> None:
         alert.error(f"Something went wrong while saving the work '{work.value.name}'.")
         logger.exception("")
         raise
+
+
+def _reset() -> None:
+    _save_all()
+
+    data_index.value = 0
+    work.value = storage.Work("", data=[])
+
+    field_data.value = storage.Data()
+    field_medicines.clear()
+
+    is_disabled.value = True
+    is_loading.value = False
+    continue_with_error.value = False
 
 
 def _can_navigate() -> bool:
@@ -663,12 +660,17 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
             if len(files) == len(removed):
                 return
 
-            extract(files)
+            work.value = storage.Work(work_name, data=extract(files))
             work.value.save()
+
+            data_index.value = 0
+            field_data.value = work.value[data_index.value]
+            field_medicines.index = field_data.value.medicine_index
+            field_medicines.value = field_data.value.medicines
 
         def extract(
             files: Iterable[File], *, from_cache: bool | list[bool] = True
-        ) -> None:
+        ) -> list[storage.Data]:
             if isinstance(from_cache, bool):
                 from_cache = [from_cache] * len(files)
             elif len(from_cache) != len(files):
@@ -700,21 +702,17 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                 except Exception:
                     alert.error(
                         "Something went wrong for the "
-                        f"prescription {file.name}. "
+                        f"prescription '{file.name}'. "
                         f"Please try again later."
                     )
                     logger.exception("")
 
                 progress.value = int((i + 1) / len(files) * 100)
 
-            progress.value = 100
+            is_disabled.value = False
+            progress.value = False
 
-            if len(prescriptions) == 0:
-                is_disabled.value = True
-                progress.value = False
-                return
-
-            data = [
+            return [
                 storage.Data(
                     work_name=work_name,
                     name=p.name,
@@ -730,14 +728,6 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                 )
                 for i, p in enumerate(prescriptions)
             ]
-
-            work.value = storage.Work(work_name, data=data)
-
-            field_data.value = data[data_index.value]
-            field_medicines.value = field_data.value.medicines
-
-            is_disabled.value = False
-            progress.value = False
 
         with components.Section(color=color, fill=True):
             if progress.value:
@@ -888,11 +878,19 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
 
                         def on_ok() -> None:
                             _save_all()
-                            extract(
-                                [d.prescription_file for d in work.value],
-                                from_cache=False,
+                            work.value = work.value.replace(
+                                data=extract(
+                                    [d.prescription_file for d in work.value],
+                                    from_cache=False,
+                                )
                             )
-                            work.value.save()
+
+                            data_index.value = 0
+                            field_data.value = work.value[data_index.value]
+                            field_medicines.index = 0
+                            field_medicines.value = field_data.value.medicines
+
+                            _save_all()
 
                         solara.Button(
                             "Re-extract All",
@@ -933,19 +931,13 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                 def on_more(files: list[File]) -> None:
                     _save_all()
                     old_work = work.value
-                    old_len = len(old_work)
 
-                    extract(
-                        files,
-                        from_cache=True,
+                    work.value = old_work.replace(
+                        data=[*old_work.data, *extract(files)]
                     )
 
-                    for d in work.value:
-                        old_work.append(d)
-
-                    work.value = old_work
-                    data_index.value = old_len
-                    field_data.value = old_work[data_index.value]
+                    data_index.value = len(old_work)
+                    field_data.value = work.value[data_index.value]
                     field_medicines.index = 0
                     field_medicines.value = field_data.value.medicines
 
@@ -965,14 +957,17 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
 
                     def on_ok() -> None:
                         _save_all()
-                        old_work = work.value
-                        file = field_data.value.prescription_file
 
-                        extract([file], from_cache=False)
+                        data = extract(
+                            [field_data.value.prescription_file], from_cache=False
+                        )
 
-                        old_work[data_index.value] = field_data.value
-                        work.value = old_work
-                        work.value.save()
+                        work.value[data_index.value] = data[0]
+                        field_data.value = work.value[data_index.value]
+                        field_medicines.index = 0
+                        field_medicines.value = field_data.value.medicines
+
+                        _save_all()
 
                     solara.Button(
                         "Re-extract",
