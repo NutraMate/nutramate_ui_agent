@@ -769,6 +769,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                 return
 
             with solara.Row(
+                gap="20%",
                 style={
                     "background-color": "transparent",
                     "padding-bottom": Style.gap,
@@ -778,7 +779,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
 
                 @solara.component
                 def PrescriptionSelector() -> None:
-                    def on_prescription_selected(index: int, _: storage.Data) -> None:
+                    def navigate(index: int) -> None:
                         if (
                             not isinstance(index, int)
                             or not _can_navigate()
@@ -820,33 +821,65 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                     else:
                         tooltip = "Move to a different prescription"
 
-                    if field_data.value.is_sent_successfully:
-                        bg_color = "#90EE90"  # light green
-                    elif field_data.value.is_sent_unsuccessfully:
-                        bg_color = "#F08080"  # light coral
-                    else:
-                        bg_color = "#FFFFE0"  # light yellow
-
-                    with (
-                        solara.Tooltip(
-                            solara.Text(tooltip, style={"color": "black"}),
-                            color="white",
-                        ),
-                        solara.Column(style={"width": "100%"}),
+                    with solara.Row(
+                        style={
+                            "background-color": "transparent",
+                            "width": "100%",
+                            "align-items": "center",
+                        }
                     ):
-                        values = list(work.value.data)
+                        with (
+                            solara.Tooltip(
+                                tooltip.replace("a different", "the previous")
+                            ),
+                            solara.Column(),
+                        ):
+                            solara.Button(
+                                "Previous",
+                                disabled=data_index.value <= 0 or not _can_navigate(),
+                                on_click=lambda: navigate(max(0, data_index.value - 1)),
+                            )
 
-                        if len(values) > 0:
-                            values[data_index.value] = field_data.value
+                        if field_data.value.is_sent_successfully:
+                            bg_color = "#90EE90"  # light green
+                        elif field_data.value.is_sent_unsuccessfully:
+                            bg_color = "#F08080"  # light coral
+                        else:
+                            bg_color = "#FFFFE0"  # light yellow
 
-                        components.Select(
-                            label="Prescription",
-                            disabled=not _can_navigate(),
-                            index=data_index.value,
-                            values=values,
-                            on_value=on_prescription_selected,
-                            background_color=bg_color,
-                        )
+                        with (
+                            solara.Tooltip(
+                                solara.Text(tooltip, style={"color": "black"}),
+                                color="white",
+                            ),
+                            solara.Column(style={"width": "100%"}),
+                        ):
+                            values = list(work.value.data)
+
+                            if len(values) > 0:
+                                values[data_index.value] = field_data.value
+
+                            components.Select(
+                                label="Prescription",
+                                disabled=not _can_navigate(),
+                                index=data_index.value,
+                                values=values,
+                                on_value=lambda index, _: navigate(index),
+                                background_color=bg_color,
+                            )
+
+                        with (
+                            solara.Tooltip(tooltip.replace("a different", "the next")),
+                            solara.Column(),
+                        ):
+                            solara.Button(
+                                "Next",
+                                disabled=data_index.value >= len(work.value) - 1
+                                or not _can_navigate(),
+                                on_click=lambda: navigate(
+                                    min(len(work.value) - 1, data_index.value + 1)
+                                ),
+                            )
 
                 PrescriptionSelector()
 

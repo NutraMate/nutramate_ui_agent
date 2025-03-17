@@ -1,15 +1,23 @@
 """Main entry point of the application."""
 
+from asyncio import ensure_future
+from concurrent.futures import ThreadPoolExecutor
+import contextlib
 import logging
 import logging.config
 import os
 import shutil
+import subprocess
+import sys
+import time
+import webbrowser
 from argparse import ArgumentParser
 from pathlib import Path
+from threading import Thread
 from typing import override
 
+import requests
 import solara.server.fastapi
-import uvicorn
 import yaml
 from dotenv import load_dotenv
 from fastapi import FastAPI
@@ -17,6 +25,8 @@ from fastapi import FastAPI
 from utils.constants import APP_DIR, LOGS_DIR, ROOT_DIR
 
 LOGGING_PATH = Path(__file__).parent / "logging.yml"
+
+logger = logging.getLogger(__name__)
 
 
 class LevelFilter(logging.Filter):
@@ -64,7 +74,7 @@ if __name__ == "__main__":
         LOGGING_PATH.name,
     ]
 
-    env = os.environ.copy()
+    env = {}
 
     if args.production:
         logging.info("Running in production mode.")
@@ -81,7 +91,33 @@ if __name__ == "__main__":
 
     os.environ.update(env)
 
-    uvicorn.run(app, port=8765)
+    import solara.__main__
+
+    solara.__main__.run(["pages"])
+    # import uvicorn
+
+    # uvicorn.run(app, port=8765)
+
+    # url = "http://localhost:8765"
+
+    # def target() -> None:
+    #     raise Exception("test")
+    #     num_tries = 5
+    #     for _ in range(num_tries):
+    #         try:
+    #             requests.head(url, timeout=1)
+    #             break
+    #         except requests.exceptions.Timeout:
+    #             time.sleep(1)
+    #     else:
+    #         logger.error("Failed to connect to %s", url)
+    #         sys.exit(1)
+
+    #     if not webbrowser.open(url):
+    #         logger.error("Failed to open a browser to %s", url)
+    #         sys.exit(1)
+
+    # Thread(target=target).start()
 
     # with contextlib.suppress(KeyboardInterrupt):
     #     subprocess.run(
