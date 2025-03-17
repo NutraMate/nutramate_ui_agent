@@ -631,7 +631,7 @@ def create(name: str) -> Work:
     path = _get_path(name)
     path.mkdir(parents=True, exist_ok=True)
 
-    logger.info("Work created: %s", name)
+    logger.info("Work %s created: %s", name, path)
 
     return Work(
         name,

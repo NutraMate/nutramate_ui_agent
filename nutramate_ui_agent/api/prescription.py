@@ -377,6 +377,19 @@ def extract(
     # ruff: noqa: ERA001
 
     name = file.name
+    suffix = 1
+    while storage.has_data(work_name, data_name=name):
+        parts = name.rsplit(".", 1)
+        if len(parts) == 1:
+            file_name, ext = parts[0], ""
+        else:
+            file_name, ext = parts
+
+        name = f"{file_name.rsplit('_', 1)[0]}_{suffix}.{ext}".rstrip(".")
+        suffix += 1
+
+    file = file.replace(name=name)
+
     sample_path = storage.get_sample_path(work_name, data_name=name)
 
     if IS_DEBUG:
@@ -403,7 +416,7 @@ def extract(
             name=name,
             file=file,
             corrected_file=File(
-                name=name,
+                name=sample_path.name,
                 data=sample_path,
                 size=1,
                 type_="application/pdf",
@@ -450,10 +463,10 @@ def extract(
             response_json,
             name=name,
             file=file.replace(
-                data=storage.get_data_file_path(work_name, data_name=file.name)
+                data=storage.get_data_file_path(work_name, data_name=name)
             ),
             corrected_file=File(
-                name=name,
+                name=sample_path.name,
                 size=len(pdf),
                 data=sample_path,
                 type_="application/pdf",
