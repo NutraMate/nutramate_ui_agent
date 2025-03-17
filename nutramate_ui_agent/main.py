@@ -1,19 +1,38 @@
 """Main entry point of the application."""
 
-import contextlib
 import logging
+import logging.config
 import os
-import shutil
-import subprocess
-import sys
-from argparse import ArgumentParser
-from datetime import datetime, timedelta
-from pathlib import Path
-from typing import override
+from typing import ClassVar, override
 
+import click
+import solara.__main__
+import solara.server.settings
 from dotenv import load_dotenv
 
 from utils import APP_DIR, LOGS_DIR, ROOT_DIR
+
+
+class ColoredFormatter(logging.Formatter):
+    """Colorize log messages."""
+
+    COLORS: ClassVar[dict[str, str]] = {
+        "DEBUG": "\033[94m",  # Blue
+        "INFO": "\033[92m",  # Green
+        "WARNING": "\033[93m",  # Yellow
+        "ERROR": "\033[91m",  # Red
+        "CRITICAL": "\033[1;41m",  # Bold Red Background
+    }
+    RESET: ClassVar[str] = "\033[0m"
+
+    @override
+    def format(self, record: logging.LogRecord) -> str:
+        log_color = self.COLORS.get(record.levelname, self.RESET)
+
+        record.levelname = f"{log_color}{record.levelname}{self.RESET}"
+        record.msg = f"{log_color}{record.msg}{self.RESET}"
+
+        return super().format(record)
 
 
 class LevelFilter(logging.Filter):
@@ -28,58 +47,108 @@ class LevelFilter(logging.Filter):
         return record.levelno == self.level
 
 
-if __name__ == "__main__":
+FORMATTERS = {
+    "simple": {
+        "()": "main.ColoredFormatter",
+        "format": "%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+    },
+    "detailed": {
+        "()": "main.ColoredFormatter",
+        "format": (
+            "%(asctime)s - %(name)s - %(levelname)s - %(pathname)s:%(lineno)d "
+            "- %(message)s"
+        ),
+    },
+}
+
+LEVELS = logging.getLevelNamesMapping()
+LEVELS.pop("NOTSET", None)
+LEVELS.pop("WARN", None)
+LEVELS.pop("FATAL", None)
+
+
+FILTERS = {
+    f"only_{level.lower()}": {
+        "()": "main.LevelFilter",
+        "level": lvl,
+    }
+    for level, lvl in LEVELS.items()
+}
+
+FILE_HANDLERS = {
+    f"{level.lower()}_file": {
+        "class": "logging.FileHandler",
+        "level": level,
+        "formatter": "detailed",
+        "filename": LOGS_DIR / f"{level.lower()}.log",
+        "mode": "a",
+        "filters": [f"only_{level.lower()}"],
+    }
+    for level in LEVELS
+}
+
+LOGGING_CONFIG = {
+    "version": 1,
+    "formatters": FORMATTERS,
+    "filters": FILTERS,
+    "handlers": {
+        "console": {
+            "class": "logging.StreamHandler",
+            "level": "DEBUG",
+            "formatter": "simple",
+            "stream": "ext://sys.stdout",
+        },
+        "error_console": {
+            "class": "logging.StreamHandler",
+            "level": "ERROR",
+            "formatter": "simple",
+            "stream": "ext://sys.stderr",
+        },
+        **FILE_HANDLERS,
+    },
+    "loggers": {
+        "uvicorn.error": {"level": "ERROR"},
+    },
+    "root": {
+        "level": "INFO",
+        "handlers": [
+            "console",
+            "error_console",
+            *FILE_HANDLERS.keys(),
+        ],
+    },
+}
+
+
+@click.command()
+@click.option("--production", is_flag=True, help="Run in production mode")
+@click.pass_context
+def main(ctx: click.Context, *, production: bool) -> None:
+    """Run a Nutramate UI agent."""
     load_dotenv()
-
-    solara_path = shutil.which("solara")
-    if solara_path is None:
-        raise RuntimeError("solara not found. Please install solara.")
-
-    parser = ArgumentParser()
-    parser.add_argument(
-        "--production",
-        default=False,
-        action="store_true",
-        help="Run in production mode",
-    )
-
-    args = parser.parse_args()
 
     LOGS_DIR.mkdir(exist_ok=True)
 
-    subprocess_args = [
-        solara_path,
-        "run",
-        "pages",
-        "--log-config",
-        "logging.yml",
-    ]
+    if production:
+        os.environ["PRODUCTION"] = "1"
+        click.secho("Running in production mode", fg="green")
+    else:
+        click.secho("Running in development mode", fg="yellow")
 
-    env = os.environ.copy()
-
-    if args.production:
-        subprocess_args.extend(["--production"])
-
-        env["PRODUCTION"] = "1"
-
-    env["SOLARA_THEME_SHOW_BANNER"] = "False"
-    env["PYTHONPATH"] = (
-        f"{ROOT_DIR}{os.pathsep}{APP_DIR}{os.pathsep}{env.get('PYTHONPATH', '')}"
+    os.environ["PYTHONPATH"] = (
+        f"{ROOT_DIR}{os.pathsep}{APP_DIR}{os.pathsep}{os.environ.get('PYTHONPATH', '')}"
     )
-    start = datetime.now().astimezone()
 
-    with contextlib.suppress(KeyboardInterrupt):
-        subprocess.run(  # noqa: S603
-            subprocess_args,
-            check=True,
-            cwd=Path(__file__).parent,
-            env=env,
-        )
+    solara.server.settings.theme.show_banner = False
+    solara.server.settings.telemetry.mixpanel_enable = False
 
-    if datetime.now().astimezone() - start < timedelta(seconds=5):
-        sys.stderr.write(
-            "Solara exited unexpectedly. "
-            "Check the console output with running `solara run pages` "
-            "to see the traceback.\n"
-        )
-        sys.exit(1)
+    ctx.invoke(
+        solara.__main__.run,
+        app="pages",
+        log_config=LOGGING_CONFIG,
+        production=production,
+    )
+
+
+if __name__ == "__main__":
+    main()
