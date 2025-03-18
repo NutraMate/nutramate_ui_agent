@@ -3,17 +3,24 @@
 import logging
 import logging.config
 import os
-from typing import ClassVar, TypedDict, override
+import sys
+import traceback
+from typing import Any, ClassVar, TypedDict, override
 
 import click
 import solara.__main__
+import solara.server.app
 import solara.server.settings
 from colorama import Back, Fore, Style, init
 from dotenv import load_dotenv
+from fastapi import FastAPI, Request, Response
+from fastapi.responses import JSONResponse, RedirectResponse
 
 from utils import APP_DIR, LOGS_DIR, ROOT_DIR
 
 init(autoreset=True)
+
+APP_SCRIPT_NAME = "pages"
 
 
 class ClassPathMixin:
@@ -22,7 +29,7 @@ class ClassPathMixin:
     @classmethod
     def get_class_path(cls) -> str:
         """Get the class path of the class."""
-        return f"{cls.__module__}.{cls.__name__}"
+        return f"main.{cls.__name__}"
 
 
 class ColoredFormatter(logging.Formatter, ClassPathMixin):
@@ -158,10 +165,83 @@ LOGGING_CONFIG = {
 }
 
 
+def _create_app() -> FastAPI:
+    import solara.server.fastapi
+
+    solara_app = solara.server.fastapi.app
+
+    app = FastAPI()
+    app.mount("/", solara_app)
+
+    @solara_app.exception_handler(404)
+    async def not_found(*_: list[Any]) -> Response:
+        return RedirectResponse(url="/not-found")
+
+    return app
+
+
+def _run_production(*, host: str, port: int) -> None:
+    import time
+    from threading import Thread
+
+    import uvicorn
+
+    app = _create_app()
+
+    server = uvicorn.Server(
+        uvicorn.Config(
+            app=app,
+            log_config=LOGGING_CONFIG,
+            port=port,
+            access_log=False,
+        )
+    )
+
+    server_failed = False
+    browser_error: Exception | None = None
+
+    def target() -> None:
+        import webbrowser
+
+        while not server_failed and not server.started:
+            time.sleep(0.1)
+
+        if server_failed:
+            return
+
+        browser = webbrowser.get()
+        url = f"http://{host}:{port}"
+
+        try:
+            click.secho(f"Opening the browser at {url}", fg="green")
+            browser.open(url)
+        except webbrowser.Error as e:
+            nonlocal browser_error
+            browser_error = e
+            server.should_exit = True
+
+    Thread(target=target, daemon=True).start()
+
+    try:
+        server.run()
+    except Exception:  # noqa: BLE001
+        server_failed = True
+        click.secho("Failed to start the application", err=True, fg="red")
+        click.secho(traceback.format_exc(), err=True, fg="red")
+        sys.exit(1)
+
+    if browser_error is not None:
+        click.secho("Failed to open the browser", err=True, fg="red")
+        click.secho(traceback.format_exception(browser_error), err=True, fg="red")
+        sys.exit(1)
+
+
 @click.command()
 @click.option("--production", is_flag=True, help="Run in production mode")
+@click.option("--host", "-h", default="localhost", help="Host to run the server on")
+@click.option("--port", "-p", default=8765, help="Port to run the server on")
 @click.pass_context
-def main(ctx: click.Context, *, production: bool) -> None:
+def main(ctx: click.Context, *, production: bool, host: str, port: int) -> None:
     """Run a Nutramate UI agent."""
     load_dotenv()
 
@@ -181,12 +261,18 @@ def main(ctx: click.Context, *, production: bool) -> None:
     solara.server.settings.theme.show_banner = False
     solara.server.settings.telemetry.mixpanel_enable = False
 
-    ctx.invoke(
-        solara.__main__.run,
-        app="pages",
-        log_config=LOGGING_CONFIG,
-        auto_restart=not production,
-    )
+    solara.server.app.apps["__default__"] = solara.server.app.AppScript(APP_SCRIPT_NAME)
+
+    if production:
+        _run_production(host=host, port=port)
+    else:
+        ctx.invoke(
+            solara.__main__.run,
+            app=APP_SCRIPT_NAME,
+            port=port,
+            log_config=LOGGING_CONFIG,
+            auto_restart=True,
+        )
 
 
 if __name__ == "__main__":
