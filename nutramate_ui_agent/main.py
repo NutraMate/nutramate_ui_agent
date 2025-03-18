@@ -3,39 +3,50 @@
 import logging
 import logging.config
 import os
-from typing import ClassVar, override
+from typing import ClassVar, TypedDict, override
 
 import click
 import solara.__main__
 import solara.server.settings
+from colorama import Back, Fore, Style, init
 from dotenv import load_dotenv
 
 from utils import APP_DIR, LOGS_DIR, ROOT_DIR
 
+init(autoreset=True)
 
-class ColoredFormatter(logging.Formatter):
+
+class ClassPathMixin:
+    """Mixin to get the class path of a class."""
+
+    @classmethod
+    def get_class_path(cls) -> str:
+        """Get the class path of the class."""
+        return f"{cls.__module__}.{cls.__name__}"
+
+
+class ColoredFormatter(logging.Formatter, ClassPathMixin):
     """Colorize log messages."""
 
     COLORS: ClassVar[dict[str, str]] = {
-        "DEBUG": "\033[94m",  # Blue
-        "INFO": "\033[92m",  # Green
-        "WARNING": "\033[93m",  # Yellow
-        "ERROR": "\033[91m",  # Red
-        "CRITICAL": "\033[1;41m",  # Bold Red Background
+        "DEBUG": Fore.BLUE,
+        "INFO": Fore.GREEN,
+        "WARNING": Fore.YELLOW,
+        "ERROR": Fore.RED,
+        "CRITICAL": Style.BRIGHT + Back.RED + Fore.WHITE,
     }
-    RESET: ClassVar[str] = "\033[0m"
 
     @override
     def format(self, record: logging.LogRecord) -> str:
-        log_color = self.COLORS.get(record.levelname, self.RESET)
+        log_color = self.COLORS.get(record.levelname, "")
 
-        record.levelname = f"{log_color}{record.levelname}{self.RESET}"
-        record.msg = f"{log_color}{record.msg}{self.RESET}"
+        record.levelname = f"{log_color}{record.levelname}{Style.RESET_ALL}"
+        record.msg = f"{log_color}{record.msg}{Style.RESET_ALL}"
 
         return super().format(record)
 
 
-class LevelFilter(logging.Filter):
+class LevelFilter(logging.Filter, ClassPathMixin):
     """Filter log records by level."""
 
     @override
@@ -47,13 +58,20 @@ class LevelFilter(logging.Filter):
         return record.levelno == self.level
 
 
-FORMATTERS = {
+class Formatter(TypedDict):
+    """Log formatter."""
+
+    class_: str
+    format: str
+
+
+FORMATTERS: dict[str, Formatter] = {
     "simple": {
-        "()": "main.ColoredFormatter",
+        "class": ColoredFormatter.get_class_path(),
         "format": "%(asctime)s - %(name)s - %(levelname)s - %(message)s",
     },
     "detailed": {
-        "()": "main.ColoredFormatter",
+        "class": ColoredFormatter.get_class_path(),
         "format": (
             "%(asctime)s - %(name)s - %(levelname)s - %(pathname)s:%(lineno)d "
             "- %(message)s"
@@ -62,20 +80,39 @@ FORMATTERS = {
 }
 
 LEVELS = logging.getLevelNamesMapping()
-LEVELS.pop("NOTSET", None)
-LEVELS.pop("WARN", None)
-LEVELS.pop("FATAL", None)
+LEVELS.pop("NOTSET")
+LEVELS.pop("WARN")
+LEVELS.pop("FATAL")
 
 
-FILTERS = {
+class Filter(TypedDict):
+    """Log filter."""
+
+    class_: str
+    level: str
+
+
+FILTERS: dict[str, Filter] = {
     f"only_{level.lower()}": {
-        "()": "main.LevelFilter",
+        "class": LevelFilter.get_class_path(),
         "level": lvl,
     }
     for level, lvl in LEVELS.items()
 }
 
-FILE_HANDLERS = {
+
+class FileHandler(TypedDict):
+    """Log file handler."""
+
+    class_: str
+    level: str
+    formatter: str
+    filename: str
+    mode: str
+    filters: list[str]
+
+
+FILE_HANDLERS: dict[str, FileHandler] = {
     f"{level.lower()}_file": {
         "class": "logging.FileHandler",
         "level": level,
@@ -86,6 +123,7 @@ FILE_HANDLERS = {
     }
     for level in LEVELS
 }
+
 
 LOGGING_CONFIG = {
     "version": 1,
@@ -128,6 +166,7 @@ def main(ctx: click.Context, *, production: bool) -> None:
     load_dotenv()
 
     LOGS_DIR.mkdir(exist_ok=True)
+    logging.config.dictConfig(LOGGING_CONFIG)
 
     if production:
         os.environ["PRODUCTION"] = "1"
@@ -146,7 +185,7 @@ def main(ctx: click.Context, *, production: bool) -> None:
         solara.__main__.run,
         app="pages",
         log_config=LOGGING_CONFIG,
-        production=production,
+        auto_restart=not production,
     )
 
 
