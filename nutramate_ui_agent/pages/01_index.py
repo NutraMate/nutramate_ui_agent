@@ -7,6 +7,7 @@ import solara
 import solara.lab
 from reacton import ipyvuetify as rv
 
+import components
 from api import storage
 from utils import alert, to_ordinal
 from utils.themes import Color
@@ -14,7 +15,7 @@ from utils.themes import Color
 logger = logging.getLogger(__name__)
 
 
-@solara.component
+@components.component
 def Page() -> None:  # noqa: C901, PLR0915
     """Page to manage all prescriptions."""
     headers = ["Name", "Number of Documents", "Updated At"]
@@ -33,7 +34,7 @@ def Page() -> None:  # noqa: C901, PLR0915
 
     solara.use_effect(lambda: works.set(list(storage.load_all())), [])
 
-    @solara.component
+    @components.component
     def WorkCard(index: int, work: storage.Work) -> None:
         with solara.Card(title=work.name):
             with solara.Column(style={"margin-bottom": "1rem !important"}):
@@ -108,7 +109,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                     ),
                 )
 
-    @solara.component
+    @components.component
     def WorkContainer() -> None:
         if sort_by.value is not None:
 

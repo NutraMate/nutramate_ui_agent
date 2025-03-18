@@ -36,7 +36,7 @@ def on_home(func: OnHomeListener) -> OnHomeListener:
     return func
 
 
-@solara.component
+@components.component
 def Header() -> None:
     """Header of the page."""
     dialog_opened = solara.use_reactive(value=False)
@@ -155,7 +155,7 @@ def Header() -> None:
         )
 
 
-@solara.component
+@components.component
 def Layout(children: list[solara.Element]) -> None:
     """Layout for the pages."""
     padding = "1rem"

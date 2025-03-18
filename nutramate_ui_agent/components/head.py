@@ -2,8 +2,10 @@
 
 import solara
 
+import components
 
-@solara.component
+
+@components.component
 def Head(children: list[solara.Element]) -> None:
     """Manage the "head" tag of the page."""
     with solara.Div(style={"display": "none"}):

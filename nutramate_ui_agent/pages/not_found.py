@@ -2,10 +2,11 @@
 
 import solara
 
+import components
 from utils import Color
 
 
-@solara.component
+@components.component
 def Page() -> None:
     """Page to handle 404 errors."""
     with solara.Column(
@@ -24,11 +25,10 @@ def Page() -> None:
                 "line-height": "80%",
                 "font-weight": "bold",
                 "color": Color.primary,
-                "padding": "0",
             },
         )
 
-        solara.Text("Oops! Something is missing", style={"font-size": "1.5rem"})
+        solara.Text("Oops! Something is missing :(", style={"font-size": "1.5rem"})
 
         with solara.Link("/"):
-            solara.Button("Go Home", color=Color.primary, outlined=True, large=True)
+            solara.Button("Go Home", color=Color.primary, outlined=True, x_large=True)

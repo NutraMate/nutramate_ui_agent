@@ -13,8 +13,8 @@ import solara.server.app
 import solara.server.settings
 from colorama import Back, Fore, Style, init
 from dotenv import load_dotenv
-from fastapi import FastAPI, Request, Response
-from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi import FastAPI, Response
+from fastapi.responses import RedirectResponse
 
 from utils import APP_DIR, LOGS_DIR, ROOT_DIR
 

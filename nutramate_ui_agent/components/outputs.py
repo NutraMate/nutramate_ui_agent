@@ -7,12 +7,13 @@ from typing import Literal
 import solara
 from reacton import ipyvuetify as rv
 
+import components
 from utils.themes import Style
 
 # ruff: noqa: PLR0913
 
 
-@solara.component
+@components.component
 def Alert(text: str, type_: Literal["success", "info", "warning", "error"]) -> None:
     """Alert component."""
     icons = {
@@ -55,7 +56,7 @@ def Alert(text: str, type_: Literal["success", "info", "warning", "error"]) -> N
         )
 
 
-@solara.component
+@components.component
 def PDFViewer(data: bytes | str, style: dict[str, str] | None = None) -> None:
     """PDF viewer.
 
@@ -74,7 +75,7 @@ def PDFViewer(data: bytes | str, style: dict[str, str] | None = None) -> None:
     )
 
 
-@solara.component
+@components.component
 def Image(path: str | Path, style: dict[str, str] | None = None) -> None:
     """Image component.
 
@@ -91,7 +92,7 @@ def Image(path: str | Path, style: dict[str, str] | None = None) -> None:
     )
 
 
-@solara.component
+@components.component
 def Section(
     *,
     padding: str = Style.gap,

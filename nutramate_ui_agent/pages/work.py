@@ -140,13 +140,14 @@ def _submit(data: storage.Data) -> None:
         alert.success(f"Prescription '{data.title}' sent successfully!")
 
 
-@solara.component
+@components.component
 def Page(work_name: str) -> None:  # noqa: C901, PLR0915
     """Work page."""
+    # TODO: handle error from _init()
     solara.use_effect(lambda: _init(work_name), [])
     solara.use_effect(lambda: on_home(_reset), [])
 
-    @solara.component
+    @components.component
     def Patient() -> None:
         color = "lightyellow"
 
@@ -182,7 +183,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                 on_value=lambda value: on_change(phn=value),
             )
 
-    @solara.component
+    @components.component
     def Doctor() -> None:
         color = "pink"
 
@@ -215,7 +216,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                 on_value=lambda value: on_change(phone=value),
             )
 
-    @solara.component
+    @components.component
     def Medicines() -> None:  # noqa: C901, PLR0915
         color = "lightgreen"
         row_style = {
@@ -638,7 +639,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
 
                     solara.Tooltip(tooltip, children=[button])
 
-    @solara.component
+    @components.component
     def Viewer() -> None:  # noqa: C901, PLR0915
         color = "lightblue"
 
@@ -773,7 +774,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                 },
             ):
 
-                @solara.component
+                @components.component
                 def PrescriptionSelector() -> None:
                     def navigate(index: int) -> None:
                         if (
@@ -1027,7 +1028,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                     ),
                 )
 
-    @solara.component
+    @components.component
     def Controller() -> None:  # noqa: C901, PLR0915
         color = "lightblue"
         row_style = {"background-color": "transparent", "align-items": "center"}

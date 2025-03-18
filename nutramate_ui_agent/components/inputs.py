@@ -8,6 +8,7 @@ from typing import Any, Self, TypedDict, TypeVar, override
 import solara
 from reacton import ipyvuetify as rv
 
+import components
 from utils import Replaceable
 from utils.themes import Color, Style
 
@@ -16,7 +17,7 @@ from utils.themes import Color, Style
 T = TypeVar("T")
 
 
-@solara.component
+@components.component
 def _InputTextInnerLabel(
     label: str,
     *,
@@ -40,7 +41,7 @@ def _InputTextInnerLabel(
     )
 
 
-@solara.component
+@components.component
 def _Label(
     label: str,
     *,
@@ -60,7 +61,7 @@ def _Label(
     )
 
 
-@solara.component
+@components.component
 def _InputTextOuterLabel(
     label: str,
     *,
@@ -84,7 +85,7 @@ def _InputTextOuterLabel(
         )
 
 
-@solara.component
+@components.component
 def _InputText(
     label: str,
     *,
@@ -110,7 +111,7 @@ def _InputText(
         )
 
 
-@solara.component
+@components.component
 def InputText(
     label: str,
     *,
@@ -147,7 +148,7 @@ def InputText(
     )
 
 
-@solara.component
+@components.component
 def RequiredInputText(
     label: str,
     *,
@@ -188,7 +189,7 @@ def RequiredInputText(
     )
 
 
-@solara.component
+@components.component
 def InputInt(
     label: str,
     *,
@@ -229,7 +230,7 @@ def InputInt(
     )
 
 
-@solara.component
+@components.component
 def Checkbox(
     label: str,
     *,
@@ -363,7 +364,7 @@ def _FileDrop(
     pass
 
 
-@solara.component
+@components.component
 def FileDrop(
     *,
     file_types: Iterable[str],
@@ -411,7 +412,7 @@ def _FileUpload(
     pass
 
 
-@solara.component
+@components.component
 def FileUpload(
     *,
     file_types: Iterable[str],
@@ -470,7 +471,7 @@ def _Menu(
     pass
 
 
-@solara.component
+@components.component
 def Menu(
     activator: solara.Element,
     *,
@@ -518,7 +519,7 @@ def Menu(
     )
 
 
-@solara.component
+@components.component
 def _SelectInnerLabel(
     label: str | None,
     *,
@@ -570,7 +571,7 @@ def _SelectInnerLabel(
     )
 
 
-@solara.component
+@components.component
 def _SelectOuterLabel(
     label: str,
     *,
@@ -602,7 +603,7 @@ def _SelectOuterLabel(
         )
 
 
-@solara.component
+@components.component
 def Select(
     label: str,
     *,
