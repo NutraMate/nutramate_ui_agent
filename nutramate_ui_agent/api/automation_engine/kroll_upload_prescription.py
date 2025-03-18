@@ -6,10 +6,11 @@ import json
 import time
 import shutil
 import traceback
+import ctypes
+from ctypes import wintypes
 
 import numpy as np
 
-from pathlib import Path
 from typing import Any
 
 from .logger import Logger
@@ -23,9 +24,23 @@ DEFAULT_FLOW_CONFIG = os.path.join(
 )
 
 
+def get_taskbar_height():
+    user32 = ctypes.windll.user32
+    rect = wintypes.RECT()
+
+    # Get taskbar handle
+    taskbar_hwnd = ctypes.windll.user32.FindWindowW("Shell_TrayWnd", None)
+    if taskbar_hwnd:
+        ctypes.windll.user32.GetWindowRect(taskbar_hwnd, ctypes.byref(rect))
+        screen_height = user32.GetSystemMetrics(1)  # Total screen height
+        return screen_height - rect.top  # Taskbar height
+
+    return False
+
+
 class KrollUploadPrescription:
 
-    def __init__(self, prescription_folder: Path, start_over: bool = True):
+    def __init__(self, prescription_folder: str, start_over: bool = True):
         
         prescription_logs_file = os.path.join(prescription_folder, "logs.log")
         prescription_flow_file = os.path.join(prescription_folder, "automation_flow_config.yml")
@@ -157,41 +172,44 @@ class KrollUploadPrescription:
         
             inner_step_status = False
 
-            search_for = ["start screen", "f7 - doctor", "counsel rx"]
+            search_for = ["start screen"]   # "f7 - doctor", "counsel rx"
             search_result = self._find_words_positions(search_for, screen_section="quad_1")
             
             start_screen_pos = None
-            end_screen_x, end_screen_y = None, None
+            # end_screen_x, end_screen_y = None, None
             for word in search_result:
                 if word["word"] == "start screen" and len(word["positions"]):
                     start_screen_pos = word["positions"][0]["pos_details"]["position"]
 
-                if word["word"] == "f7 - doctor" and len(word["positions"]):
-                    end_screen_x = word["positions"][0]["pos_details"]["position"][0]
-
-                if word["word"] == "counsel rx" and len(word["positions"]):
-                    end_screen_y = word["positions"][0]["pos_details"]["position"][1]
+                # if word["word"] == "f7 - doctor" and len(word["positions"]):
+                #     end_screen_x = word["positions"][0]["pos_details"]["position"][0]
+                #
+                # if word["word"] == "counsel rx" and len(word["positions"]):
+                #     end_screen_y = word["positions"][0]["pos_details"]["position"][1]
 
             if start_screen_pos is None:
                 return inner_step_status, "unable to locate starting of kroll window, please contact support."
-            
-            kr_x, kr_y = start_screen_pos
-            kr_x = int(kr_x * 0.85)
-            kr_y = int(kr_y * 0.85)
 
             screenshot = self.ui_action.full_screenshot()
             win_width, win_height = screenshot.size
 
-            if end_screen_x:
-                x_diff = end_screen_x - kr_x
-                end_screen_x += x_diff * 3
-                win_width = int(end_screen_x - kr_x)
+            margin_x = 0.05 * win_width
+            margin_y = 0.02 * win_height
 
-            if end_screen_y:
-                y_diff = end_screen_y - kr_y
-                end_screen_y += y_diff * 0.9
-                win_height = int(end_screen_y - kr_y)
-            
+            kr_x, kr_y = start_screen_pos
+            kr_x = int(kr_x - margin_x)
+            kr_y = int(kr_y - margin_y)
+
+            end_screen_x = win_width - kr_x
+            win_width = int(end_screen_x - kr_x)
+
+            end_screen_y = win_height - kr_y
+            taskbar_h = get_taskbar_height()
+            if not taskbar_h:
+                taskbar_h = 60
+            self.logging.info(f"Taskbar height: {taskbar_h}")
+            win_height = int(end_screen_y - kr_y - taskbar_h)
+
             self.kr_size = [win_width, win_height]
 
             self.ui_action.kr_w = win_width
@@ -464,6 +482,14 @@ class KrollUploadPrescription:
 
         self.ui_action.sleep(0.5)
         current_screen = self._on_which_screen()
+        for _ in range(retry):
+            if current_screen == "unknown":
+                self.ui_action.sleep(0.5)
+                current_screen = self._on_which_screen()
+                continue
+            else:
+                break
+
         if current_screen == "drop_off":
             self.logging.info(f"Found RX directly using - {rx_search}.")
             step_status = True
@@ -477,13 +503,13 @@ class KrollUploadPrescription:
             rx_form = rx_data["Form"].lower()
             rc_keys = [rx_name, rx_strength, rx_form]
             record_pos = self._record_from_table_data(
-                col_checks, rc_keys, screen_section=crop_type, table_data=0
+                col_checks, rc_keys, screen_section=crop_type, table_data=1
             )
 
             if len(record_pos):
                 px, py = record_pos
                 self.ui_action.double_click_at(px, py)
-                
+
                 for _ in range(retry):
                     self.ui_action.action("f11")
                     current_screen = self._on_which_screen()
@@ -741,7 +767,8 @@ class KrollUploadPrescription:
         self.ui_action.sleep(1)
         # self.ui_action.sleep(60)
 
-        self._handle_pop_ups(search_for=["cancel", "no", "ok"], screen_section="lower_half", timeout=15, sleep=3)
+        # "no",
+        self._handle_pop_ups(search_for=["cancel", "ok"], screen_section="lower_half", timeout=15, sleep=3)
         self._handle_pop_ups(search_for=["ok"], screen_section="right_half", timeout=15, sleep=1)
 
         for _ in range(retry):
@@ -848,11 +875,13 @@ class KrollUploadPrescription:
         )
         res = ui_web_agent.record_from_table_data(col_checks, rc_keys, rt_params)
         record_data = res.get("record_data", False)
+        print(record_data)
+        record_pos = []
         if record_data:
-            record_pos = record_data["row_data"][0]["position"]
-            return record_pos
-        else:
-            return []
+            if record_data["row_index"]:
+                record_pos = record_data["row_data"][0]["position"]
+
+        return record_pos
 
     def _on_which_screen(self, screen_section: str = "full") -> bool:
         win_corr = [self.kr_x, self.kr_y]
