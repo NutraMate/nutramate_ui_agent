@@ -27,6 +27,14 @@ Install the dependencies
 pip install -r requirements-dev.txt
 ```
 
+Following command installs the git hook scripts that runs before every commit.
+
+```bash
+pre-commit install
+```
+
+Run the application
+
 ```bash
 python main.py
 ```
@@ -40,6 +48,8 @@ Install the dependencies
 ```bash
 pip install -r requirements.txt
 ```
+
+Run the application
 
 ```bash
 python main.py --production
