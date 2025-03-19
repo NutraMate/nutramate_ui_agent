@@ -1,4 +1,4 @@
-# Nutramate AI
+# NutraMate UI Agent
 
 ## How to Setup the Environment
 
@@ -8,14 +8,6 @@ Copy `.env.example` to `.env` and fill in the values.
 cp .env.example .env
 nano .env
 ```
-
-## How to Run with Docker
-
-```bash
-docker compose up --build
-```
-
-Visit [http://localhost:8765](http://localhost:8765)
 
 ## How to Run
 

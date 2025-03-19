@@ -1,8 +1,0 @@
-services:
-  nutramate-ui-agent:
-    container_name: nutramate-ui-agent
-    build: .
-    ports:
-      - "8765:8765"
-    volumes:
-      - "./logs:/app/logs"
