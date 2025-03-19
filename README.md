@@ -30,7 +30,7 @@ pip install -r requirements-dev.txt
 Following command installs the git hook scripts that runs before every commit.
 
 ```bash
-pre-commit install
+pre-commit install --config nutramate_ui_agent
 ```
 
 Run the application
