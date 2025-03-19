@@ -5,6 +5,7 @@ import logging.config
 import os
 import sys
 import traceback
+from http import HTTPStatus
 from typing import Any, ClassVar, TypedDict, override
 
 import click
@@ -16,7 +17,7 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, Response
 from fastapi.responses import RedirectResponse
 
-from utils import APP_DIR, LOGS_DIR, ROOT_DIR
+from utils import APP_DIR, LOGS_DIR, NOT_FOUND_URL, ROOT_DIR
 
 init(autoreset=True)
 
@@ -173,9 +174,9 @@ def _create_app() -> FastAPI:
     app = FastAPI()
     app.mount("/", solara_app)
 
-    @solara_app.exception_handler(404)
+    @solara_app.exception_handler(HTTPStatus.NOT_FOUND)
     async def not_found(*_: list[Any]) -> Response:
-        return RedirectResponse(url="/not-found")
+        return RedirectResponse(url=NOT_FOUND_URL)
 
     return app
 

@@ -6,6 +6,8 @@ from typing import TypeVar
 
 import solara
 
+from utils import ERROR_URL
+
 T = TypeVar("T")
 
 logger = logging.getLogger(__name__)
@@ -19,10 +21,10 @@ def component(func: Callable[..., T]) -> Callable[..., T]:
         router = solara.use_router()
 
         try:
-            func(*args, **kwargs)
+            return func(*args, **kwargs)
         except Exception:
             logger.exception("")
-            router.push("/error")
+            router.push(ERROR_URL)
 
     return wrapper
 

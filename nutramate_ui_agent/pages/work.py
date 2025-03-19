@@ -1,9 +1,9 @@
 """Page to update and send the prescriptions to Kroll."""
 
 import logging
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import asdict
-from typing import Any
+from typing import Any, TypeVar
 
 import solara
 import solara.lab
@@ -15,7 +15,10 @@ from api.exceptions import KrollError, PrescriptionError, RateLimitError
 from components.inputs import File
 from pages import on_home
 from utils import alert
+from utils.constants import ERROR_URL, NOT_FOUND_URL
 from utils.themes import Color, Style
+
+T = TypeVar("T")
 
 logger = logging.getLogger(__name__)
 
@@ -143,9 +146,32 @@ def _submit(data: storage.Data) -> None:
 @components.component
 def Page(work_name: str) -> None:  # noqa: C901, PLR0915
     """Work page."""
-    # TODO: handle error from _init()
-    solara.use_effect(lambda: _init(work_name), [])
-    solara.use_effect(lambda: on_home(_reset), [])
+    router = solara.use_router()
+
+    def handle_error(func: Callable[..., T]) -> Callable[..., T]:
+        def wrapper(*args: Any, **kwargs: Any) -> T:  # noqa: ANN401
+            try:
+                return func(*args, **kwargs)
+            except Exception:
+                logger.exception("")
+                router.push(ERROR_URL)
+
+        return wrapper
+
+    @handle_error
+    def init() -> None:
+        if not storage.has(work_name):
+            router.push(NOT_FOUND_URL)
+            return
+
+        _init(work_name)
+
+    @on_home
+    @handle_error
+    def reset() -> None:
+        _reset()
+
+    solara.use_effect(init, [])
 
     @components.component
     def Patient() -> None:
@@ -857,7 +883,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                                 label="Prescription",
                                 disabled=not _can_navigate(),
                                 index=data_index.value,
-                                values=values,
+                                values=[d.title for d in work.value.data],
                                 on_value=lambda index, _: navigate(index),
                                 background_color=bg_color,
                             )

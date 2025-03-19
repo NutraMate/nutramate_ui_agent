@@ -385,10 +385,6 @@ class Data(RequiredMixin, JsonLike, Replaceable):
         )
         logger.info("Data %s saved: %s", self.title, self.path)
 
-    @override
-    def __str__(self) -> str:
-        return self.title
-
 
 class Work(Replaceable):
     """Work data."""
