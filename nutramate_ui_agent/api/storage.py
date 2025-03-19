@@ -2,6 +2,7 @@
 
 import json
 import logging
+import os
 import shutil
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field, replace
@@ -13,11 +14,18 @@ import dateutil.parser
 import yaml
 
 from components.inputs import File
-from utils import STORAGE_DIR, JsonLike, Replaceable, RequiredMixin
+from utils import ROOT_DIR, JsonLike, Replaceable, RequiredMixin
 
 from . import prescription
 
-STORAGE_DIR.mkdir(parents=True, exist_ok=True)
+
+def _get_storage_path() -> Path:
+    path = ROOT_DIR / (
+        "test_storage" if "PYTEST_CURRENT_TEST" in os.environ else "storage"
+    )
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
 
 _SAMPLE_FILE_NAME = "sample.pdf"
 _PRESCRIPTION_FILE_NAME = "prescription.json"
@@ -498,7 +506,7 @@ def _get_path(name: str) -> Path:
     if len(name.strip()) == 0:
         raise ValueError("Work name cannot be empty")
 
-    return STORAGE_DIR / name
+    return _get_storage_path() / name
 
 
 def get_data_path(name: str, *, data_name: str) -> Path:
@@ -606,7 +614,7 @@ def load(name: str) -> Work:
 
 def load_all() -> Iterable[Work]:
     """Load all works from storage."""
-    for work_dir in STORAGE_DIR.iterdir():
+    for work_dir in _get_storage_path().iterdir():
         if work_dir.is_file():
             continue
 
@@ -640,6 +648,12 @@ def create(name: str) -> Work:
         name,
         data=[],
     )
+
+
+def clear() -> None:
+    """Clear all works from storage."""
+    for work in load_all():
+        work.delete()
 
 
 __all__ = [

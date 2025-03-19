@@ -212,7 +212,7 @@ def Page() -> None:  # noqa: C901, PLR0915
             ),
         ):
             if len(works.value) > 0:
-                WorkContainer()
+                WorkContainer().meta(ref="work_container")
             else:
                 solara.Text("No works found. Add a work to get started.")
 
@@ -224,12 +224,14 @@ def Page() -> None:  # noqa: C901, PLR0915
                 on_click=lambda: is_input_dialog_open.set(True),
                 color=Color.primary,
                 style={"color": "white"},
-            )
+            ).meta(ref="add_work_button")
 
         with solara.lab.ConfirmationDialog(
             is_input_dialog_open,
             title="Add Work",
-            cancel=solara.Button("Cancel", disabled=is_loading.value),
+            cancel=solara.Button(
+                "Cancel", disabled=is_loading.value, on_click=lambda: work_name.set("")
+            ),
             ok=solara.Button(
                 "Add",
                 color=Color.primary,
@@ -241,7 +243,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                 style={"color": "white"},
             ),
             persistent=len(work_name.value.strip()) > 0,
-        ):
+        ).meta(ref="add_work_dialog"):
 
             def on_work_name_change(value: str) -> None:
                 work_name.value = value.strip()

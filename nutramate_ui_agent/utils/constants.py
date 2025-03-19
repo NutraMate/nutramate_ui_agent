@@ -7,7 +7,7 @@ from typing import Final
 APP_DIR: Final[Path] = Path(__file__).parent.parent
 ROOT_DIR: Final[Path] = APP_DIR.parent
 LOGS_DIR: Final[Path] = ROOT_DIR / "logs"
-STORAGE_DIR: Final[Path] = ROOT_DIR / "storage"
+
 
 ERROR_URL = "/error"
 NOT_FOUND_URL = "/not-found"
@@ -21,5 +21,4 @@ __all__ = [
     "LOGS_DIR",
     "NOT_FOUND_URL",
     "ROOT_DIR",
-    "STORAGE_DIR",
 ]
