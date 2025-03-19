@@ -2,11 +2,9 @@
 
 from collections.abc import Iterable
 
+import ipyvuetify as v
 import pytest
 import solara
-from ipyvuetify.generated.Btn import Btn
-from ipyvuetify.generated.Dialog import Dialog
-from ipyvuetify.generated.TextField import TextField
 from reacton.core import _RenderContext
 
 from api import storage
@@ -27,11 +25,11 @@ def rc() -> Iterable[_RenderContext]:
 
 def test_add_work_dialog(rc: _RenderContext) -> None:
     """Test opening and closing dialog for adding work."""
-    add_button = rc.find(Btn, meta_ref="add_work_button").widget
-    dialog_finder = rc.find(Dialog, meta_ref="add_work_dialog")
+    add_button = rc.find(v.Btn, meta_ref="add_work_button").widget
+    dialog_finder = rc.find(v.Dialog, meta_ref="add_work_dialog")
     dialog = dialog_finder.widget
-    text_field = dialog_finder.find(TextField).widget
-    cancel_button, ok_button = dialog_finder.find(Btn).widgets
+    text_field = dialog_finder.find(v.TextField).widget
+    cancel_button, ok_button = dialog_finder.find(v.Btn).widgets
 
     assert not dialog.v_model
     add_button.click()
