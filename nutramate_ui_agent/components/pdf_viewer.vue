@@ -1,6 +1,4 @@
 <template>
-  <!-- <iframe :src="`data:application/pdf;base64,${base64_data}`" :style="style"></iframe> -->
-   <!-- <object :data="`data:application/pdf;base64,${base64_data}`" type="application/pdf" :style="style"></object> -->
   <iframe id="viewer" :style="style"></iframe>
 </template>
 
