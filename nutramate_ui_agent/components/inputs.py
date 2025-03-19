@@ -9,7 +9,7 @@ import solara
 from reacton import ipyvuetify as rv
 
 import components
-from utils import Replaceable
+from utils import Replaceable, flatten_style
 from utils.themes import Color, Style
 
 # ruff: noqa: PLR0913
@@ -262,7 +262,7 @@ def Checkbox(
         on_v_model=on_value,
         color=Color.primary,
         hide_details=True,
-        style_="; ".join(f"{k}: {v}" for k, v in style.items()),
+        style_=flatten_style(style),
     )
 
 
@@ -452,7 +452,7 @@ def FileUpload(
         multiple=multiple,
         event_on_change=_on_change,
         children=children,
-        style="; ".join(f"{k}: {v}" for k, v in style.items()) if style else "",
+        style=flatten_style(style),
     )
 
 
@@ -560,7 +560,7 @@ def _SelectInnerLabel(
         hide_details=True,
         color=Color.primary,
         filled=True,
-        style_="; ".join([f"{k}: {v}" for k, v in style.items()]),
+        style_=flatten_style(style),
         **kwargs,
     )
 

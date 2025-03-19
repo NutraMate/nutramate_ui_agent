@@ -11,7 +11,7 @@
       <jupyter-widget :widget="activator" @click.native="on.click"></jupyter-widget>
     </template>
     <v-list v-for="(element, index) in children" :key="index" style="padding: 0;">
-      <jupyter-widget :widget="element" :style="style"></jupyter-widget>
+      <jupyter-widget :widget="element"></jupyter-widget>
     </v-list>
   </v-menu>
 </template>

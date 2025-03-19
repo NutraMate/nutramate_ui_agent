@@ -75,3 +75,24 @@ class Replaceable:
         :return: The replaced instance
         """
         return replace(self, **changes)
+
+
+def flatten_style(style: dict[str, str] | None) -> str:
+    """Flatten a style dictionary to a string.
+
+    :param style: The style dictionary
+    :return: The flattened style string
+    """
+    if style is None:
+        return ""
+
+    return "; ".join(f"{k}: {v}" for k, v in style.items())
+
+
+__all__ = [
+    "JsonLike",
+    "Replaceable",
+    "RequiredMixin",
+    "flatten_style",
+    "to_ordinal",
+]

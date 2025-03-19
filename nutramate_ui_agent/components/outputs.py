@@ -8,6 +8,7 @@ import solara
 from reacton import ipyvuetify as rv
 
 import components
+from utils import flatten_style
 from utils.themes import Style
 
 # ruff: noqa: PLR0913
@@ -71,7 +72,7 @@ def PDFViewer(data: bytes | str, style: dict[str, str] | None = None) -> None:
         attributes={
             "src": f"data:application/pdf;base64,{data}",
         },
-        style="; ".join(f"{k}: {v}" for k, v in style.items()) if style else None,
+        style=flatten_style(style),
     )
 
 
@@ -87,7 +88,7 @@ def Image(path: str | Path, style: dict[str, str] | None = None) -> None:
 
     rv.Html(
         tag="img",
-        style_="; ".join(f"{k}: {v}" for k, v in style.items()) if style else None,
+        style_=flatten_style(style),
         attributes={"src": f"data:image/{path.suffix};base64,{value}"},
     )
 
