@@ -57,6 +57,11 @@ def Alert(text: str, type_: Literal["success", "info", "warning", "error"]) -> N
         )
 
 
+@solara.component_vue("pdf_viewer.vue")
+def _PDFViewer(*, base64_data: str, style: str) -> None:
+    pass
+
+
 @components.component
 def PDFViewer(data: bytes | str, style: dict[str, str] | None = None) -> None:
     """PDF viewer.
@@ -67,13 +72,7 @@ def PDFViewer(data: bytes | str, style: dict[str, str] | None = None) -> None:
     if isinstance(data, bytes):
         data = base64.b64encode(data).decode()
 
-    solara.HTML(
-        "iframe",
-        attributes={
-            "src": f"data:application/pdf;base64,{data}",
-        },
-        style=flatten_style(style),
-    )
+    _PDFViewer(base64_data=data, style=flatten_style(style))
 
 
 @components.component
