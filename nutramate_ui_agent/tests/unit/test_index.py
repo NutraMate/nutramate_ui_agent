@@ -1,16 +1,19 @@
 """Test the index page."""
 
+import random
+import secrets
+import string
 from collections.abc import Iterable
 
 import ipyvuetify as v
 import pytest
 import solara
 from reacton.core import _RenderContext
+from reacton.find import Finder
 
 from api import storage
+from components import inputs
 from pages.a_index import Page
-
-WORK_NAME = "test"
 
 
 @pytest.fixture
@@ -18,23 +21,52 @@ def rc() -> Iterable[_RenderContext]:
     """Fixture to render the header before each test."""
     storage.clear()
 
-    yield solara.render(Page())[1]
+    yield _render()
 
     storage.clear()
 
 
-def _create_work(rc: _RenderContext, name: str) -> None:
-    dialog_finder = rc.find(v.Dialog, meta_ref="add_work_dialog")
-    text_field = dialog_finder.find(v.TextField).widget
-    ok_button = dialog_finder.find(v.Btn, meta_ref="add_work_ok_button").widgets[1]
-
-    text_field.v_model = name
-    ok_button.click()
-    text_field.v_model = ""
+def _render() -> _RenderContext:
+    return solara.render(Page())[1]
 
 
-def _get_work_cards(rc: _RenderContext) -> list[v.Card]:
-    return rc.find(v.Sheet, meta_ref="work_container").find(v.Card).widgets
+def _create_works(names: list[str]) -> list[storage.Work]:
+    data_lens = [secrets.randbelow(10) for _ in range(len(names))]
+
+    works = []
+    for i, work_name in enumerate(names):
+        work = storage.Work(
+            name=work_name,
+            data=[
+                storage.Data(
+                    name=str(i),
+                    work_name=work_name,
+                    prescription_file=inputs.File(
+                        name=str(i), data=b"", size=0, type_=""
+                    ),
+                    corrected_prescription_file=inputs.File(
+                        name=storage.get_sample_path(work_name, data_name=str(i)),
+                        data=b"",
+                        size=0,
+                        type_="",
+                    ),
+                )
+                for i in range(data_lens[i])
+            ],
+        )
+
+        work.save()
+        works.append(work)
+
+    return works
+
+
+def _get_toolbar(rc: _RenderContext) -> Finder[v.Sheet]:
+    return rc.find(v.Sheet, meta_ref="toolbar")
+
+
+def _get_work_cards(rc: _RenderContext) -> Finder[v.Card]:
+    return rc.find(v.Card, meta_ref="work_card")
 
 
 def test_add_work_dialog(rc: _RenderContext) -> None:
@@ -45,11 +77,13 @@ def test_add_work_dialog(rc: _RenderContext) -> None:
     text_field = dialog_finder.find(v.TextField).widget
     cancel_button, ok_button = dialog_finder.find(v.Btn).widgets
 
+    work_name = "test"
+
     assert not dialog.v_model
     open_button.click()
     assert dialog.v_model, "Dialog should be open after clicking open button"
 
-    text_field.v_model = WORK_NAME
+    text_field.v_model = work_name
     assert dialog.persistent, "Dialog should be persistent when text field is filled"
     assert not ok_button.disabled, (
         "OK button should be enabled when text field is filled"
@@ -66,14 +100,14 @@ def test_add_work_dialog(rc: _RenderContext) -> None:
             "OK button should be disabled when text field is empty"
         )
 
-    text_field.v_model = WORK_NAME
+    text_field.v_model = work_name
 
     ok_button.click()
     assert not dialog.v_model, "Dialog should be closed after clicking OK button"
-    assert storage.has(WORK_NAME), "Work should be created after clicking OK button"
+    assert storage.has(work_name), "Work should be created after clicking OK button"
 
     dialog.v_model = True
-    text_field.v_model = WORK_NAME
+    text_field.v_model = work_name
     assert ok_button.disabled, "OK button should be disabled when work already exists"
 
     dialog.v_model = True
@@ -81,7 +115,7 @@ def test_add_work_dialog(rc: _RenderContext) -> None:
     assert not dialog.v_model, "Dialog should be closed after clicking Cancel button"
 
     dialog.v_model = True
-    text_field.v_model = WORK_NAME
+    text_field.v_model = work_name
     cancel_button.click()
     assert not dialog.v_model, "Dialog should be closed after clicking Cancel button"
     assert len(text_field.v_model) == 0, (
@@ -91,16 +125,68 @@ def test_add_work_dialog(rc: _RenderContext) -> None:
 
 def test_search(rc: _RenderContext) -> None:
     """Test searching for a work."""
-    toolbar_finder = rc.find(v.Sheet, meta_ref="toolbar")
-    search_field = toolbar_finder.find(v.TextField).widget
-
     for work_name in "test", "test2", "hello", "world":
-        _create_work(rc, work_name)
+        storage.create(work_name)
 
-    work_cards = _get_work_cards(rc)
-    print(work_cards)
+    rc = _render()
 
-    assert False
+    search_field = _get_toolbar(rc).find(v.TextField).widget
 
-    # search_field.v_model = "t"
-    # assert len(_get_work_cards(rc)) == 2
+    search_field.v_model = "t"
+    assert len(_get_work_cards(rc).widgets) == 2
+
+    search_field.v_model = "test"
+    assert len(_get_work_cards(rc).widgets) == 2
+
+    search_field.v_model = "test2"
+    assert len(_get_work_cards(rc).widgets) == 1
+
+    search_field.v_model = "hello"
+    assert len(_get_work_cards(rc).widgets) == 1
+
+    search_field.v_model = "l"
+    assert len(_get_work_cards(rc).widgets) == 2
+
+
+def test_sort_by_name(rc: _RenderContext) -> None:
+    """Test sorting works by name."""
+    work_names = list(string.ascii_lowercase[:5])
+    for work_name in random.sample(work_names, len(work_names)):
+        storage.create(work_name)
+
+    rc = _render()
+
+    select = _get_toolbar(rc).find(v.Select).widget
+
+    select.value = select.items[0]
+
+    card_finder = _get_work_cards(rc)
+    for i, work_name in enumerate(work_names):
+        card_title = card_finder.find(v.CardTitle).widgets[i]
+        assert card_title.children[0] == work_name
+
+
+def test_descending(rc: _RenderContext) -> None:
+    """Test if Descending switch works."""
+
+
+def test_sort_by_num_documents(rc: _RenderContext) -> None:
+    """Test sorting works by number of documents."""
+    work_names = list(string.ascii_lowercase[:5])
+    _create_works(work_names)
+
+    rc = _render()
+
+    select = _get_toolbar(rc).find(v.Select).widget
+
+    select.v_model = select.items[1]
+
+    num_documents = [
+        _get_work_cards(rc)
+        .find(v.Html, meta_ref="num_documents")
+        .widgets[i]
+        .children[0]
+        for i in range(len(work_names))
+    ]
+
+    assert sorted(num_documents) == num_documents

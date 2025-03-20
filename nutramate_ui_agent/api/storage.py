@@ -393,12 +393,22 @@ class Data(RequiredMixin, JsonLike, Replaceable):
 
     def save(self) -> None:
         """Save data to work."""
+        self.path.mkdir(parents=True, exist_ok=True)
         (self.path / _PRESCRIPTION_FILE_NAME).write_text(
             json.dumps(
                 self.to_json(),
                 indent=4,
             )
         )
+
+        (self.path / self.prescription_file.name).write_bytes(
+            self.prescription_file.data
+        )
+
+        (self.path / self.corrected_prescription_file.name).write_bytes(
+            self.corrected_prescription_file.data
+        )
+
         logger.info("Data %s saved: %s", self.title, self.path)
 
 

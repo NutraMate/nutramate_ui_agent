@@ -40,11 +40,11 @@ def Page() -> None:  # noqa: C901, PLR0915
 
     @components.component
     def WorkCard(index: int, work: storage.Work) -> None:
-        with solara.Card(title=work.name):
+        with solara.Card(title=work.name).meta(ref="work_card"):
             with solara.Column(style={"margin-bottom": "1rem !important"}):
                 with solara.Row():
                     solara.Text("Number of Documents:", style={"font-weight": "bold"})
-                    solara.Text(str(len(work.data)))
+                    solara.Text(str(len(work.data))).meta(ref="num_documents")
 
                 with solara.Row():
                     solara.Text("Updated At:", style={"font-weight": "bold"})
@@ -56,7 +56,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                                 f"%a, %b {to_ordinal(work.updated_at.day)}, %Y, %I:%M%p"
                             ).replace(" 0", " ")
                         ],
-                    )
+                    ).meta(ref="updated_at")
 
             with solara.Row(justify="space-between"):
                 with solara.Link(f"/work/{work.name}"):
@@ -180,17 +180,14 @@ def Page() -> None:  # noqa: C901, PLR0915
             )
 
             with solara.Row():
-                select = rv.Select(
+                components.Select(
                     label="Sort By",
-                    color=Color.primary,
-                    value={"title": headers[sort_by.value], "value": sort_by.value},
-                    items=[{"title": h, "value": i} for i, h in enumerate(headers)],
-                    item_text="title",
-                    item_value="value",
-                    hide_details=True,
+                    index=sort_by.value,
+                    values=headers,
+                    on_value=lambda i, _: sort_by.set(i),
+                    filled=False,
+                    style={"border": "none"},
                 )
-
-                rv.use_event(select, "change", lambda *args: sort_by.set(args[2]))
 
                 switch = rv.Switch(
                     label="Descending",
@@ -213,7 +210,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                     "bottom": "0",
                     "overflow": "auto",
                 }
-            ).meta(ref="work_container"),
+            ),
         ):
             if len(works.value) > 0:
                 WorkContainer()

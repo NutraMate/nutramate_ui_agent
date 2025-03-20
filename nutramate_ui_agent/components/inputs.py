@@ -551,6 +551,14 @@ def _SelectInnerLabel(
         **style,
     }
 
+    kwargs = {
+        "hide_details": True,
+        "color": Color.primary,
+        "filled": True,
+        "style_": flatten_style(style),
+        **kwargs,
+    }
+
     select = rv.Select(
         label=label,
         disabled=disabled,
@@ -569,16 +577,12 @@ def _SelectInnerLabel(
         ],
         item_text="title",
         item_value="index",
-        hide_details=True,
-        color=Color.primary,
-        filled=True,
-        style_=flatten_style(style),
         **kwargs,
     )
 
     rv.use_event(
         select,
-        "change",
+        "input",
         lambda *args: on_value(args[2], values[args[2]]),
     )
 
