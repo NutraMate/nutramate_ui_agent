@@ -371,7 +371,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
 
                                     medicine_index.value = min(
                                         medicine_index.value,
-                                        len(list(_get_medicines())) - 1,
+                                        max(0, len(list(_get_medicines())) - 1),
                                     )
 
                                     _save()
@@ -530,7 +530,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                         outer_label=True,
                         on_value=lambda value: update_item(days=value),
                     )
-                    components.RequiredInputText(
+                    components.InputText(
                         "Route",
                         value=get_item().route,
                         disabled=is_medicine_disabled(),

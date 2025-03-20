@@ -170,7 +170,7 @@ def Page() -> None:  # noqa: C901, PLR0915
         is_loading.value = False
 
     with solara.Column(style={"height": "100%", "width": "100%"}):
-        with solara.Row(justify="space-between"):
+        with solara.Row(justify="space-between").meta(ref="toolbar"):
             rv.TextField(
                 label="Search",
                 prepend_inner_icon="mdi-magnify",
@@ -213,10 +213,10 @@ def Page() -> None:  # noqa: C901, PLR0915
                     "bottom": "0",
                     "overflow": "auto",
                 }
-            ),
+            ).meta(ref="work_container"),
         ):
             if len(works.value) > 0:
-                WorkContainer().meta(ref="work_container")
+                WorkContainer()
             else:
                 solara.Text("No works found. Add a work to get started.")
 

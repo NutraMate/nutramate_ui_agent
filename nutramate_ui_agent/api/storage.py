@@ -187,7 +187,7 @@ class Medicine(prescription.Medicine, RequiredMixin, JsonLike, Replaceable):
 
     @override
     def required_fields(self) -> list[str]:
-        return ["name", "sig_instruction", "route"]
+        return ["name", "sig_instruction"]
 
     @override
     @staticmethod
