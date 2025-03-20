@@ -14,7 +14,7 @@ from reacton.find import Finder
 
 from api import storage
 from components import inputs
-from pages.a_index import Page, sort_by
+from pages.a_index import Page, is_descending, search_query, sort_by
 
 
 @pytest.fixture
@@ -28,11 +28,18 @@ def rc() -> Iterable[_RenderContext]:
 
 
 def _render() -> _RenderContext:
+    search_query.value = ""
+    sort_by.value = 0
+    is_descending.value = False
+
     return solara.render(Page())[1]
 
 
-def _create_works(names: list[str]) -> list[storage.Work]:
-    data_lens = [secrets.randbelow(10) + 1 for _ in range(len(names))]
+def _create_works(names: list[str], data_len: int | None = None) -> list[storage.Work]:
+    data_lens = [
+        data_len if data_len is not None else secrets.randbelow(10) + 1
+        for _ in range(len(names))
+    ]
 
     works = []
     for i, work_name in enumerate(names):
@@ -68,6 +75,20 @@ def _get_toolbar(rc: _RenderContext) -> Finder[v.Sheet]:
 
 def _get_work_cards(rc: _RenderContext) -> Finder[v.Card]:
     return rc.find(v.Card, meta_ref="work_card")
+
+
+def test_work_card(rc: _RenderContext) -> None:
+    """Test the work card."""
+    work_name = "test"
+    storage.create(work_name)
+
+    rc = _render()
+
+    work_card = _get_work_cards(rc)
+    assert len(work_card.widgets) == 1
+
+    title = work_card.find(v.CardTitle).widgets[0]
+    assert title.children[0] == work_name
 
 
 def test_add_work_dialog(rc: _RenderContext) -> None:
@@ -160,6 +181,8 @@ def test_sort_by_name(rc: _RenderContext) -> None:
     sort_by.value = 0
 
     card_finder = _get_work_cards(rc)
+    assert len(card_finder.widgets) == len(work_names)
+
     for i, work_name in enumerate(work_names):
         card_title = card_finder.find(v.CardTitle).widgets[i]
         assert card_title.children[0] == work_name
@@ -207,3 +230,61 @@ def test_sort_by_updated_at(rc: _RenderContext) -> None:
     ]
 
     assert sorted(dates) == dates
+
+
+def test_descending(rc: _RenderContext) -> None:
+    """Test sorting works in descending order."""
+    work_names = list(string.ascii_lowercase[:5])
+    _create_works(work_names)
+
+    rc = _render()
+
+    sort_by.value = 0
+    is_descending.value = True
+
+    card_finder = _get_work_cards(rc)
+    for i, work_name in enumerate(reversed(work_names)):
+        card_title = card_finder.find(v.CardTitle).widgets[i]
+        assert card_title.children[0] == work_name
+
+
+def test_delete_no_data(rc: _RenderContext) -> None:
+    """Test deleting a work with no data."""
+    work_name = "test"
+    storage.create(work_name)
+
+    rc = _render()
+
+    dialog = _get_work_cards(rc).find(v.Dialog).widget
+    delete_button = _get_work_cards(rc).find(v.Btn, meta_ref="delete_button").widget
+    delete_button.click()
+
+    assert not dialog.v_model
+    assert not storage.has(work_name)
+
+
+def test_delete_with_data(rc: _RenderContext) -> None:
+    """Test deleting a work with data."""
+    work_name = "test"
+    for data_len in range(1, 5):
+        _create_works([work_name], data_len)
+
+        rc = _render()
+
+        dialog_finder = _get_work_cards(rc).find(v.Dialog)
+        dialog = dialog_finder.widget
+        cancel_button, ok_button = dialog_finder.find(v.Btn).widgets
+
+        delete_button = _get_work_cards(rc).find(v.Btn, meta_ref="delete_button").widget
+        delete_button.click()
+
+        assert dialog.v_model
+        assert storage.has(work_name)
+
+        cancel_button.click()
+        assert storage.has(work_name)
+
+        dialog.v_model = True
+
+        ok_button.click()
+        assert not storage.has(work_name)

@@ -42,7 +42,9 @@ def Page() -> None:  # noqa: C901, PLR0915
     @components.component
     def WorkCard(index: int, work: storage.Work) -> None:
         with solara.Card(title=work.name).meta(ref="work_card"):
-            with solara.Column(style={"margin-bottom": "1rem !important"}):
+            with solara.Column(style={"margin-bottom": "1rem !important"}).meta(
+                ref="work_card_content"
+            ):
                 with solara.Row():
                     solara.Text("Number of Documents:", style={"font-weight": "bold"})
                     solara.Text(str(len(work.data))).meta(ref="num_documents")
@@ -59,7 +61,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                         ],
                     ).meta(ref="updated_at")
 
-            with solara.Row(justify="space-between"):
+            with solara.Row(justify="space-between").meta(ref="work_card_actions"):
                 with solara.Link(f"/work/{work.name}"):
                     solara.Button(
                         "Go",
@@ -87,7 +89,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                     alert.success(f"Work '{work.name}' deleted.")
                     is_loading.value = False
 
-                def on_delete(work: storage.Work = work) -> None:
+                def on_delete() -> None:
                     if len(work.data) == 0:
                         delete()
                         return
@@ -99,7 +101,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                     color="error",
                     on_click=on_delete,
                     outlined=True,
-                )
+                ).meta(ref="delete_button")
 
                 solara.lab.ConfirmationDialog(
                     is_delete_confirmation_open,
