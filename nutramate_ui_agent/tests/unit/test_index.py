@@ -5,6 +5,7 @@ import secrets
 import string
 from collections.abc import Iterable
 
+import dateutil.parser
 import ipyvuetify as v
 import pytest
 import solara
@@ -13,7 +14,7 @@ from reacton.find import Finder
 
 from api import storage
 from components import inputs
-from pages.a_index import Page
+from pages.a_index import Page, sort_by
 
 
 @pytest.fixture
@@ -31,7 +32,7 @@ def _render() -> _RenderContext:
 
 
 def _create_works(names: list[str]) -> list[storage.Work]:
-    data_lens = [secrets.randbelow(10) for _ in range(len(names))]
+    data_lens = [secrets.randbelow(10) + 1 for _ in range(len(names))]
 
     works = []
     for i, work_name in enumerate(names):
@@ -156,18 +157,12 @@ def test_sort_by_name(rc: _RenderContext) -> None:
 
     rc = _render()
 
-    select = _get_toolbar(rc).find(v.Select).widget
-
-    select.value = select.items[0]
+    sort_by.value = 0
 
     card_finder = _get_work_cards(rc)
     for i, work_name in enumerate(work_names):
         card_title = card_finder.find(v.CardTitle).widgets[i]
         assert card_title.children[0] == work_name
-
-
-def test_descending(rc: _RenderContext) -> None:
-    """Test if Descending switch works."""
 
 
 def test_sort_by_num_documents(rc: _RenderContext) -> None:
@@ -177,16 +172,38 @@ def test_sort_by_num_documents(rc: _RenderContext) -> None:
 
     rc = _render()
 
-    select = _get_toolbar(rc).find(v.Select).widget
-
-    select.v_model = select.items[1]
+    sort_by.value = 1
 
     num_documents = [
-        _get_work_cards(rc)
-        .find(v.Html, meta_ref="num_documents")
-        .widgets[i]
-        .children[0]
+        int(
+            _get_work_cards(rc)
+            .find(v.Html, meta_ref="num_documents")
+            .widgets[i]
+            .children[0]
+        )
         for i in range(len(work_names))
     ]
 
     assert sorted(num_documents) == num_documents
+
+
+def test_sort_by_updated_at(rc: _RenderContext) -> None:
+    """Test sorting works by date."""
+    work_names = list(string.ascii_lowercase[:5])
+    _create_works(work_names)
+
+    rc = _render()
+
+    sort_by.value = 2
+
+    dates = [
+        dateutil.parser.parse(
+            _get_work_cards(rc)
+            .find(v.Html, meta_ref="updated_at")
+            .widgets[i]
+            .attributes["datetime"]
+        )
+        for i in range(len(work_names))
+    ]
+
+    assert sorted(dates) == dates

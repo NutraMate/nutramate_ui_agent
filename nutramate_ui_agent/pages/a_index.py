@@ -18,6 +18,10 @@ __all__ = [
 
 logger = logging.getLogger(__name__)
 
+search_query = solara.reactive("")
+sort_by = solara.reactive(0)
+is_descending = solara.reactive(value=False)
+
 
 @components.component
 def Page() -> None:  # noqa: C901, PLR0915
@@ -26,9 +30,6 @@ def Page() -> None:  # noqa: C901, PLR0915
 
     works: solara.Reactive[list[storage.Work]] = solara.use_reactive([])
     work_name = solara.use_reactive("")
-    search_query = solara.use_reactive("")
-    sort_by = solara.use_reactive(0)
-    is_descending = solara.use_reactive(value=False)
 
     is_input_dialog_open = solara.use_reactive(value=False)
     is_delete_confirmation_open = solara.use_reactive(value=False)

@@ -562,7 +562,7 @@ def _SelectInnerLabel(
     select = rv.Select(
         label=label,
         disabled=disabled,
-        value={
+        v_model={
             "title": str(values[index]),
             "index": index,
         }
