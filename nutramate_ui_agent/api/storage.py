@@ -18,6 +18,14 @@ from utils import ROOT_DIR, JsonLike, Replaceable, RequiredMixin
 
 from . import prescription
 
+__all__ = [
+    "Data",
+    "Doctor",
+    "Medicine",
+    "Patient",
+    "Work",
+]
+
 
 def _get_storage_path() -> Path:
     path = ROOT_DIR / (
@@ -654,12 +662,3 @@ def clear() -> None:
     """Clear all works from storage."""
     for work in load_all():
         work.delete()
-
-
-__all__ = [
-    "Data",
-    "Doctor",
-    "Medicine",
-    "Patient",
-    "Work",
-]

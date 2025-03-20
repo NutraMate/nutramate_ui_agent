@@ -5,6 +5,10 @@ from api import storage
 from .automation_engine.kroll_upload_prescription import KrollUploadPrescription
 from .exceptions import KrollError
 
+__all__ = [
+    "send",
+]
+
 
 def send(data: storage.Data) -> None:
     """Send data to Kroll.
@@ -21,8 +25,3 @@ def send(data: storage.Data) -> None:
 
     if "error" in result:
         raise KrollError(result["error"])
-
-
-__all__ = [
-    "send",
-]

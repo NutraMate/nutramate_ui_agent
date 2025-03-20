@@ -6,6 +6,8 @@ from typing import Literal, TypedDict
 import solara
 import solara.lab
 
+__all__ = ["AlertProvider", "alert"]
+
 
 class AlertState(TypedDict):
     """Alert state."""
@@ -76,6 +78,3 @@ def AlertProvider() -> None:
         alerts=alerts.value,
         event_on_close=lambda index: alert.dismiss(index),
     )
-
-
-__all__ = ["AlertProvider", "alert"]

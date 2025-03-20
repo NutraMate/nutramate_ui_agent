@@ -18,6 +18,8 @@ from utils import alert
 from utils.constants import ERROR_URL, NOT_FOUND_URL
 from utils.themes import Color, Style
 
+__all__ = ["Page"]
+
 T = TypeVar("T")
 
 logger = logging.getLogger(__name__)
@@ -1267,6 +1269,3 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
             Doctor().meta(ref="doctor")
             Medicines().meta(ref="medicines")
             Controller().meta(ref="controller")
-
-
-__all__ = ["Page"]

@@ -8,6 +8,10 @@ import solara
 
 from utils import ERROR_URL
 
+__all__ = [
+    "component",
+]
+
 T = TypeVar("T")
 
 logger = logging.getLogger(__name__)
@@ -27,8 +31,3 @@ def component(func: Callable[..., T]) -> Callable[..., T]:
             router.push(ERROR_URL)
 
     return wrapper
-
-
-__all__ = [
-    "component",
-]

@@ -19,6 +19,15 @@ from utils import JsonLike
 
 from . import BASE_URL, USE_GPT
 
+__all__ = [
+    "Doctor",
+    "Medicine",
+    "Patient",
+    "Prescription",
+    "extract",
+    "is_available",
+]
+
 URL = BASE_URL / "rxs_extractor/upload-prescription"
 
 DEFAULT_DATE = datetime(year=1970, month=1, day=1, tzinfo=UTC)
@@ -350,6 +359,22 @@ def _raise_for_response(response: requests.Response) -> None:
         raise RuntimeError(response.text)
 
 
+def _get_name(work_name: str, file: File) -> str:
+    name = file.name
+    suffix = 1
+    while storage.has_data(work_name, data_name=name):
+        parts = name.rsplit(".", 1)
+        if len(parts) == 1:
+            file_name, ext = parts[0], ""
+        else:
+            file_name, ext = parts
+
+        name = f"{file_name.rsplit('_', 1)[0]}_{suffix}.{ext}".rstrip(".")
+        suffix += 1
+
+    return name
+
+
 def is_available() -> bool:
     """Check if the service is available.
 
@@ -376,18 +401,7 @@ def extract(
     """
     # ruff: noqa: ERA001
 
-    name = file.name
-    suffix = 1
-    while storage.has_data(work_name, data_name=name):
-        parts = name.rsplit(".", 1)
-        if len(parts) == 1:
-            file_name, ext = parts[0], ""
-        else:
-            file_name, ext = parts
-
-        name = f"{file_name.rsplit('_', 1)[0]}_{suffix}.{ext}".rstrip(".")
-        suffix += 1
-
+    name = _get_name(work_name, file)
     file = file.replace(name=name)
 
     sample_path = storage.get_sample_path(work_name, data_name=name)
@@ -480,13 +494,3 @@ def extract(
         _save(file, response_json, pdf, work_name)
 
     return prescription, False
-
-
-__all__ = [
-    "Doctor",
-    "Medicine",
-    "Patient",
-    "Prescription",
-    "extract",
-    "is_available",
-]

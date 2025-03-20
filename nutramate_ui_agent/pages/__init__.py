@@ -6,6 +6,10 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 
+__all__ = [
+    "on_home",
+]
+
 # Add the root directory of the app
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
@@ -170,8 +174,3 @@ def Layout(children: list[solara.Element]) -> None:
             "overflow": "auto",
         },
     )
-
-
-__all__ = [
-    "on_home",
-]

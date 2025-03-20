@@ -12,6 +12,18 @@ import components
 from utils import Replaceable, flatten_style
 from utils.themes import Color, Style
 
+__all__ = [
+    "Checkbox",
+    "File",
+    "FileDrop",
+    "FileUpload",
+    "InputInt",
+    "InputText",
+    "Menu",
+    "RequiredInputText",
+    "Select",
+]
+
 # ruff: noqa: PLR0913
 
 T = TypeVar("T")
@@ -649,16 +661,3 @@ def Select(
             style=style,
             **kwargs,
         )
-
-
-__all__ = [
-    "Checkbox",
-    "File",
-    "FileDrop",
-    "FileUpload",
-    "InputInt",
-    "InputText",
-    "Menu",
-    "RequiredInputText",
-    "Select",
-]

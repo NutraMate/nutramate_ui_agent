@@ -8,6 +8,14 @@ from .alert import *
 from .constants import *
 from .themes import *
 
+__all__ = [
+    "JsonLike",
+    "Replaceable",
+    "RequiredMixin",
+    "flatten_style",
+    "to_ordinal",
+]
+
 
 class RequiredMixin(ABC):
     """Mixin to check required fields in dataclasses."""
@@ -87,12 +95,3 @@ def flatten_style(style: dict[str, str] | None) -> str:
         return ""
 
     return "; ".join(f"{k}: {v}" for k, v in style.items())
-
-
-__all__ = [
-    "JsonLike",
-    "Replaceable",
-    "RequiredMixin",
-    "flatten_style",
-    "to_ordinal",
-]

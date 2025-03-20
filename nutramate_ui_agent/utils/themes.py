@@ -2,6 +2,8 @@
 
 from dataclasses import dataclass
 
+__all__ = ["Color", "Style"]
+
 
 @dataclass
 class Color:
@@ -17,6 +19,3 @@ class Style:
     border = "1px solid grey"
     border_radius = "0.2rem"
     gap = "1rem"
-
-
-__all__ = ["Color", "Style"]

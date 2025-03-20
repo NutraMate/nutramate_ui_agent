@@ -11,6 +11,13 @@ import components
 from utils import flatten_style
 from utils.themes import Style
 
+__all__ = [
+    "Alert",
+    "Image",
+    "PDFViewer",
+    "Section",
+]
+
 # ruff: noqa: PLR0913
 
 
@@ -128,11 +135,3 @@ def Section(
         style["height"] = "100%"
 
     solara.Div(children=children, style=style)
-
-
-__all__ = [
-    "Alert",
-    "Image",
-    "PDFViewer",
-    "Section",
-]

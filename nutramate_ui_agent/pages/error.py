@@ -1,31 +1,13 @@
 """Error page."""
 
+from http import HTTPStatus
+
 import solara
 
-from utils.themes import Color
+import components
 
 
 @solara.component
 def Page() -> None:
     """Error page."""
-    with solara.Column(
-        gap="5rem",
-        align="center",
-        style={"justify-content": "center", "height": "100%"},
-    ):
-        solara.Text(
-            "Oops! Something went wrong :(",
-            style={
-                "font-size": "3rem",
-                "font-weight": "bold",
-                "color": Color.primary,
-            },
-        )
-
-        with solara.Link("/"):
-            solara.Button(
-                "Go Home",
-                color=Color.primary,
-                outlined=True,
-                x_large=True,
-            )
+    components.Error(HTTPStatus.INTERNAL_SERVER_ERROR, "Oops! Something went wrong :(")
