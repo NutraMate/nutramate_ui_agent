@@ -6,7 +6,8 @@ from email.message import EmailMessage
 
 from dotenv import load_dotenv
 
-load_dotenv()
+if not load_dotenv():
+    raise RuntimeError("Failed to load environment variables")
 
 SMTP_SERVER = os.environ["SMTP_SERVER"]
 SMTP_PORT = int(os.environ["SMTP_PORT"])

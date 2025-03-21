@@ -25,7 +25,8 @@ from api import email_
 from utils import alert
 from utils.themes import Color
 
-load_dotenv()
+if not load_dotenv():
+    raise RuntimeError("Failed to load environment variables")
 
 logger = logging.getLogger(__name__)
 

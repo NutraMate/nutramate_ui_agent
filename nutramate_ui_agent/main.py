@@ -250,7 +250,8 @@ def _run_production(*, host: str, port: int) -> None:
 @click.pass_context
 def main(ctx: click.Context, *, production: bool, host: str, port: int) -> None:
     """Run a Nutramate UI agent."""
-    load_dotenv()
+    if not load_dotenv():
+        raise RuntimeError("Failed to load environment variables")
 
     LOGS_DIR.mkdir(exist_ok=True)
     logging.config.dictConfig(LOGGING_CONFIG)
