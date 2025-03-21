@@ -197,12 +197,9 @@ def Page() -> None:  # noqa: C901, PLR0915
             is_collecting.value = False
             return
 
-        works.value = [
-            *works.value,
-            work,
-        ]
-
-        alert.success(f"Created a work '{work.name}' with collected prescriptions.")
+        alert.success(
+            f"Created a work '{work.name}' with collected prescriptions from Kroll."
+        )
         router.push(f"/work/{work.name}")
 
     with solara.Column(style={"height": "100%", "width": "100%"}):
