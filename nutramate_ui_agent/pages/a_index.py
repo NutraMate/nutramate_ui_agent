@@ -29,9 +29,7 @@ def Page() -> None:  # noqa: C901, PLR0915
     """Page to manage all prescriptions."""
     headers = ["Name", "Number of Documents", "Updated At"]
 
-    works: solara.Reactive[list[storage.Work]] = solara.use_reactive(
-        list(storage.load_all())
-    )
+    works: solara.Reactive[list[storage.Work]] = solara.use_reactive([])
     work_name = solara.use_reactive("")
 
     is_input_dialog_open = solara.use_reactive(value=False)
@@ -41,8 +39,35 @@ def Page() -> None:  # noqa: C901, PLR0915
     is_collecting = solara.use_reactive(value=False)
     work_name_error = solara.use_reactive("")
 
+    solara.use_effect(lambda: works.set(list(storage.load_all())), [])
+
     @components.component
     def WorkCard(index: int, work: storage.Work) -> None:
+        def delete() -> None:
+            is_loading.value = True
+            try:
+                work.delete()
+            except Exception:
+                alert.error(f"Something went wrong while deleting work '{work.name}'.")
+                logger.exception("")
+                is_loading.value = False
+                return
+
+            works.value = [
+                *works.value[:index],
+                *works.value[index + 1 :],
+            ]
+
+            alert.success(f"Work '{work.name}' deleted.")
+            is_loading.value = False
+
+        def on_delete() -> None:
+            if len(work.data) == 0:
+                delete()
+                return
+
+            is_delete_confirmation_open.value = True
+
         with solara.Card(title=work.name).meta(ref="work_card"):
             with solara.Column(style={"margin-bottom": "1rem !important"}).meta(
                 ref="work_card_content"
@@ -71,33 +96,6 @@ def Page() -> None:  # noqa: C901, PLR0915
                         disabled=is_loading.value,
                         outlined=True,
                     )
-
-                def delete() -> None:
-                    is_loading.value = True
-                    try:
-                        work.delete()
-                    except Exception:
-                        alert.error(
-                            f"Something went wrong while deleting work '{work.name}'."
-                        )
-                        logger.exception("")
-                        is_loading.value = False
-                        return
-
-                    works.value = [
-                        *works.value[:index],
-                        *works.value[index + 1 :],
-                    ]
-
-                    alert.success(f"Work '{work.name}' deleted.")
-                    is_loading.value = False
-
-                def on_delete() -> None:
-                    if len(work.data) == 0:
-                        delete()
-                        return
-
-                    is_delete_confirmation_open.value = True
 
                 solara.Button(
                     "Delete",
