@@ -29,7 +29,9 @@ def Page() -> None:  # noqa: C901, PLR0915
     """Page to manage all prescriptions."""
     headers = ["Name", "Number of Documents", "Updated At"]
 
-    works: solara.Reactive[list[storage.Work]] = solara.use_reactive([])
+    works: solara.Reactive[list[storage.Work]] = solara.use_reactive(
+        list(storage.load_all())
+    )
     work_name = solara.use_reactive("")
 
     is_input_dialog_open = solara.use_reactive(value=False)
@@ -38,8 +40,6 @@ def Page() -> None:  # noqa: C901, PLR0915
     is_loading = solara.use_reactive(value=False)
     is_collecting = solara.use_reactive(value=False)
     work_name_error = solara.use_reactive("")
-
-    solara.use_effect(lambda: works.set(list(storage.load_all())), [])
 
     @components.component
     def WorkCard(index: int, work: storage.Work) -> None:
@@ -259,12 +259,13 @@ def Page() -> None:  # noqa: C901, PLR0915
         rv.Divider()
 
         with solara.Row(justify="end"):
-            solara.Button(
-                "Load Inbound Prescriptions",
-                disabled=is_loading.value or is_collecting.value,
-                loading=is_collecting.value,
-                on_click=on_collect,
-            ).meta(ref="collect_button")
+            with solara.Tooltip("Load inbound prescriptions from Kroll"):
+                solara.Button(
+                    "Load Inbound Prescriptions",
+                    disabled=is_loading.value or is_collecting.value,
+                    loading=is_collecting.value,
+                    on_click=on_collect,
+                ).meta(ref="collect_button")
 
             solara.Button(
                 "Add Work",
