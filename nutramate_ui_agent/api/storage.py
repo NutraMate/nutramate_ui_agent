@@ -24,10 +24,20 @@ __all__ = [
     "Medicine",
     "Patient",
     "Work",
+    "get_inbound_storage_path",
+    "get_storage_path",
 ]
 
 
-def _get_storage_path() -> Path:
+def get_inbound_storage_path() -> Path:
+    """Get the path to the inbound storage directory."""
+    path = ROOT_DIR / "inbound_storage"
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def get_storage_path() -> Path:
+    """Get the path to the storage directory."""
     path = ROOT_DIR / (
         "test_storage" if "PYTEST_CURRENT_TEST" in os.environ else "storage"
     )
@@ -524,7 +534,7 @@ def _get_path(name: str) -> Path:
     if len(name.strip()) == 0:
         raise ValueError("Work name cannot be empty")
 
-    return _get_storage_path() / name
+    return get_storage_path() / name
 
 
 def get_data_path(name: str, *, data_name: str) -> Path:
@@ -632,7 +642,7 @@ def load(name: str) -> Work:
 
 def load_all() -> Iterable[Work]:
     """Load all works from storage."""
-    for work_dir in _get_storage_path().iterdir():
+    for work_dir in get_storage_path().iterdir():
         if work_dir.is_file():
             continue
 

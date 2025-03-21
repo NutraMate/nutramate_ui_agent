@@ -3,11 +3,29 @@
 from api import storage
 
 from .automation_engine.kroll_upload_prescription import KrollUploadPrescription
+from .automation_engine.load_inbound_data import CollectInboundData
 from .exceptions import KrollError
 
 __all__ = [
     "send",
 ]
+
+
+def collect_inbound_data() -> storage.Work:
+    """Collect inbound data from Kroll.
+
+    :return: A newly created work containing the inbound data
+    :raise: KrollError if collecting inbound data fails
+    """
+    result = CollectInboundData(
+        inbound_storage_folder=str(storage.get_inbound_storage_path()),
+        work_storage_folder=str(storage.get_storage_path()),
+    ).execute()
+
+    if "error" in result:
+        raise KrollError(result["error"])
+
+    return storage.load(result["info"])
 
 
 def send(data: storage.Data) -> None:

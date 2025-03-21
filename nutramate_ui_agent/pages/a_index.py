@@ -8,7 +8,8 @@ import solara.lab
 from reacton import ipyvuetify as rv
 
 import components
-from api import storage
+from api import kroll, storage
+from api.exceptions import KrollError
 from utils import alert, to_ordinal
 from utils.themes import Color
 
@@ -35,6 +36,7 @@ def Page() -> None:  # noqa: C901, PLR0915
     is_delete_confirmation_open = solara.use_reactive(value=False)
 
     is_loading = solara.use_reactive(value=False)
+    is_collecting = solara.use_reactive(value=False)
     work_name_error = solara.use_reactive("")
 
     solara.use_effect(lambda: works.set(list(storage.load_all())), [])
@@ -66,6 +68,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                     solara.Button(
                         "Go",
                         color=Color.primary,
+                        disabled=is_loading.value,
                         outlined=True,
                     )
 
@@ -99,6 +102,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                 solara.Button(
                     "Delete",
                     color="error",
+                    disabled=is_loading.value,
                     on_click=on_delete,
                     outlined=True,
                 ).meta(ref="delete_button")
@@ -172,12 +176,42 @@ def Page() -> None:  # noqa: C901, PLR0915
         work_name.value = ""
         is_loading.value = False
 
+    def on_collect() -> None:
+        is_loading.value = True
+        is_collecting.value = True
+        try:
+            work = kroll.collect_inbound_data()
+        except KrollError as e:
+            alert.error(f"Could not collect prescriptions from Kroll: {e}")
+            logger.exception("")
+            is_loading.value = False
+            is_collecting.value = False
+            return
+        except Exception:
+            alert.error(
+                "Something went wrong while collecting prescription from Kroll."
+            )
+            logger.exception("")
+            is_loading.value = False
+            is_collecting.value = False
+            return
+
+        works.value = [
+            *works.value,
+            work,
+        ]
+
+        alert.success(f"Created a work '{work.name}' with collected prescriptions.")
+        is_loading.value = False
+        is_collecting.value = False
+
     with solara.Column(style={"height": "100%", "width": "100%"}):
         with solara.Row(justify="space-between").meta(ref="toolbar"):
             rv.TextField(
                 label="Search",
                 prepend_inner_icon="mdi-magnify",
                 color=Color.primary,
+                disabled=is_loading.value,
                 v_model=search_query.value,
                 on_v_model=search_query.set,
             )
@@ -186,6 +220,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                 components.Select(
                     label="Sort By",
                     index=sort_by.value,
+                    disabled=is_loading.value,
                     values=headers,
                     on_value=lambda i, _: sort_by.set(i),
                     filled=False,
@@ -195,6 +230,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                 switch = rv.Switch(
                     label="Descending",
                     value=is_descending.value,
+                    disabled=is_loading.value,
                     color=Color.primary,
                 )
 
@@ -224,8 +260,16 @@ def Page() -> None:  # noqa: C901, PLR0915
 
         with solara.Row(justify="end"):
             solara.Button(
+                "Load Inbound Prescriptions",
+                disabled=is_loading.value or is_collecting.value,
+                loading=is_collecting.value,
+                on_click=on_collect,
+            ).meta(ref="collect_button")
+
+            solara.Button(
                 "Add Work",
                 on_click=lambda: is_input_dialog_open.set(True),
+                disabled=is_loading.value,
                 color=Color.primary,
                 style={"color": "white"},
             ).meta(ref="add_work_button")
