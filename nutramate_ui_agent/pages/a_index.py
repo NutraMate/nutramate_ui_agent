@@ -29,6 +29,8 @@ def Page() -> None:  # noqa: C901, PLR0915
     """Page to manage all prescriptions."""
     headers = ["Name", "Number of Documents", "Updated At"]
 
+    router = solara.use_router()
+
     works: solara.Reactive[list[storage.Work]] = solara.use_reactive([])
     work_name = solara.use_reactive("")
 
@@ -201,8 +203,7 @@ def Page() -> None:  # noqa: C901, PLR0915
         ]
 
         alert.success(f"Created a work '{work.name}' with collected prescriptions.")
-        is_loading.value = False
-        is_collecting.value = False
+        router.push(f"/work/{work.name}")
 
     with solara.Column(style={"height": "100%", "width": "100%"}):
         with solara.Row(justify="space-between").meta(ref="toolbar"):
