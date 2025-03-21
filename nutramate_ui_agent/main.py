@@ -6,6 +6,7 @@ import os
 import sys
 import traceback
 from http import HTTPStatus
+from types import TracebackType
 from typing import Any, ClassVar, TypedDict, override
 
 import click
@@ -51,11 +52,12 @@ class ColoredFormatter(logging.Formatter, ClassPathMixin):
         record.levelname = f"{log_color}{record.levelname}{Style.RESET_ALL}"
         record.msg = f"{log_color}{record.msg}{Style.RESET_ALL}"
 
-        if record.exc_info:
-            exc_text = "".join(traceback.format_exception(*record.exc_info))
-            record.exc_text = f"{log_color}{exc_text}{Style.RESET_ALL}"
-
         return super().format(record)
+
+    @override
+    def formatException(self, exc_info: TracebackType) -> str:
+        exc_text = "".join(traceback.format_exception(*exc_info))
+        return f"{self.COLORS['ERROR']}{exc_text}{Style.RESET_ALL}"
 
 
 class LevelFilter(logging.Filter, ClassPathMixin):
