@@ -34,7 +34,7 @@ field_data = solara.reactive(storage.Data())
 field_medicines: solara.Reactive[list[storage.Medicine]] = solara.reactive([])
 
 is_disabled = solara.reactive(value=True)
-is_loading = solara.reactive(value=False)
+is_submitting = solara.reactive(value=False)
 continue_with_error = solara.reactive(value=False)
 
 
@@ -109,7 +109,7 @@ def _reset() -> None:
     field_medicines.value = []
 
     is_disabled.value = True
-    is_loading.value = False
+    is_submitting.value = False
     continue_with_error.value = False
 
 
@@ -303,16 +303,20 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                 },
             ):
                 with solara.Row(justify="space-between", style=row_style):
+                    medicines = list(_get_medicines())
+
                     with solara.Row(style=row_style):
-                        solara.Text(f"Rx #{medicine_index.value + 1}", style=font_style)
+                        solara.Text(
+                            "Rx #"
+                            + (medicine_index.value + 1 if len(medicines) > 0 else "0"),
+                            style=font_style,
+                        )
 
                     with solara.Row(style=row_style):
                         solara.Text(
                             "Total Rx:",
                             style=font_style,
                         )
-
-                        medicines = list(_get_medicines())
 
                         text = solara.Text(
                             "0" if is_disabled.value else str(len(medicines)),
@@ -673,7 +677,8 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
 
         progress: solara.Reactive[bool | int] = solara.use_reactive(value=False)
 
-        is_clear_confirmation_open = solara.use_reactive(value=False)
+        is_delete_all_confirmation_open = solara.use_reactive(value=False)
+        is_delete_confirmation_open = solara.use_reactive(value=False)
         is_refresh_all_confirmation_open = solara.use_reactive(value=False)
         is_refresh_confirmation_open = solara.use_reactive(value=False)
 
@@ -794,7 +799,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                 return
 
             with solara.Row(
-                gap="20%",
+                justify="space-between",
                 style={
                     "background-color": "transparent",
                     "padding-bottom": Style.gap,
@@ -906,7 +911,18 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                 PrescriptionSelector()
 
                 if len(work.value) > 1:
-                    with solara.Tooltip("Re-extract all prescriptions from the files"):
+                    with solara.Row(style={"background-color": "transparent"}):
+                        with solara.Tooltip(
+                            "Re-extract all prescriptions in this workspace"
+                        ):
+                            solara.Button(
+                                "Re-extract All",
+                                on_click=lambda: is_refresh_all_confirmation_open.set(
+                                    True
+                                ),
+                                disabled=is_disabled.value,
+                                color="success",
+                            )
 
                         def on_ok() -> None:
                             _save_all()
@@ -924,23 +940,44 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
 
                             _save_all()
 
-                        solara.Button(
-                            "Re-extract All",
-                            on_click=lambda: is_refresh_all_confirmation_open.set(True),
-                            disabled=is_disabled.value,
-                            color="success",
+                        solara.lab.ConfirmationDialog(
+                            is_refresh_all_confirmation_open,
+                            ok=solara.Button("Yes", color="error"),
+                            cancel="No",
+                            on_ok=on_ok,
+                            content=(
+                                "Are you sure you want to re-extract all "
+                                "prescriptions? Your changes will be lost."
+                            ),
                         )
 
-                    solara.lab.ConfirmationDialog(
-                        is_refresh_all_confirmation_open,
-                        ok=solara.Button("Yes", color="error"),
-                        cancel="No",
-                        on_ok=on_ok,
-                        content=(
-                            "Are you sure you want to re-extract all prescriptions? "
-                            "Your changes will be lost."
-                        ),
-                    )
+                        with solara.Tooltip(
+                            "Delete all prescriptions from this workspace"
+                        ):
+                            solara.Button(
+                                "Delete All",
+                                on_click=lambda: is_delete_all_confirmation_open.set(
+                                    True
+                                ),
+                                disabled=is_disabled.value,
+                                color="error",
+                            )
+
+                        def on_clear_all() -> None:
+                            old_work = work.value
+                            _reset()
+                            old_work.clear_data()
+
+                        solara.lab.ConfirmationDialog(
+                            is_delete_all_confirmation_open,
+                            ok=solara.Button("Yes", color="error"),
+                            cancel="No",
+                            on_ok=on_clear_all,
+                            content=(
+                                "Are you sure you want to delete all prescriptions? "
+                                "Your changes will be lost."
+                            ),
+                        )
 
             components.PDFViewer(
                 field_data.value.corrected_prescription_file.data,
@@ -985,7 +1022,28 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                 ):
                     solara.Button("Upload More", disabled=is_disabled.value)
 
-                with solara.Tooltip("Re-extract the prescription from the file"):
+                if len(work.value) > 1:
+                    with solara.Tooltip(
+                        "Continue to send the next prescription to the Kroll "
+                        "even if the previous one failed"
+                    ):
+                        components.Checkbox(
+                            "Continue When Failed",
+                            disabled=is_disabled.value,
+                            value=continue_with_error.value,
+                            on_value=lambda value: continue_with_error.set(value),
+                        )
+                with solara.Row(style={"background-color": "transparent"}):
+                    with solara.Tooltip(
+                        f"Re-extract the prescription '{field_data.value.title}' "
+                        "from this workspace"
+                    ):
+                        solara.Button(
+                            "Re-extract",
+                            on_click=lambda: is_refresh_confirmation_open.set(True),
+                            disabled=is_disabled.value,
+                            color="success",
+                        )
 
                     def on_ok() -> None:
                         _save_all()
@@ -1001,13 +1059,6 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
 
                         _save_all()
 
-                    solara.Button(
-                        "Re-extract",
-                        on_click=lambda: is_refresh_confirmation_open.set(True),
-                        disabled=is_disabled.value,
-                        color="success",
-                    )
-
                     solara.lab.ConfirmationDialog(
                         is_refresh_confirmation_open,
                         ok=solara.Button("Yes", color="error"),
@@ -1020,41 +1071,32 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                         ),
                     )
 
-                if len(work.value) > 1:
                     with solara.Tooltip(
-                        "Continue to send the next prescription to the Kroll "
-                        "even if the previous one failed"
+                        f"Delete the prescription '{field_data.value.title}' "
+                        "from this workspace"
                     ):
-                        components.Checkbox(
-                            "Continue When Failed",
+                        solara.Button(
+                            "Delete",
+                            on_click=lambda: is_delete_confirmation_open.set(True),
                             disabled=is_disabled.value,
-                            value=continue_with_error.value,
-                            on_value=lambda value: continue_with_error.set(value),
+                            color="error",
                         )
 
-                with solara.Tooltip("Clear all prescriptions"):
-                    solara.Button(
-                        "Clear All",
-                        on_click=lambda: is_clear_confirmation_open.set(True),
-                        disabled=is_disabled.value,
-                        color="error",
+                    def on_delete() -> None:
+                        _save_all()
+                        alert.error("Not implemented yet")
+
+                    solara.lab.ConfirmationDialog(
+                        is_delete_confirmation_open,
+                        ok=solara.Button("Yes", color="error"),
+                        cancel="No",
+                        on_ok=on_delete,
+                        content=(
+                            "Are you sure you want to delete the prescription "
+                            f"'{field_data.value.title}'? "
+                            "Your changes will be lost."
+                        ),
                     )
-
-                def on_clear_all() -> None:
-                    old_work = work.value
-                    _reset()
-                    old_work.clear_data()
-
-                solara.lab.ConfirmationDialog(
-                    is_clear_confirmation_open,
-                    ok=solara.Button("Yes", color="error"),
-                    cancel="No",
-                    on_ok=on_clear_all,
-                    content=(
-                        "Are you sure you want to clear all prescriptions? "
-                        "Your changes will be lost."
-                    ),
-                )
 
     @components.component
     def Controller() -> None:  # noqa: C901, PLR0915
@@ -1070,7 +1112,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
         )
 
         def on_submit() -> None:
-            is_loading.value = True
+            is_submitting.value = True
             is_disabled.value = True
 
             try:
@@ -1078,12 +1120,12 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
             except Exception:
                 logger.exception(msg="")
             finally:
-                is_loading.value = False
+                is_submitting.value = False
                 is_disabled.value = False
 
         @solara.lab.task
         def on_submit_all() -> None:
-            is_loading.value = True
+            is_submitting.value = True
             is_disabled.value = True
 
             for i, d in enumerate(work.value):
@@ -1103,7 +1145,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                     if not continue_with_error.value:
                         break
 
-            is_loading.value = False
+            is_submitting.value = False
             is_disabled.value = False
 
         def update(**changes: dict[str, Any]) -> None:
@@ -1185,7 +1227,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                 )
 
                 submit_button_kwargs = {
-                    "loading": is_loading.value,
+                    "loading": is_submitting.value,
                     "color": Color.primary,
                     "style": {
                         "color": "white",
