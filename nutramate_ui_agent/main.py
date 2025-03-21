@@ -250,6 +250,8 @@ def _run_production(*, host: str, port: int) -> None:
 @click.pass_context
 def main(ctx: click.Context, *, production: bool, host: str, port: int) -> None:
     """Run a Nutramate UI agent."""
+    os.chdir(APP_DIR)
+
     if not load_dotenv():
         raise RuntimeError("Failed to load environment variables")
 
