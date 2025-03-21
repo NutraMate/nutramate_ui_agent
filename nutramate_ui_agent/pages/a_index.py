@@ -203,6 +203,9 @@ def Page() -> None:  # noqa: C901, PLR0915
         router.push(f"/work/{work.name}")
 
     with solara.Column(style={"height": "100%", "width": "100%"}):
+        if is_collecting.value:
+            components.Overlay()
+
         with solara.Row(justify="space-between").meta(ref="toolbar"):
             rv.TextField(
                 label="Search",

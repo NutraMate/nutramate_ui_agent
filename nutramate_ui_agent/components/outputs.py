@@ -14,6 +14,7 @@ from utils.themes import Style
 __all__ = [
     "Alert",
     "Image",
+    "Overlay",
     "PDFViewer",
     "Section",
 ]
@@ -135,3 +136,20 @@ def Section(
         style["height"] = "100%"
 
     solara.Div(children=children, style=style)
+
+
+@components.component
+def Overlay(opacity: float | str = 1.0) -> None:
+    """Overlay component."""
+    solara.Div(
+        style={
+            "position": "fixed",
+            "top": "0",
+            "left": "0",
+            "width": "100%",
+            "height": "100%",
+            "background-color": "white",
+            "z-index": "9999",
+            "opacity": str(opacity),
+        }
+    )
