@@ -1097,8 +1097,6 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
 
                     if i == data_index.value:
                         field_data.value = work.value[i]
-
-                    alert.success(f"Prescription for '{data.title}' sent successfully!")
                 except Exception:
                     logger.exception("")
 
