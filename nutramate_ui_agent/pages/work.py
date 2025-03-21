@@ -121,14 +121,25 @@ def _can_navigate() -> bool:
     )
 
 
-def _submit(data: storage.Data) -> None:
-    try:
-        data.save()
-    except Exception:
-        alert.error(
-            f"Something went wrong while saving the prescription '{data.title}'."
-        )
-        raise
+def _select(index: int) -> None:
+    work.value[data_index.value] = field_data.value.replace(
+        medicines=[*field_medicines.value],
+        medicine_index=medicine_index.value,
+        is_seen=True,
+    )
+
+    data_index.value = index
+    field_data.value = work.value[data_index.value]
+
+    medicine_index.value = field_data.value.medicine_index
+    field_medicines.value = field_data.value.medicines
+
+    _save_all()
+
+
+def _submit(index: int) -> None:
+    _select(index)
+    data = field_data.value
 
     try:
         kroll.send(data)
@@ -809,29 +820,6 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
 
                 @components.component
                 def PrescriptionSelector() -> None:
-                    def navigate(index: int) -> None:
-                        if (
-                            not isinstance(index, int)
-                            or not _can_navigate()
-                            or data_index.value == index
-                        ):
-                            return
-
-                        work.value[data_index.value] = field_data.value.replace(
-                            medicines=[*field_medicines.value],
-                            medicine_index=medicine_index.value,
-                        )
-
-                        field_data.value = work.value[index].replace(is_seen=True)
-                        data_index.value = index
-
-                        work.value[data_index.value] = field_data.value
-
-                        medicine_index.value = field_data.value.medicine_index
-                        field_medicines.value = field_data.value.medicines
-
-                        _save_all()
-
                     if not field_data.value.are_required_filled():
                         tooltip = (
                             "Fill "
@@ -867,7 +855,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                             solara.Button(
                                 "Previous",
                                 disabled=data_index.value <= 0 or not _can_navigate(),
-                                on_click=lambda: navigate(max(0, data_index.value - 1)),
+                                on_click=lambda: _select(max(0, data_index.value - 1)),
                             )
 
                         if field_data.value.is_sent_successfully:
@@ -891,7 +879,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                                 disabled=not _can_navigate(),
                                 index=data_index.value,
                                 values=[d.title for d in work.value.data],
-                                on_value=lambda index, _: navigate(index),
+                                on_value=lambda index, _: _select(index),
                                 background_color=bg_color,
                             )
 
@@ -903,7 +891,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                                 "Next",
                                 disabled=data_index.value >= len(work.value) - 1
                                 or not _can_navigate(),
-                                on_click=lambda: navigate(
+                                on_click=lambda: _select(
                                     min(len(work.value) - 1, data_index.value + 1)
                                 ),
                             )
@@ -1116,7 +1104,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
             is_disabled.value = True
 
             try:
-                _submit(field_data.value)
+                _submit(data_index.value)
             except Exception:
                 logger.exception(msg="")
             finally:
@@ -1128,17 +1116,9 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
             is_submitting.value = True
             is_disabled.value = True
 
-            for i, d in enumerate(work.value):
-                data = d
-
-                if i == data_index.value:
-                    data = field_data.value
-
+            for i in range(len(work.value)):
                 try:
-                    _submit(data)
-
-                    if i == data_index.value:
-                        field_data.value = work.value[i]
+                    _submit(i)
                 except Exception:
                     logger.exception("")
 
