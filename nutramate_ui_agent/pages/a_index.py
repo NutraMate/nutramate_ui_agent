@@ -33,7 +33,6 @@ def Page() -> None:  # noqa: C901, PLR0915
     work_name = solara.use_reactive("")
 
     is_input_dialog_open = solara.use_reactive(value=False)
-    is_delete_confirmation_open = solara.use_reactive(value=False)
 
     is_loading = solara.use_reactive(value=False)
     is_collecting = solara.use_reactive(value=False)
@@ -43,6 +42,8 @@ def Page() -> None:  # noqa: C901, PLR0915
 
     @components.component
     def WorkCard(index: int, work: storage.Work) -> None:
+        is_delete_confirmation_open = solara.use_reactive(value=False)
+
         def delete() -> None:
             is_loading.value = True
             try:
@@ -105,18 +106,18 @@ def Page() -> None:  # noqa: C901, PLR0915
                     outlined=True,
                 ).meta(ref="delete_button")
 
-                solara.lab.ConfirmationDialog(
-                    is_delete_confirmation_open,
-                    content=f"Are you sure you want to delete work '{work.name}'?",
-                    cancel=solara.Button("Cancel", disabled=is_loading.value),
-                    ok=solara.Button(
-                        "Delete",
-                        color="error",
-                        disabled=is_loading.value,
-                        loading=is_loading.value,
-                        on_click=delete,
-                    ),
-                )
+        solara.lab.ConfirmationDialog(
+            is_delete_confirmation_open,
+            content=f"Are you sure you want to delete work '{work.name}'?",
+            cancel=solara.Button("Cancel", disabled=is_loading.value),
+            ok=solara.Button(
+                "Delete",
+                color="error",
+                disabled=is_loading.value,
+                loading=is_loading.value,
+                on_click=delete,
+            ),
+        )
 
     @components.component
     def WorkContainer() -> None:
