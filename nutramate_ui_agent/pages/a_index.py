@@ -10,7 +10,8 @@ from reacton import ipyvuetify as rv
 import components
 from api import kroll, storage
 from api.exceptions import KrollError
-from utils import alert, to_ordinal
+from utils import alert, platform, to_ordinal
+from utils.constants import APP_DIR
 from utils.themes import Color
 
 __all__ = [
@@ -37,7 +38,7 @@ def Page() -> None:  # noqa: C901, PLR0915
     is_input_dialog_open = solara.use_reactive(value=False)
 
     is_loading = solara.use_reactive(value=False)
-    is_collecting = solara.use_reactive(value=False)
+    show_overlay = solara.use_reactive(value=False)
     work_name_error = solara.use_reactive("")
 
     solara.use_effect(lambda: works.set(list(storage.load_all())), [])
@@ -147,7 +148,7 @@ def Page() -> None:  # noqa: C901, PLR0915
 
                 WorkCard(i, work)
 
-    def on_create() -> None:
+    def create() -> None:
         is_loading.value = True
         work_name.value = work_name.value.strip()
 
@@ -177,16 +178,16 @@ def Page() -> None:  # noqa: C901, PLR0915
         work_name.value = ""
         is_loading.value = False
 
-    def on_collect() -> None:
+    def collect() -> None:
         is_loading.value = True
-        is_collecting.value = True
+        show_overlay.value = True
         try:
             work = kroll.collect_inbound_data()
         except KrollError as e:
             alert.error(f"Could not collect prescriptions from Kroll: {e}")
             logger.exception("")
             is_loading.value = False
-            is_collecting.value = False
+            show_overlay.value = False
             return
         except Exception:
             alert.error(
@@ -194,7 +195,7 @@ def Page() -> None:  # noqa: C901, PLR0915
             )
             logger.exception("")
             is_loading.value = False
-            is_collecting.value = False
+            show_overlay.value = False
             return
 
         alert.success(
@@ -202,8 +203,21 @@ def Page() -> None:  # noqa: C901, PLR0915
         )
         router.push(f"/work/{work.name}")
 
+    def scan() -> None:
+        if not platform.IS_WINDOWS:
+            alert.error("This feature is only available on Windows.")
+            return
+
+        alert.error("Sorry, this feature is not available yet.")
+        return
+
+        from api.scanner import ScannerManager
+
+        scanner = ScannerManager()
+        scanner.start_scan(APP_DIR / "scanned_image.jpg")
+
     with solara.Column(style={"height": "100%", "width": "100%"}):
-        if is_collecting.value:
+        if show_overlay.value:
             components.Overlay()
 
         with solara.Row(justify="space-between").meta(ref="toolbar"):
@@ -259,12 +273,20 @@ def Page() -> None:  # noqa: C901, PLR0915
         rv.Divider()
 
         with solara.Row(justify="end"):
+            if platform.IS_WINDOWS:
+                with solara.Tooltip("Scan prescriptions from the scanner"):
+                    solara.Button(
+                        "Scan Prescriptions",
+                        disabled=is_loading.value,
+                        on_click=scan,
+                    )
+
             with solara.Tooltip("Load inbound prescriptions from Kroll"):
                 solara.Button(
                     "Load Inbound Prescriptions",
-                    disabled=is_loading.value or is_collecting.value,
-                    loading=is_collecting.value,
-                    on_click=on_collect,
+                    disabled=is_loading.value or show_overlay.value,
+                    loading=show_overlay.value,
+                    on_click=collect,
                 ).meta(ref="collect_button")
 
             solara.Button(
@@ -288,7 +310,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                 or len(work_name.value.strip()) == 0
                 or len(work_name_error.value) > 0,
                 loading=is_loading.value,
-                on_click=on_create,
+                on_click=create,
                 style={"color": "white"},
             ),
             persistent=len(work_name.value.strip()) > 0,

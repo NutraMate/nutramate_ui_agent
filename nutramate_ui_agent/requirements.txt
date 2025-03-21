@@ -13,3 +13,5 @@ click~=8.1.8
 colorama~=0.4.6
 pymupdf~=1.25.4
 fastapi~=0.115.11
+pywin32; sys_platform == "win32"
+pytwain-2.3.0; sys_platform == "win32"
