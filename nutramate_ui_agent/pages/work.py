@@ -175,6 +175,19 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
 
     solara.use_effect(init, [])
 
+    if is_submitting.value:
+        solara.Div(
+            style={
+                "width": "100vw",
+                "height": "100vh",
+                "position": "fixed",
+                "top": "0",
+                "left": "0",
+                "background-color": "white",
+                "z-index": "9999",
+            }
+        )
+
     @components.component
     def Patient() -> None:
         color = "lightyellow"
