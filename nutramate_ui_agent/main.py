@@ -51,6 +51,10 @@ class ColoredFormatter(logging.Formatter, ClassPathMixin):
         record.levelname = f"{log_color}{record.levelname}{Style.RESET_ALL}"
         record.msg = f"{log_color}{record.msg}{Style.RESET_ALL}"
 
+        if record.exc_info:
+            exc_text = "".join(traceback.format_exception(*record.exc_info))
+            record.exc_text = f"{log_color}{exc_text}{Style.RESET_ALL}"
+
         return super().format(record)
 
 
