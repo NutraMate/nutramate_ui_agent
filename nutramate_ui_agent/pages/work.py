@@ -98,6 +98,7 @@ def _save_all() -> None:
         raise
 
 
+@on_home
 def _reset() -> None:
     _save_all()
 
@@ -121,7 +122,10 @@ def _can_navigate() -> bool:
     )
 
 
-def _select(index: int) -> None:
+def _navigate(index: int) -> None:
+    if index == data_index.value:
+        return
+
     work.value[data_index.value] = field_data.value.replace(
         medicines=[*field_medicines.value],
         medicine_index=medicine_index.value,
@@ -138,7 +142,7 @@ def _select(index: int) -> None:
 
 
 def _submit(index: int) -> None:
-    _select(index)
+    _navigate(index)
     data = field_data.value
 
     try:
@@ -178,11 +182,6 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
             return
 
         _init(work_name)
-
-    @on_home
-    @handle_error
-    def reset() -> None:
-        _reset()
 
     solara.use_effect(init, [])
 
@@ -319,7 +318,11 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                     with solara.Row(style=row_style):
                         solara.Text(
                             "Rx #"
-                            + (medicine_index.value + 1 if len(medicines) > 0 else "0"),
+                            + (
+                                str(medicine_index.value + 1)
+                                if len(medicines) > 0
+                                else "0"
+                            ),
                             style=font_style,
                         )
 
@@ -855,7 +858,9 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                             solara.Button(
                                 "Previous",
                                 disabled=data_index.value <= 0 or not _can_navigate(),
-                                on_click=lambda: _select(max(0, data_index.value - 1)),
+                                on_click=lambda: _navigate(
+                                    max(0, data_index.value - 1)
+                                ),
                             )
 
                         if field_data.value.is_sent_successfully:
@@ -879,7 +884,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                                 disabled=not _can_navigate(),
                                 index=data_index.value,
                                 values=[d.title for d in work.value.data],
-                                on_value=lambda index, _: _select(index),
+                                on_value=lambda index, _: _navigate(index),
                                 background_color=bg_color,
                             )
 
@@ -891,7 +896,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                                 "Next",
                                 disabled=data_index.value >= len(work.value) - 1
                                 or not _can_navigate(),
-                                on_click=lambda: _select(
+                                on_click=lambda: _navigate(
                                     min(len(work.value) - 1, data_index.value + 1)
                                 ),
                             )
