@@ -145,7 +145,7 @@ def ProgressCircular(value: int | None = None) -> None:
         width=15,
         color=Color.primary,
         indeterminate=value is None,
-        children=[f"{value}%"] if value is not None else None,
+        children=[f"{value}%"] if value is not None else [],
     )
 
 
