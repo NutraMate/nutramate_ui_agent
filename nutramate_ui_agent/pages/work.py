@@ -145,6 +145,7 @@ def _navigate(index: int) -> None:
 
 
 def _submit(index: int) -> None:
+    _save_all()
     _navigate(index)
     data = field_data.value
 
