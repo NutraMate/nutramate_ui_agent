@@ -9,15 +9,9 @@ from reacton import ipyvuetify as rv
 
 import components
 from utils import flatten_style
-from utils.themes import Style
+from utils.themes import Color, Style
 
-__all__ = [
-    "Alert",
-    "Image",
-    "Overlay",
-    "PDFViewer",
-    "Section",
-]
+__all__ = ["Alert", "Image", "Overlay", "PDFViewer", "ProgressCircular", "Section"]
 
 # ruff: noqa: PLR0913
 
@@ -139,17 +133,38 @@ def Section(
 
 
 @components.component
+def ProgressCircular(value: int | None = None) -> None:
+    """Progress circular component.
+
+    :param value: The progress value between 0 and 100 or None for indeterminate
+    """
+    rv.ProgressCircular(
+        value=value,
+        rotate=270,
+        size=100,
+        width=15,
+        color=Color.primary,
+        indeterminate=value is None,
+        children=[f"{value}%"] if value is not None else None,
+    )
+
+
+@components.component
 def Overlay(opacity: float | str = 1.0) -> None:
     """Overlay component."""
-    solara.Div(
+    with solara.Div(
         style={
+            "display": "flex",
+            "justify-content": "center",
+            "align-items": "center",
             "position": "fixed",
             "top": "0",
             "left": "0",
-            "width": "100%",
-            "height": "100%",
+            "width": "100vw",
+            "height": "100vh",
             "background-color": "white",
             "z-index": "9999",
             "opacity": str(opacity),
         }
-    )
+    ):
+        ProgressCircular()

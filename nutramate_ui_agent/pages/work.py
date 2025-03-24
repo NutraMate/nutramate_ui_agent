@@ -799,13 +799,8 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                         "color": Color.primary,
                     }
                 ):
-                    rv.ProgressCircular(
-                        value=progress.value,
-                        rotate=270,
-                        size=100,
-                        width=15,
-                        color=Color.primary,
-                        children=[f"{progress.value}%"],
+                    components.ProgressCircular(
+                        progress.value,
                     )
                 return
             if field_data.value.corrected_prescription_file.size == 0:
