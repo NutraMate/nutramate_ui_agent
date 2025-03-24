@@ -1293,7 +1293,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
         },
     ):
         with components.Head():
-            solara.Title(work_name)
+            solara.Title(f"NutraMate AI - {work_name}")
 
         if is_submitting.value:
             components.Overlay()
