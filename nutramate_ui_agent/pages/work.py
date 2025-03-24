@@ -13,8 +13,7 @@ import components
 from api import kroll, prescription, storage
 from api.exceptions import KrollError, PrescriptionError, RateLimitError
 from components.inputs import File
-from pages import on_home
-from utils import alert
+from utils import alert, listeners
 from utils.constants import ERROR_URL, NOT_FOUND_URL
 from utils.themes import Color, Style
 
@@ -66,6 +65,8 @@ def _init(work_name: str) -> None:
     field_medicines.value = field_data.value.medicines if len(work.value) > 0 else []
     is_disabled.value = len(work.value) == 0
 
+    logger.info("Workspace has been initialized.")
+
 
 def _save() -> None:
     field_data.value = field_data.value.replace(
@@ -98,7 +99,7 @@ def _save_all() -> None:
         raise
 
 
-@on_home
+@listeners.on_home
 def _reset() -> None:
     _save_all()
 
@@ -112,6 +113,8 @@ def _reset() -> None:
     is_disabled.value = True
     is_submitting.value = False
     continue_with_error.value = False
+
+    logger.info("Workspace has been reset.")
 
 
 def _can_navigate() -> bool:

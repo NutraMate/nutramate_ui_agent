@@ -3,7 +3,7 @@
 import logging
 import logging.config
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 
 __all__ = [
@@ -22,23 +22,13 @@ from reacton import ipyvuetify as rv
 import components
 import utils
 from api import email_
-from utils import alert
+from utils import alert, listeners
 from utils.themes import Color
 
 if not load_dotenv():
     raise RuntimeError("Failed to load environment variables")
 
 logger = logging.getLogger(__name__)
-
-OnHomeListener = Callable[..., None]
-_on_home_listeners: set[OnHomeListener] = set()
-
-
-def on_home(func: OnHomeListener) -> OnHomeListener:
-    """Register a function to be called when navigating to the home page."""
-    _on_home_listeners.add(func)
-
-    return func
 
 
 @components.component
@@ -97,7 +87,7 @@ def Header() -> None:
             )
 
             def on_click() -> None:
-                for func in _on_home_listeners:
+                for func in listeners.get_on_home_listeners():
                     func()
 
             rv.use_event(image, "click", lambda *_: on_click())
