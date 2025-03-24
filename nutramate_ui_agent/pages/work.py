@@ -1071,8 +1071,29 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                         )
 
                     def on_delete() -> None:
-                        _save_all()
-                        alert.error("Not implemented yet")
+                        data = field_data.value
+
+                        if len(work.value) == 1:
+                            _reset()
+                            data.delete()
+                            return
+
+                        new_work = work.value.replace(
+                            data=[
+                                d
+                                for i, d in enumerate(work.value)
+                                if i != data_index.value
+                            ]
+                        )
+
+                        data_index.value = min(data_index.value, len(new_work) - 1)
+                        field_data.value = work.value[data_index.value]
+                        medicine_index.value = field_data.value.medicine_index
+                        field_medicines.value = field_data.value.medicines
+
+                        work.value = new_work
+
+                        data.delete()
 
                     solara.lab.ConfirmationDialog(
                         is_delete_confirmation_open,

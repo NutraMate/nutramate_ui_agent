@@ -417,15 +417,22 @@ class Data(RequiredMixin, JsonLike, Replaceable):
             )
         )
 
-        (self.path / self.prescription_file.name).write_bytes(
-            self.prescription_file.data
-        )
+        if self.prescription_file.size > 0:
+            (self.path / self.prescription_file.name).write_bytes(
+                self.prescription_file.data
+            )
 
-        (self.path / self.corrected_prescription_file.name).write_bytes(
-            self.corrected_prescription_file.data
-        )
+        if self.corrected_prescription_file.size > 0:
+            (self.path / self.corrected_prescription_file.name).write_bytes(
+                self.corrected_prescription_file.data
+            )
 
         logger.info("Data %s saved: %s", self.title, self.path)
+
+    def delete(self) -> None:
+        """Delete data from work."""
+        shutil.rmtree(self.path)
+        logger.info("Data %s deleted: %s", self.title, self.path)
 
 
 class Work(Replaceable):
