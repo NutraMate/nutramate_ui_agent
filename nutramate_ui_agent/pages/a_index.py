@@ -273,13 +273,12 @@ def Page() -> None:  # noqa: C901, PLR0915
         rv.Divider()
 
         with solara.Row(justify="end"):
-            if platform.IS_WINDOWS:
-                with solara.Tooltip("Scan prescriptions from the scanner"):
-                    solara.Button(
-                        "Scan Prescriptions",
-                        disabled=is_loading.value,
-                        on_click=scan,
-                    )
+            with solara.Tooltip("Scan prescriptions from the scanner"):
+                solara.Button(
+                    "Scan Prescriptions",
+                    disabled=is_loading.value,
+                    on_click=scan,
+                )
 
             with solara.Tooltip("Load inbound prescriptions from Kroll"):
                 solara.Button(

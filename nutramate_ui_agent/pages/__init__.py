@@ -3,7 +3,6 @@
 import logging
 import logging.config
 import sys
-from collections.abc import Callable, Iterable
 from pathlib import Path
 
 __all__ = [
