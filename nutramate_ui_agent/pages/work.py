@@ -12,8 +12,7 @@ from reacton import ipyvuetify as rv
 import components
 from api import kroll, prescription, storage
 from api.exceptions import KrollError, PrescriptionError, RateLimitError
-from components.inputs import File
-from utils import alert, listeners
+from utils import File, alert, listeners
 from utils.constants import ERROR_URL, NOT_FOUND_URL
 from utils.themes import Color, Style
 

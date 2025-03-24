@@ -13,8 +13,7 @@ from typing import Any, Literal, Self, TypedDict, get_args, override
 import dateutil.parser
 import yaml
 
-from components.inputs import File
-from utils import ROOT_DIR, JsonLike, Replaceable, RequiredMixin
+from utils import ROOT_DIR, File, JsonLike, Replaceable, RequiredMixin
 
 from . import prescription
 

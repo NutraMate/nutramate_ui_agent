@@ -14,8 +14,7 @@ import requests
 
 from api import storage
 from api.exceptions import PrescriptionError, RateLimitError
-from components.inputs import File
-from utils import JsonLike
+from utils import File, JsonLike
 
 from . import BASE_URL, USE_GPT
 

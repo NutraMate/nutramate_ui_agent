@@ -2,7 +2,8 @@
 
 from abc import ABC, abstractmethod
 from dataclasses import replace
-from typing import Any, Protocol, Self
+from pathlib import Path
+from typing import Any, Protocol, Self, override
 
 from .alert import *
 from .constants import *
@@ -83,6 +84,85 @@ class Replaceable:
         :return: The replaced instance
         """
         return replace(self, **changes)
+
+
+class File(Replaceable):
+    """A file."""
+
+    @override
+    def __init__(
+        self,
+        *,
+        name: str = "",
+        size: int = 0,
+        type_: str = "",
+        data: bytes | Path = b"",
+    ) -> None:
+        """Create a file.
+
+        :param name: Name of the file
+        :param size: Size of the file in bytes
+        :param type_: Type of the file, e.g. "image/png"
+        :param data: Binary data of the file or Path to the file
+        """
+        self._name = name
+        self._size = size
+        self._type = type_
+        self._data = data
+
+    @property
+    def name(self) -> str:
+        """Get the name of the file."""
+        return self._name
+
+    @property
+    def size(self) -> int:
+        """Get the size of the file."""
+        return self._size
+
+    @property
+    def type(self) -> str:
+        """Get the type of the file."""
+        return self._type
+
+    @property
+    def data(self) -> bytes:
+        """Get the data of the file."""
+        return self._data if isinstance(self._data, bytes) else self._data.read_bytes()
+
+    @override
+    def replace(self, **changes: dict[str, Any]) -> Self:
+        kwargs = {
+            "name": changes.get("name", self._name),
+            "size": changes.get("size", self._size),
+            "type_": changes.get("type", self._type),
+            "data": changes.get("data", self._data),
+        }
+
+        return type(self)(**kwargs)
+
+    @override
+    def __str__(self) -> str:
+        return (
+            f"{self.__class__.__name__}(name={self._name}, size={self._size}, "
+            f"type={self._type})"
+        )
+
+    @override
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, File):
+            return False
+
+        return (
+            self._name == other._name
+            and self._size == other._size
+            and self._type == other._type
+            and self._data == other._data
+        )
+
+    @override
+    def __hash__(self) -> int:
+        return hash((self._name, self._size, self._type, self._data))
 
 
 def flatten_style(style: dict[str, str] | None) -> str:
