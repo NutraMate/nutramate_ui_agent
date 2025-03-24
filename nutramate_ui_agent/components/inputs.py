@@ -542,6 +542,8 @@ def _SelectInnerLabel(
     style: dict[str, str] | None = None,
     **kwargs: dict[str, Any],
 ) -> None:
+    index_reactive = solara.use_reactive(index)
+
     if style is None:
         style = {}
 
@@ -563,8 +565,8 @@ def _SelectInnerLabel(
         label=label,
         disabled=disabled,
         v_model={
-            "title": str(values[index]),
-            "index": index,
+            "title": str(values[index_reactive.value]),
+            "index": index_reactive.value,
         }
         if len(values) > 0
         else None,
@@ -580,10 +582,14 @@ def _SelectInnerLabel(
         **kwargs,
     )
 
+    def on_update(index: int) -> None:
+        index_reactive.value = index
+        on_value(index, values[index])
+
     rv.use_event(
         select,
         "input",
-        lambda *args: on_value(args[2], values[args[2]]),
+        lambda *args: on_update(args[2]),
     )
 
 

@@ -220,6 +220,7 @@ class Medicine(prescription.Medicine, RequiredMixin, JsonLike, Replaceable):
             is_special_case=bool(json.get("Special_Case", False)),
             additional_action=json.get("Additional_Action", ""),
             dispense_in_pack_size=bool(json.get("Disp_In_Pack_Size", False)),
+            status=json.get("Rx-Status", Medicine.get_status_options()[0]),
             **kwargs,
         )
 

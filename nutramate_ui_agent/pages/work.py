@@ -561,7 +561,9 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                     )
                     components.Select(
                         "Rx Status",
-                        index=0,
+                        index=storage.Medicine.get_status_options().index(
+                            get_item().status
+                        ),
                         values=storage.Medicine.get_status_options(),
                         disabled=is_medicine_disabled(),
                         outer_label=True,
