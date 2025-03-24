@@ -884,7 +884,12 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                                 label="Prescription",
                                 disabled=not _can_navigate(),
                                 index=data_index.value,
-                                values=[d.title for d in work.value.data],
+                                values=[
+                                    field_data.value.title
+                                    if i == data_index.value
+                                    else d.title
+                                    for i, d in enumerate(work.value.data)
+                                ],
                                 on_value=lambda index, _: _navigate(index),
                                 background_color=bg_color,
                             )

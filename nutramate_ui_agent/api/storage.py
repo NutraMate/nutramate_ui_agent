@@ -78,13 +78,13 @@ class Doctor(prescription.Doctor, RequiredMixin, JsonLike, Replaceable):
     @staticmethod
     def from_json(json: Json, **kwargs: dict[str, Any]) -> "Doctor":
         return Doctor(
-            title=json.get("Title", ""),
-            first_name=json.get("First-Name", ""),
-            last_name=json.get("Last-Name", ""),
-            suffix=json.get("Suffix", ""),
-            phone=json.get("Phone", ""),
-            fax=json.get("Fax", ""),
-            address=json.get("Address", ""),
+            title=json.get("Title", Doctor.title),
+            first_name=json.get("First-Name", Doctor.first_name),
+            last_name=json.get("Last-Name", Doctor.last_name),
+            suffix=json.get("Suffix", Doctor.suffix),
+            phone=json.get("Phone", Doctor.phone),
+            fax=json.get("Fax", Doctor.fax),
+            address=json.get("Address", Doctor.address),
             **kwargs,
         )
 
@@ -133,13 +133,15 @@ class Patient(prescription.Patient, RequiredMixin, JsonLike, Replaceable):
     @staticmethod
     def from_json(json: Json, **kwargs: dict[str, Any]) -> "Patient":
         return Patient(
-            first_name=json.get("First-Name", ""),
-            last_name=json.get("Last-Name", ""),
-            phone=json.get("Phone", ""),
-            gender=json.get("Gender", ""),
-            date_of_birth=dateutil.parser.parse(json.get("DOB", "1970-01-01")),
-            phn=json.get("PHN", ""),
-            address=json.get("Address", ""),
+            first_name=json.get("First-Name", Patient.first_name),
+            last_name=json.get("Last-Name", Patient.last_name),
+            phone=json.get("Phone", Patient.phone),
+            gender=json.get("Gender", Patient.gender),
+            date_of_birth=dateutil.parser.parse(
+                json.get("DOB", str(Patient.date_of_birth))
+            ),
+            phn=json.get("PHN", Patient.phn),
+            address=json.get("Address", Patient.address),
             **kwargs,
         )
 
@@ -203,24 +205,20 @@ class Medicine(prescription.Medicine, RequiredMixin, JsonLike, Replaceable):
     @staticmethod
     def from_json(json: Json, **kwargs: dict[str, Any]) -> "Medicine":
         return Medicine(
-            name=json.get("Name", ""),
-            strength=json.get("Strength", ""),
-            form=json.get("Form", ""),
-            sig_instruction=json.get("Sig-Instruction", ""),
-            quantity=int(json.get("Quantity", ""))
-            if json.get("Quantity", "") != ""
-            else Medicine.quantity,
-            refills=int(json.get("Refills", ""))
-            if json.get("Refills", "") != ""
-            else Medicine.refills,
-            days=int(json.get("Days", ""))
-            if json.get("Days", "") != ""
-            else Medicine.days,
-            route=json.get("Route", ""),
-            is_special_case=bool(json.get("Special_Case", False)),
-            additional_action=json.get("Additional_Action", ""),
-            dispense_in_pack_size=bool(json.get("Disp_In_Pack_Size", False)),
-            status=json.get("Rx-Status", Medicine.get_status_options()[0]),
+            name=json.get("Name", Medicine.name),
+            strength=json.get("Strength", Medicine.strength),
+            form=json.get("Form", Medicine.form),
+            sig_instruction=json.get("Sig-Instruction", Medicine.sig_instruction),
+            quantity=int(json.get("Quantity", Medicine.quantity)),
+            refills=int(json.get("Refills", Medicine.refills)),
+            days=int(json.get("Days", Medicine.days)),
+            route=json.get("Route", Medicine.route),
+            is_special_case=bool(json.get("Special_Case", Medicine.is_special_case)),
+            additional_action=json.get("Additional_Action", Medicine.additional_action),
+            dispense_in_pack_size=bool(
+                json.get("Disp_In_Pack_Size", Medicine.dispense_in_pack_size)
+            ),
+            status=json.get("Rx-Status", Medicine.status),
             **kwargs,
         )
 
@@ -380,7 +378,7 @@ class Data(RequiredMixin, JsonLike, Replaceable):
             patient=Patient.from_json(json.get("Patient-Details", {})),
             medicines=[Medicine.from_json(m) for m in json.get("Medicine-Details", [])],
             adjudication_decision=json.get(
-                "Adjudication-Decision", Data.get_adjudication_decision_options()[0]
+                "Adjudication-Decision", Data.adjudication_decision
             ),
             **kwargs,
         )
