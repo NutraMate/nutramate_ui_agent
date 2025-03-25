@@ -48,7 +48,7 @@ def _init(work_name: str) -> None:
     loaded_work = storage.load(work_name)
     if len(loaded_work) > 0:
         first_data = loaded_work[0].replace(is_seen=True)
-        loaded_work.data[0] = first_data
+        loaded_work[0] = first_data
 
         for i, d in enumerate(loaded_work.data):
             if len(d.medicines) == 0:
@@ -56,11 +56,11 @@ def _init(work_name: str) -> None:
 
             first_medicine = d.medicines[0].replace(is_seen=True)
             new_d = d.replace(medicines=[first_medicine, *d.medicines[1:]])
-            loaded_work.data[i] = new_d
+            loaded_work[i] = new_d
 
     work.value = loaded_work
 
-    field_data.value = work.value.data[0] if len(work.value) > 0 else storage.Data()
+    field_data.value = work.value[0] if len(work.value) > 0 else storage.Data()
     field_medicines.value = field_data.value.medicines if len(work.value) > 0 else []
     is_disabled.value = len(work.value) == 0
 
@@ -168,13 +168,14 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
     """Work page."""
     router = solara.use_router()
 
-    def handle_error(func: Callable[..., T]) -> Callable[..., T]:
-        def wrapper(*args: object, **kwargs: object) -> T:
+    def handle_error(func: Callable[..., T]) -> Callable[..., T | None]:
+        def wrapper(*args: object, **kwargs: object) -> T | None:
             try:
                 return func(*args, **kwargs)
             except Exception:
                 logger.exception("")
                 router.push(ERROR_URL)
+                return None
 
         return wrapper
 
@@ -701,8 +702,8 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
         is_refresh_all_confirmation_open = solara.use_reactive(value=False)
         is_refresh_confirmation_open = solara.use_reactive(value=False)
 
-        def on_file(files: list[File]) -> None:
-            files = set(files)
+        def on_file(files_list: list[File]) -> None:
+            files = set(files_list)
             removed = set()
 
             for file in files:
@@ -726,9 +727,10 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
         def extract(
             files: Iterable[File], *, from_cache: bool | list[bool] = True
         ) -> list[storage.Data]:
+            files_list = list(files)
             if isinstance(from_cache, bool):
-                from_cache = [from_cache] * len(files)
-            elif len(from_cache) != len(files):
+                from_cache = [from_cache] * len(files_list)
+            elif len(from_cache) != len(files_list):
                 raise ValueError("'from_cache' must have the same length as 'files'")
 
             progress.value = 1
@@ -743,7 +745,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                     prescriptions.append(p)
                     if is_from_cache:
                         alert.info(
-                            f"Prescription '{p.title}' was loaded from the storage."
+                            f"Prescription '{file.name}' was loaded from the storage."
                         )
                 except RateLimitError:
                     alert.error(
@@ -753,7 +755,9 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                     )
                     break
                 except PrescriptionError as e:
-                    alert.error(f"Failed to extract the prescription {file.name}: {e}")
+                    alert.error(
+                        f"Failed to extract the prescription '{file.name}': {e}"
+                    )
                 except Exception:
                     alert.error(
                         "Something went wrong for the "
@@ -762,7 +766,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                     )
                     logger.exception("")
 
-                progress.value = int((i + 1) / len(files) * 100)
+                progress.value = int((i + 1) / len(files_list) * 100)
 
             progress.value = 100
 

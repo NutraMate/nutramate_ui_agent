@@ -66,7 +66,7 @@ def Page() -> None:  # noqa: C901, PLR0915
             is_loading.value = False
 
         def on_delete() -> None:
-            if len(work.data) == 0:
+            if len(work) == 0:
                 delete()
                 return
 
@@ -78,7 +78,7 @@ def Page() -> None:  # noqa: C901, PLR0915
             ):
                 with solara.Row():
                     solara.Text("Number of Documents:", style={"font-weight": "bold"})
-                    solara.Text(str(len(work.data))).meta(ref="num_documents")
+                    solara.Text(str(len(work))).meta(ref="num_documents")
 
                 with solara.Row():
                     solara.Text("Updated At:", style={"font-weight": "bold"})
@@ -131,7 +131,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                     case 0:
                         return work.name
                     case 1:
-                        return len(work.data)
+                        return len(work)
                     case _:
                         return work.updated_at
 
