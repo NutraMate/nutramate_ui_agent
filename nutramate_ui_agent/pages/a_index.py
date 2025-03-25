@@ -8,10 +8,9 @@ import solara.lab
 from reacton import ipyvuetify as rv
 
 import components
-from api import kroll, storage
-from api.exceptions import KrollError
-from utils import alert, platform, to_ordinal
-from utils.constants import APP_DIR
+from api import kroll, prescription, storage
+from api.exceptions import KrollError, PrescriptionError, RateLimitError
+from utils import File, alert, platform, to_ordinal
 from utils.themes import Color
 
 __all__ = [
@@ -208,13 +207,62 @@ def Page() -> None:  # noqa: C901, PLR0915
             alert.error("This feature is only available on Windows.")
             return
 
-        alert.error("Sorry, this feature is not available yet.")
-        return
-
         from api.scanner import ScannerManager
 
-        scanner = ScannerManager()
-        scanner.start_scan(APP_DIR / "scanned_image.jpg")
+        try:
+            images = ScannerManager().start_scan()
+        except Exception:
+            alert.error("Something went wrong while scanning prescriptions.")
+            logger.exception("")
+            return
+
+        if len(images) == 0:
+            alert.info("No prescriptions scanned from the connected scanner.")
+            return
+
+        work = storage.create(
+            "Scanned_" + datetime.now().astimezone().strftime("%Y%m%d%H%M%S")
+        )
+
+        for i, image in enumerate(images):
+            data_name = f"{i}.pdf"
+            data_path = work.path / data_name
+
+            data_path.mkdir(parents=True, exist_ok=True)
+            image.save(str(data_path))
+
+            try:
+                p, _ = prescription.extract(
+                    File(
+                        name=data_name,
+                        size=data_path.stat().st_size,
+                        type_="application/pdf",
+                        data=data_path,
+                    ),
+                    work_name=work.name,
+                )
+            except RateLimitError:
+                alert.error(
+                    "You have reached your daily limit for the "
+                    f"prescription '{data_name}'. "
+                    "Please try again tomorrow."
+                )
+                break
+            except PrescriptionError as e:
+                alert.error(f"Failed to extract the prescription '{data_name}': {e}")
+            except Exception:
+                alert.error(
+                    "Something went wrong for the "
+                    f"prescription '{data_name}'. "
+                    f"Please try again later."
+                )
+                logger.exception("")
+
+            work.append(p.to_data(work_name=work.name))
+
+        work.save()
+
+        alert.success(f"Created a work '{work.name}' with scanned prescriptions.")
 
     with solara.Column(style={"height": "100%", "width": "100%"}):
         if show_overlay.value:
@@ -273,6 +321,13 @@ def Page() -> None:  # noqa: C901, PLR0915
         rv.Divider()
 
         with solara.Row(justify="end"):
+            with solara.Tooltip("Scan prescriptions from the connected scanner"):
+                solara.Button(
+                    "Scan Prescriptions",
+                    disabled=is_loading.value or show_overlay.value,
+                    loading=show_overlay.value,
+                    on_click=scan,
+                ).meta(ref="scan_button")
             with solara.Tooltip("Load inbound prescriptions from Kroll"):
                 solara.Button(
                     "Load Inbound Prescriptions",

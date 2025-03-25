@@ -168,14 +168,16 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
     """Work page."""
     router = solara.use_router()
 
-    def handle_error(func: Callable[..., T]) -> Callable[..., T | None]:
-        def wrapper(*args: object, **kwargs: object) -> T | None:
+    def handle_error(func: Callable[..., T]) -> Callable[..., T]:
+        def wrapper(*args: object, **kwargs: object) -> T:
             try:
                 return func(*args, **kwargs)
             except Exception:
                 logger.exception("")
                 router.push(ERROR_URL)
-                return None
+
+                # this will not be reached because of router.push
+                return None  # type: ignore[return-value]
 
         return wrapper
 
@@ -716,7 +718,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
             if len(files) == len(removed):
                 return
 
-            work.value = storage.Work(work_name, data=extract(files))
+            work.value = storage.Work(name=work_name, data=extract(files))
             work.value.save()
 
             data_index.value = 0
@@ -724,6 +726,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
             medicine_index.value = field_data.value.medicine_index
             field_medicines.value = field_data.value.medicines
 
+        @handle_error
         def extract(
             files: Iterable[File], *, from_cache: bool | list[bool] = True
         ) -> list[storage.Data]:
@@ -785,6 +788,18 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                     is_seen=i == 0,
                 )
                 for i, p in enumerate(prescriptions)
+            ]
+
+            data = [
+                p.to_data(
+                    work_name=work_name,
+                    medicines=[
+                        storage.Medicine(**asdict(m), is_seen=j == 0)
+                        for j, m in enumerate(p.medicines)
+                    ],
+                    is_seen=i == 0,
+                )
+                for p in prescriptions
             ]
 
             is_disabled.value = False

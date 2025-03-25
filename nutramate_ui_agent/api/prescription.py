@@ -3,7 +3,7 @@
 import base64
 import json
 import logging
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
 from pathlib import Path
@@ -29,8 +29,8 @@ __all__ = [
 
 URL = BASE_URL / "rxs_extractor/upload-prescription"
 
-DEFAULT_DATE = datetime(year=1970, month=1, day=1, tzinfo=UTC)
-EXTRACTION_TIMEOUT = timedelta(minutes=1)
+_DEFAULT_DATE = datetime(year=1970, month=1, day=1, tzinfo=UTC)
+_EXTRACTION_TIMEOUT = timedelta(minutes=1)
 
 
 logger = logging.getLogger(__name__)
@@ -99,7 +99,7 @@ class Patient(JsonLike):
     last_name: str = ""
     phone: str = ""
     gender: str = ""
-    date_of_birth: datetime = DEFAULT_DATE
+    date_of_birth: datetime = _DEFAULT_DATE
     phn: str = ""
     address: str = ""
 
@@ -163,8 +163,8 @@ class Medicine(JsonLike):
     refills: int = 0
     days: int = 1
     route: str = ""
-    start_date: datetime = DEFAULT_DATE
-    end_date: datetime = DEFAULT_DATE
+    start_date: datetime = _DEFAULT_DATE
+    end_date: datetime = _DEFAULT_DATE
 
     Json = TypedDict(
         "Json",
@@ -259,6 +259,65 @@ class Prescription(JsonLike):
         """Get the name of the Prescription."""
         return self.file.name
 
+    def to_data(self, *, work_name: str, **changes: object) -> storage.Data:
+        """Convert Prescription to Data.
+
+        :param work_name: The name of the work
+        :param changes: The changes to replace in the Prescription data
+        :return: The converted data instance
+        """
+        name = changes.pop("name", self.name)
+        doctor = changes.pop("doctor", storage.Doctor(**asdict(self.doctor)))
+        patient = changes.pop("patient", storage.Patient(**asdict(self.patient)))
+        medicines = changes.pop(
+            "medicines",
+            [
+                storage.Medicine(**asdict(m), is_seen=j == 0)
+                for j, m in enumerate(self.medicines)
+            ],
+        )
+        prescription_file = changes.pop("prescription_file", self.file)
+        corrected_prescription_file = changes.pop(
+            "corrected_prescription_file", self.corrected_file
+        )
+
+        if not isinstance(name, str):
+            raise TypeError(f"name must be a string, got {type(name)}")
+
+        if not isinstance(doctor, storage.Doctor):
+            raise TypeError(f"doctor must be Doctor, got {type(doctor)}")
+
+        if not isinstance(patient, storage.Patient):
+            raise TypeError(f"patient must be Patient, got {type(patient)}")
+
+        if not isinstance(medicines, list):
+            raise TypeError(f"medicines must be a list, got {type(medicines)}")
+
+        if not isinstance(prescription_file, File):
+            raise TypeError(
+                f"prescription_file must be File, got {type(prescription_file)}"
+            )
+
+        if not isinstance(corrected_prescription_file, File):
+            raise TypeError(
+                "corrected_prescription_file must be File, got "
+                f"{type(corrected_prescription_file)}"
+            )
+
+        if len(changes) > 0:
+            raise ValueError(f"Unexpected keywords: {list(changes.keys())}")
+
+        return storage.Data(
+            name=name,
+            work_name=work_name,
+            doctor=doctor,
+            patient=patient,
+            medicines=medicines,
+            prescription_file=prescription_file,
+            corrected_prescription_file=self.corrected_file,
+            **changes,  # type: ignore[arg-type]
+        )
+
     @override
     @staticmethod
     def from_json(json: Json | None, **kwargs: object) -> "Prescription":
@@ -327,7 +386,7 @@ def _parse_date(date: str | datetime) -> datetime:
         return date
 
     if len(date.strip()) == 0:
-        return DEFAULT_DATE
+        return _DEFAULT_DATE
 
     return dateutil.parser.parse(date).replace(tzinfo=UTC)
 
@@ -531,7 +590,7 @@ def extract(
                 file.type,
             )
         },
-        timeout=EXTRACTION_TIMEOUT.total_seconds(),
+        timeout=_EXTRACTION_TIMEOUT.total_seconds(),
     )
 
     _raise_for_status(response)

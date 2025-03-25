@@ -6,7 +6,7 @@ import os
 import shutil
 from collections.abc import Iterable, Iterator, MutableSequence
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal, Self, TypedDict, get_args, overload, override
 
@@ -14,8 +14,6 @@ import dateutil.parser
 import yaml
 
 from utils import ROOT_DIR, File, JsonLike, Replaceable, RequiredMixin
-
-from . import prescription
 
 __all__ = [
     "Data",
@@ -48,13 +46,23 @@ _SAMPLE_FILE_NAME = "sample.pdf"
 _PRESCRIPTION_FILE_NAME = "prescription.json"
 _AUTOMATION_PROGRESS_FILE_NAME = "automation_flow_config.yml"
 
+_DEFAULT_DATE = datetime(year=1970, month=1, day=1, tzinfo=UTC)
+
 
 logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
-class Doctor(prescription.Doctor, RequiredMixin, JsonLike, Replaceable):
+class Doctor(RequiredMixin, JsonLike, Replaceable):
     """Doctor for Kroll."""
+
+    title: str = ""
+    first_name: str = ""
+    last_name: str = ""
+    suffix: str = ""
+    phone: str = ""
+    fax: str = ""
+    address: str = ""
 
     Json = TypedDict(
         "Json",
@@ -104,8 +112,16 @@ class Doctor(prescription.Doctor, RequiredMixin, JsonLike, Replaceable):
 
 
 @dataclass(frozen=True)
-class Patient(prescription.Patient, RequiredMixin, JsonLike, Replaceable):
+class Patient(RequiredMixin, JsonLike, Replaceable):
     """Patient for Kroll."""
+
+    first_name: str = ""
+    last_name: str = ""
+    phone: str = ""
+    gender: str = ""
+    date_of_birth: datetime = _DEFAULT_DATE
+    phn: str = ""
+    address: str = ""
 
     Json = TypedDict(
         "Json",
@@ -164,11 +180,8 @@ class Patient(prescription.Patient, RequiredMixin, JsonLike, Replaceable):
 
 
 @dataclass(frozen=True)
-class Medicine(prescription.Medicine, RequiredMixin, JsonLike, Replaceable):
+class Medicine(RequiredMixin, JsonLike, Replaceable):
     """Medicine for Kroll."""
-
-    is_seen: bool = False
-    is_deleted: bool = False
 
     _Status = Literal[
         "Fill",
@@ -177,8 +190,21 @@ class Medicine(prescription.Medicine, RequiredMixin, JsonLike, Replaceable):
         "Stock Trans",
     ]
 
-    status: _Status = get_args(_Status)[0]
+    name: str = ""
+    strength: str = ""
+    form: str = ""
+    sig_instruction: str = ""
+    quantity: int = 1
+    refills: int = 0
+    days: int = 1
+    route: str = ""
+    is_special_case: bool = False
+    additional_action: str = ""
     dispense_in_pack_size: bool = False
+    status: _Status = get_args(_Status)[0]
+
+    is_seen: bool = False
+    is_deleted: bool = False
 
     Json = TypedDict(
         "Json",
