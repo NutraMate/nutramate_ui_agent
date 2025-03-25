@@ -1,9 +1,9 @@
 """Utils for the application."""
 
 from abc import ABC, abstractmethod
-from dataclasses import replace
+from dataclasses import is_dataclass, replace
 from pathlib import Path
-from typing import Any, Protocol, Self, override
+from typing import Protocol, Self, TypeVar, cast, override
 
 from .alert import *
 from .constants import *
@@ -16,6 +16,8 @@ __all__ = [
     "flatten_style",
     "to_ordinal",
 ]
+
+T = TypeVar("T")
 
 
 class RequiredMixin(ABC):
@@ -40,19 +42,19 @@ class RequiredMixin(ABC):
         return [field for field in self.required_fields() if not getattr(self, field)]
 
 
-class JsonLike(Protocol):
+class JsonLike(Protocol[T]):
     """Protocol for json-like objects."""
 
     @staticmethod
-    def from_json(json: dict[str, Any], **kwargs: dict[str:Any]) -> "JsonLike":
+    def from_json(json: T | None, **kwargs: object) -> "JsonLike":
         """Create an object from a json-like dictionary.
 
-        :param json: The json-like dictionary
+        :param json: The json-like dictionary or None to create a default object
         :param kwargs: Additional keyword arguments to pass to the constructor
         :return: The object created from the json-like dictionary
         """
 
-    def to_json(self) -> dict[str, Any]:
+    def to_json(self) -> T:
         """Convert this data to a json-like dictionary.
 
         :return: A dictionary representation of this data
@@ -77,13 +79,18 @@ def to_ordinal(n: int) -> str:
 class Replaceable:
     """Class that its fields can be replaced."""
 
-    def replace(self, **changes: dict[str, Any]) -> Self:
+    def replace(self, **changes: object) -> Self:
         """Return a new instance replacing specified fields with new values.
 
         :param changes: The changes to replace
         :return: The replaced instance
         """
-        return replace(self, **changes)
+        if not is_dataclass(self):
+            raise NotImplementedError(
+                f"This method is not implemented for class {type(self)}"
+            )
+
+        return cast("Self", replace(self, **changes))
 
 
 class File(Replaceable):
@@ -131,15 +138,25 @@ class File(Replaceable):
         return self._data if isinstance(self._data, bytes) else self._data.read_bytes()
 
     @override
-    def replace(self, **changes: dict[str, Any]) -> Self:
-        kwargs = {
-            "name": changes.get("name", self._name),
-            "size": changes.get("size", self._size),
-            "type_": changes.get("type", self._type),
-            "data": changes.get("data", self._data),
-        }
+    def replace(self, **changes: object) -> Self:
+        name = changes.get("name", self._name)
+        size = changes.get("size", self._size)
+        type_ = changes.get("type", self._type)
+        data = changes.get("data", self._data)
 
-        return type(self)(**kwargs)
+        if not isinstance(name, str):
+            raise TypeError(f"name must be a string, got {type(name)}")
+
+        if not isinstance(size, int):
+            raise TypeError(f"size must be an int, got {type(size)}")
+
+        if not isinstance(type_, str):
+            raise TypeError(f"type_ must be a string, got {type(type_)}")
+
+        if not isinstance(data, (bytes, Path)):
+            raise TypeError(f"data must be bytes or Path, got {type(data)}")
+
+        return type(self)(name=name, size=size, type_=type_, data=data)
 
     @override
     def __str__(self) -> str:

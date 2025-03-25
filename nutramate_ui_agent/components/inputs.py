@@ -2,7 +2,7 @@
 
 import base64
 from collections.abc import Callable, Iterable, Sequence
-from typing import Any, TypedDict, TypeVar
+from typing import TypedDict, TypeVar
 
 import solara
 from reacton import ipyvuetify as rv
@@ -459,7 +459,7 @@ def _SelectInnerLabel(
     on_value: Callable[[int, T], None],
     disabled: bool = False,
     style: dict[str, str] | None = None,
-    **kwargs: dict[str, Any],
+    **kwargs: object,
 ) -> None:
     index_reactive = solara.use_reactive(index)
     value_reactive = solara.use_reactive(
@@ -526,7 +526,7 @@ def _SelectOuterLabel(
     on_value: Callable[[int, T], None],
     disabled: bool = False,
     style: dict[str, str] | None = None,
-    **kwargs: dict[str, Any],
+    **kwargs: object,
 ) -> None:
     with solara.Row(
         gap="0",
@@ -559,7 +559,7 @@ def Select(
     disabled: bool = False,
     outer_label: bool = False,
     style: dict[str, str] | None = None,
-    **kwargs: dict[str, Any],
+    **kwargs: object,
 ) -> None:
     """Create a select component.
 

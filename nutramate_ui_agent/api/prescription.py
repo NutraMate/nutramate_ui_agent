@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
 from pathlib import Path
-from typing import Any, Self, TypedDict, override
+from typing import TypedDict, TypeGuard, cast, override
 
 import dateutil.parser
 import requests
@@ -63,8 +63,8 @@ class Doctor(JsonLike):
 
     @override
     @staticmethod
-    def from_json(json: Json, **kwargs: dict[str, Any]) -> Self:
-        if len(json) == 0:
+    def from_json(json: Json | None, **kwargs: object) -> "Doctor":
+        if json is None:
             return Doctor()
 
         return Doctor(
@@ -118,8 +118,8 @@ class Patient(JsonLike):
 
     @override
     @staticmethod
-    def from_json(json: Json, **kwargs: dict[str, Any]) -> Self:
-        if len(json) == 0:
+    def from_json(json: Json | None, **kwargs: object) -> "Patient":
+        if json is None:
             return Patient()
 
         return Patient(
@@ -132,6 +132,18 @@ class Patient(JsonLike):
             address=json["Address"],
             **kwargs,
         )
+
+    @override
+    def to_json(self) -> Json:
+        return {
+            "First-Name": self.first_name,
+            "Last-Name": self.last_name,
+            "Phone": self.phone,
+            "Gender": self.gender,
+            "DOB": self.date_of_birth.strftime("%d-%b-%Y"),
+            "PHN": self.phn,
+            "Address": self.address,
+        }
 
 
 @dataclass(frozen=True)
@@ -157,6 +169,7 @@ class Medicine(JsonLike):
     Json = TypedDict(
         "Json",
         {
+            "DrugLine": str | None,
             "SubstitutionAllowed": bool,
             "Name": str,
             "GenericName": str,
@@ -177,8 +190,8 @@ class Medicine(JsonLike):
 
     @override
     @staticmethod
-    def from_json(json: Json, **kwargs: dict[str, Any]) -> Self:
-        if len(json) == 0:
+    def from_json(json: Json | None, **kwargs: object) -> "Medicine":
+        if json is None:
             return Medicine()
 
         return Medicine(
@@ -203,6 +216,7 @@ class Medicine(JsonLike):
     @override
     def to_json(self) -> Json:
         return {
+            "DrugLine": None,
             "SubstitutionAllowed": self.is_substitution_allowed,
             "Name": self.name,
             "GenericName": self.generic_name,
@@ -225,39 +239,87 @@ class Medicine(JsonLike):
 class Prescription(JsonLike):
     """Prescription data."""
 
-    name: str
-
     doctor: Doctor
     patient: Patient
     medicines: list[Medicine]
     file: File
     corrected_file: File
-    img2txt_score: float
 
     Json = TypedDict(
         "Json",
         {
-            "Name": str,
             "Doctor-Details": Doctor.Json,
             "Patient-Details": Patient.Json,
             "Medicine-Details": list[Medicine.Json],
-            "PDF": str,
-            "Image2TextScore": float,
         },
     )
 
+    @property
+    def name(self) -> str:
+        """Get the name of the Prescription."""
+        return self.file.name
+
     @override
     @staticmethod
-    def from_json(json: Json, **kwargs: dict[str, Any]) -> Self:
+    def from_json(json: Json | None, **kwargs: object) -> "Prescription":
+        if json is None:
+            raise ValueError("json cannot be None for class Prescription")
+
+        file = kwargs.pop("file")
+        corrected_file = kwargs.pop("corrected_file")
+
+        if not isinstance(file, File):
+            raise TypeError(f"file must be File, got {type(file)}")
+
+        if not isinstance(corrected_file, File):
+            raise TypeError(f"corrected_file must be File, got {type(corrected_file)}")
+
+        if len(kwargs) > 0:
+            raise ValueError(f"Unexpected keywords: {list(kwargs.keys())}")
+
         return Prescription(
-            doctor=Doctor.from_json(json["Doctor-Details"]),
-            patient=Patient.from_json(json["Patient-Details"]),
+            doctor=Doctor.from_json(json.get("Doctor-Details", None)),
+            patient=Patient.from_json(json.get("Patient-Details", None)),
             medicines=[
-                Medicine.from_json(medicine) for medicine in json["Medicine-Details"]
+                Medicine.from_json(medicine)
+                for medicine in json.get("Medicine-Details", [])
             ],
-            img2txt_score=json["Image2TextScore"],
-            **kwargs,
+            file=file,
+            corrected_file=corrected_file,
         )
+
+    @override
+    def to_json(self) -> Json:
+        return {
+            "Doctor-Details": self.doctor.to_json(),
+            "Patient-Details": self.patient.to_json(),
+            "Medicine-Details": [medicine.to_json() for medicine in self.medicines],
+        }
+
+
+_SuccessResponse = TypedDict(
+    "_SuccessResponse",
+    {
+        "AIAgent-Message": str,
+        "PDF": str,
+        "Image2TextScore": float,
+    },
+)
+
+
+class SuccessResponse(_SuccessResponse, Prescription.Json):
+    pass
+
+
+ErrorResponse = TypedDict(
+    "ErrorResponse",
+    {
+        "error": str,
+        "class": str,
+        "function": str,
+        "traceback": str,
+    },
+)
 
 
 def _parse_date(date: str | datetime) -> datetime:
@@ -272,7 +334,7 @@ def _parse_date(date: str | datetime) -> datetime:
 
 IS_DEBUG = False
 
-_MOCK_RESPONSE: Prescription.Json = {
+_MOCK_PRESCRIPTION_JSON: Prescription.Json = {
     "Doctor-Details": {
         "Title": "Dr.",
         "First-Name": "John",
@@ -293,6 +355,7 @@ _MOCK_RESPONSE: Prescription.Json = {
     },
     "Medicine-Details": [
         {
+            "DrugLine": None,
             "SubstitutionAllowed": True,
             "Name": "Ibuprofen",
             "GenericName": "Ibuprofen",
@@ -310,6 +373,7 @@ _MOCK_RESPONSE: Prescription.Json = {
             "End-Date": "01-JAN-2022",
         },
         {
+            "DrugLine": None,
             "SubstitutionAllowed": False,
             "Name": "Tylenol",
             "GenericName": "Tylenol",
@@ -327,8 +391,6 @@ _MOCK_RESPONSE: Prescription.Json = {
             "End-Date": "01-JAN-2022",
         },
     ],
-    "PDF": "",
-    "Image2TextScore": 90,
 }
 
 
@@ -336,7 +398,9 @@ def _get_extraction_path(name: str, *, data_name: str) -> Path:
     return storage.get_data_path(name, data_name=data_name) / "extraction.json"
 
 
-def _save(file: File, response: Prescription.Json, sample: str, work_name: str) -> None:
+def _save(
+    file: File, response: Prescription.Json, sample: bytes, work_name: str
+) -> None:
     path = storage.get_data_file_path(work_name, data_name=file.name)
     path.write_bytes(file.data)
     logger.info("Saved %s to %s", file.name, path)
@@ -350,7 +414,7 @@ def _save(file: File, response: Prescription.Json, sample: str, work_name: str) 
     logger.info("Saved extraction to %s", path)
 
 
-def _raise_for_response(response: requests.Response) -> None:
+def _raise_for_status(response: requests.Response) -> None:
     if response.status_code == HTTPStatus.TOO_MANY_REQUESTS:
         raise RateLimitError("Rate limit exceeded.")
 
@@ -387,6 +451,20 @@ def is_available() -> bool:
     return response.status_code == HTTPStatus.OK
 
 
+def _is_success_json(json: object) -> TypeGuard[SuccessResponse]:
+    if not isinstance(json, dict):
+        return False
+
+    return all(key in SuccessResponse.__annotations__ for key in json)
+
+
+def _is_error_json(json: object) -> TypeGuard[ErrorResponse]:
+    if not isinstance(json, dict):
+        return False
+
+    return all(key in ErrorResponse.__annotations__ for key in json)
+
+
 def extract(
     file: File, *, work_name: str, from_cache: bool = True
 ) -> tuple[Prescription, bool]:
@@ -406,10 +484,10 @@ def extract(
     sample_path = storage.get_sample_path(work_name, data_name=name)
 
     if IS_DEBUG:
-        _save(file, _MOCK_RESPONSE, base64.b64decode(_MOCK_RESPONSE["PDF"]), work_name)
+        _save(file, _MOCK_PRESCRIPTION_JSON, base64.b64decode("invalid"), work_name)
 
         return Prescription.from_json(
-            _MOCK_RESPONSE,
+            _MOCK_PRESCRIPTION_JSON,
             name=name,
             file=file,
             corrected_file=File(
@@ -456,25 +534,24 @@ def extract(
         timeout=EXTRACTION_TIMEOUT.total_seconds(),
     )
 
-    _raise_for_response(response)
-
+    _raise_for_status(response)
     response_json = response.json()
 
-    if not isinstance(response_json, dict):
-        raise TypeError(f"Invalid response format from the server: {response.text}")
-
-    if "error" in response_json:
+    if _is_success_json(response_json):
+        response_json = cast("SuccessResponse", response_json)
+    elif _is_error_json(response_json):
         raise RuntimeError(response_json["error"])
+    else:
+        raise RuntimeError(f"Unexpected JSON response from the server: {response_json}")
 
-    if "AIAgent-Message" in response_json:
-        logger.info("AIAgent-Message: %s", response_json["AIAgent-Message"])
+    logger.info("AIAgent-Message: %s", response_json["AIAgent-Message"])
 
     try:
-        pdf = base64.b64decode(response_json.pop("PDF"))
+        pdf = base64.b64decode(response_json["PDF"])
+        response_json["PDF"] = ""
 
         prescription = Prescription.from_json(
             response_json,
-            name=name,
             file=file.replace(
                 data=storage.get_data_file_path(work_name, data_name=name)
             ),
@@ -487,7 +564,7 @@ def extract(
         )
     except Exception as e:
         raise RuntimeError(
-            f"Invalid JSON response from the server: {response_json}"
+            f"Unexpected JSON response from the server: {response_json}"
         ) from e
     else:
         _save(file, response_json, pdf, work_name)

@@ -3,7 +3,7 @@
 import logging
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import asdict
-from typing import Any, TypeVar
+from typing import TypeVar
 
 import solara
 import solara.lab
@@ -169,7 +169,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
     router = solara.use_router()
 
     def handle_error(func: Callable[..., T]) -> Callable[..., T]:
-        def wrapper(*args: Any, **kwargs: Any) -> T:  # noqa: ANN401
+        def wrapper(*args: object, **kwargs: object) -> T:
             try:
                 return func(*args, **kwargs)
             except Exception:
@@ -194,7 +194,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
 
         is_patient_disabled = is_disabled.value
 
-        def on_change(**changes: dict[str, Any]) -> None:
+        def on_change(**changes: object) -> None:
             new_patient = field_data.value.patient.replace(**changes)
             field_data.value = field_data.value.replace(patient=new_patient)
 
@@ -230,7 +230,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
 
         is_doctor_disabled = is_disabled.value
 
-        def on_change(**changes: dict[str, Any]) -> None:
+        def on_change(**changes: object) -> None:
             new_doctor = field_data.value.doctor.replace(**changes)
             field_data.value = field_data.value.replace(doctor=new_doctor)
 
@@ -297,7 +297,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                 not is_disabled.value and get_item().are_required_filled()
             )
 
-        def update_item(**changes: dict[str, Any]) -> None:
+        def update_item(**changes: object) -> None:
             new_medicines = field_medicines.value.copy()
 
             new_medicines[medicine_index.value] = get_item().replace(**changes)
@@ -1159,7 +1159,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
             is_submitting.value = False
             is_disabled.value = False
 
-        def update(**changes: dict[str, Any]) -> None:
+        def update(**changes: object) -> None:
             field_data.value = field_data.value.replace(**changes)
             work.value[data_index.value] = field_data.value
 

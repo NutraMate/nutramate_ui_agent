@@ -8,7 +8,7 @@ from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Literal, Self, TypedDict, get_args, override
+from typing import Literal, Self, TypedDict, get_args, override
 
 import dateutil.parser
 import yaml
@@ -75,7 +75,7 @@ class Doctor(prescription.Doctor, RequiredMixin, JsonLike, Replaceable):
 
     @override
     @staticmethod
-    def from_json(json: Json, **kwargs: dict[str, Any]) -> "Doctor":
+    def from_json(json: Json, **kwargs: object) -> "Doctor":
         return Doctor(
             title=json.get("Title", Doctor.title),
             first_name=json.get("First-Name", Doctor.first_name),
@@ -130,7 +130,7 @@ class Patient(prescription.Patient, RequiredMixin, JsonLike, Replaceable):
 
     @override
     @staticmethod
-    def from_json(json: Json, **kwargs: dict[str, Any]) -> "Patient":
+    def from_json(json: Json, **kwargs: object) -> "Patient":
         return Patient(
             first_name=json.get("First-Name", Patient.first_name),
             last_name=json.get("Last-Name", Patient.last_name),
@@ -202,7 +202,7 @@ class Medicine(prescription.Medicine, RequiredMixin, JsonLike, Replaceable):
 
     @override
     @staticmethod
-    def from_json(json: Json, **kwargs: dict[str, Any]) -> "Medicine":
+    def from_json(json: Json, **kwargs: object) -> "Medicine":
         return Medicine(
             name=json.get("Name", Medicine.name),
             strength=json.get("Strength", Medicine.strength),
@@ -371,7 +371,7 @@ class Data(RequiredMixin, JsonLike, Replaceable):
 
     @override
     @staticmethod
-    def from_json(json: Json, **kwargs: dict[str, Any]) -> "Data":
+    def from_json(json: Json, **kwargs: object) -> "Data":
         return Data(
             doctor=Doctor.from_json(json.get("Doctor-Details", {})),
             patient=Patient.from_json(json.get("Patient-Details", {})),
@@ -397,7 +397,7 @@ class Data(RequiredMixin, JsonLike, Replaceable):
             ),
         }
 
-    def replace(self, **changes: dict[str, Any]) -> Self:
+    def replace(self, **changes: object) -> Self:
         """Return a new object replacing specified fields with new values.
 
         :param changes: The changes to replace
@@ -457,11 +457,17 @@ class Work(Replaceable):
     @property
     def name(self) -> str:
         """Get the name of the work."""
+        if self._path is None:
+            raise TypeError("Name is not set")
+
         return self._path.name
 
     @property
     def updated_at(self) -> datetime:
         """Get the updated at of the work."""
+        if self._path is None:
+            raise TypeError("Name is not set")
+
         latest = self._path.stat().st_mtime
         for d in self.data:
             latest = max(latest, d.updated_at.timestamp())
@@ -501,7 +507,7 @@ class Work(Replaceable):
         logger.info("Work %s removed: %s", self.name, self._path)
 
     @override
-    def replace(self, **changes: dict[str, Any]) -> Self:
+    def replace(self, **changes: object) -> Self:
         kwargs = {
             "name": changes.get("name", self.name),
             "data": changes.get("data", self.data),
