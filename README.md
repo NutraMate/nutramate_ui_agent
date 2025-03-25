@@ -51,6 +51,22 @@ Visit [http://localhost:8765](http://localhost:8765)
 
 ## How to Test
 
+## Continuous Integration
+
+Run the automated tests
+
 ```bash
-pytest tests --cov
+pytest nutramate_ui_agent/tests --cov
+```
+
+Run the linter
+
+```bash
+ruff check nutramate_ui_agent
+```
+
+Run the static type checker
+
+```bash
+mypy nutramate_ui_agent --config-file nutramate_ui_agent/mypy.ini
 ```

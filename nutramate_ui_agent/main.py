@@ -6,6 +6,7 @@ import os
 import sys
 import traceback
 from http import HTTPStatus
+from types import TracebackType
 from typing import Any, ClassVar, TypedDict, override
 
 import click
@@ -54,8 +55,12 @@ class ColoredFormatter(logging.Formatter, ClassPathMixin):
         return super().format(record)
 
     @override
-    def formatException(self, exc_info: logging._ExcInfoType) -> str:
-        exc_text = "".join(traceback.format_exception(*exc_info))  # type: ignore[misc]
+    def formatException(
+        self,
+        exc_info: tuple[type[BaseException], BaseException, TracebackType | None]
+        | tuple[None, None, None],
+    ) -> str:
+        exc_text = "".join(traceback.format_exception(*exc_info))
         return f"{self.COLORS['ERROR']}{exc_text}{Style.RESET_ALL}"
 
 
