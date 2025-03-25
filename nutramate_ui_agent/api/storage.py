@@ -4,11 +4,11 @@ import json
 import logging
 import os
 import shutil
-from collections.abc import Iterable, Iterator
-from dataclasses import dataclass, field, replace
+from collections.abc import Iterable, Iterator, MutableSequence
+from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Literal, Self, TypedDict, get_args, override
+from typing import Literal, Self, TypedDict, get_args, overload, override
 
 import dateutil.parser
 import yaml
@@ -75,7 +75,10 @@ class Doctor(prescription.Doctor, RequiredMixin, JsonLike, Replaceable):
 
     @override
     @staticmethod
-    def from_json(json: Json, **kwargs: object) -> "Doctor":
+    def from_json(json: Json | None, **kwargs: object) -> "Doctor":
+        if json is None:
+            return Doctor()
+
         return Doctor(
             title=json.get("Title", Doctor.title),
             first_name=json.get("First-Name", Doctor.first_name),
@@ -130,7 +133,10 @@ class Patient(prescription.Patient, RequiredMixin, JsonLike, Replaceable):
 
     @override
     @staticmethod
-    def from_json(json: Json, **kwargs: object) -> "Patient":
+    def from_json(json: Json | None, **kwargs: object) -> "Patient":
+        if json is None:
+            return Patient()
+
         return Patient(
             first_name=json.get("First-Name", Patient.first_name),
             last_name=json.get("Last-Name", Patient.last_name),
@@ -188,6 +194,7 @@ class Medicine(prescription.Medicine, RequiredMixin, JsonLike, Replaceable):
             "Special_Case": bool,
             "Additional_Action": str,
             "Disp_In_Pack_Size": bool,
+            "Rx-Status": _Status,
         },
     )
 
@@ -202,7 +209,13 @@ class Medicine(prescription.Medicine, RequiredMixin, JsonLike, Replaceable):
 
     @override
     @staticmethod
-    def from_json(json: Json, **kwargs: object) -> "Medicine":
+    def from_json(json: Json | None, **kwargs: object) -> "Medicine":  # type: ignore[override]
+        if json is None:
+            return Medicine()
+
+        if len(kwargs) > 0:
+            raise ValueError(f"Unexpected keywords: {list(kwargs.keys())}")
+
         return Medicine(
             name=json.get("Name", Medicine.name),
             strength=json.get("Strength", Medicine.strength),
@@ -218,11 +231,10 @@ class Medicine(prescription.Medicine, RequiredMixin, JsonLike, Replaceable):
                 json.get("Disp_In_Pack_Size", Medicine.dispense_in_pack_size)
             ),
             status=json.get("Rx-Status", Medicine.status),
-            **kwargs,
         )
 
     @override
-    def to_json(self) -> Json:
+    def to_json(self) -> Json:  # type: ignore[override]
         return {
             "Name": self.name,
             "Strength": self.strength,
@@ -282,6 +294,12 @@ class Data(RequiredMixin, JsonLike, Replaceable):
     @property
     def path(self) -> Path:
         """Get the path of the data."""
+        if self.name is None:
+            raise TypeError("Name is not set")
+
+        if self.work_name is None:
+            raise TypeError("Work name is not set")
+
         return _get_path(self.work_name) / self.name
 
     @property
@@ -371,15 +389,18 @@ class Data(RequiredMixin, JsonLike, Replaceable):
 
     @override
     @staticmethod
-    def from_json(json: Json, **kwargs: object) -> "Data":
+    def from_json(json: Json | None, **kwargs: object) -> "Data":
+        if json is None:
+            return Data()
+
         return Data(
-            doctor=Doctor.from_json(json.get("Doctor-Details", {})),
-            patient=Patient.from_json(json.get("Patient-Details", {})),
+            doctor=Doctor.from_json(json.get("Doctor-Details", None)),
+            patient=Patient.from_json(json.get("Patient-Details", None)),
             medicines=[Medicine.from_json(m) for m in json.get("Medicine-Details", [])],
             adjudication_decision=json.get(
                 "Adjudication-Decision", Data.adjudication_decision
             ),
-            **kwargs,
+            **kwargs,  # type: ignore[arg-type]
         )
 
     @override
@@ -396,14 +417,6 @@ class Data(RequiredMixin, JsonLike, Replaceable):
                 (self.path / self.corrected_prescription_file.name).absolute()
             ),
         }
-
-    def replace(self, **changes: object) -> Self:
-        """Return a new object replacing specified fields with new values.
-
-        :param changes: The changes to replace
-        :return: The replaced data
-        """
-        return replace(self, **changes)
 
     def save(self) -> None:
         """Save data to work."""
@@ -433,7 +446,7 @@ class Data(RequiredMixin, JsonLike, Replaceable):
         logger.info("Data %s deleted: %s", self.title, self.path)
 
 
-class Work(Replaceable):
+class Work(Replaceable, MutableSequence[Data]):
     """Work data."""
 
     _path: Path | None
@@ -450,6 +463,14 @@ class Work(Replaceable):
         self._data = list(data)
 
     @property
+    def path(self) -> Path:
+        """Get the path of the work."""
+        if self._path is None:
+            raise ValueError("Name is not set")
+
+        return self._path
+
+    @property
     def data(self) -> Iterable[Data]:
         """Get the data of the work."""
         return self._data
@@ -457,18 +478,12 @@ class Work(Replaceable):
     @property
     def name(self) -> str:
         """Get the name of the work."""
-        if self._path is None:
-            raise TypeError("Name is not set")
-
-        return self._path.name
+        return self.path.name
 
     @property
     def updated_at(self) -> datetime:
         """Get the updated at of the work."""
-        if self._path is None:
-            raise TypeError("Name is not set")
-
-        latest = self._path.stat().st_mtime
+        latest = self.path.stat().st_mtime
         for d in self.data:
             latest = max(latest, d.updated_at.timestamp())
 
@@ -483,7 +498,7 @@ class Work(Replaceable):
 
     def save(self) -> None:
         """Save the work to storage."""
-        if len(self.data) == 0:
+        if len(self) == 0:
             return
 
         for d in self.data:
@@ -493,7 +508,7 @@ class Work(Replaceable):
 
     def clear_data(self) -> None:
         """Clear all prescriptions from this work."""
-        for d in self._path.iterdir():
+        for d in self.path.iterdir():
             shutil.rmtree(d)
 
         self._data = []
@@ -502,18 +517,22 @@ class Work(Replaceable):
 
     def delete(self) -> None:
         """Remove the work from storage."""
-        shutil.rmtree(self._path)
+        shutil.rmtree(self.path)
 
         logger.info("Work %s removed: %s", self.name, self._path)
 
     @override
     def replace(self, **changes: object) -> Self:
-        kwargs = {
-            "name": changes.get("name", self.name),
-            "data": changes.get("data", self.data),
-        }
+        name = changes.get("name", self.name)
+        data = changes.get("data", self.data)
 
-        return type(self)(**kwargs)
+        if not isinstance(name, str):
+            raise TypeError(f"name must be a string, got {type(name)}")
+
+        if not isinstance(data, list):
+            raise TypeError(f"data must be a list, got {type(data)}")
+
+        return type(self)(name=name, data=data)
 
     @override
     def __str__(self) -> str:
@@ -528,19 +547,52 @@ class Work(Replaceable):
 
     @override
     def __len__(self) -> int:
-        return len(self.data)
+        return len(self._data)
 
-    @override
+    @overload
     def __getitem__(self, index: int) -> Data:
-        return self.data[index]
+        return self._data[index]
+
+    @overload
+    def __getitem__(self, index: slice) -> list[Data]:
+        return self._data[index]
 
     @override
-    def __setitem__(self, index: int, value: Data) -> None:
-        self._data[index] = value
+    def __getitem__(self, index: int | slice) -> Data | list[Data]:
+        return self._data[index]
+
+    @overload
+    def __setitem__(self, index: int, value: Data) -> None: ...
+
+    @overload
+    def __setitem__(self, index: slice, value: Iterable[Data]) -> None: ...
+
+    @override
+    def __setitem__(self, index: int | slice, value: Data | Iterable[Data]) -> None:
+        if isinstance(index, int):
+            if isinstance(value, Data):
+                self._data[index] = value
+                return
+
+            raise TypeError(f"value must be Data, got {type(value)}")
+
+        if isinstance(value, Iterable):
+            self._data[index] = value
+            return
+
+        raise TypeError(f"value must be Iterable, got {type(value)}")
+
+    @override
+    def __delitem__(self, index: int | slice) -> None:
+        del self._data[index]
+
+    @override
+    def insert(self, index: int, value: Data) -> None:
+        self._data.insert(index, value)
 
     @override
     def __iter__(self) -> Iterator[Data]:
-        return iter(self.data)
+        return iter(self._data)
 
 
 def _is_empty(path: Path) -> bool:

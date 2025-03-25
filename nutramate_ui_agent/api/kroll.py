@@ -41,7 +41,7 @@ def send(data: storage.Data) -> None:
     # return print(data)
 
     result = KrollUploadPrescription(
-        storage.get_data_path(data.work_name, data_name=data.name), data.start_over
+        str(storage.get_data_path(data.work_name, data_name=data.name)), data.start_over
     ).execute()
 
     if "error" in result:
