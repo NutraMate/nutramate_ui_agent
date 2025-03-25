@@ -40,6 +40,12 @@ def send(data: storage.Data) -> None:
     # ruff: noqa: ERA001
     # return print(data)
 
+    if data.work_name is None:
+        raise RuntimeError("Work name is required")
+
+    if data.name is None:
+        raise RuntimeError("Data name is required")
+
     result = KrollUploadPrescription(
         str(storage.get_data_path(data.work_name, data_name=data.name)), data.start_over
     ).execute()
