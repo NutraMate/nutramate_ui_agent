@@ -43,7 +43,7 @@ def Alert(text: str, type_: Literal["success", "info", "warning", "error"]) -> N
             "background-color": "white",
             "border": f"1px solid {colors[type_]}",
         }
-    ) as div:
+    ):
         with solara.Div():
             rv.Icon(
                 children=[icons[type_]],
@@ -57,8 +57,6 @@ def Alert(text: str, type_: Literal["success", "info", "warning", "error"]) -> N
                 "color": colors[type_],
             },
         )
-
-    return div
 
 
 @solara.component_vue("pdf_viewer.vue")
