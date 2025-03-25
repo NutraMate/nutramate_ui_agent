@@ -218,13 +218,16 @@ def InputInt(
     :param outer_label: Whether the label is outside the input int
     :param on_value: Function to call when the input int changes
     """
-    reactive_value = solara.use_reactive(value if value is not None else 0)
-    reactive_value: solara.Reactive[int]
+    reactive_value: solara.Reactive[int] = solara.use_reactive(
+        value if value is not None else 0
+    )
 
     def on_change(value: str) -> None:
         value = "".join(filter(str.isdigit, value))
 
-        reactive_value.value = "\u200b"  # Forcibly trigger state update
+        # Forcibly trigger state update
+        reactive_value.value = "\u200b"  # type: ignore[assignment]
+
         reactive_value.value = int(value) if value else 0
 
         if on_value:
@@ -311,7 +314,7 @@ def FileDrop(
         if not on_change:
             return
 
-        files = [
+        new_files = [
             File(
                 name=f["name"],
                 size=f["size"],
@@ -321,7 +324,7 @@ def FileDrop(
             for f in files
         ]
 
-        on_change(files)
+        on_change(new_files)
 
     _FileDrop(
         accept=", ".join(file_types),
@@ -362,10 +365,7 @@ def FileUpload(
     """
 
     def _on_change(files: list[_File]) -> None:
-        if not on_change:
-            return
-
-        files = [
+        new_files = [
             File(
                 name=f["name"],
                 size=f["size"],
@@ -375,7 +375,7 @@ def FileUpload(
             for f in files
         ]
 
-        on_change(files)
+        on_change(new_files)
 
     _FileUpload(
         accept=", ".join(file_types),
@@ -505,7 +505,10 @@ def _SelectInnerLabel(
 
     def on_update(index: int) -> None:
         index_reactive.value = index
-        value_reactive.value = values[index]
+        value_reactive.value = {
+            "title": str(values[index_reactive.value]),
+            "index": index_reactive.value,
+        }
 
         on_value(index, values[index])
 

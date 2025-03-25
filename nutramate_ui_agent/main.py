@@ -6,7 +6,6 @@ import os
 import sys
 import traceback
 from http import HTTPStatus
-from types import TracebackType
 from typing import Any, ClassVar, TypedDict, override
 
 import click
@@ -55,8 +54,8 @@ class ColoredFormatter(logging.Formatter, ClassPathMixin):
         return super().format(record)
 
     @override
-    def formatException(self, exc_info: TracebackType) -> str:
-        exc_text = "".join(traceback.format_exception(*exc_info))
+    def formatException(self, exc_info: logging._ExcInfoType) -> str:
+        exc_text = "".join(traceback.format_exception(*exc_info))  # type: ignore[misc]
         return f"{self.COLORS['ERROR']}{exc_text}{Style.RESET_ALL}"
 
 
@@ -72,11 +71,13 @@ class LevelFilter(logging.Filter, ClassPathMixin):
         return record.levelno == self.level
 
 
-class Formatter(TypedDict):
-    """Log formatter."""
-
-    class_: str
-    format: str
+Formatter = TypedDict(
+    "Formatter",
+    {
+        "class": str,
+        "format": str,
+    },
+)
 
 
 FORMATTERS: dict[str, Formatter] = {
@@ -99,31 +100,35 @@ LEVELS.pop("WARN")
 LEVELS.pop("FATAL")
 
 
-class Filter(TypedDict):
-    """Log filter."""
-
-    class_: str
-    level: str
+Filter = TypedDict(
+    "Filter",
+    {
+        "class": str,
+        "level": str,
+    },
+)
 
 
 FILTERS: dict[str, Filter] = {
     f"only_{level.lower()}": {
         "class": LevelFilter.get_class_path(),
-        "level": lvl,
+        "level": str(lvl),
     }
     for level, lvl in LEVELS.items()
 }
 
 
-class FileHandler(TypedDict):
-    """Log file handler."""
-
-    class_: str
-    level: str
-    formatter: str
-    filename: str
-    mode: str
-    filters: list[str]
+FileHandler = TypedDict(
+    "FileHandler",
+    {
+        "class": str,
+        "level": str,
+        "formatter": str,
+        "filename": str,
+        "mode": str,
+        "filters": list[str],
+    },
+)
 
 
 FILE_HANDLERS: dict[str, FileHandler] = {
@@ -131,7 +136,7 @@ FILE_HANDLERS: dict[str, FileHandler] = {
         "class": "logging.FileHandler",
         "level": level,
         "formatter": "detailed",
-        "filename": LOGS_DIR / f"{level.lower()}.log",
+        "filename": str(LOGS_DIR / f"{level.lower()}.log"),
         "mode": "a",
         "filters": [f"only_{level.lower()}"],
     }

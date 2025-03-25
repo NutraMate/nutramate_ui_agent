@@ -1127,8 +1127,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
         row_style = {"background-color": "transparent", "align-items": "center"}
 
         options = field_data.value.get_adjudication_decision_options()
-
-        data = (
+        option = (
             options[0]
             if len(work.value) == 0 or not field_data.value.adjudication_decision
             else field_data.value.adjudication_decision
@@ -1201,7 +1200,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                     row=True,
                     color=Color.primary,
                     disabled=is_disabled.value,
-                    v_model=data,
+                    v_model=option,
                     hide_details=True,
                     style_="margin: 0; padding: 0;",
                 ) as group,

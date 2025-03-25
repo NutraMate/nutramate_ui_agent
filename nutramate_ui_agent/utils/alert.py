@@ -67,7 +67,7 @@ alert = Alert()
 
 
 @solara.component_vue("alert.vue")
-def _Alert(*, alerts: list[AlertState], event_on_close: Callable[[], None]) -> None:
+def _Alert(*, alerts: list[AlertState], event_on_close: Callable[[int], None]) -> None:
     pass
 
 

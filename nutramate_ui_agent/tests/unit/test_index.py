@@ -53,7 +53,7 @@ def _create_works(names: list[str], data_len: int | None = None) -> list[storage
                         name=str(i), data=b"", size=0, type_=""
                     ),
                     corrected_prescription_file=inputs.File(
-                        name=storage.get_sample_path(work_name, data_name=str(i)),
+                        name=storage.get_sample_path(work_name, data_name=str(i)).name,
                         data=b"",
                         size=0,
                         type_="",

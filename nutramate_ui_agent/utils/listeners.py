@@ -1,8 +1,6 @@
 """Event listeners."""
 
-from collections.abc import Iterable
-
-from solara import Callable
+from collections.abc import Callable, Iterable
 
 __all__ = [
     "get_on_home_listeners",
@@ -11,7 +9,7 @@ __all__ = [
 
 
 OnHomeListener = Callable[[], None]
-_on_home_listeners = set()
+_on_home_listeners: set[OnHomeListener] = set()
 
 
 def get_on_home_listeners() -> Iterable[OnHomeListener]:
