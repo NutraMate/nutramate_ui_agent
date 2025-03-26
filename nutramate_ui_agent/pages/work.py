@@ -785,8 +785,8 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                 for p in prescriptions
             ]
 
-            is_disabled.value = False
             progress.value = False
+            is_disabled.value = len(data) == 0
 
             return data
 
