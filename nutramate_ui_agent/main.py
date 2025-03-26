@@ -17,7 +17,6 @@ from colorama import Back, Fore, Style, init
 from dotenv import load_dotenv
 from fastapi import FastAPI, Response
 from fastapi.responses import RedirectResponse
-
 from utils import APP_DIR, LOGS_DIR, NOT_FOUND_URL, ROOT_DIR
 
 init(autoreset=True)
@@ -274,9 +273,7 @@ def main(ctx: click.Context, *, production: bool, host: str, port: int) -> None:
     else:
         click.secho("Running in development mode", fg="yellow")
 
-    os.environ["PYTHONPATH"] = (
-        f"{ROOT_DIR}{os.pathsep}{APP_DIR}{os.pathsep}{os.environ.get('PYTHONPATH', '')}"
-    )
+    sys.path.extend([str(ROOT_DIR), str(APP_DIR)])
 
     solara.server.settings.theme.show_banner = False
     solara.server.settings.telemetry.mixpanel_enable = False

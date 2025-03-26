@@ -4,10 +4,9 @@ import base64
 from pathlib import Path
 from typing import Literal
 
+import components
 import solara
 from reacton import ipyvuetify as rv
-
-import components
 from utils import flatten_style
 from utils.themes import Color, Style
 

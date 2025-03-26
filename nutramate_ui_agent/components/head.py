@@ -1,8 +1,7 @@
 """Components related to the "head" tag of the page."""
 
-import solara
-
 import components
+import solara
 
 __all__ = [
     "Head",

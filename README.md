@@ -22,7 +22,7 @@ pip install -r requirements-dev.txt
 Following command installs the git hook scripts that runs before every commit.
 
 ```bash
-pre-commit install --config nutramate_ui_agent/.pre-commit-config.yaml
+pre-commit install
 ```
 
 Run the application
@@ -60,11 +60,11 @@ pytest nutramate_ui_agent/tests --cov
 Run the linter
 
 ```bash
-ruff check nutramate_ui_agent
+ruff check
 ```
 
 Run the static type checker
 
 ```bash
-mypy nutramate_ui_agent --config-file nutramate_ui_agent/mypy.ini
+mypy nutramate_ui_agent
 ```

@@ -87,5 +87,13 @@ docstring-code-format = false
 docstring-code-line-length = "dynamic"
 
 [lint.per-file-ignores]
-"tests/*.py" = ["S101", "S105", "S106", "PT027", "PT009", "SLF001", "PLR2004"]
+"**/tests/*.py" = [
+    "S101",
+    "S105",
+    "S106",
+    "PT027",
+    "PT009",
+    "SLF001",
+    "PLR2004",
+]
 "__init__.py" = ["F403"]

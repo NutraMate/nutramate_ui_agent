@@ -3,9 +3,8 @@
 import ipyvuetify as v
 import pytest
 import solara
-from reacton.core import _RenderContext
-
 from pages import Header
+from reacton.core import _RenderContext
 
 
 @pytest.fixture

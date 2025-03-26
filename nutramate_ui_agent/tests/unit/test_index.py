@@ -9,12 +9,11 @@ import dateutil.parser
 import ipyvuetify as v
 import pytest
 import solara
-from reacton.core import _RenderContext
-from reacton.find import Finder
-
 from api import storage
 from components import inputs
 from pages.a_index import Page, is_descending, search_query, sort_by
+from reacton.core import _RenderContext
+from reacton.find import Finder
 
 
 @pytest.fixture

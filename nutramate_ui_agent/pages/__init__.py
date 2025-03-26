@@ -12,15 +12,14 @@ __all__ = [
 # Add the root directory of the app
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
+import components
 import solara
 import solara.lab
 import solara.server.starlette
-from dotenv import load_dotenv
-from reacton import ipyvuetify as rv
-
-import components
 import utils
 from api import email_
+from dotenv import load_dotenv
+from reacton import ipyvuetify as rv
 from utils import alert, listeners
 from utils.themes import Color
 

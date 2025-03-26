@@ -4,10 +4,9 @@ import base64
 from collections.abc import Callable, Iterable, Sequence
 from typing import TypedDict, TypeVar
 
+import components
 import solara
 from reacton import ipyvuetify as rv
-
-import components
 from utils import File, flatten_style
 from utils.themes import Color, Style
 

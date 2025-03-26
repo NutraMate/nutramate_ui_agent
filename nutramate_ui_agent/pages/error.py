@@ -2,9 +2,8 @@
 
 from http import HTTPStatus
 
-import solara
-
 import components
+import solara
 
 
 @solara.component
