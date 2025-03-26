@@ -4,16 +4,20 @@ import random
 import secrets
 import string
 from collections.abc import Iterable
+from typing import cast
 
 import dateutil.parser
-import ipyvuetify as v
 import pytest
 import solara
-from api import storage
-from components import inputs
-from pages.a_index import Page, is_descending, search_query, sort_by
+from ipyvuetify import generated as v
+from ipyvuetify.generated.Card import Card
+from ipyvuetify.generated.Sheet import Sheet
 from reacton.core import _RenderContext
 from reacton.find import Finder
+
+from nutramate_ui_agent.api import storage
+from nutramate_ui_agent.components import inputs
+from nutramate_ui_agent.pages.a_index import Page, is_descending, search_query, sort_by
 
 
 @pytest.fixture
@@ -68,12 +72,12 @@ def _create_works(names: list[str], data_len: int | None = None) -> list[storage
     return works
 
 
-def _get_toolbar(rc: _RenderContext) -> Finder[v.Sheet]:
-    return rc.find(v.Sheet, meta_ref="toolbar")
+def _get_toolbar(rc: _RenderContext) -> Finder[Sheet]:
+    return cast("Finder[Sheet]", rc.find(Sheet, meta_ref="toolbar"))
 
 
-def _get_work_cards(rc: _RenderContext) -> Finder[v.Card]:
-    return rc.find(v.Card, meta_ref="work_card")
+def _get_work_cards(rc: _RenderContext) -> Finder[Card]:
+    return cast("Finder[Card]", rc.find(Card, meta_ref="work_card"))
 
 
 def test_work_card(rc: _RenderContext) -> None:

@@ -3,8 +3,9 @@
 import ipyvuetify as v
 import pytest
 import solara
-from pages import Header
 from reacton.core import _RenderContext
+
+from nutramate_ui_agent.pages import Header
 
 
 @pytest.fixture

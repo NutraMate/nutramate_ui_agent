@@ -4,11 +4,13 @@ import base64
 from pathlib import Path
 from typing import Literal
 
-import components
 import solara
 from reacton import ipyvuetify as rv
-from utils import flatten_style
-from utils.themes import Color, Style
+from reacton.core import Component
+
+from nutramate_ui_agent import components
+from nutramate_ui_agent.utils import flatten_style
+from nutramate_ui_agent.utils.themes import Color, Style
 
 __all__ = ["Alert", "Image", "Overlay", "PDFViewer", "ProgressCircular", "Section"]
 
@@ -98,7 +100,7 @@ def Section(
     *,
     padding: str = Style.gap,
     color: str = "white",
-    children: solara.Any | None = None,
+    children: Component | None = None,
     fill: bool = False,
     style: dict[str, str] | None = None,
 ) -> None:

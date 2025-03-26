@@ -1,6 +1,6 @@
 """Kroll API."""
 
-from api import storage
+from nutramate_ui_agent.api import storage
 
 from .exceptions import KrollError
 

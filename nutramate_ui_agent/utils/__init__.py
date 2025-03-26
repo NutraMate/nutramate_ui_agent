@@ -3,7 +3,9 @@
 from abc import ABC, abstractmethod
 from dataclasses import is_dataclass, replace
 from pathlib import Path
-from typing import Protocol, Self, TypeVar, cast, override
+from typing import Protocol, Self, TypedDict, TypeVar, cast, override
+
+from solara import Generic
 
 from .alert import *
 from .constants import *
@@ -17,7 +19,13 @@ __all__ = [
     "to_ordinal",
 ]
 
+
+class _TypedDict(TypedDict):
+    pass
+
+
 T = TypeVar("T")
+D = TypeVar("D", bound=_TypedDict)
 
 
 class RequiredMixin(ABC):
@@ -42,11 +50,11 @@ class RequiredMixin(ABC):
         return [field for field in self.required_fields() if not getattr(self, field)]
 
 
-class JsonLike(Protocol[T]):
+class JsonLike(Generic[T, D], Protocol):
     """Protocol for json-like objects."""
 
     @staticmethod
-    def from_json(json: T | None, **kwargs: object) -> "JsonLike":
+    def from_json(json: D | None, **kwargs: object) -> T:
         """Create an object from a json-like dictionary.
 
         :param json: The json-like dictionary or None to create a default object
@@ -54,7 +62,7 @@ class JsonLike(Protocol[T]):
         :return: The object created from the json-like dictionary
         """
 
-    def to_json(self) -> T:
+    def to_json(self) -> D:
         """Convert this data to a json-like dictionary.
 
         :return: A dictionary representation of this data

@@ -1,7 +1,9 @@
 """Components related to the "head" tag of the page."""
 
-import components
 import solara
+from reacton.core import Element
+
+from nutramate_ui_agent import components
 
 __all__ = [
     "Head",
@@ -9,7 +11,7 @@ __all__ = [
 
 
 @components.component
-def Head(children: list[solara.Element]) -> None:
+def Head(children: list[Element[None]]) -> None:
     """Manage the "head" tag of the page."""
     with solara.Div(style={"display": "none"}):
         solara.Head(children)

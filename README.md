@@ -16,7 +16,7 @@ nano .env
 Install the dependencies
 
 ```bash
-pip install -r requirements-dev.txt
+pip install -r nutramate_ui_agent/requirements-dev.txt
 ```
 
 Following command installs the git hook scripts that runs before every commit.
@@ -28,7 +28,7 @@ pre-commit install
 Run the application
 
 ```bash
-python main.py
+python -m nutramate_ui_agent
 ```
 
 Visit [http://localhost:8765](http://localhost:8765)
@@ -38,13 +38,13 @@ Visit [http://localhost:8765](http://localhost:8765)
 Install the dependencies
 
 ```bash
-pip install -r requirements.txt
+pip install -r nutramate_ui_agent/requirements.txt
 ```
 
 Run the application
 
 ```bash
-python main.py --production
+python -m nutramate_ui_agent --production
 ```
 
 Visit [http://localhost:8765](http://localhost:8765)
@@ -54,7 +54,7 @@ Visit [http://localhost:8765](http://localhost:8765)
 Run the automated tests
 
 ```bash
-pytest nutramate_ui_agent/tests --cov
+pytest tests --cov
 ```
 
 Run the linter
@@ -66,5 +66,5 @@ ruff check
 Run the static type checker
 
 ```bash
-mypy nutramate_ui_agent
+mypy .
 ```

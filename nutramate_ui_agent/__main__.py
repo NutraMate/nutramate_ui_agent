@@ -6,8 +6,9 @@ import os
 import sys
 import traceback
 from http import HTTPStatus
+from pathlib import Path
 from types import TracebackType
-from typing import Any, ClassVar, TypedDict, override
+from typing import ClassVar, TypedDict, override
 
 import click
 import solara.__main__
@@ -17,11 +18,13 @@ from colorama import Back, Fore, Style, init
 from dotenv import load_dotenv
 from fastapi import FastAPI, Response
 from fastapi.responses import RedirectResponse
-from utils import APP_DIR, LOGS_DIR, NOT_FOUND_URL, ROOT_DIR
 
-init(autoreset=True)
+from nutramate_ui_agent.utils import APP_DIR, LOGS_DIR, NOT_FOUND_URL, ROOT_DIR
 
 APP_SCRIPT_NAME = "pages"
+
+
+init(autoreset=True)
 
 
 class ClassPathMixin:
@@ -30,7 +33,7 @@ class ClassPathMixin:
     @classmethod
     def get_class_path(cls) -> str:
         """Get the class path of the class."""
-        return f"main.{cls.__name__}"
+        return f"{APP_DIR.name}.{Path(__file__).stem}.{cls.__name__}"
 
 
 class ColoredFormatter(logging.Formatter, ClassPathMixin):
@@ -190,7 +193,7 @@ def _create_app() -> FastAPI:
     app.mount("/", solara_app)
 
     @solara_app.exception_handler(HTTPStatus.NOT_FOUND)
-    async def not_found(*_: list[Any]) -> Response:
+    async def _(*_: object) -> Response:
         return RedirectResponse(url=NOT_FOUND_URL)
 
     return app

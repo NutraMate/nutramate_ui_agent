@@ -2,7 +2,7 @@
 
 from http import HTTPStatus
 
-import components
+from nutramate_ui_agent import components
 
 
 @components.component

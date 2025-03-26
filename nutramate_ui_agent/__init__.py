@@ -1,1 +1,1 @@
-"""NutraMate UI Agent."""
+"""Nutramate UI Agent."""

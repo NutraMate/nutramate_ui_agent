@@ -2,8 +2,9 @@
 
 from http import HTTPStatus
 
-import components
 import solara
+
+from nutramate_ui_agent import components
 
 
 @solara.component

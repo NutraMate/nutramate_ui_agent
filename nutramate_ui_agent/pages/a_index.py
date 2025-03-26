@@ -3,18 +3,19 @@
 import logging
 from datetime import datetime
 
-import components
 import solara
 import solara.lab
-from api import kroll, prescription, storage
-from api.exceptions import (
+from reacton import ipyvuetify as rv
+
+from nutramate_ui_agent import components
+from nutramate_ui_agent.api import kroll, prescription, storage
+from nutramate_ui_agent.api.exceptions import (
     KrollError,
     PrescriptionError,
     RateLimitError,
 )
-from reacton import ipyvuetify as rv
-from utils import File, alert, platform, to_ordinal
-from utils.themes import Color
+from nutramate_ui_agent.utils import File, alert, platform, to_ordinal
+from nutramate_ui_agent.utils.themes import Color
 
 __all__ = [
     "Page",
@@ -210,7 +211,7 @@ def Page() -> None:  # noqa: C901, PLR0915
             alert.error("This feature is only available on Windows.")
             return
 
-        from api.scanner import ScannerManager
+        from nutramate_ui_agent.api.scanner import ScannerManager
 
         try:
             images = ScannerManager().start_scan()

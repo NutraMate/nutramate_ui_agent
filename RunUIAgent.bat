@@ -9,7 +9,7 @@ REM Generic path to your Python environment's activation script
 set ENV_PATH=%APPDATA_FOLDER%\.venv\Scripts\activate.bat
 
 REM Generic path to your application
-set APP_PATH=%APPDATA_FOLDER%\nutramate_ui_agent\main.py
+set APP_PATH=%APPDATA_FOLDER%\nutramate_ui_agent
 
 REM Display paths to confirm they are set correctly
 :: echo Activating environment at: %ENV_PATH%
@@ -42,7 +42,7 @@ if errorlevel 1 (
 )
 
 REM Run the solara application
-python "%APP_PATH%" --production
+python -m "%APP_PATH%" --production
 if errorlevel 1 (
     echo Error: Failed to run the Application. Please contact support for assistance.
     pause

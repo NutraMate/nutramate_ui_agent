@@ -2,26 +2,22 @@
 
 import logging
 import logging.config
-import sys
-from pathlib import Path
 
 __all__ = [
     "on_home",
 ]
 
-# Add the root directory of the app
-sys.path.insert(0, str(Path(__file__).parent.parent))
-
-import components
 import solara
 import solara.lab
 import solara.server.starlette
-import utils
-from api import email_
 from dotenv import load_dotenv
 from reacton import ipyvuetify as rv
-from utils import alert, listeners
-from utils.themes import Color
+from reacton.core import Element
+
+from nutramate_ui_agent import components, utils
+from nutramate_ui_agent.api import email_
+from nutramate_ui_agent.utils import alert, listeners
+from nutramate_ui_agent.utils.themes import Color
 
 if not load_dotenv():
     raise RuntimeError("Failed to load environment variables")
@@ -149,7 +145,7 @@ def Header() -> None:
 
 
 @components.component
-def Layout(children: list[solara.Element]) -> None:
+def Layout(children: list[Element[None]]) -> None:
     """Layout for the pages."""
     padding = "1rem"
 

@@ -4,9 +4,10 @@ from collections.abc import Iterable
 
 import pytest
 import solara
-from api import storage
-from pages.work import Page
 from reacton.core import _RenderContext
+
+from nutramate_ui_agent.api import storage
+from nutramate_ui_agent.pages.work import Page
 
 
 @pytest.fixture

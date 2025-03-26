@@ -7,13 +7,14 @@ from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
 from pathlib import Path
-from typing import TypedDict, TypeGuard, cast, override
+from typing import TypedDict, TypeGuard, override
 
 import dateutil.parser
 import requests
-from api import storage
-from api.exceptions import PrescriptionError, RateLimitError
-from utils import File, JsonLike
+
+from nutramate_ui_agent.api import storage
+from nutramate_ui_agent.api.exceptions import PrescriptionError, RateLimitError
+from nutramate_ui_agent.utils import File, JsonLike
 
 from . import BASE_URL, USE_GPT
 
@@ -35,8 +36,22 @@ _EXTRACTION_TIMEOUT = timedelta(minutes=1)
 logger = logging.getLogger(__name__)
 
 
+DoctorJson = TypedDict(
+    "DoctorJson",
+    {
+        "Title": str,
+        "First-Name": str,
+        "Last-Name": str,
+        "Suffix": str,
+        "Phone": str,
+        "Fax": str,
+        "Address": str,
+    },
+)
+
+
 @dataclass(frozen=True)
-class Doctor(JsonLike):
+class Doctor(JsonLike["Doctor", DoctorJson]):
     """Doctor data."""
 
     title: str = ""
@@ -47,22 +62,9 @@ class Doctor(JsonLike):
     fax: str = ""
     address: str = ""
 
-    Json = TypedDict(
-        "Json",
-        {
-            "Title": str,
-            "First-Name": str,
-            "Last-Name": str,
-            "Suffix": str,
-            "Phone": str,
-            "Fax": str,
-            "Address": str,
-        },
-    )
-
     @override
     @staticmethod
-    def from_json(json: Json | None, **kwargs: object) -> "Doctor":
+    def from_json(json: DoctorJson | None, **kwargs: object) -> "Doctor":
         if json is None:
             return Doctor()
 
@@ -78,7 +80,7 @@ class Doctor(JsonLike):
         )
 
     @override
-    def to_json(self) -> Json:
+    def to_json(self) -> DoctorJson:
         return {
             "Title": self.title,
             "First-Name": self.first_name,
@@ -90,8 +92,22 @@ class Doctor(JsonLike):
         }
 
 
+PatientJson = TypedDict(
+    "PatientJson",
+    {
+        "First-Name": str,
+        "Last-Name": str,
+        "Phone": str,
+        "Gender": str,
+        "DOB": str,
+        "PHN": str,
+        "Address": str,
+    },
+)
+
+
 @dataclass(frozen=True)
-class Patient(JsonLike):
+class Patient(JsonLike["Patient", PatientJson]):
     """Patient data."""
 
     first_name: str = ""
@@ -102,22 +118,9 @@ class Patient(JsonLike):
     phn: str = ""
     address: str = ""
 
-    Json = TypedDict(
-        "Json",
-        {
-            "First-Name": str,
-            "Last-Name": str,
-            "Phone": str,
-            "Gender": str,
-            "DOB": str,
-            "PHN": str,
-            "Address": str,
-        },
-    )
-
     @override
     @staticmethod
-    def from_json(json: Json | None, **kwargs: object) -> "Patient":
+    def from_json(json: PatientJson | None, **kwargs: object) -> "Patient":
         if json is None:
             return Patient()
 
@@ -133,7 +136,7 @@ class Patient(JsonLike):
         )
 
     @override
-    def to_json(self) -> Json:
+    def to_json(self) -> PatientJson:
         return {
             "First-Name": self.first_name,
             "Last-Name": self.last_name,
@@ -145,8 +148,31 @@ class Patient(JsonLike):
         }
 
 
+MedicineJson = TypedDict(
+    "MedicineJson",
+    {
+        "DrugLine": str | None,
+        "SubstitutionAllowed": bool,
+        "Name": str,
+        "GenericName": str,
+        "OriginalName": str,
+        "Strength": str,
+        "Form": str,
+        "Special_Case": bool,
+        "Additional_Action": str,
+        "Sig-Instruction": str,
+        "Quantity": int,
+        "Refills": int,
+        "Days": int,
+        "Route": str,
+        "Start-Date": str,
+        "End-Date": str,
+    },
+)
+
+
 @dataclass(frozen=True)
-class Medicine(JsonLike):
+class Medicine(JsonLike["Medicine", MedicineJson]):
     """Medicine data."""
 
     is_substitution_allowed: bool = False
@@ -165,31 +191,9 @@ class Medicine(JsonLike):
     start_date: datetime = _DEFAULT_DATE
     end_date: datetime = _DEFAULT_DATE
 
-    Json = TypedDict(
-        "Json",
-        {
-            "DrugLine": str | None,
-            "SubstitutionAllowed": bool,
-            "Name": str,
-            "GenericName": str,
-            "OriginalName": str,
-            "Strength": str,
-            "Form": str,
-            "Special_Case": bool,
-            "Additional_Action": str,
-            "Sig-Instruction": str,
-            "Quantity": int,
-            "Refills": int,
-            "Days": int,
-            "Route": str,
-            "Start-Date": str,
-            "End-Date": str,
-        },
-    )
-
     @override
     @staticmethod
-    def from_json(json: Json | None, **kwargs: object) -> "Medicine":
+    def from_json(json: MedicineJson | None, **kwargs: object) -> "Medicine":
         if json is None:
             return Medicine()
 
@@ -213,7 +217,7 @@ class Medicine(JsonLike):
         )
 
     @override
-    def to_json(self) -> Json:
+    def to_json(self) -> MedicineJson:
         return {
             "DrugLine": None,
             "SubstitutionAllowed": self.is_substitution_allowed,
@@ -234,8 +238,18 @@ class Medicine(JsonLike):
         }
 
 
+PrescriptionJson = TypedDict(
+    "PrescriptionJson",
+    {
+        "Doctor-Details": DoctorJson,
+        "Patient-Details": PatientJson,
+        "Medicine-Details": list[MedicineJson],
+    },
+)
+
+
 @dataclass(frozen=True)
-class Prescription(JsonLike):
+class Prescription(JsonLike["Prescription", PrescriptionJson]):
     """Prescription data."""
 
     doctor: Doctor
@@ -243,15 +257,6 @@ class Prescription(JsonLike):
     medicines: list[Medicine]
     file: File
     corrected_file: File
-
-    Json = TypedDict(
-        "Json",
-        {
-            "Doctor-Details": Doctor.Json,
-            "Patient-Details": Patient.Json,
-            "Medicine-Details": list[Medicine.Json],
-        },
-    )
 
     @property
     def name(self) -> str:
@@ -332,7 +337,7 @@ class Prescription(JsonLike):
 
     @override
     @staticmethod
-    def from_json(json: Json | None, **kwargs: object) -> "Prescription":
+    def from_json(json: PrescriptionJson | None, **kwargs: object) -> "Prescription":
         if json is None:
             raise ValueError("json cannot be None for class Prescription")
 
@@ -360,7 +365,7 @@ class Prescription(JsonLike):
         )
 
     @override
-    def to_json(self) -> Json:
+    def to_json(self) -> PrescriptionJson:
         return {
             "Doctor-Details": self.doctor.to_json(),
             "Patient-Details": self.patient.to_json(),
@@ -378,7 +383,7 @@ _SuccessResponse = TypedDict(
 )
 
 
-class SuccessResponse(_SuccessResponse, Prescription.Json):
+class SuccessResponse(_SuccessResponse, PrescriptionJson):
     pass
 
 
@@ -405,7 +410,7 @@ def _parse_date(date: str | datetime) -> datetime:
 
 IS_DEBUG = False
 
-_MOCK_PRESCRIPTION_JSON: Prescription.Json = {
+_MOCK_PRESCRIPTION_JSON: PrescriptionJson = {
     "Doctor-Details": {
         "Title": "Dr.",
         "First-Name": "John",
@@ -470,7 +475,7 @@ def _get_extraction_path(name: str, *, data_name: str) -> Path:
 
 
 def _save(
-    file: File, response: Prescription.Json, sample: bytes, work_name: str
+    file: File, response: PrescriptionJson, sample: bytes, work_name: str
 ) -> None:
     path = storage.get_data_file_path(work_name, data_name=file.name)
     path.write_bytes(file.data)
@@ -608,11 +613,10 @@ def extract(
     _raise_for_status(response)
     response_json = response.json()
 
-    if _is_success_json(response_json):
-        response_json = cast("SuccessResponse", response_json)
-    elif _is_error_json(response_json):
+    if _is_error_json(response_json):
         raise RuntimeError(response_json["error"])
-    else:
+
+    if not _is_success_json(response_json):
         raise RuntimeError(f"Unexpected JSON response from the server: {response_json}")
 
     logger.info("AIAgent-Message: %s", response_json["AIAgent-Message"])

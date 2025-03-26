@@ -4,13 +4,14 @@ import logging
 from collections.abc import Callable
 
 import solara
+from reacton.core import Element
 
 logger = logging.getLogger(__name__)
 
 
 def component(
     func: Callable[..., None],
-) -> Callable[..., solara.Element]:
+) -> Callable[..., Element[None]]:
     """Decorate a function as a Solara component with an additional features."""
 
     @solara.component
@@ -20,7 +21,7 @@ def component(
         try:
             func(*args, **kwargs)
         except Exception:
-            from utils.constants import ERROR_URL
+            from nutramate_ui_agent.utils.constants import ERROR_URL
 
             logger.exception("")
             router.push(ERROR_URL)

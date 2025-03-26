@@ -1,8 +1,9 @@
 """Error component."""
 
-import components
 import solara
-from utils import Color
+
+from nutramate_ui_agent import components
+from nutramate_ui_agent.utils import Color
 
 __all__ = [
     "Error",

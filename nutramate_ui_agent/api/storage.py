@@ -8,11 +8,18 @@ from collections.abc import Iterable, Iterator, MutableSequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Literal, Self, TypedDict, get_args, overload, override
+from typing import Literal, Self, TypedDict, cast, get_args, overload, override
 
 import dateutil.parser
 import yaml
-from utils import ROOT_DIR, File, JsonLike, Replaceable, RequiredMixin
+
+from nutramate_ui_agent.utils import (
+    ROOT_DIR,
+    File,
+    JsonLike,
+    Replaceable,
+    RequiredMixin,
+)
 
 __all__ = [
     "Data",
@@ -51,8 +58,22 @@ _DEFAULT_DATE = datetime(year=1970, month=1, day=1, tzinfo=UTC)
 logger = logging.getLogger(__name__)
 
 
+DoctorJson = TypedDict(
+    "DoctorJson",
+    {
+        "Title": str,
+        "First-Name": str,
+        "Last-Name": str,
+        "Suffix": str,
+        "Phone": str,
+        "Fax": str,
+        "Address": str,
+    },
+)
+
+
 @dataclass(frozen=True)
-class Doctor(RequiredMixin, JsonLike, Replaceable):
+class Doctor(RequiredMixin, JsonLike["Doctor", DoctorJson], Replaceable):
     """Doctor for Kroll."""
 
     title: str = ""
@@ -63,26 +84,13 @@ class Doctor(RequiredMixin, JsonLike, Replaceable):
     fax: str = ""
     address: str = ""
 
-    Json = TypedDict(
-        "Json",
-        {
-            "Title": str,
-            "First-Name": str,
-            "Last-Name": str,
-            "Suffix": str,
-            "Phone": str,
-            "Fax": str,
-            "Address": str,
-        },
-    )
-
     @override
     def required_fields(self) -> list[str]:
         return ["first_name", "last_name", "phone"]
 
     @override
     @staticmethod
-    def from_json(json: Json | None, **kwargs: object) -> "Doctor":
+    def from_json(json: DoctorJson | None, **kwargs: object) -> "Doctor":
         if json is None:
             return Doctor()
 
@@ -98,7 +106,7 @@ class Doctor(RequiredMixin, JsonLike, Replaceable):
         )
 
     @override
-    def to_json(self) -> Json:
+    def to_json(self) -> DoctorJson:
         return {
             "Title": self.title,
             "First-Name": self.first_name,
@@ -110,8 +118,22 @@ class Doctor(RequiredMixin, JsonLike, Replaceable):
         }
 
 
+PatientJson = TypedDict(
+    "PatientJson",
+    {
+        "First-Name": str,
+        "Last-Name": str,
+        "Phone": str,
+        "Gender": str,
+        "DOB": str,
+        "PHN": str,
+        "Address": str,
+    },
+)
+
+
 @dataclass(frozen=True)
-class Patient(RequiredMixin, JsonLike, Replaceable):
+class Patient(RequiredMixin, JsonLike["Patient", PatientJson], Replaceable):
     """Patient for Kroll."""
 
     first_name: str = ""
@@ -121,19 +143,6 @@ class Patient(RequiredMixin, JsonLike, Replaceable):
     date_of_birth: datetime = _DEFAULT_DATE
     phn: str = ""
     address: str = ""
-
-    Json = TypedDict(
-        "Json",
-        {
-            "First-Name": str,
-            "Last-Name": str,
-            "Phone": str,
-            "Gender": str,
-            "DOB": str,
-            "PHN": str,
-            "Address": str,
-        },
-    )
 
     _DATETIME_FORMAT = "%d/%m/%Y"
 
@@ -148,7 +157,7 @@ class Patient(RequiredMixin, JsonLike, Replaceable):
 
     @override
     @staticmethod
-    def from_json(json: Json | None, **kwargs: object) -> "Patient":
+    def from_json(json: PatientJson | None, **kwargs: object) -> "Patient":
         if json is None:
             return Patient()
 
@@ -166,7 +175,7 @@ class Patient(RequiredMixin, JsonLike, Replaceable):
         )
 
     @override
-    def to_json(self) -> Json:
+    def to_json(self) -> PatientJson:
         return {
             "First-Name": self.first_name,
             "Last-Name": self.last_name,
@@ -178,16 +187,35 @@ class Patient(RequiredMixin, JsonLike, Replaceable):
         }
 
 
-@dataclass(frozen=True)
-class Medicine(RequiredMixin, JsonLike, Replaceable):
-    """Medicine for Kroll."""
+MedicineStatus = Literal[
+    "Fill",
+    "Unfill",
+    "Not Disp",
+    "Stock Trans",
+]
 
-    _Status = Literal[
-        "Fill",
-        "Unfill",
-        "Not Disp",
-        "Stock Trans",
-    ]
+MedicineJson = TypedDict(
+    "MedicineJson",
+    {
+        "Name": str,
+        "Strength": str,
+        "Form": str,
+        "Sig-Instruction": str,
+        "Quantity": str,
+        "Refills": str,
+        "Days": str,
+        "Route": str,
+        "Special_Case": bool,
+        "Additional_Action": str,
+        "Disp_In_Pack_Size": bool,
+        "Rx-Status": MedicineStatus,
+    },
+)
+
+
+@dataclass(frozen=True)
+class Medicine(RequiredMixin, JsonLike["Medicine", MedicineJson], Replaceable):
+    """Medicine for Kroll."""
 
     name: str = ""
     strength: str = ""
@@ -200,33 +228,15 @@ class Medicine(RequiredMixin, JsonLike, Replaceable):
     is_special_case: bool = False
     additional_action: str = ""
     dispense_in_pack_size: bool = False
-    status: _Status = get_args(_Status)[0]
+    status: MedicineStatus = get_args(MedicineStatus)[0]
 
     is_seen: bool = False
     is_deleted: bool = False
 
-    Json = TypedDict(
-        "Json",
-        {
-            "Name": str,
-            "Strength": str,
-            "Form": str,
-            "Sig-Instruction": str,
-            "Quantity": str,
-            "Refills": str,
-            "Days": str,
-            "Route": str,
-            "Special_Case": bool,
-            "Additional_Action": str,
-            "Disp_In_Pack_Size": bool,
-            "Rx-Status": _Status,
-        },
-    )
-
     @staticmethod
     def get_status_options() -> tuple[str]:
         """Return the status options."""
-        return get_args(Medicine._Status)
+        return get_args(MedicineStatus)
 
     @override
     def required_fields(self) -> list[str]:
@@ -234,7 +244,7 @@ class Medicine(RequiredMixin, JsonLike, Replaceable):
 
     @override
     @staticmethod
-    def from_json(json: Json | None, **kwargs: object) -> "Medicine":  # type: ignore[override]
+    def from_json(json: MedicineJson | None, **kwargs: object) -> "Medicine":
         if json is None:
             return Medicine()
 
@@ -259,7 +269,7 @@ class Medicine(RequiredMixin, JsonLike, Replaceable):
         )
 
     @override
-    def to_json(self) -> Json:  # type: ignore[override]
+    def to_json(self) -> MedicineJson:
         return {
             "Name": self.name,
             "Strength": self.strength,
@@ -276,8 +286,25 @@ class Medicine(RequiredMixin, JsonLike, Replaceable):
         }
 
 
+AdjudicationDecision = Literal[
+    "Ignore", "Fill Later", "Fill Now", "Finalize Work Order"
+]
+
+DataJson = TypedDict(
+    "DataJson",
+    {
+        "Doctor-Details": DoctorJson,
+        "Patient-Details": PatientJson,
+        "Medicine-Details": list[MedicineJson],
+        "Prescription-Date": str,
+        "Adjudication-Decision": AdjudicationDecision,
+        "Image-Path": str,
+    },
+)
+
+
 @dataclass(frozen=True)
-class Data(RequiredMixin, JsonLike, Replaceable):
+class Data(RequiredMixin, JsonLike["Data", DataJson], Replaceable):
     """Storage data."""
 
     _AdjudicationDecision = Literal[
@@ -298,18 +325,6 @@ class Data(RequiredMixin, JsonLike, Replaceable):
     is_seen: bool = False
     start_over: bool = True
     medicine_index: int = 0
-
-    Json = TypedDict(
-        "Json",
-        {
-            "Doctor-Details": Doctor.Json,
-            "Patient-Details": Patient.Json,
-            "Medicine-Details": list[Medicine.Json],
-            "Prescription-Date": str,
-            "Adjudication-Decision": _AdjudicationDecision,
-            "Image-Path": str,
-        },
-    )
 
     @property
     def title(self) -> str:
@@ -360,7 +375,7 @@ class Data(RequiredMixin, JsonLike, Replaceable):
 
         path = self.path / _AUTOMATION_PROGRESS_FILE_NAME
 
-        return yaml.safe_load(path.read_text())["doc_status"]
+        return cast("bool", yaml.safe_load(path.read_text())["doc_status"])
 
     @property
     def is_sent_unsuccessfully(self) -> bool:
@@ -414,7 +429,7 @@ class Data(RequiredMixin, JsonLike, Replaceable):
 
     @override
     @staticmethod
-    def from_json(json: Json | None, **kwargs: object) -> "Data":
+    def from_json(json: DataJson | None, **kwargs: object) -> "Data":
         if json is None:
             return Data()
 
@@ -429,7 +444,7 @@ class Data(RequiredMixin, JsonLike, Replaceable):
         )
 
     @override
-    def to_json(self) -> Json:
+    def to_json(self) -> DataJson:
         return {
             "Doctor-Details": self.doctor.to_json(),
             "Patient-Details": self.patient.to_json(),

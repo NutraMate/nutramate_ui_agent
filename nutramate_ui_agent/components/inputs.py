@@ -4,11 +4,13 @@ import base64
 from collections.abc import Callable, Iterable, Sequence
 from typing import TypedDict, TypeVar
 
-import components
 import solara
 from reacton import ipyvuetify as rv
-from utils import File, flatten_style
-from utils.themes import Color, Style
+from reacton.core import Element
+
+from nutramate_ui_agent import components
+from nutramate_ui_agent.utils import File, flatten_style
+from nutramate_ui_agent.utils.themes import Color, Style
 
 __all__ = [
     "Checkbox",
@@ -339,7 +341,7 @@ def _FileUpload(
     color: str,
     event_on_change: Callable[[list[_File]], None],
     multiple: bool,
-    children: list[solara.Element],
+    children: list[Element[None]],
     style: str = "",
 ) -> None:
     pass
@@ -351,7 +353,7 @@ def FileUpload(
     file_types: Iterable[str],
     on_change: Callable[[list[File]], None],
     multiple: bool = True,
-    children: list[solara.Element],
+    children: list[Element[None]],
     style: dict[str, str] | None = None,
 ) -> None:
     """Create a file upload component.
@@ -389,8 +391,8 @@ def FileUpload(
 @solara.component_vue("menu.vue")
 def _Menu(
     *,
-    activator: solara.Element,
-    children: list[solara.Element],
+    activator: Element[None],
+    children: list[Element[None]],
     show_menu: bool,
     disabled: bool,
     on_show_menu: Callable[[bool], None],
@@ -403,9 +405,9 @@ def _Menu(
 
 @components.component
 def Menu(
-    activator: solara.Element,
+    activator: Element[None],
     *,
-    children: list[solara.Element],
+    children: list[Element[None]],
     show_menu: bool = False,
     disabled: bool = False,
     on_open: Callable[[], None] | None = None,
