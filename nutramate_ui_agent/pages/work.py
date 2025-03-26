@@ -372,8 +372,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                                 "Open the menu to select a medicine to delete"
                             ),
                             solara.Column(style=row_style),
-                            components.Menu(button, open_on_click=True),
-                            solara.Column(gap="0"),
+                            components.Menu(button),
                         ):
                             for i, medicine in enumerate(field_medicines.value):
                                 if medicine.is_deleted:
@@ -400,11 +399,13 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                                     update()
 
                                 with solara.Tooltip(f"Delete {medicine.name}"):
-                                    solara.Button(medicine.name, on_click=on_delete)
+                                    solara.Button(
+                                        medicine.name, on_click=on_delete, block=True
+                                    )
 
                         button = solara.IconButton(
                             "mdi-plus-circle",
-                            disabled=(is_disabled.value),
+                            disabled=is_disabled.value,
                             large=True,
                             color="info",
                             on_click=lambda: None,
@@ -414,7 +415,6 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                             solara.Tooltip("Open the menu to add a new medicine"),
                             solara.Column(style=row_style),
                             components.Menu(button),
-                            solara.Column(gap="0"),
                         ):
                             for i, medicine in enumerate(
                                 [
@@ -451,7 +451,9 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                                     update()
 
                                 with solara.Tooltip(f"Add {medicine.name}"):
-                                    solara.Button(medicine.name, on_click=on_add)
+                                    solara.Button(
+                                        medicine.name, on_click=on_add, block=True
+                                    )
 
                 row_style = {
                     **row_style,
@@ -824,7 +826,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                     )
                 )
 
-            work.value.replace(name=work_name, data=extract(files))
+            work.value.replace(name=work_name, data=[*work.value.data, *extract(files)])
 
         with components.Section(color=color, fill=True):
             if progress.value:
@@ -1053,14 +1055,27 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                     _save_all()
 
                 with (
-                    solara.Tooltip("Upload more files to this workspace"),
+                    solara.Tooltip("Add more prescriptions to this workspace"),
                     solara.Column(),
-                    components.FileUpload(
-                        file_types=ACCEPTED_FILE_TYPES,
-                        on_change=on_more,
-                    ),
                 ):
-                    solara.Button("Upload More", disabled=is_disabled.value)
+                    activator = solara.Button("Add More", disabled=is_disabled.value)
+                    with components.Menu(activator):
+                        with (
+                            solara.Tooltip("Select files to upload"),
+                            solara.Column(),
+                            components.FileUpload(
+                                file_types=ACCEPTED_FILE_TYPES,
+                                on_change=on_more,
+                            ),
+                        ):
+                            solara.Button("Select Files", block=True)
+
+                        with solara.Tooltip(
+                            "Scan prescriptions from the connected scanner"
+                        ):
+                            solara.Button(
+                                "Scan Prescriptions", on_click=scan, block=True
+                            )
 
                 if len(work.value) > 1:
                     with solara.Tooltip(
