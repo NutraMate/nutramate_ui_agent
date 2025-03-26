@@ -268,10 +268,26 @@ class Prescription(JsonLike):
         name = changes.pop("name", self.name)
         doctor = changes.pop("doctor", storage.Doctor(**asdict(self.doctor)))
         patient = changes.pop("patient", storage.Patient(**asdict(self.patient)))
+
+        invalid_medicine_keys = {
+            "is_substitution_allowed",
+            "generic_name",
+            "brand_name",
+            "start_date",
+            "end_date",
+        }
+
         medicines = changes.pop(
             "medicines",
             [
-                storage.Medicine(**asdict(m), is_seen=j == 0)
+                storage.Medicine(
+                    **{
+                        k: v
+                        for k, v in asdict(m).items()
+                        if k not in invalid_medicine_keys
+                    },
+                    is_seen=j == 0,
+                )
                 for j, m in enumerate(self.medicines)
             ],
         )
@@ -302,9 +318,6 @@ class Prescription(JsonLike):
                 "corrected_prescription_file must be File, got "
                 f"{type(corrected_prescription_file)}"
             )
-
-        if len(changes) > 0:
-            raise ValueError(f"Unexpected keywords: {list(changes.keys())}")
 
         return storage.Data(
             name=name,

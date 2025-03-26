@@ -2,7 +2,6 @@
 
 import logging
 from collections.abc import Callable, Iterable, Sequence
-from dataclasses import asdict
 from typing import TypeVar
 
 import components
@@ -11,7 +10,7 @@ import solara.lab
 from api import kroll, prescription, storage
 from api.exceptions import KrollError, PrescriptionError, RateLimitError
 from reacton import ipyvuetify as rv
-from utils import File, alert, listeners
+from utils import File, alert, listeners, platform
 from utils.constants import ERROR_URL, NOT_FOUND_URL
 from utils.themes import Color, Style
 
@@ -717,7 +716,11 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
             if len(files) == len(removed):
                 return
 
-            work.value = storage.Work(name=work_name, data=extract(files))
+            data = extract(files)
+            if len(data) == 0:
+                return
+
+            work.value = storage.Work(name=work_name, data=data)
             work.value.save()
 
             data_index.value = 0
@@ -773,29 +776,8 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
             progress.value = 100
 
             data = [
-                storage.Data(
-                    work_name=work_name,
-                    name=p.name,
-                    patient=storage.Patient(**asdict(p.patient)),
-                    doctor=storage.Doctor(**asdict(p.doctor)),
-                    medicines=[
-                        storage.Medicine(**asdict(m), is_seen=j == 0)
-                        for j, m in enumerate(p.medicines)
-                    ],
-                    prescription_file=p.file,
-                    corrected_prescription_file=p.corrected_file,
-                    is_seen=i == 0,
-                )
-                for i, p in enumerate(prescriptions)
-            ]
-
-            data = [
                 p.to_data(
                     work_name=work_name,
-                    medicines=[
-                        storage.Medicine(**asdict(m), is_seen=j == 0)
-                        for j, m in enumerate(p.medicines)
-                    ],
                     is_seen=i == 0,
                 )
                 for p in prescriptions
@@ -805,6 +787,44 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
             progress.value = False
 
             return data
+
+        @handle_error
+        def scan() -> None:
+            if not platform.IS_WINDOWS:
+                alert.error("This feature is only available on Windows.")
+                return
+
+            from api.scanner import ScannerManager
+
+            try:
+                images = ScannerManager().start_scan()
+            except Exception:
+                alert.error("Something went wrong while scanning prescriptions.")
+                logger.exception("")
+                return
+
+            if len(images) == 0:
+                alert.info("No prescriptions scanned from the connected scanner.")
+                return
+
+            files: list[File] = []
+            for i, image in enumerate(images):
+                data_name = f"{i}.pdf"
+                data_path = work.value.path / data_name
+
+                data_path.mkdir(parents=True, exist_ok=True)
+                image.save(str(data_path))
+
+                files.append(
+                    File(
+                        name=data_name,
+                        size=data_path.stat().st_size,
+                        type_="application/pdf",
+                        data=data_path,
+                    )
+                )
+
+            work.value.replace(name=work_name, data=extract(files))
 
         with components.Section(color=color, fill=True):
             if progress.value:
@@ -828,6 +848,10 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                 return
             if field_data.value.corrected_prescription_file.size == 0:
                 components.FileDrop(file_types=ACCEPTED_FILE_TYPES, on_change=on_file)
+                with solara.Tooltip("Scan prescriptions from the connected scanner"):
+                    solara.Button("Scan Prescriptions", on_click=scan).meta(
+                        ref="scan_button"
+                    )
                 return
 
             with solara.Row(

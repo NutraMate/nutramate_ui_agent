@@ -702,11 +702,19 @@ def load(name: str) -> Work:
         if _is_empty(d) or d.is_file():
             continue
 
+        prescription_path = d / _PRESCRIPTION_FILE_NAME
+        if not prescription_path.exists():
+            continue
+
+        sample_path = d / _SAMPLE_FILE_NAME
+        if not sample_path.exists():
+            continue
+
         try:
             data.append(
                 Data.from_json(
                     json.loads(
-                        (d / _PRESCRIPTION_FILE_NAME).read_text(),
+                        prescription_path.read_text(),
                     ),
                     prescription_file=File(
                         name=d.name,
@@ -716,8 +724,8 @@ def load(name: str) -> Work:
                     ),
                     corrected_prescription_file=File(
                         name=_SAMPLE_FILE_NAME,
-                        data=d / _SAMPLE_FILE_NAME,
-                        size=(d / _SAMPLE_FILE_NAME).stat().st_size,
+                        data=sample_path,
+                        size=sample_path.stat().st_size,
                         type_="application/pdf",
                     ),
                     work_name=name,
