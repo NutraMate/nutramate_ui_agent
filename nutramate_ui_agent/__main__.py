@@ -1,5 +1,6 @@
 """Main entry point of the application."""
 
+import contextlib
 import logging
 import logging.config
 import os
@@ -242,7 +243,8 @@ def _run_production(*, host: str, port: int) -> None:
     Thread(target=target, daemon=True).start()
 
     try:
-        server.run()
+        with contextlib.suppress(KeyboardInterrupt):
+            server.run()
     except Exception:  # noqa: BLE001
         server_failed = True
         click.secho("Failed to start the application", err=True, fg="red")
