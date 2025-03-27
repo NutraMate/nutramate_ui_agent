@@ -1,30 +1,34 @@
 """Components for the application."""
 
-import logging
 from collections.abc import Callable
+from typing import TypeVar
 
 import solara
 from reacton.core import Element
 
-logger = logging.getLogger(__name__)
+from nutramate_ui_agent.utils import handle_error
+
+__all__ = [
+    "component",
+]
+
+T = TypeVar("T", bound=None)
 
 
 def component(
-    func: Callable[..., None],
-) -> Callable[..., Element[None]]:
-    """Decorate a function as a Solara component with an additional features."""
+    func: Callable[..., T],
+) -> Callable[..., Element[T]]:
+    """Decorate a function as a Solara component with additional features."""
 
     @solara.component
-    def wrapper(*args: str, **kwargs: str) -> None:
+    def wrapper(*args: str, **kwargs: str) -> T:
         router = solara.use_router()
 
-        try:
-            func(*args, **kwargs)
-        except Exception:
-            from nutramate_ui_agent.utils.constants import ERROR_URL
+        @handle_error(router=router)
+        def inner(*args: str, **kwargs: str) -> T:
+            return func(*args, **kwargs)
 
-            logger.exception("")
-            router.push(ERROR_URL)
+        return inner(*args, **kwargs)
 
     return wrapper
 

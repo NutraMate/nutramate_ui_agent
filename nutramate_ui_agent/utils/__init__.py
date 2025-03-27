@@ -1,14 +1,18 @@
 """Utils for the application."""
 
+import logging
 from abc import ABC, abstractmethod
+from collections.abc import Callable
 from dataclasses import is_dataclass, replace
 from pathlib import Path
-from typing import Protocol, Self, TypedDict, TypeVar, cast, override
+from typing import ParamSpec, Protocol, Self, TypedDict, TypeVar, cast, override
 
 from solara import Generic
+from solara.routing import Router
 
 from .alert import *
 from .constants import *
+from .constants import ERROR_URL
 from .themes import *
 
 __all__ = [
@@ -19,13 +23,40 @@ __all__ = [
     "to_ordinal",
 ]
 
+logger = logging.getLogger(__name__)
+
 
 class _TypedDict(TypedDict):
     pass
 
 
 T = TypeVar("T")
+P = ParamSpec("P")
 D = TypeVar("D", bound=_TypedDict)
+
+
+def handle_error(*, router: Router) -> Callable[[Callable[P, T]], Callable[P, T]]:
+    """Decorate a function such that unhandled exceptions are caught and
+    routed to the error page.
+
+    :param router: Solara router
+    :return: Decorated function
+    """
+
+    def decorator(func: Callable[P, T]) -> Callable[P, T]:
+        def wrapper(*args: P.args, **kwargs: P.kwargs) -> T:
+            try:
+                return func(*args, **kwargs)
+            except Exception:
+                logger.exception("Unhandled exception from '%s'", func.__name__)
+                router.push(ERROR_URL)
+
+                # Return value will be ignored because of the redirection
+                return cast("T", None)
+
+        return wrapper
+
+    return decorator
 
 
 class RequiredMixin(ABC):

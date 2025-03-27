@@ -1,7 +1,7 @@
 """Page to update and send the prescriptions to Kroll."""
 
 import logging
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Iterable, Sequence
 from typing import TypeVar
 
 import solara
@@ -15,8 +15,8 @@ from nutramate_ui_agent.api.exceptions import (
     PrescriptionError,
     RateLimitError,
 )
-from nutramate_ui_agent.utils import File, alert, listeners, platform
-from nutramate_ui_agent.utils.constants import ERROR_URL, NOT_FOUND_URL
+from nutramate_ui_agent.utils import File, alert, handle_error, listeners, platform
+from nutramate_ui_agent.utils.constants import NOT_FOUND_URL
 from nutramate_ui_agent.utils.themes import Color, Style
 
 __all__ = ["Page"]
@@ -171,20 +171,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
     """Work page."""
     router = solara.use_router()
 
-    def handle_error(func: Callable[..., T]) -> Callable[..., T]:
-        def wrapper(*args: object, **kwargs: object) -> T:
-            try:
-                return func(*args, **kwargs)
-            except Exception:
-                logger.exception("")
-                router.push(ERROR_URL)
-
-                # this will not be reached because of router.push
-                return None  # type: ignore[return-value]
-
-        return wrapper
-
-    @handle_error
+    @handle_error(router=router)
     def init() -> None:
         if not storage.has(work_name):
             router.push(NOT_FOUND_URL)
@@ -578,6 +565,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                         dense=True,
                         background_color="white",
                     )
+
                 with solara.Row(gap=Style.gap, style=row_style):
 
                     def on_special_case(*, is_special_case: bool) -> None:
@@ -704,7 +692,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
 
         progress: solara.Reactive[bool | int] = solara.use_reactive(value=False)
 
-        @handle_error
+        @handle_error(router=router)
         def on_file(files_list: list[File]) -> None:
             files = set(files_list)
             removed = set()
@@ -731,7 +719,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
             medicine_index.value = field_data.value.medicine_index
             field_medicines.value = field_data.value.medicines
 
-        @handle_error
+        @handle_error(router=router)
         def extract(
             files: Iterable[File], *, from_cache: bool | list[bool] = True
         ) -> list[storage.Data]:
@@ -791,7 +779,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
 
             return data
 
-        @handle_error
+        @handle_error(router=router)
         def scan() -> None:
             if not platform.IS_WINDOWS:
                 alert.error("This feature is only available on Windows.")
@@ -829,7 +817,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
 
             work.value.replace(name=work_name, data=[*work.value.data, *extract(files)])
 
-        @handle_error
+        @handle_error(router=router)
         def refresh() -> None:
             _save_all()
 
@@ -842,7 +830,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
 
             _save_all()
 
-        @handle_error
+        @handle_error(router=router)
         def refresh_all() -> None:
             _save_all()
             work.value = work.value.replace(
@@ -859,7 +847,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
 
             _save_all()
 
-        @handle_error
+        @handle_error(router=router)
         def delete() -> None:
             data = field_data.value
 
@@ -881,7 +869,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
 
             data.delete()
 
-        @handle_error
+        @handle_error(router=router)
         def delete_all() -> None:
             old_work = work.value
             _reset()
