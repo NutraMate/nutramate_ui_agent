@@ -51,11 +51,17 @@ Visit [http://localhost:8765](http://localhost:8765)
 
 ## Continuous Integration
 
+### Testing
+
 Run the automated tests
 
 ```bash
-pytest tests --cov
+pytest tests --cov --cov-report=term --cov-report=html
 ```
+
+Open the coverage report located at `htmlcov/index.html`
+
+### Linting
 
 Run the linter
 
@@ -63,8 +69,22 @@ Run the linter
 ruff check
 ```
 
+Fix the linter errors
+
+```bash
+ruff check --fix
+```
+
+### Static Type Checking
+
 Run the static type checker
 
 ```bash
 mypy .
+```
+
+For faster static type checking, use `dmypy`
+
+```bash
+dmypy run -- .
 ```
