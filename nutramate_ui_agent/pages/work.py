@@ -1381,6 +1381,6 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
             },
         ):
             Patient().meta(ref="patient")
-            Doctor().meta(ref="doctor")
+            # Doctor().meta(ref="doctor")  # noqa: ERA001
             Medicines().meta(ref="medicines")
             Controller().meta(ref="controller")

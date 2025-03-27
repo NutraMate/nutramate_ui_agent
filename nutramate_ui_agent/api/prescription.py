@@ -35,6 +35,7 @@ _EXTRACTION_TIMEOUT = timedelta(minutes=1)
 
 logger = logging.getLogger(__name__)
 
+
 DoctorJson = TypedDict(
     "DoctorJson",
     {

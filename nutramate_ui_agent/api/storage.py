@@ -86,7 +86,8 @@ class Doctor(RequiredMixin, JsonLike["Doctor", DoctorJson], Replaceable):
 
     @override
     def required_fields(self) -> list[str]:
-        return ["first_name", "last_name", "phone"]
+        return []
+        # return ["first_name", "last_name", "phone"]  # noqa: ERA001
 
     @override
     @staticmethod
