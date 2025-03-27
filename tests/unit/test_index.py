@@ -1,7 +1,6 @@
 """Test the index page."""
 
 import random
-import secrets
 import string
 from collections.abc import Iterable
 from typing import cast
@@ -16,13 +15,14 @@ from reacton.core import _RenderContext
 from reacton.find import Finder
 
 from nutramate_ui_agent.api import storage
-from nutramate_ui_agent.components import inputs
 from nutramate_ui_agent.pages.a_index import Page, is_descending, search_query, sort_by
+
+from . import create_works
 
 
 @pytest.fixture
 def rc() -> Iterable[_RenderContext]:
-    """Fixture to render the header before each test."""
+    """Fixture that runs for each test case."""
     storage.clear()
 
     yield _render()
@@ -36,41 +36,6 @@ def _render() -> _RenderContext:
     is_descending.value = False
 
     return solara.render(Page())[1]
-
-
-def _create_works(names: list[str], data_len: int | None = None) -> list[storage.Work]:
-    data_lens = [
-        data_len if data_len is not None else secrets.randbelow(10) + 1
-        for _ in range(len(names))
-    ]
-
-    works = []
-    for i, work_name in enumerate(names):
-        work = storage.Work(
-            name=work_name,
-            data=[
-                storage.Data(
-                    name=str(i),
-                    work_name=work_name,
-                    prescription_file=inputs.File(
-                        name=str(j), data=b"invalid", size=5, type_="application/pdf"
-                    ),
-                    corrected_prescription_file=inputs.File(
-                        name=storage.get_sample_path(work_name, data_name=str(j)).name,
-                        data=b"invalid",
-                        size=5,
-                        type_="application/pdf",
-                    ),
-                )
-                for j in range(data_lens[i])
-            ],
-        )
-
-        work.save()
-        assert storage.has(work_name), f"Work '{work_name}' not created"
-        works.append(work)
-
-    return works
 
 
 def _get_toolbar(rc: _RenderContext) -> Finder[Sheet]:
@@ -195,7 +160,7 @@ def test_sort_by_name(rc: _RenderContext) -> None:
 def test_sort_by_num_documents(rc: _RenderContext) -> None:
     """Test sorting works by number of documents."""
     work_names = list(string.ascii_lowercase[:5])
-    _create_works(work_names)
+    create_works(work_names)
 
     rc = _render()
 
@@ -217,7 +182,7 @@ def test_sort_by_num_documents(rc: _RenderContext) -> None:
 def test_sort_by_updated_at(rc: _RenderContext) -> None:
     """Test sorting works by date."""
     work_names = list(string.ascii_lowercase[:5])
-    _create_works(work_names)
+    create_works(work_names)
 
     rc = _render()
 
@@ -239,7 +204,7 @@ def test_sort_by_updated_at(rc: _RenderContext) -> None:
 def test_descending(rc: _RenderContext) -> None:
     """Test sorting works in descending order."""
     work_names = list(string.ascii_lowercase[:5])
-    _create_works(work_names)
+    create_works(work_names)
 
     rc = _render()
 
@@ -277,7 +242,7 @@ def test_delete_with_data(rc: _RenderContext) -> None:
     """Test deleting a work with data."""
     work_name = "test"
     for data_len in range(1, 5):
-        _create_works([work_name], data_len)
+        create_works([work_name], data_len)
 
         rc = _render()
 
