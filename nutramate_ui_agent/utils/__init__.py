@@ -23,8 +23,6 @@ __all__ = [
     "to_ordinal",
 ]
 
-logger = logging.getLogger(__name__)
-
 
 class _TypedDict(TypedDict):
     pass
@@ -48,7 +46,9 @@ def handle_error(*, router: Router) -> Callable[[Callable[P, T]], Callable[P, T]
             try:
                 return func(*args, **kwargs)
             except Exception:
-                logger.exception("Unhandled exception from '%s'", func.__name__)
+                logger = logging.getLogger(func.__name__)
+
+                logger.exception("Unhandled exception in '%s'", func.__name__)
                 router.push(ERROR_URL)
 
                 # Return value will be ignored because of the redirection

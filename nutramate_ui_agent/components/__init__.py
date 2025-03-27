@@ -1,5 +1,6 @@
 """Components for the application."""
 
+import functools
 from collections.abc import Callable
 from typing import TypeVar
 
@@ -25,6 +26,7 @@ def component(
         router = solara.use_router()
 
         @handle_error(router=router)
+        @functools.wraps(func)
         def inner(*args: str, **kwargs: str) -> T:
             return func(*args, **kwargs)
 
