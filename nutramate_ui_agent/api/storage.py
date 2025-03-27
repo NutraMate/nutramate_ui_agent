@@ -719,11 +719,11 @@ def load(name: str) -> Work:
             continue
 
         prescription_path = d / _PRESCRIPTION_FILE_NAME
-        if not prescription_path.exists():
-            continue
-
         sample_path = d / _SAMPLE_FILE_NAME
-        if not sample_path.exists():
+
+        if not prescription_path.exists() or not sample_path.exists():
+            shutil.rmtree(d)
+            logger.info("Removed invalid data '%s' from work '%s': %s", d.name, name, d)
             continue
 
         try:
