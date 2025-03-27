@@ -704,11 +704,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
 
         progress: solara.Reactive[bool | int] = solara.use_reactive(value=False)
 
-        is_delete_all_confirmation_open = solara.use_reactive(value=False)
-        is_delete_confirmation_open = solara.use_reactive(value=False)
-        is_refresh_all_confirmation_open = solara.use_reactive(value=False)
-        is_refresh_confirmation_open = solara.use_reactive(value=False)
-
+        @handle_error
         def on_file(files_list: list[File]) -> None:
             files = set(files_list)
             removed = set()
@@ -832,6 +828,64 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                 )
 
             work.value.replace(name=work_name, data=[*work.value.data, *extract(files)])
+
+        @handle_error
+        def refresh() -> None:
+            _save_all()
+
+            data = extract([field_data.value.prescription_file], from_cache=False)
+
+            work.value[data_index.value] = data[0]
+            field_data.value = work.value[data_index.value]
+            medicine_index.value = 0
+            field_medicines.value = field_data.value.medicines
+
+            _save_all()
+
+        @handle_error
+        def refresh_all() -> None:
+            _save_all()
+            work.value = work.value.replace(
+                data=extract(
+                    [d.prescription_file for d in work.value],
+                    from_cache=False,
+                )
+            )
+
+            data_index.value = 0
+            field_data.value = work.value[data_index.value]
+            medicine_index.value = 0
+            field_medicines.value = field_data.value.medicines
+
+            _save_all()
+
+        @handle_error
+        def delete() -> None:
+            data = field_data.value
+
+            if len(work.value) == 1:
+                _reset()
+                data.delete()
+                return
+
+            new_work = work.value.replace(
+                data=[d for i, d in enumerate(work.value) if i != data_index.value]
+            )
+
+            data_index.value = min(data_index.value, len(new_work) - 1)
+            field_data.value = new_work[data_index.value]
+            medicine_index.value = field_data.value.medicine_index
+            field_medicines.value = field_data.value.medicines
+
+            work.value = new_work
+
+            data.delete()
+
+        @handle_error
+        def delete_all() -> None:
+            old_work = work.value
+            _reset()
+            old_work.clear_data()
 
         with components.Section(color=color, fill=True):
             if progress.value:
@@ -957,75 +1011,6 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
 
                 PrescriptionSelector()
 
-                if len(work.value) > 1:
-                    with solara.Row(style={"background-color": "transparent"}):
-                        with solara.Tooltip(
-                            "Re-extract all prescriptions in this workspace"
-                        ):
-                            solara.Button(
-                                "Re-extract All",
-                                on_click=lambda: is_refresh_all_confirmation_open.set(
-                                    True
-                                ),
-                                disabled=is_disabled.value,
-                                color="success",
-                            )
-
-                        def on_ok() -> None:
-                            _save_all()
-                            work.value = work.value.replace(
-                                data=extract(
-                                    [d.prescription_file for d in work.value],
-                                    from_cache=False,
-                                )
-                            )
-
-                            data_index.value = 0
-                            field_data.value = work.value[data_index.value]
-                            medicine_index.value = 0
-                            field_medicines.value = field_data.value.medicines
-
-                            _save_all()
-
-                        solara.lab.ConfirmationDialog(
-                            is_refresh_all_confirmation_open,
-                            ok=solara.Button("Yes", color="error"),
-                            cancel="No",
-                            on_ok=on_ok,
-                            content=(
-                                "Are you sure you want to re-extract all "
-                                "prescriptions? Your changes will be lost."
-                            ),
-                        )
-
-                        with solara.Tooltip(
-                            "Delete all prescriptions from this workspace"
-                        ):
-                            solara.Button(
-                                "Delete All",
-                                on_click=lambda: is_delete_all_confirmation_open.set(
-                                    True
-                                ),
-                                disabled=is_disabled.value,
-                                color="error",
-                            )
-
-                        def on_clear_all() -> None:
-                            old_work = work.value
-                            _reset()
-                            old_work.clear_data()
-
-                        solara.lab.ConfirmationDialog(
-                            is_delete_all_confirmation_open,
-                            ok=solara.Button("Yes", color="error"),
-                            cancel="No",
-                            on_ok=on_clear_all,
-                            content=(
-                                "Are you sure you want to delete all prescriptions? "
-                                "Your changes will be lost."
-                            ),
-                        )
-
             components.PDFViewer(
                 field_data.value.corrected_prescription_file.data,
                 style={
@@ -1060,7 +1045,9 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                     _save_all()
 
                 with (
-                    solara.Tooltip("Add more prescriptions to this workspace"),
+                    solara.Tooltip(
+                        "Open the menu to add more prescriptions to this workspace"
+                    ),
                     solara.Column(),
                 ):
                     activator = solara.Button("Add More", disabled=is_disabled.value)
@@ -1094,90 +1081,72 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                             on_value=lambda value: continue_with_error.set(value),
                         )
                 with solara.Row(style={"background-color": "transparent"}):
-                    with solara.Tooltip(
-                        f"Re-extract the prescription '{field_data.value.title}' "
-                        "from this workspace"
+                    with (
+                        solara.Tooltip(
+                            "Open the menu to re-extract the "
+                            "prescription from this workspace"
+                        ),
+                        solara.Column(),
                     ):
-                        solara.Button(
+                        activator = solara.Button(
                             "Re-extract",
-                            on_click=lambda: is_refresh_confirmation_open.set(True),
                             disabled=is_disabled.value,
                             color="success",
                         )
 
-                    def on_ok() -> None:
-                        _save_all()
+                        with components.Menu(activator):
+                            with solara.Tooltip(
+                                "Re-extract the prescription "
+                                f"'{field_data.value.title}' "
+                                "from this workspace"
+                            ):
+                                solara.Button(
+                                    field_data.value.title,
+                                    on_click=refresh,
+                                    block=True,
+                                )
+                            if len(work.value) > 1:
+                                with solara.Tooltip(
+                                    "Re-extract all prescriptions from this workspace"
+                                ):
+                                    solara.Button(
+                                        "All",
+                                        on_click=refresh_all,
+                                        block=True,
+                                    )
 
-                        data = extract(
-                            [field_data.value.prescription_file], from_cache=False
-                        )
-
-                        work.value[data_index.value] = data[0]
-                        field_data.value = work.value[data_index.value]
-                        medicine_index.value = 0
-                        field_medicines.value = field_data.value.medicines
-
-                        _save_all()
-
-                    solara.lab.ConfirmationDialog(
-                        is_refresh_confirmation_open,
-                        ok=solara.Button("Yes", color="error"),
-                        cancel="No",
-                        on_ok=on_ok,
-                        content=(
-                            "Are you sure you want to re-extract the prescription "
-                            f"'{field_data.value.title}'? "
-                            "Your changes will be lost."
-                        ),
+                    activator = solara.Button(
+                        "Delete",
+                        disabled=is_disabled.value,
+                        color="error",
                     )
 
-                    with solara.Tooltip(
-                        f"Delete the prescription '{field_data.value.title}' "
-                        "from this workspace"
+                    with (
+                        solara.Tooltip(
+                            "Open the menu to delete the prescription "
+                            "from this workspace"
+                        ),
+                        solara.Column(),
+                        components.Menu(activator),
                     ):
-                        solara.Button(
-                            "Delete",
-                            on_click=lambda: is_delete_confirmation_open.set(True),
-                            disabled=is_disabled.value,
-                            color="error",
-                        )
-
-                    def on_delete() -> None:
-                        data = field_data.value
-
-                        if len(work.value) == 1:
-                            _reset()
-                            data.delete()
-                            return
-
-                        new_work = work.value.replace(
-                            data=[
-                                d
-                                for i, d in enumerate(work.value)
-                                if i != data_index.value
-                            ]
-                        )
-
-                        data_index.value = min(data_index.value, len(new_work) - 1)
-                        field_data.value = work.value[data_index.value]
-                        medicine_index.value = field_data.value.medicine_index
-                        field_medicines.value = field_data.value.medicines
-
-                        work.value = new_work
-
-                        data.delete()
-
-                    solara.lab.ConfirmationDialog(
-                        is_delete_confirmation_open,
-                        ok=solara.Button("Yes", color="error"),
-                        cancel="No",
-                        on_ok=on_delete,
-                        content=(
-                            "Are you sure you want to delete the prescription "
-                            f"'{field_data.value.title}'? "
-                            "Your changes will be lost."
-                        ),
-                    )
+                        with solara.Tooltip(
+                            f"Delete the prescription '{field_data.value.title}' "
+                            "from this workspace"
+                        ):
+                            solara.Button(
+                                field_data.value.title,
+                                on_click=delete,
+                                block=True,
+                            )
+                        if len(work.value) > 1:
+                            with solara.Tooltip(
+                                "Delete all prescriptions from this workspace"
+                            ):
+                                solara.Button(
+                                    "All",
+                                    on_click=delete_all,
+                                    block=True,
+                                )
 
     @components.component
     def Controller() -> None:  # noqa: C901, PLR0915
