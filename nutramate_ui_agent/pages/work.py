@@ -867,6 +867,9 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
             new_work = work.value.replace(
                 data=[d for i, d in enumerate(work.value) if i != data_index.value]
             )
+            new_work[data_index.value] = new_work[data_index.value].replace(
+                is_seen=True
+            )
 
             data_index.value = min(data_index.value, len(new_work) - 1)
             field_data.value = new_work[data_index.value]
