@@ -134,10 +134,10 @@ def _navigate(index: int) -> None:
     work.value[data_index.value] = field_data.value.replace(
         medicines=[*field_medicines.value],
         medicine_index=medicine_index.value,
-        is_seen=True,
     )
 
     data_index.value = index
+    work.value[data_index.value] = work.value[data_index.value].replace(is_seen=True)
     field_data.value = work.value[data_index.value]
 
     medicine_index.value = field_data.value.medicine_index
