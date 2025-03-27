@@ -123,7 +123,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                 loading=is_loading.value,
                 on_click=delete,
             ),
-        )
+        ).meta(ref="delete_confirmation_dialog")
 
     @components.component
     def WorkContainer() -> None:

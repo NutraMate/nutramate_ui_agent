@@ -7,9 +7,9 @@ from collections.abc import Iterable
 from typing import cast
 
 import dateutil.parser
+import ipyvuetify as v
 import pytest
 import solara
-from ipyvuetify import generated as v
 from ipyvuetify.generated.Card import Card
 from ipyvuetify.generated.Sheet import Sheet
 from reacton.core import _RenderContext
@@ -53,20 +53,21 @@ def _create_works(names: list[str], data_len: int | None = None) -> list[storage
                     name=str(i),
                     work_name=work_name,
                     prescription_file=inputs.File(
-                        name=str(i), data=b"", size=0, type_=""
+                        name=str(j), data=b"invalid", size=5, type_="application/pdf"
                     ),
                     corrected_prescription_file=inputs.File(
-                        name=storage.get_sample_path(work_name, data_name=str(i)).name,
-                        data=b"",
-                        size=0,
-                        type_="",
+                        name=storage.get_sample_path(work_name, data_name=str(j)).name,
+                        data=b"invalid",
+                        size=5,
+                        type_="application/pdf",
                     ),
                 )
-                for i in range(data_lens[i])
+                for j in range(data_lens[i])
             ],
         )
 
         work.save()
+        assert storage.has(work_name), f"Work '{work_name}' not created"
         works.append(work)
 
     return works
@@ -248,7 +249,9 @@ def test_descending(rc: _RenderContext) -> None:
     card_finder = _get_work_cards(rc)
     for i, work_name in enumerate(reversed(work_names)):
         card_title = card_finder.find(v.CardTitle).widgets[i]
-        assert card_title.children[0] == work_name
+        assert card_title.children[0] == work_name, (
+            "Works should be sorted in descending order"
+        )
 
 
 def test_delete_no_data(rc: _RenderContext) -> None:
@@ -258,12 +261,16 @@ def test_delete_no_data(rc: _RenderContext) -> None:
 
     rc = _render()
 
-    dialog = _get_work_cards(rc).find(v.Dialog).widget
+    dialog = rc.find(v.Dialog, meta_ref="delete_confirmation_dialog").widget
     delete_button = _get_work_cards(rc).find(v.Btn, meta_ref="delete_button").widget
     delete_button.click()
 
-    assert not dialog.v_model
-    assert not storage.has(work_name)
+    assert not dialog.v_model, (
+        "No confirmation dialog should be shown when deleting a work with no data"
+    )
+    assert not storage.has(work_name), (
+        "Work should be deleted after clicking delete button"
+    )
 
 
 def test_delete_with_data(rc: _RenderContext) -> None:
@@ -274,20 +281,31 @@ def test_delete_with_data(rc: _RenderContext) -> None:
 
         rc = _render()
 
-        dialog_finder = _get_work_cards(rc).find(v.Dialog)
+        card_finder = _get_work_cards(rc)
+        card_finder.assert_single()
+
+        dialog_finder = rc.find(v.Dialog, meta_ref="delete_confirmation_dialog")
         dialog = dialog_finder.widget
         cancel_button, ok_button = dialog_finder.find(v.Btn).widgets
 
-        delete_button = _get_work_cards(rc).find(v.Btn, meta_ref="delete_button").widget
+        delete_button = card_finder.find(v.Btn, meta_ref="delete_button").widget
         delete_button.click()
 
-        assert dialog.v_model
-        assert storage.has(work_name)
+        assert dialog.v_model, (
+            "Confirmation dialog should be shown when deleting a work with data"
+        )
+        assert storage.has(work_name), (
+            "Work should not be deleted before clicking ok button"
+        )
 
         cancel_button.click()
-        assert storage.has(work_name)
+        assert storage.has(work_name), (
+            "Work should not be deleted when clicking cancel button"
+        )
 
         dialog.v_model = True
 
         ok_button.click()
-        assert not storage.has(work_name)
+        assert not storage.has(work_name), (
+            "Work should be deleted when clicking ok button"
+        )
