@@ -14,7 +14,7 @@ from nutramate_ui_agent.api.exceptions import (
     PrescriptionError,
     RateLimitError,
 )
-from nutramate_ui_agent.utils import File, alert, platform, to_ordinal
+from nutramate_ui_agent.utils import File, alert, handle_error, platform, to_ordinal
 from nutramate_ui_agent.utils.themes import Color
 
 __all__ = [
@@ -50,6 +50,7 @@ def Page() -> None:  # noqa: C901, PLR0915
     def WorkCard(index: int, work: storage.Work) -> None:
         is_delete_confirmation_open = solara.use_reactive(value=False)
 
+        @handle_error(router=router)
         def delete() -> None:
             is_loading.value = True
             try:
@@ -68,6 +69,7 @@ def Page() -> None:  # noqa: C901, PLR0915
             alert.success(f"Work '{work.name}' deleted.")
             is_loading.value = False
 
+        @handle_error(router=router)
         def on_delete() -> None:
             if len(work) == 0:
                 delete()
@@ -129,6 +131,7 @@ def Page() -> None:  # noqa: C901, PLR0915
     def WorkContainer() -> None:
         if sort_by.value is not None:
 
+            @handle_error(router=router)
             def key(work: storage.Work) -> str | int | datetime:
                 match sort_by.value:
                     case 0:
@@ -151,6 +154,7 @@ def Page() -> None:  # noqa: C901, PLR0915
 
                 WorkCard(i, work)
 
+    @handle_error(router=router)
     def create() -> None:
         is_loading.value = True
         work_name.value = work_name.value.strip()
@@ -181,6 +185,7 @@ def Page() -> None:  # noqa: C901, PLR0915
         work_name.value = ""
         is_loading.value = False
 
+    @handle_error(router=router)
     def collect() -> None:
         is_loading.value = True
         show_overlay.value = True
@@ -206,6 +211,7 @@ def Page() -> None:  # noqa: C901, PLR0915
         )
         router.push(f"/work/{work.name}")
 
+    @handle_error(router=router)
     def scan() -> None:
         if not platform.IS_WINDOWS:
             alert.error("This feature is only available on Windows.")

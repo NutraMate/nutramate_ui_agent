@@ -259,6 +259,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
         }
         font_style = {"font-size": "1.5rem"}
 
+        @handle_error(router=router)
         def get_item() -> storage.Medicine:
             medicines = list(_get_medicines())
 
@@ -270,6 +271,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                 else medicines[medicine_index.value]
             )
 
+        @handle_error(router=router)
         def is_medicine_disabled() -> bool:
             return is_disabled.value or not any(_get_medicines())
 
@@ -277,6 +279,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
             False if is_disabled.value else get_item().are_required_filled()
         )
 
+        @handle_error(router=router)
         def calculate_total_quantity(medicine: storage.Medicine) -> int:
             return medicine.quantity * (medicine.refills + 1)
 
@@ -284,12 +287,14 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
             0 if not any(_get_medicines()) else calculate_total_quantity(get_item())
         )
 
+        @handle_error(router=router)
         def update() -> None:
             total_quantity.value = calculate_total_quantity(get_item())
             can_go_next_medicine.value = (
                 not is_disabled.value and get_item().are_required_filled()
             )
 
+        @handle_error(router=router)
         def update_item(**changes: object) -> None:
             new_medicines = field_medicines.value.copy()
 
@@ -568,6 +573,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
 
                 with solara.Row(gap=Style.gap, style=row_style):
 
+                    @handle_error(router=router)
                     def on_special_case(*, is_special_case: bool) -> None:
                         if not is_special_case:
                             update_item(dispense_in_pack_size=False)
@@ -596,6 +602,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
 
                 with solara.Row(justify="space-between", style=row_style):
 
+                    @handle_error(router=router)
                     def on_previous() -> None:
                         if medicine_index.value <= 0:
                             return
@@ -605,6 +612,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                         _save()
                         update_item(is_seen=True)
 
+                    @handle_error(router=router)
                     def on_next() -> None:
                         if (
                             not any(_get_medicines())
@@ -1017,6 +1025,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                 },
             ):
 
+                @handle_error(router=router)
                 def on_more(files: list[File]) -> None:
                     _save_all()
                     old_work = work.value
@@ -1148,6 +1157,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
             else field_data.value.adjudication_decision
         )
 
+        @handle_error(router=router)
         def on_submit() -> None:
             is_submitting.value = True
             is_disabled.value = True
@@ -1160,7 +1170,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                 is_submitting.value = False
                 is_disabled.value = False
 
-        @solara.lab.task
+        @handle_error(router=router)
         def on_submit_all() -> None:
             is_submitting.value = True
             is_disabled.value = True
@@ -1177,10 +1187,12 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
             is_submitting.value = False
             is_disabled.value = False
 
+        @handle_error(router=router)
         def update(**changes: object) -> None:
             field_data.value = field_data.value.replace(**changes)
             work.value[data_index.value] = field_data.value
 
+        @handle_error(router=router)
         def get_submit_disabled_reason(
             data: storage.Data, medicines: Sequence[storage.Medicine]
         ) -> str | None:
