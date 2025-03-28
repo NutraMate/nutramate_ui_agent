@@ -1310,7 +1310,7 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                         solara.Button(
                             field_data.value.title,
                             on_click=on_submit,
-                            disabled=len(submit_disabled_reason) == 0,
+                            disabled=len(submit_disabled_reason) > 0,
                             block=True,
                             style={"pointer-events": "auto"},
                         )
