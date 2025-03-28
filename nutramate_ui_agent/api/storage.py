@@ -162,14 +162,19 @@ class Patient(RequiredMixin, JsonLike["Patient", PatientJson], Replaceable):
         if json is None:
             return Patient()
 
+        try:
+            date_of_birth = dateutil.parser.parse(
+                json.get("DOB", str(Patient.date_of_birth))
+            )
+        except ValueError:
+            date_of_birth = Patient.date_of_birth
+
         return Patient(
             first_name=json.get("First-Name", Patient.first_name),
             last_name=json.get("Last-Name", Patient.last_name),
             phone=json.get("Phone", Patient.phone),
             gender=json.get("Gender", Patient.gender),
-            date_of_birth=dateutil.parser.parse(
-                json.get("DOB", str(Patient.date_of_birth))
-            ),
+            date_of_birth=date_of_birth,
             phn=json.get("PHN", Patient.phn),
             address=json.get("Address", Patient.address),
             **kwargs,
