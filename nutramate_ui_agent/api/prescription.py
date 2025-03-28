@@ -151,7 +151,6 @@ class Patient(JsonLike["Patient", PatientJson]):
 MedicineJson = TypedDict(
     "MedicineJson",
     {
-        "DrugLine": str | None,
         "SubstitutionAllowed": bool,
         "Name": str,
         "GenericName": str,
@@ -219,7 +218,6 @@ class Medicine(JsonLike["Medicine", MedicineJson]):
     @override
     def to_json(self) -> MedicineJson:
         return {
-            "DrugLine": None,
             "SubstitutionAllowed": self.is_substitution_allowed,
             "Name": self.name,
             "GenericName": self.generic_name,
@@ -431,7 +429,6 @@ _MOCK_PRESCRIPTION_JSON: PrescriptionJson = {
     },
     "Medicine-Details": [
         {
-            "DrugLine": None,
             "SubstitutionAllowed": True,
             "Name": "Ibuprofen",
             "GenericName": "Ibuprofen",
@@ -449,7 +446,6 @@ _MOCK_PRESCRIPTION_JSON: PrescriptionJson = {
             "End-Date": "01-JAN-2022",
         },
         {
-            "DrugLine": None,
             "SubstitutionAllowed": False,
             "Name": "Tylenol",
             "GenericName": "Tylenol",
@@ -531,14 +527,14 @@ def _is_success_json(json: object) -> TypeGuard[SuccessResponse]:
     if not isinstance(json, dict):
         return False
 
-    return all(key in SuccessResponse.__annotations__ for key in json)
+    return all(key in json for key in SuccessResponse.__annotations__)
 
 
 def _is_error_json(json: object) -> TypeGuard[ErrorResponse]:
     if not isinstance(json, dict):
         return False
 
-    return all(key in ErrorResponse.__annotations__ for key in json)
+    return all(key in json for key in ErrorResponse.__annotations__)
 
 
 def extract(
