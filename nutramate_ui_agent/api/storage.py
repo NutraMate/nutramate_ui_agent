@@ -330,7 +330,10 @@ class Data(RequiredMixin, JsonLike["Data", DataJson], Replaceable):
     @property
     def title(self) -> str:
         """Get the title of the prescription."""
-        return self.patient.full_name or self.prescription_file.name
+        return (
+            f"{self.patient.full_name} ({self.prescription_file.name.lower()})"
+            or self.prescription_file.name
+        )
 
     @property
     def path(self) -> Path:
