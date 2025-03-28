@@ -11,7 +11,3 @@ class RateLimitError(Exception):
 
 class KrollError(Exception):
     """Kroll error."""
-
-
-class EmailError(Exception):
-    """Email error."""

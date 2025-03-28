@@ -24,7 +24,6 @@ from nutramate_ui_agent.utils import APP_DIR, LOGS_DIR, NOT_FOUND_URL, ROOT_DIR
 
 APP_SCRIPT_NAME = "pages"
 
-
 init(autoreset=True)
 
 
@@ -35,6 +34,10 @@ class ClassPathMixin:
     def get_class_path(cls) -> str:
         """Get the class path of the class."""
         return f"{APP_DIR.name}.{Path(__file__).stem}.{cls.__name__}"
+
+
+class FileFormatter(logging.Formatter, ClassPathMixin):
+    """Format log messages to a file."""
 
 
 class ColoredFormatter(logging.Formatter, ClassPathMixin):
@@ -89,12 +92,12 @@ Formatter = TypedDict(
 
 
 FORMATTERS: dict[str, Formatter] = {
-    "simple": {
+    "console": {
         "class": ColoredFormatter.get_class_path(),
         "format": "%(asctime)s - %(name)s - %(levelname)s - %(message)s",
     },
-    "detailed": {
-        "class": ColoredFormatter.get_class_path(),
+    "file": {
+        "class": FileFormatter.get_class_path(),
         "format": (
             "%(asctime)s - %(name)s - %(levelname)s - %(pathname)s:%(lineno)d "
             "- %(message)s"
@@ -143,7 +146,7 @@ FILE_HANDLERS: dict[str, FileHandler] = {
     f"{level.lower()}_file": {
         "class": "logging.FileHandler",
         "level": level,
-        "formatter": "detailed",
+        "formatter": "file",
         "filename": str(LOGS_DIR / f"{level.lower()}.log"),
         "mode": "a",
         "filters": [f"only_{level.lower()}"],
@@ -159,14 +162,14 @@ LOGGING_CONFIG = {
     "handlers": {
         "console": {
             "class": "logging.StreamHandler",
-            "level": "DEBUG",
-            "formatter": "simple",
+            "level": "INFO",
+            "formatter": "console",
             "stream": "ext://sys.stdout",
         },
         "error_console": {
             "class": "logging.StreamHandler",
             "level": "ERROR",
-            "formatter": "simple",
+            "formatter": "console",
             "stream": "ext://sys.stderr",
         },
         **FILE_HANDLERS,
@@ -175,7 +178,7 @@ LOGGING_CONFIG = {
         "uvicorn.error": {"level": "ERROR"},
     },
     "root": {
-        "level": "INFO",
+        "level": "DEBUG",
         "handlers": [
             "console",
             "error_console",

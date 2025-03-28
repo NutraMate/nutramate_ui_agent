@@ -145,8 +145,12 @@ def _navigate(index: int) -> None:
 
     _save_all()
 
+    logger.debug("Navigated to data: %s", str(field_data.value))
+
 
 def _submit(index: int) -> None:
+    logger.debug("Submitting data to Kroll: %s", str(field_data.value))
+
     _save_all()
     _navigate(index)
     data = field_data.value

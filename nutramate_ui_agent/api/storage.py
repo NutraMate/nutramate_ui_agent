@@ -726,7 +726,9 @@ def load(name: str) -> Work:
 
         if not prescription_path.exists() or not sample_path.exists():
             shutil.rmtree(d)
-            logger.info("Removed invalid data '%s' from work '%s': %s", d.name, name, d)
+            logger.info(
+                "Removed corrupted data '%s' from work '%s': %s", d.name, name, d
+            )
             continue
 
         try:

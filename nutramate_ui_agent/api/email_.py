@@ -1,5 +1,6 @@
 """Email API."""
 
+import logging
 import os
 import smtplib
 from email.message import EmailMessage
@@ -8,6 +9,8 @@ from dotenv import load_dotenv
 
 if not load_dotenv():
     raise RuntimeError("Failed to load environment variables")
+
+logger = logging.getLogger(__name__)
 
 SMTP_SERVER = os.environ["SMTP_SERVER"]
 SMTP_PORT = int(os.environ["SMTP_PORT"])
@@ -25,6 +28,8 @@ def send(body: str) -> None:
     msg["From"] = EMAIL_ADDRESS
     msg["To"] = EMAIL_ADDRESS
     msg.set_content(body)
+
+    logger.info("Sending email: %s", str(msg))
 
     with smtplib.SMTP(SMTP_SERVER, SMTP_PORT) as server:
         server.starttls()

@@ -621,6 +621,8 @@ def extract(
         pdf = base64.b64decode(response_json["PDF"])
         response_json["PDF"] = ""
 
+        logger.debug("Server response: %s", response_json)
+
         prescription = Prescription.from_json(
             response_json,
             file=file.replace(
