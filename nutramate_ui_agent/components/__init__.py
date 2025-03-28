@@ -33,7 +33,7 @@ def page(func: Callable[..., T]) -> Callable[..., Element[T]]:
         if param == "return":
             continue
 
-        if not isinstance(type_hint, str):
+        if type_hint is not str:
             raise TypeError(
                 "Page function must have str type hints for all arguments. "
                 f"Got {type_hint} for {param}"
