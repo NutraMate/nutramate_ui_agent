@@ -8,8 +8,8 @@ set APPDATA_FOLDER=%APPDATA%\NedAI\NutramateUIAgent
 REM Generic path to your Python environment's activation script
 set ENV_PATH=%APPDATA_FOLDER%\.venv\Scripts\activate.bat
 
-REM Generic path to your application
-set APP_PATH=%APPDATA_FOLDER%\nutramate_ui_agent
+REM Name of the application module
+set MODULE_NAME=nutramate_ui_agent
 
 REM Display paths to confirm they are set correctly
 :: echo Activating environment at: %ENV_PATH%
@@ -24,7 +24,7 @@ if not exist "%ENV_PATH%" (
 )
 
 REM Check if the application exists
-if not exist "%APP_PATH%" (
+if not exist "%APPDATA_FOLDER%\%MODULE_NAME%" (
     echo Error: Application Not Found. Please contact support for assistance.
     pause
     exit /b
@@ -42,7 +42,8 @@ if errorlevel 1 (
 )
 
 REM Run the solara application
-python -m "%APP_PATH%" --production
+cd 
+python -m %MODULE_NAME% --production
 if errorlevel 1 (
     echo Error: Failed to run the Application. Please contact support for assistance.
     pause
