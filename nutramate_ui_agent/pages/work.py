@@ -992,15 +992,13 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                                 for i, d in enumerate(work.value.data)
                             ]
 
-                            for i, (d, v) in enumerate(
-                                zip(data_list, values, strict=True)
-                            ):
+                            for i, d in enumerate(data_list):
                                 if d.is_sent_successfully:
-                                    values[i] = f"🟢 {v}"
+                                    values[i] = f"🟢 {values[i]}"
                                 elif d.is_sent_unsuccessfully:
-                                    values[i] = f"🔴 {v}"
+                                    values[i] = f"🔴 {values[i]}"
                                 else:
-                                    values[i] = v
+                                    values[i] = f"🟡️ {values[i]}"
 
                             components.Select(
                                 label="Prescription",
@@ -1305,8 +1303,10 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                 activator = solara.Button(
                     "Submit",
                     disabled=not _can_navigate()
-                    or len(submit_disabled_reason) > 0
-                    or len(submit_all_disabled_reason) > 0,
+                    or (
+                        len(submit_disabled_reason) > 0
+                        and len(submit_all_disabled_reason) > 0
+                    ),
                     loading=is_submitting.value,
                     color=Color.primary,
                     style={"color": "white", "pointer-events": "auto"},
@@ -1314,9 +1314,9 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
 
                 with (
                     solara.Tooltip(
-                        submit_disabled_reason
-                        or submit_all_disabled_reason
-                        or "Open the menu to send the prescription to Kroll"
+                        "Open the menu to send the prescription to Kroll"
+                        if not submit_disabled_reason or not submit_all_disabled_reason
+                        else submit_disabled_reason or submit_all_disabled_reason
                     ),
                     solara.Column(),
                     components.Menu(activator=activator),
@@ -1333,9 +1333,11 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                             style={"pointer-events": "auto"},
                         )
 
-                    with solara.Tooltip("Send all prescriptions to Kroll"):
+                    with solara.Tooltip(
+                        submit_all_disabled_reason or "Send all prescriptions to Kroll"
+                    ):
                         solara.Button(
-                            submit_all_disabled_reason or "All",
+                            "All",
                             on_click=on_submit_all,
                             disabled=len(submit_all_disabled_reason) > 0,
                             block=True,
