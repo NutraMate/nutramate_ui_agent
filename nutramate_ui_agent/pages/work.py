@@ -243,12 +243,12 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                 disabled=is_doctor_disabled,
                 on_value=lambda value: on_change(last_name=value),
             )
-            components.RequiredInputText(
-                "Doctor Phone",
-                value=field_data.value.doctor.phone,
-                disabled=is_doctor_disabled,
-                on_value=lambda value: on_change(phone=value),
-            )
+            # components.RequiredInputText(
+            #     "Doctor Phone",
+            #     value=field_data.value.doctor.phone,
+            #     disabled=is_doctor_disabled,
+            #     on_value=lambda value: on_change(phone=value),
+            # )
 
     @components.component
     def Medicines() -> None:  # noqa: C901, PLR0915
@@ -1252,18 +1252,19 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                 )
 
             with solara.Row(style=row_style):
-                with solara.Tooltip(
-                    "Ignore the previous progress of sending the "
-                    f"prescription '{field_data.value.title}' "
-                    "to Kroll and start over from the beginning"
-                ):
-                    components.Checkbox(
-                        "Start Over",
-                        value=field_data.value.start_over,
-                        disabled=is_disabled.value,
-                        on_value=lambda value: update(start_over=value),
-                        style={"white-space": "nowrap"},
-                    )
+                # ruff: noqa: ERA001
+                # with solara.Tooltip(
+                #     "Ignore the previous progress of sending the "
+                #     f"prescription '{field_data.value.title}' "
+                #     "to Kroll and start over from the beginning"
+                # ):
+                #     components.Checkbox(
+                #         "Start Over",
+                #         value=field_data.value.start_over,
+                #         disabled=is_disabled.value,
+                #         on_value=lambda value: update(start_over=value),
+                #         style={"white-space": "nowrap"},
+                #     )
 
                 submit_disabled_reason = (
                     get_submit_disabled_reason(field_data.value, field_medicines.value)
@@ -1353,6 +1354,6 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
             },
         ):
             Patient().meta(ref="patient")
-            # Doctor().meta(ref="doctor")  # noqa: ERA001
+            Doctor().meta(ref="doctor")
             Medicines().meta(ref="medicines")
             Controller().meta(ref="controller")
