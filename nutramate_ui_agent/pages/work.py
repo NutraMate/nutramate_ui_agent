@@ -976,21 +976,33 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                             solara.Tooltip(tooltip),
                             solara.Column(style={"width": "100%"}),
                         ):
-                            values = list(work.value.data)
+                            data_list = list(work.value.data)
 
-                            if len(values) > 0:
-                                values[data_index.value] = field_data.value
+                            if len(data_list) > 0:
+                                data_list[data_index.value] = field_data.value
+
+                            values = [
+                                field_data.value.title
+                                if i == data_index.value
+                                else d.title
+                                for i, d in enumerate(work.value.data)
+                            ]
+
+                            for i, (d, v) in enumerate(
+                                zip(data_list, values, strict=True)
+                            ):
+                                if d.is_sent_successfully:
+                                    values[i] = f"🟢 {v}"
+                                elif d.is_sent_unsuccessfully:
+                                    values[i] = f"🔴 {v}"
+                                else:
+                                    values[i] = v
 
                             components.Select(
                                 label="Prescription",
                                 disabled=not _can_navigate(),
                                 index=data_index.value,
-                                values=[
-                                    field_data.value.title
-                                    if i == data_index.value
-                                    else d.title
-                                    for i, d in enumerate(work.value.data)
-                                ],
+                                values=values,
                                 on_value=lambda index, _: _navigate(index),
                                 background_color=bg_color,
                             )
@@ -1033,9 +1045,11 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                     _save_all()
                     old_work = work.value
 
-                    work.value = old_work.replace(
-                        data=[*old_work.data, *extract(files)]
-                    )
+                    data = extract(files)
+                    if len(data) == 0:
+                        return
+
+                    work.value = old_work.replace(data=[*old_work.data, *data])
 
                     data_index.value = len(old_work)
                     field_data.value = work.value[data_index.value]

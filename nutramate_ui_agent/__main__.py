@@ -243,8 +243,7 @@ def _run_production(*, host: str, port: int) -> None:
     Thread(target=target, daemon=True).start()
 
     try:
-        with contextlib.suppress(KeyboardInterrupt):
-            server.run()
+        server.run()
     except Exception:  # noqa: BLE001
         server_failed = True
         click.secho("Failed to start the application", err=True, fg="red")
@@ -285,16 +284,17 @@ def main(ctx: click.Context, *, production: bool, host: str, port: int) -> None:
 
     solara.server.app.apps["__default__"] = solara.server.app.AppScript(APP_SCRIPT_NAME)
 
-    if production:
-        _run_production(host=host, port=port)
-    else:
-        ctx.invoke(
-            solara.__main__.run,
-            app=APP_SCRIPT_NAME,
-            port=port,
-            log_config=LOGGING_CONFIG,
-            auto_restart=True,
-        )
+    with contextlib.suppress(KeyboardInterrupt):
+        if production:
+            _run_production(host=host, port=port)
+        else:
+            ctx.invoke(
+                solara.__main__.run,
+                app=APP_SCRIPT_NAME,
+                port=port,
+                log_config=LOGGING_CONFIG,
+                auto_restart=True,
+            )
 
 
 if __name__ == "__main__":
