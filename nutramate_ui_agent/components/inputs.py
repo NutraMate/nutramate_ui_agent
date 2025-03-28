@@ -30,7 +30,7 @@ T = TypeVar("T")
 
 @components.component
 def _InputTextInnerLabel(
-    label: str,
+    label: str | None,
     *,
     value: str | None = None,
     disabled: bool = False,
@@ -353,7 +353,7 @@ def FileUpload(
     file_types: Iterable[str],
     on_change: Callable[[list[File]], None],
     multiple: bool = True,
-    children: list[Element[None]],
+    children: list[Element[None]] | None = None,
     style: dict[str, str] | None = None,
 ) -> None:
     """Create a file upload component.
@@ -407,7 +407,7 @@ def _Menu(
 def Menu(
     activator: Element[None],
     *,
-    children: list[Element[None]],
+    children: list[Element[None]] | None = None,
     show_menu: bool = False,
     disabled: bool = False,
     on_open: Callable[[], None] | None = None,

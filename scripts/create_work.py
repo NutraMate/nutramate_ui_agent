@@ -1,3 +1,10 @@
+"""Create work items."""
+
+# ruff: noqa: PGH004
+
+# mypy: ignore-errors
+# ruff: noqa
+
 import os
 import io
 import time
@@ -51,7 +58,6 @@ USE_GPT = True
 
 
 class CreateWorkItems:
-
     def __init__(self, pres_collection_folder: str, work_storage_folder: str):
         os.makedirs(work_storage_folder, exist_ok=True)
 
@@ -72,7 +78,9 @@ class CreateWorkItems:
                 if ".pdf" not in pres_collection:
                     continue
 
-                pres_collection_path = os.path.join(self.pres_collection_folder, pres_collection)
+                pres_collection_path = os.path.join(
+                    self.pres_collection_folder, pres_collection
+                )
                 pres_images = os.path.join(self.pres_collection_folder, "images")
                 os.makedirs(pres_images, exist_ok=True)
 
@@ -90,14 +98,15 @@ class CreateWorkItems:
                         continue
 
                     for block in page_dict["blocks"]:
-
                         if block["type"] == 1:
-                            image_bytes = block['image']
+                            image_bytes = block["image"]
                             break
 
                     if image_bytes:
                         image = Image.open(io.BytesIO(image_bytes))
-                        document_path = os.path.join(pres_images, f"page_{p_ix+1}.png")
+                        document_path = os.path.join(
+                            pres_images, f"page_{p_ix + 1}.png"
+                        )
                         image.save(document_path, format="PNG")
 
                         extracted_data = self._extract_document_data(document_path)
@@ -106,12 +115,20 @@ class CreateWorkItems:
                         if len(medicines):
                             document_full_name = os.path.split(document_path)[-1]
                             # document_name = document_full_name.split(".")[0]
-                            document_folder = os.path.join(work_id_path, document_full_name)
+                            document_folder = os.path.join(
+                                work_id_path, document_full_name
+                            )
                             os.makedirs(document_folder, exist_ok=True)
 
-                            sample_path = os.path.join(document_folder, document_full_name)
-                            extracted_path = os.path.join(document_folder, "extraction.json")
-                            prescription_path = os.path.join(document_folder, "prescription.json")
+                            sample_path = os.path.join(
+                                document_folder, document_full_name
+                            )
+                            extracted_path = os.path.join(
+                                document_folder, "extraction.json"
+                            )
+                            prescription_path = os.path.join(
+                                document_folder, "prescription.json"
+                            )
                             pdf_path = os.path.join(document_folder, "sample.pdf")
 
                             # move original sample
@@ -123,7 +140,7 @@ class CreateWorkItems:
                                 if len(pdf_base64):
                                     pdf_data = base64.b64decode(pdf_base64)
 
-                                    with open(pdf_path, 'wb') as pdf_file:
+                                    with open(pdf_path, "wb") as pdf_file:
                                         pdf_file.write(pdf_data)
 
                                 extracted_data.pop("PDF", None)
@@ -136,13 +153,19 @@ class CreateWorkItems:
                             with open(prescription_path, "w") as fd:
                                 json.dump(extracted_data, fd, indent=4)
 
-                            logger.info(f"[{pres_collection}] Page #{p_ix+1} moved to work item.")
+                            logger.info(
+                                f"[{pres_collection}] Page #{p_ix + 1} moved to work item."
+                            )
                         else:
-                            logger.info(f"[{pres_collection}] Page #{p_ix+1} is not a valid prescription.")
+                            logger.info(
+                                f"[{pres_collection}] Page #{p_ix + 1} is not a valid prescription."
+                            )
 
                         os.remove(document_path)
 
-                logger.info(f"Total Prescription in {work_id}: {len(os.listdir(work_id_path))}")
+                logger.info(
+                    f"Total Prescription in {work_id}: {len(os.listdir(work_id_path))}"
+                )
             process_end_time = time.time() - process_start_time
             logger.info(f"Process completed in {process_end_time} seconds.")
 
@@ -155,7 +178,7 @@ class CreateWorkItems:
                 "error": str(e),
                 "class": class_name,
                 "function": func_name,
-                "traceback": tb
+                "traceback": tb,
             }
 
             logger.error(error_details)
@@ -166,7 +189,7 @@ class CreateWorkItems:
         # Generate a random name with a capital first letter
         letters = string.ascii_lowercase
         name = random.choice(string.ascii_uppercase)  # First letter uppercase
-        name += ''.join(random.choice(letters) for _ in range(length - 1))
+        name += "".join(random.choice(letters) for _ in range(length - 1))
         return name
 
     @staticmethod
@@ -179,17 +202,17 @@ class CreateWorkItems:
 
     @staticmethod
     def _extract_document_data(file_path):
-        with open(file_path, 'rb') as file:
+        with open(file_path, "rb") as file:
             response = requests.post(
                 RXS_EXTRACTOR_URL,
                 data={"use_gpt": USE_GPT},
-                files={"prescription_file": file}
+                files={"prescription_file": file},
             )
 
         return response.json() if response.status_code == 201 else {}
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     pr_folder = r"C:\Users\kroll.KFP\Desktop\ProgramSpace\samples\stress-test"
     stg = os.path.join(os.getcwd(), "storage")
     cit = CreateWorkItems(pr_folder, stg).execute()

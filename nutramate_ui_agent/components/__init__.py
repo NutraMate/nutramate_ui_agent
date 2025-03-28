@@ -2,7 +2,7 @@
 
 import functools
 from collections.abc import Callable
-from typing import TypeVar
+from typing import ParamSpec, TypeVar, get_type_hints
 
 import solara
 from reacton.core import Element
@@ -14,12 +14,30 @@ __all__ = [
 ]
 
 T = TypeVar("T", bound=None)
+P = ParamSpec("P")
+
+"""
+Python 3.13 doesn't support enforcing a certain type for *args and **kwargs (sigh).
+For Page(), its arguments must be str, but static type checker cannot check that.
+
+When the python supports this feature in the future,
+replace ... inside Callable[] with something else that can enforce this.
+
+Then remove the dynamic type checking inside the page decorator.
+"""
 
 
-def component(
-    func: Callable[..., T],
-) -> Callable[..., Element[T]]:
-    """Decorate a function as a Solara component with additional features."""
+def page(func: Callable[..., T]) -> Callable[..., Element[T]]:
+    """Decorate a function as a Solara page component with additional features."""
+    for param, type_hint in get_type_hints(func).items():
+        if param == "return":
+            continue
+
+        if not isinstance(type_hint, str):
+            raise TypeError(
+                "Page function must have str type hints for all arguments. "
+                f"Got {type_hint} for {param}"
+            )
 
     @solara.component
     def wrapper(*args: str, **kwargs: str) -> T:
@@ -28,6 +46,27 @@ def component(
         @handle_error(router=router)
         @functools.wraps(func)
         def inner(*args: str, **kwargs: str) -> T:
+            return func(*args, **kwargs)
+
+        return inner(*args, **kwargs)
+
+    return wrapper
+
+
+def component(
+    func: Callable[P, T],
+) -> Callable[P, Element[T]]:
+    """Decorate a function as a Solara component with additional features."""
+    if func.__name__ == "Page":
+        raise ValueError("For Page component, use `page` decorator instead")
+
+    @solara.component
+    def wrapper(*args: P.args, **kwargs: P.kwargs) -> T:
+        router = solara.use_router()
+
+        @handle_error(router=router)
+        @functools.wraps(func)
+        def inner(*args: P.args, **kwargs: P.kwargs) -> T:
             return func(*args, **kwargs)
 
         return inner(*args, **kwargs)

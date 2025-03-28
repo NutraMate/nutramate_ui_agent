@@ -166,7 +166,7 @@ def _submit(index: int) -> None:
         alert.success(f"Prescription '{data.title}' sent successfully!")
 
 
-@components.component
+@components.page
 def Page(work_name: str) -> None:  # noqa: C901, PLR0915
     """Work page."""
     router = solara.use_router()
@@ -1271,32 +1271,6 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                     or ""
                 )
 
-                submit_button_kwargs = {
-                    "loading": is_submitting.value,
-                    "color": Color.primary,
-                    "style": {
-                        "color": "white",
-                        "pointer-events": "auto",  # show tooltip even when disabled
-                    },
-                }
-
-                button = solara.Button(
-                    "Submit",
-                    on_click=on_submit,
-                    disabled=not _can_navigate() or len(submit_disabled_reason) != 0,
-                    **submit_button_kwargs,
-                )
-
-                if not is_disabled.value:
-                    solara.Tooltip(
-                        submit_disabled_reason
-                        or f"Send prescription '{field_data.value.title}' to Kroll",
-                        children=[button],
-                    )
-
-                if len(work.value) <= 1:
-                    return
-
                 submit_all_disabled_reason = ""
 
                 for i, d in enumerate(work.value):
@@ -1310,21 +1284,45 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
                     if submit_all_disabled_reason:
                         break
 
-                button = solara.Button(
-                    "Submit All",
-                    on_click=on_submit_all,
+                activator = solara.Button(
+                    "Submit",
                     disabled=not _can_navigate()
-                    or len(submit_all_disabled_reason) != 0,
-                    **submit_button_kwargs,
+                    or len(submit_disabled_reason) > 0
+                    or len(submit_all_disabled_reason) > 0,
+                    loading=is_submitting.value,
+                    color=Color.primary,
+                    style={"color": "white", "pointer-events": "auto"},
                 )
 
-                if is_disabled.value:
-                    return
+                with (
+                    solara.Tooltip(
+                        submit_disabled_reason
+                        or submit_all_disabled_reason
+                        or "Open the menu to send the prescription to Kroll"
+                    ),
+                    solara.Column(),
+                    components.Menu(activator=activator),
+                ):
+                    with solara.Tooltip(
+                        submit_disabled_reason
+                        or f"Send prescription '{field_data.value.title}' to Kroll"
+                    ):
+                        solara.Button(
+                            field_data.value.title,
+                            on_click=on_submit,
+                            disabled=len(submit_disabled_reason) == 0,
+                            block=True,
+                            style={"pointer-events": "auto"},
+                        )
 
-                solara.Tooltip(
-                    submit_all_disabled_reason or "Send all prescriptions to Kroll",
-                    children=[button],
-                )
+                    with solara.Tooltip("Send all prescriptions to Kroll"):
+                        solara.Button(
+                            submit_all_disabled_reason or "All",
+                            on_click=on_submit_all,
+                            disabled=len(submit_all_disabled_reason) > 0,
+                            block=True,
+                            style={"pointer-events": "auto"},
+                        )
 
     with solara.Row(
         gap=Style.gap,
