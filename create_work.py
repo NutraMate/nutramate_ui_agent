@@ -137,7 +137,6 @@ class CreateWorkItems:
                                 json.dump(extracted_data, fd, indent=4)
 
                             logger.info(f"[{pres_collection}] Page #{p_ix+1} moved to work item.")
-                            break
                         else:
                             logger.info(f"[{pres_collection}] Page #{p_ix+1} is not a valid prescription.")
 
@@ -191,6 +190,6 @@ class CreateWorkItems:
 
 
 if __name__ == '__main__':
-    pr_folder = r"I:\MedXt\StressTest\TestData\Samples"
+    pr_folder = r"C:\Users\kroll.KFP\Desktop\ProgramSpace\samples\stress-test"
     stg = os.path.join(os.getcwd(), "storage")
     cit = CreateWorkItems(pr_folder, stg).execute()
