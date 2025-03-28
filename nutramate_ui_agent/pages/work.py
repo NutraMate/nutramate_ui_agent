@@ -1331,11 +1331,9 @@ def Page(work_name: str) -> None:  # noqa: C901, PLR0915
             "height": "100%",
         },
     ):
-        with components.Head():
-            solara.Title("NutraMate AI")
-
         if is_submitting.value:
             components.Overlay()
+            return
 
         with solara.Column(
             gap=Style.gap,
