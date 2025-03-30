@@ -28,10 +28,10 @@ class Document:
         self._save_func = save_func
 
     def save(self, path: Path) -> None:
-        """Saves the document to the specified path.
+        """Save the document to the specified path.
 
         :param path: The path to save the document to.
-        """  # noqa: D401
+        """
         self._save_func(str(path))
 
 
@@ -140,13 +140,12 @@ class AutoScanner(Scanner):
             return WiaScanner()
 
         if pytwain:
-            pythoncom.CoInitialize()  # Start COM for WIA
-            wia = Dispatch("WIA.CommonDialog")  # Attempt to use WIA
-            device = wia.ShowSelectDevice()  # Show device selector
-            pythoncom.CoUninitialize()  # Cleanup COM
-            if device is not None:
-                self.logger.info("WIA-compatible scanner detected.")
-                return WiaScanner()
+            app_id = pytwain.ApplicationId(product_name="AutoScanner")
+            manager = pytwain.SourceManager(app_id)
+            sources = manager.get_sources()
+            if sources:
+                self.logger.info("TWAIN-compatible scanner detected.")
+                return TwainScanner()
 
         raise ScannerNotFoundError("No compatible scanner found.")
 
