@@ -1,198 +1,166 @@
-"""pip install pywin32 pytwain-2.3.0
-------------------------------
-Alternative: pip install twain-2.4-py3-none-any.whl -- Not recommended.
+"""Module for scanning documents from a scanner."""
 
-Three methods:
-1. WIA (Preferred for Windows scanners)
+import logging
+from abc import ABC, abstractmethod
+from collections.abc import Callable
+from pathlib import Path
+from typing import override
 
-2. TWAIN (For legacy/non-WIA scanners)
-https://sourceforge.net/projects/twain-dsm/files/TWAIN%20DSM%202%20Windows%2032%2B64/twaindsm-2.3.0.win.bin.zip/download
-Copy twaindsm.dll file to the C:\Windows\System32\ for 64 bit system.
-Run 'regsvr32 C:\Windows\System32\twaindsm.dll'
-Restart system.
+import pythoncom
+from win32com.client import Dispatch
 
-3. Utility-based automation (For proprietary drivers like Canon IJ Scan Utility, HP Scan, etc.)
-"""
-
-import os
-import winreg  # For Windows Registry access
-import win32com.client  # For printers & scanners
-import subprocess
-import sys
-import time
-import twain as pytwain
+# Attempt to import pytwain for TWAIN support, fallback to None if not available
+try:
+    import pytwain
+except ImportError:
+    pytwain = None
 
 
-class ScannerManager:
-    def __init__(self):
-        self.scanner = None
-        self.scanner_type = None  # 'WIA', 'TWAIN', or 'UTILITY'
+class ScannerNotFoundError(Exception):
+    """Exception raised when no compatible scanner is found."""
 
-    def detect_scanner(self):
-        """Detect scanner using WIA, TWAIN, or dynamic utility search."""
-        if self.detect_wia_scanner():
-            self.scanner_type = "WIA"
-            return True
-        elif self.detect_twain_scanner():
-            self.scanner_type = "TWAIN"
-            return True
-        elif self.detect_dynamic_utility_scanner():
-            self.scanner_type = "UTILITY"
-            return True
-        else:
-            print("No scanner detected. Please ensure the scanner is connected.")
-            return False
 
-    ### ---------------------------
-    ### 1. WIA Scanner Detection
-    ### ---------------------------
-    def detect_wia_scanner(self):
-        """Try detecting scanners via WIA (Windows Imaging API)"""
+class Document:
+    """Class representing a scanned document."""
+
+    @override
+    def __init__(self, save_func: Callable[[str], None]) -> None:
+        self._save_func = save_func
+
+    def save(self, path: Path) -> None:
+        """Saves the document to the specified path.
+
+        :param path: The path to save the document to.
+        """  # noqa: D401
+        self._save_func(str(path))
+
+
+class Scanner(ABC):
+    """Abstract class representing a scanner."""
+
+    @abstractmethod
+    def scan_documents(self) -> list[Document]:
+        """Scan documents from the scanner.
+
+        :returns: A list of scanned documents.
+        """
+
+
+class TwainScanner(Scanner):
+    """Scanner class that uses the TWAIN interface for scanning documents."""
+
+    @override
+    def __init__(self) -> None:
+        self.logger = logging.getLogger(self.__class__.__name__)
+
+    @override
+    def scan_documents(self) -> list[Document]:
+        self.logger.info("Initializing pytwain...")
+        app_id = pytwain.ApplicationId(
+            product_name="AutoScanner"
+        )  # Create TWAIN application ID
+        manager = pytwain.SourceManager(app_id)  # Get TWAIN source manager
+        sources = manager.get_sources()  # Get available TWAIN sources
+
+        if not sources:
+            raise ScannerNotFoundError("No TWAIN-compatible devices found.") from None
+
+        source = sources[0]  # Use the first available source
+        self.logger.info("Selected TWAIN source: %s", source.name)
+        source.open()  # Open scanner source
+
         try:
-            wia = win32com.client.Dispatch("WIA.DeviceManager")
-            scanners = [
-                device
-                for device in wia.DeviceInfos
-                if "Scanner" in device.Properties(1).Value
-            ]
+            images = source.acquire()  # Acquire images from scanner
+        finally:
+            source.close()  # Always close the source after scan
 
-            if scanners:
-                self.scanner = scanners[0].Connect()
-                print(f"WIA Scanner detected: {self.scanner.Properties(1).Value}")
-                return True
-            return False
-        except Exception as e:
-            print("WIA Scanner detection failed:", e)
-            return False
+        return [Document(img.save) for img in images]
 
-    ### ---------------------------
-    ### 2. TWAIN Scanner Detection
-    ### ---------------------------
-    def detect_twain_scanner(self):
-        """Try detecting scanners using PyTWAIN drivers"""
+
+class WiaScanner(Scanner):
+    """Scanner class that uses the WIA interface for scanning documents."""
+
+    @override
+    def __init__(self) -> None:
+        self.logger = logging.getLogger(self.__class__.__name__)
+
+    @override
+    def scan_documents(self) -> list[Document]:
+        documents: list[Document] = []
+
+        pythoncom.CoInitialize()  # Required for COM operations on Windows
+
         try:
-            manager = pytwain.SourceManager()
-            sources = manager.get_sources()
+            wia = Dispatch("WIA.CommonDialog")  # Create WIA dialog
+            device = wia.ShowSelectDevice()  # Prompt user to select scanner
 
-            if sources:
-                print(f"TWAIN Scanner detected: {sources[0].names}")
-                return True
-            else:
-                print("No TWAIN scanner found.")
-                return False
-        except Exception as e:
-            print("TWAIN Scanner detection failed:", e)
-            return False
+            if device is None:
+                raise ScannerNotFoundError("No WIA-compatible devices found.") from None
 
-    ### ------------------------------------
-    ### 3. Dynamic Utility Scanner Detection
-    ### ------------------------------------
-    def detect_dynamic_utility_scanner(self):
-        """Search for scanner utilities via registry and file system."""
-        utility_executables = [
-            "SCANUTILITY.exe",
-            "HPScan.exe",
-            "EpsonScan2.exe",
-            "ScanSnapManager.exe",
-            "ScanBack.exe",
-            "EPM.exe",
-            "DellDocHub.exe",
-        ]
-
-        # Check registry entries for installed utilities
-        try:
-            with winreg.OpenKey(
-                winreg.HKEY_LOCAL_MACHINE,
-                r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall",
-            ) as key:
-                for i in range(0, winreg.QueryInfoKey(key)[0]):
-                    try:
-                        subkey = winreg.EnumKey(key, i)
-                        with winreg.OpenKey(key, subkey) as app_key:
-                            try:
-                                install_location = winreg.QueryValueEx(
-                                    app_key, "InstallLocation"
-                                )[0]
-                                for exe in utility_executables:
-                                    possible_path = os.path.join(install_location, exe)
-                                    if os.path.exists(possible_path):
-                                        self.scanner = possible_path
-                                        print(
-                                            f"Scanner Utility detected via Registry: {possible_path}"
-                                        )
-                                        return True
-                            except FileNotFoundError:
-                                continue
-                    except EnvironmentError:
-                        continue
-        except Exception as e:
-            print(f"Registry search failed: {e}")
-
-        # Scan common installation folders
-        common_paths = [r"C:\Program Files", r"C:\Program Files (x86)"]
-        for path in common_paths:
-            for root, _, files in os.walk(path):
-                for exe in utility_executables:
-                    if exe in files:
-                        self.scanner = os.path.join(root, exe)
-                        print(
-                            f"Scanner Utility detected via Folder Search: {self.scanner}"
-                        )
-                        return True
-        return False
-
-    ### ---------------------------
-    ### Start Scanning
-    ### ---------------------------
-    def start_scan(self, save_path=None):
-        """Attempt scanning based on detected method."""
-        if self.scanner_type == "WIA":
-            self.scan_wia(save_path)
-        elif self.scanner_type == "TWAIN":
-            self.scan_twain(save_path)
-        elif self.scanner_type == "UTILITY":
-            self.scan_utility(save_path)
-        else:
-            print("No scanner method available.")
-
-    ### ---------------------------
-    ### WIA Scanning
-    ### ---------------------------
-    def scan_wia(self, save_path):
-        try:
-            print("Scanning document via WIA...")
-            img = self.scanner.Items(1).Transfer()
-
-            save_path = save_path or os.path.join(
-                os.path.expanduser("~"), "Documents", "scanned_image.jpg"
+            self.logger.info(
+                "Device Selected: %s", str(device.Properties["Name"].Value)
             )
-            img.SaveFile(save_path)
-            print(f"Scanning successful! Image saved at: {save_path}")
+            self.logger.info("Starting WIA scan. Press Ctrl+C to interrupt.\n")
 
-        except Exception as e:
-            print(f"WIA Scanning failed: {e}")
+            while True:
+                try:
+                    image = wia.ShowTransfer(device.Items[1])  # Transfer scanned image
+                except Exception as e:
+                    if "no documents left" in str(e).lower():
+                        break
+                    raise
 
-    ### ---------------------------
-    ### Utility-based Scanning Process
-    ### ---------------------------
-    def scan_utility(self, save_path):
-        try:
-            print(f"Triggering scanner utility: {self.scanner}")
-            subprocess.run([self.scanner], check=True)
-            print(
-                "Scanner Utility successfully triggered. Check the default save location for your scanned image."
-            )
-        except Exception as e:
-            print(f"Scanner Utility failed: {e}")
+                if not image:
+                    raise RuntimeError("Scan failed or canceled.") from None
+
+                documents.append(Document(image.SaveFile))
+        finally:
+            pythoncom.CoUninitialize()  # Cleanup COM
+
+        return documents
+
+
+class AutoScanner(Scanner):
+    """Automatically detects the available scanner interface (WIA or TWAIN) and
+    performs scanning.
+    """
+
+    @override
+    def __init__(self) -> None:
+        self.logger = logging.getLogger(self.__class__.__name__)
+        self.scanner = self._get_scanner()
+
+    def _get_scanner(self) -> Scanner:
+        pythoncom.CoInitialize()  # Start COM for WIA
+        wia = Dispatch("WIA.CommonDialog")  # Attempt to use WIA
+        device = wia.ShowSelectDevice()  # Show device selector
+        pythoncom.CoUninitialize()  # Cleanup COM
+        if device is not None:
+            self.logger.info("WIA-compatible scanner detected.")
+            return WiaScanner()
+
+        if pytwain:
+            pythoncom.CoInitialize()  # Start COM for WIA
+            wia = Dispatch("WIA.CommonDialog")  # Attempt to use WIA
+            device = wia.ShowSelectDevice()  # Show device selector
+            pythoncom.CoUninitialize()  # Cleanup COM
+            if device is not None:
+                self.logger.info("WIA-compatible scanner detected.")
+                return WiaScanner()
+
+        raise ScannerNotFoundError("No compatible scanner found.")
+
+    @override
+    def scan_documents(self) -> list[Document]:
+        return self.scanner.scan_documents()
 
 
 if __name__ == "__main__":
-    scanner = ScannerManager()
+    logger = logging.getLogger(__name__)
 
-    if scanner.detect_scanner():
-        save_path = os.path.join(
-            os.path.expanduser("~"), "Documents", "scanned_image.jpg"
-        )
-        scanner.start_scan(save_path)
-    else:
-        print("No scanner detected. Please ensure your scanner is connected.")
+    scanner = AutoScanner()  # Initialize scanner
+    scanned = scanner.scan_documents()  # Start scanning
+
+    for i, doc in enumerate(scanned):
+        logger.info("Scanned document: %s", doc)
+        doc.save(Path(f"scanned_{i}.jpg"))

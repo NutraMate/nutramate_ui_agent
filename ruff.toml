@@ -28,7 +28,6 @@ exclude = [
     "venv",
     "migrations",
     "**/automation_engine",
-    "**/api/scanner.py",
 ]
 
 line-length = 88

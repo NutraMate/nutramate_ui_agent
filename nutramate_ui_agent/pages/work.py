@@ -149,6 +149,10 @@ def _navigate(index: int) -> None:
 
 
 def _submit(index: int) -> None:
+    if not platform.IS_WINDOWS:
+        alert.error("This feature is only available on Windows.")
+        return
+
     logger.debug("Submitting data to Kroll: %s", str(field_data.value))
 
     _save_all()
@@ -861,26 +865,30 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
             alert.error("This feature is only available on Windows.")
             return
 
-        from nutramate_ui_agent.api.scanner import ScannerManager
+        from nutramate_ui_agent.api.scanner import AutoScanner, ScannerNotFoundError
 
         try:
-            images = ScannerManager().start_scan()
+            docs = AutoScanner().scan_documents()
+        except ScannerNotFoundError:
+            alert.error("Could not find a connected scanner.")
+            logger.exception("")
+            return
         except Exception:
             alert.error("Something went wrong while scanning prescriptions.")
             logger.exception("")
             return
 
-        if len(images) == 0:
+        if len(docs) == 0:
             alert.info("No prescriptions scanned from the connected scanner.")
             return
 
         files: list[File] = []
-        for i, image in enumerate(images):
-            data_name = f"{i}.pdf"
+        for i, doc in enumerate(docs):
+            data_name = f"{i}.jpg"
             data_path = work.value.path / data_name
 
             data_path.mkdir(parents=True, exist_ok=True)
-            image.save(str(data_path))
+            doc.save(data_path)
 
             files.append(
                 File(
