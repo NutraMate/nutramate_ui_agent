@@ -177,7 +177,7 @@ def _submit(index: int) -> None:
         alert.success(f"Prescription '{data.title}' sent successfully!")
 
 
-def _overlay_handler(func: Callable[P, T]) -> Callable[P, T]:
+def _handle_overlay(func: Callable[P, T]) -> Callable[P, T]:
     def wrapper(*args: P.args, **kwargs: P.kwargs) -> T:
         show_overlay.value = True
 
@@ -877,7 +877,7 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
         return data
 
     @handle_error(router=router)
-    @_overlay_handler
+    @_handle_overlay
     def scan() -> None:
         if platform.get() != OperatingSystem.WINDOWS:
             alert.error("This feature is only available on Windows.")
@@ -1181,7 +1181,7 @@ def Controller() -> None:  # noqa: C901, PLR0915
     )
 
     @handle_error(router=router)
-    @_overlay_handler
+    @_handle_overlay
     def on_submit() -> None:
         is_disabled.value = True
 
@@ -1195,7 +1195,7 @@ def Controller() -> None:  # noqa: C901, PLR0915
             is_disabled.value = False
 
     @handle_error(router=router)
-    @_overlay_handler
+    @_handle_overlay
     def on_submit_all() -> None:
         is_disabled.value = True
 
@@ -1336,7 +1336,7 @@ def Page(work_name: str) -> None:
     router = solara.use_router()
 
     @handle_error(router=router)
-    @_overlay_handler
+    @_handle_overlay
     def init() -> None:
         if not storage.has(work_name):
             router.push(NOT_FOUND_URL)

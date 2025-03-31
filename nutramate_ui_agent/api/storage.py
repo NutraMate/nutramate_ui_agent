@@ -215,6 +215,7 @@ MedicineJson = TypedDict(
         "Additional_Action": str,
         "Disp_In_Pack_Size": bool,
         "Rx-Status": MedicineStatus,
+        "Seen": bool,
     },
 )
 
@@ -272,6 +273,7 @@ class Medicine(RequiredMixin, JsonLike["Medicine", MedicineJson], Replaceable):
                 json.get("Disp_In_Pack_Size", Medicine.dispense_in_pack_size)
             ),
             status=json.get("Rx-Status", Medicine.status),
+            is_seen=bool(json.get("Seen", Medicine.is_seen)),
         )
 
     @override
@@ -289,6 +291,7 @@ class Medicine(RequiredMixin, JsonLike["Medicine", MedicineJson], Replaceable):
             "Additional_Action": self.additional_action,
             "Disp_In_Pack_Size": self.dispense_in_pack_size,
             "Rx-Status": self.status,
+            "Seen": self.is_seen,
         }
 
 
@@ -305,6 +308,7 @@ DataJson = TypedDict(
         "Prescription-Date": str,
         "Adjudication-Decision": AdjudicationDecision,
         "Image-Path": str,
+        "Seen": bool,
     },
 )
 
@@ -313,10 +317,6 @@ DataJson = TypedDict(
 class Data(RequiredMixin, JsonLike["Data", DataJson], Replaceable):
     """Storage data."""
 
-    _AdjudicationDecision = Literal[
-        "Ignore", "Fill Later", "Fill Now", "Finalize Work Order"
-    ]
-
     name: str | None = None
     work_name: str | None = None
 
@@ -324,7 +324,7 @@ class Data(RequiredMixin, JsonLike["Data", DataJson], Replaceable):
     patient: Patient = field(default_factory=Patient)
     medicines: list[Medicine] = field(default_factory=list)
     prescription_date: datetime = field(default_factory=datetime.now)
-    adjudication_decision: _AdjudicationDecision = get_args(_AdjudicationDecision)[0]
+    adjudication_decision: AdjudicationDecision = get_args(AdjudicationDecision)[0]
     prescription_file: File = field(default_factory=File)
     corrected_prescription_file: File = field(default_factory=File)
 
@@ -434,7 +434,7 @@ class Data(RequiredMixin, JsonLike["Data", DataJson], Replaceable):
 
         :return: The adjudication decision options
         """
-        return get_args(Data._AdjudicationDecision)
+        return get_args(AdjudicationDecision)
 
     @override
     @staticmethod
@@ -449,6 +449,7 @@ class Data(RequiredMixin, JsonLike["Data", DataJson], Replaceable):
             adjudication_decision=json.get(
                 "Adjudication-Decision", Data.adjudication_decision
             ),
+            is_seen=json.get("Seen", Data.is_seen),
             **kwargs,  # type: ignore[arg-type]
         )
 
@@ -465,6 +466,7 @@ class Data(RequiredMixin, JsonLike["Data", DataJson], Replaceable):
             "Image-Path": str(
                 (self.path / self.corrected_prescription_file.name).absolute()
             ),
+            "Seen": self.is_seen,
         }
 
     def save(self) -> None:

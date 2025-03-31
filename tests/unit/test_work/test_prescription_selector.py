@@ -1,6 +1,7 @@
 """Test the work page."""
 
 from collections.abc import Iterable
+from unittest.mock import patch
 
 import pytest
 import solara
@@ -14,7 +15,7 @@ from nutramate_ui_agent.pages.work import (
     _navigate,
     work,
 )
-from tests.unit import create_data
+from tests.unit import create_data, create_works
 
 WORK_NAME = "test"
 
@@ -51,10 +52,13 @@ def test_prev_button(rc: _RenderContext) -> None:
         )
 
 
+@patch.object(storage.Data, "are_required_filled", return_value=True)
 def test_next_button(rc: _RenderContext) -> None:
     """Test next button."""
     data_len = 3
-    work.value = work.value.replace(data=create_data(WORK_NAME, data_len))
+
+    create_works([WORK_NAME], data_len)[0].save()
+    _init(WORK_NAME)
 
     next_button = rc.find(v.Btn).widgets[1]
     _navigate(data_len - 1)
@@ -63,7 +67,8 @@ def test_next_button(rc: _RenderContext) -> None:
     for i in range(data_len - 1):
         _navigate(i)
         assert not next_button.disabled, (
-            f"Next button should be enabled for the item {i}"
+            f"Next button should be enabled for the item {i} "
+            f"with the number of items: {data_len}"
         )
 
 

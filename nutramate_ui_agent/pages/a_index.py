@@ -52,7 +52,7 @@ def Page() -> None:  # noqa: C901, PLR0915
 
     solara.use_effect(lambda: works.set(list(storage.load_all())), [])
 
-    def overlay_handler(func: Callable[P, T]) -> Callable[P, T]:
+    def handle_overlay(func: Callable[P, T]) -> Callable[P, T]:
         def wrapper(*args: P.args, **kwargs: P.kwargs) -> T:
             show_overlay.value = True
 
@@ -203,22 +203,23 @@ def Page() -> None:  # noqa: C901, PLR0915
         is_loading.value = False
 
     @handle_error(router=router)
-    @overlay_handler
+    @handle_overlay
     def collect() -> None:
-        is_loading.value = True
+        if platform.get() != OperatingSystem.WINDOWS:
+            alert.error("This feature is only available on Windows.")
+            return
+
         try:
             work = kroll.collect_inbound_data()
         except KrollError as e:
             alert.error(f"Could not collect prescriptions from Kroll: {e}")
             logger.exception("")
-            is_loading.value = False
             return
         except Exception:
             alert.error(
                 "Something went wrong while collecting prescription from Kroll."
             )
             logger.exception("")
-            is_loading.value = False
             return
 
         alert.success(
@@ -227,7 +228,7 @@ def Page() -> None:  # noqa: C901, PLR0915
         router.push(f"/work/{work.name}")
 
     @handle_error(router=router)
-    @overlay_handler
+    @handle_overlay
     def scan() -> None:
         if platform.get() != OperatingSystem.WINDOWS:
             alert.error("This feature is only available on Windows.")
