@@ -255,7 +255,7 @@ def Page() -> None:  # noqa: C901, PLR0915
         )
 
         for i, doc in enumerate(docs):
-            data_name = f"{datetime.now().astimezone().strftime("%Y%m%d%H%M%S")}.jpg"
+            data_name = f"{datetime.now().astimezone().strftime('%Y%m%d%H%M%S')}.jpg"
             data_path = work.path / data_name
 
             data_path.mkdir(parents=True, exist_ok=True)

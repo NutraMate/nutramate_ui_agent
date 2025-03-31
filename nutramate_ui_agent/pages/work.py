@@ -2,8 +2,8 @@
 
 import logging
 from collections.abc import Callable, Iterable, Sequence
+from datetime import datetime
 from typing import ParamSpec, TypeVar
-from datetime import datetime, UTC
 
 import solara
 import solara.lab
@@ -899,8 +899,8 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
             return
 
         files: list[File] = []
-        for i, doc in enumerate(docs):
-            data_name = f"{datetime.now().astimezone().strftime("%Y%m%d%H%M%S")}.jpg"
+        for doc in docs:
+            data_name = f"{datetime.now().astimezone().strftime('%Y%m%d%H%M%S')}.jpg"
             data_path = work.value.path / data_name
 
             data_path.mkdir(parents=True)
