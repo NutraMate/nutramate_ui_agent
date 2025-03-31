@@ -870,7 +870,7 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
         ]
 
         progress.value = False
-        is_disabled.value = len(work.value) == 0
+        is_disabled.value = len(data) + len(work.value) == 0
 
         logger.info("Number of extracted data: %d", len(data))
 
