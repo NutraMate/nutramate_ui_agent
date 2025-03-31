@@ -979,7 +979,6 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
 
         new_work[data_index.value] = new_work[data_index.value].replace(is_seen=True)
 
-        data_index.value = min(data_index.value, len(new_work) - 1)
         field_data.value = new_work[data_index.value]
         medicine_index.value = field_data.value.medicine_index
         field_medicines.value = field_data.value.medicines
@@ -1317,7 +1316,7 @@ def Controller() -> None:  # noqa: C901, PLR0915
                 solara.Button(
                     "Submit",
                     on_click=on_submit,
-                    disabled=len(submit_disabled_reason) > 0,
+                    disabled=is_disabled.value or len(submit_disabled_reason) > 0,
                     color=Color.primary,
                     style={"color": "white", "pointer-events": "auto"},
                 )
@@ -1328,7 +1327,7 @@ def Controller() -> None:  # noqa: C901, PLR0915
                 solara.Button(
                     "Submit All",
                     on_click=on_submit_all,
-                    disabled=len(submit_all_disabled_reason) > 0,
+                    disabled=is_disabled.value or len(submit_all_disabled_reason) > 0,
                     color=Color.primary,
                     style={"color": "white", "pointer-events": "auto"},
                 )
