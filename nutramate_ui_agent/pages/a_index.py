@@ -254,7 +254,7 @@ def Page() -> None:  # noqa: C901, PLR0915
             "Scanned_" + datetime.now().astimezone().strftime("%Y%m%d%H%M%S")
         )
 
-        for i, doc in enumerate(docs):
+        for doc in docs:
             data_name = f"{datetime.now().astimezone().strftime('%Y%m%d%H%M%S')}.jpg"
             data_path = work.path / data_name
 
@@ -294,11 +294,13 @@ def Page() -> None:  # noqa: C901, PLR0915
 
             work.append(p.to_data(work_name=work.name))
 
-        # if len(work) == 0:
-        #     work.delete()
-        #     return
+        if len(work) == 0:
+            work.delete()
+            alert.info("No work created because no prescription was processed.")
+            return
 
         work.save()
+        works.value = [*works.value, work]
         alert.success(f"Created a work '{work.name}' with scanned prescriptions.")
 
     with solara.Column(style={"height": "100%", "width": "100%"}):
