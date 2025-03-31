@@ -17,6 +17,7 @@ from nutramate_ui_agent.api.exceptions import (
 )
 from nutramate_ui_agent.utils import File, alert, handle_error, listeners, platform
 from nutramate_ui_agent.utils.constants import NOT_FOUND_URL
+from nutramate_ui_agent.utils.platform import OperatingSystem, OSNotSupportedError
 from nutramate_ui_agent.utils.themes import Color, Style
 
 __all__ = ["Page"]
@@ -150,9 +151,9 @@ def _navigate(index: int) -> None:
 
 
 def _submit(index: int) -> None:
-    if not platform.IS_WINDOWS:
+    if platform.get() != OperatingSystem.WINDOWS:
         alert.error("This feature is only available on Windows.")
-        return
+        raise OSNotSupportedError
 
     logger.debug("Submitting data to Kroll: %s", str(field_data.value))
 
@@ -875,7 +876,7 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
     @handle_error(router=router)
     @_overlay_handler
     def scan() -> None:
-        if not platform.IS_WINDOWS:
+        if platform.get() != OperatingSystem.WINDOWS:
             alert.error("This feature is only available on Windows.")
             return
 
@@ -1167,33 +1168,35 @@ def Controller() -> None:  # noqa: C901, PLR0915
     )
 
     @handle_error(router=router)
+    @_overlay_handler
     def on_submit() -> None:
-        show_overlay.value = True
         is_disabled.value = True
 
         try:
             _submit(data_index.value)
+        except OSNotSupportedError:
+            pass
         except Exception:
             logger.exception(msg="")
         finally:
-            show_overlay.value = False
             is_disabled.value = False
 
     @handle_error(router=router)
+    @_overlay_handler
     def on_submit_all() -> None:
-        show_overlay.value = True
         is_disabled.value = True
 
         for i in range(len(work.value)):
             try:
                 _submit(i)
+            except OSNotSupportedError:
+                break
             except Exception:
                 logger.exception("")
 
                 if not continue_with_error.value:
                     break
 
-        show_overlay.value = False
         is_disabled.value = False
 
     @handle_error(router=router)
@@ -1290,49 +1293,28 @@ def Controller() -> None:  # noqa: C901, PLR0915
                 if submit_all_disabled_reason:
                     break
 
-            activator = solara.Button(
-                "Submit",
-                disabled=not _can_navigate()
-                or (
-                    len(submit_disabled_reason) > 0
-                    and len(submit_all_disabled_reason) > 0
-                ),
-                loading=show_overlay.value,
-                color=Color.primary,
-                style={"color": "white", "pointer-events": "auto"},
-            )
-
-            with (
-                solara.Tooltip(
-                    "Open the menu to send the prescription to Kroll"
-                    if not submit_disabled_reason or not submit_all_disabled_reason
-                    else submit_disabled_reason or submit_all_disabled_reason
-                ),
-                solara.Column(),
-                components.Menu(activator=activator),
+            with solara.Tooltip(
+                submit_disabled_reason
+                or f"Send prescription '{field_data.value.title}' to Kroll"
             ):
-                with solara.Tooltip(
-                    submit_disabled_reason
-                    or f"Send prescription '{field_data.value.title}' to Kroll"
-                ):
-                    solara.Button(
-                        field_data.value.title,
-                        on_click=on_submit,
-                        disabled=len(submit_disabled_reason) > 0,
-                        block=True,
-                        style={"pointer-events": "auto"},
-                    )
+                solara.Button(
+                    "Submit",
+                    on_click=on_submit,
+                    disabled=len(submit_disabled_reason) > 0,
+                    color=Color.primary,
+                    style={"color": "white", "pointer-events": "auto"},
+                )
 
-                with solara.Tooltip(
-                    submit_all_disabled_reason or "Send all prescriptions to Kroll"
-                ):
-                    solara.Button(
-                        "All",
-                        on_click=on_submit_all,
-                        disabled=len(submit_all_disabled_reason) > 0,
-                        block=True,
-                        style={"pointer-events": "auto"},
-                    )
+            with solara.Tooltip(
+                submit_all_disabled_reason or "Send all prescriptions to Kroll"
+            ):
+                solara.Button(
+                    "Submit All",
+                    on_click=on_submit_all,
+                    disabled=len(submit_all_disabled_reason) > 0,
+                    color=Color.primary,
+                    style={"color": "white", "pointer-events": "auto"},
+                )
 
 
 @components.page

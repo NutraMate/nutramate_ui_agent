@@ -17,6 +17,7 @@ from nutramate_ui_agent.api.exceptions import (
     RateLimitError,
 )
 from nutramate_ui_agent.utils import File, alert, handle_error, platform, to_ordinal
+from nutramate_ui_agent.utils.platform import OperatingSystem
 from nutramate_ui_agent.utils.themes import Color
 
 __all__ = [
@@ -228,7 +229,7 @@ def Page() -> None:  # noqa: C901, PLR0915
     @handle_error(router=router)
     @overlay_handler
     def scan() -> None:
-        if not platform.IS_WINDOWS:
+        if platform.get() != OperatingSystem.WINDOWS:
             alert.error("This feature is only available on Windows.")
             return
 
