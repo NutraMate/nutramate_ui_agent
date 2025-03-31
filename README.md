@@ -1,6 +1,8 @@
 # NutraMate UI Agent
 
-## How to Setup the Environment
+This package requires a python version `3.12` or higher.
+
+## How to Setup and Run
 
 Copy `.env.example` to `.env` and fill in the values.
 
@@ -9,9 +11,23 @@ cp .env.example .env
 nano .env
 ```
 
-## How to Run
-
 ### Development
+
+Create a virtual environment
+
+```bash
+python -m venv venv
+```
+
+Activate the virtual environment
+
+```bash
+# For macOS/Linux
+source venv/bin/activate
+
+# For Windows
+.\venv\Scripts\Activate
+```
 
 Install the dependencies
 
@@ -34,6 +50,22 @@ python -m nutramate_ui_agent
 Visit [http://localhost:8765](http://localhost:8765)
 
 ### Production
+
+Create a virtual environment
+
+```bash
+python -m venv venv
+```
+
+Activate the virtual environment
+
+```bash
+# For macOS/Linux
+source venv/bin/activate
+
+# For Windows
+.\venv\Scripts\Activate
+```
 
 Install the dependencies
 
@@ -69,7 +101,7 @@ Run the linter
 ruff check
 ```
 
-Fix the linter errors
+Automatically fix the errors found from the linter
 
 ```bash
 ruff check --fix
@@ -87,4 +119,12 @@ For faster static type checking, use `dmypy`
 
 ```bash
 dmypy run -- .
+```
+
+### Git Hooks
+
+Run the pre-commit hooks
+
+```bash
+pre-commit run --all-files
 ```
