@@ -470,6 +470,7 @@ class Data(RequiredMixin, JsonLike["Data", DataJson], Replaceable):
     def save(self) -> None:
         """Save data to work."""
         self.path.mkdir(parents=True, exist_ok=True)
+
         (self.path / _PRESCRIPTION_FILE_NAME).write_text(
             json.dumps(
                 self.to_json(),

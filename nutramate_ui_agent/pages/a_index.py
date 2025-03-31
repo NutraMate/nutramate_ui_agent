@@ -256,6 +256,7 @@ def Page() -> None:  # noqa: C901, PLR0915
 
         for doc in docs:
             data_name = f"{datetime.now().astimezone().strftime('%Y%m%d%H%M%S')}.jpg"
+            logger.debug("Scanned document name: %s", data_name)
             data_path = work.path / data_name
 
             data_path.mkdir(parents=True, exist_ok=True)
@@ -365,14 +366,14 @@ def Page() -> None:  # noqa: C901, PLR0915
                     "Scan Prescriptions",
                     disabled=is_loading.value or show_overlay.value,
                     loading=show_overlay.value,
-                    on_click=scan,
+                    on_click=lambda: scan(),
                 ).meta(ref="scan_button")
             with solara.Tooltip("Load inbound prescriptions from Kroll"):
                 solara.Button(
                     "Load Inbound Prescriptions",
                     disabled=is_loading.value or show_overlay.value,
                     loading=show_overlay.value,
-                    on_click=collect,
+                    on_click=lambda: collect(),
                 ).meta(ref="collect_button")
 
             solara.Button(

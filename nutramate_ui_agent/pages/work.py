@@ -148,7 +148,7 @@ def _navigate(index: int) -> None:
 
     _save_all()
 
-    logger.debug("Navigated to data: %s", str(field_data.value))
+    logger.info("Navigated to %dth data", index)
 
 
 def _submit(index: int) -> None:
@@ -872,6 +872,8 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
         progress.value = False
         is_disabled.value = len(work.value) == 0
 
+        logger.info("Number of extracted data: %d", len(data))
+
         return data
 
     @handle_error(router=router)
@@ -917,8 +919,17 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
                 )
             )
 
-        work.value.replace(name=work_name, data=[*work.value.data, *extract(files)])
+        data = extract(files)
+
+        if len(data) == 0:
+            return
+
+        old_work = work.value
+        work.value = work.value.replace(name=work_name, data=[*work.value.data, *data])
         work.value.save()
+
+        logger.info("Scanned %d documents.", len(data))
+        _navigate(len(old_work))
 
     @handle_error(router=router)
     def refresh() -> None:
