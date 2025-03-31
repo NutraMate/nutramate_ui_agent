@@ -255,7 +255,7 @@ def Page() -> None:  # noqa: C901, PLR0915
         )
 
         for i, doc in enumerate(docs):
-            data_name = f"{i}.jpg"
+            data_name = f"{datetime.now().astimezone().strftime("%Y%m%d%H%M%S")}.jpg"
             data_path = work.path / data_name
 
             data_path.mkdir(parents=True, exist_ok=True)
@@ -268,7 +268,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                     File(
                         name=data_name,
                         size=file_path.stat().st_size,
-                        type_="image/jpeg",
+                        type_="image/jpg",
                         data=file_path,
                     ),
                     work_name=work.name,
@@ -294,9 +294,9 @@ def Page() -> None:  # noqa: C901, PLR0915
 
             work.append(p.to_data(work_name=work.name))
 
-        if len(work) == 0:
-            work.delete()
-            return
+        # if len(work) == 0:
+        #     work.delete()
+        #     return
 
         work.save()
         alert.success(f"Created a work '{work.name}' with scanned prescriptions.")

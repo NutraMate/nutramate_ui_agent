@@ -3,6 +3,7 @@
 import logging
 from collections.abc import Callable, Iterable, Sequence
 from typing import ParamSpec, TypeVar
+from datetime import datetime, UTC
 
 import solara
 import solara.lab
@@ -899,10 +900,10 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
 
         files: list[File] = []
         for i, doc in enumerate(docs):
-            data_name = f"{i}.jpg"
+            data_name = f"{datetime.now().astimezone().strftime("%Y%m%d%H%M%S")}.jpg"
             data_path = work.value.path / data_name
 
-            data_path.mkdir(parents=True, exist_ok=True)
+            data_path.mkdir(parents=True)
             file_path = data_path / data_name
 
             doc.save(file_path)
@@ -917,6 +918,7 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
             )
 
         work.value.replace(name=work_name, data=[*work.value.data, *extract(files)])
+        work.value.save()
 
     @handle_error(router=router)
     def refresh() -> None:
