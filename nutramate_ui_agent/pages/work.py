@@ -1,8 +1,8 @@
 """Page to update and send the prescriptions to Kroll."""
 
 import logging
-from collections.abc import Iterable, Sequence
-from typing import TypeVar
+from collections.abc import Callable, Iterable, Sequence
+from typing import ParamSpec, TypeVar
 
 import solara
 import solara.lab
@@ -22,6 +22,7 @@ from nutramate_ui_agent.utils.themes import Color, Style
 __all__ = ["Page"]
 
 T = TypeVar("T")
+P = ParamSpec("P")
 
 logger = logging.getLogger(__name__)
 
@@ -35,7 +36,7 @@ field_data = solara.reactive(storage.Data())
 field_medicines: solara.Reactive[list[storage.Medicine]] = solara.reactive([])
 
 is_disabled = solara.reactive(value=True)
-is_submitting = solara.reactive(value=False)
+show_overlay = solara.reactive(value=False)
 continue_with_error = solara.reactive(value=False)
 
 
@@ -113,7 +114,7 @@ def _reset() -> None:
     field_medicines.value = []
 
     is_disabled.value = True
-    is_submitting.value = False
+    show_overlay.value = False
     continue_with_error.value = False
 
     logger.info("Workspace has been reset.")
@@ -172,6 +173,18 @@ def _submit(index: int) -> None:
         raise
     else:
         alert.success(f"Prescription '{data.title}' sent successfully!")
+
+
+def _overlay_handler(func: Callable[P, T]) -> Callable[P, T]:
+    def wrapper(*args: P.args, **kwargs: P.kwargs) -> T:
+        show_overlay.value = True
+
+        try:
+            return func(*args, **kwargs)
+        finally:
+            show_overlay.value = False
+
+    return wrapper
 
 
 @components.component
@@ -855,11 +868,12 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
         ]
 
         progress.value = False
-        is_disabled.value = len(data) == 0
+        is_disabled.value = len(work.value) == 0
 
         return data
 
     @handle_error(router=router)
+    @_overlay_handler
     def scan() -> None:
         if not platform.IS_WINDOWS:
             alert.error("This feature is only available on Windows.")
@@ -888,14 +902,16 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
             data_path = work.value.path / data_name
 
             data_path.mkdir(parents=True, exist_ok=True)
-            doc.save(data_path)
+            file_path = data_path / data_name
+
+            doc.save(file_path)
 
             files.append(
                 File(
                     name=data_name,
-                    size=data_path.stat().st_size,
-                    type_="application/pdf",
-                    data=data_path,
+                    size=file_path.stat().st_size,
+                    type_="image/jpeg",
+                    data=file_path,
                 )
             )
 
@@ -1152,7 +1168,7 @@ def Controller() -> None:  # noqa: C901, PLR0915
 
     @handle_error(router=router)
     def on_submit() -> None:
-        is_submitting.value = True
+        show_overlay.value = True
         is_disabled.value = True
 
         try:
@@ -1160,12 +1176,12 @@ def Controller() -> None:  # noqa: C901, PLR0915
         except Exception:
             logger.exception(msg="")
         finally:
-            is_submitting.value = False
+            show_overlay.value = False
             is_disabled.value = False
 
     @handle_error(router=router)
     def on_submit_all() -> None:
-        is_submitting.value = True
+        show_overlay.value = True
         is_disabled.value = True
 
         for i in range(len(work.value)):
@@ -1177,7 +1193,7 @@ def Controller() -> None:  # noqa: C901, PLR0915
                 if not continue_with_error.value:
                     break
 
-        is_submitting.value = False
+        show_overlay.value = False
         is_disabled.value = False
 
     @handle_error(router=router)
@@ -1281,7 +1297,7 @@ def Controller() -> None:  # noqa: C901, PLR0915
                     len(submit_disabled_reason) > 0
                     and len(submit_all_disabled_reason) > 0
                 ),
-                loading=is_submitting.value,
+                loading=show_overlay.value,
                 color=Color.primary,
                 style={"color": "white", "pointer-events": "auto"},
             )
@@ -1325,6 +1341,7 @@ def Page(work_name: str) -> None:
     router = solara.use_router()
 
     @handle_error(router=router)
+    @_overlay_handler
     def init() -> None:
         if not storage.has(work_name):
             router.push(NOT_FOUND_URL)
@@ -1341,7 +1358,7 @@ def Page(work_name: str) -> None:
             "height": "100%",
         },
     ):
-        if is_submitting.value:
+        if show_overlay.value:
             components.Overlay()
             return
 

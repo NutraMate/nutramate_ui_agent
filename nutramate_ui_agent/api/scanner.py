@@ -9,12 +9,6 @@ from typing import override
 import pythoncom
 from win32com.client import Dispatch
 
-# Attempt to import pytwain for TWAIN support, fallback to None if not available
-try:
-    import pytwain
-except ImportError:
-    pytwain = None
-
 
 class ScannerNotFoundError(Exception):
     """Exception raised when no compatible scanner is found."""
@@ -25,6 +19,7 @@ class Document:
 
     @override
     def __init__(self, save_func: Callable[[str], None]) -> None:
+        self.logger = logging.getLogger(self.__class__.__name__)
         self._save_func = save_func
 
     def save(self, path: Path) -> None:
@@ -32,6 +27,7 @@ class Document:
 
         :param path: The path to save the document to.
         """
+        self.logger.info("Saving document to %s", path)
         self._save_func(str(path))
 
 
@@ -55,6 +51,8 @@ class TwainScanner(Scanner):
 
     @override
     def scan_documents(self) -> list[Document]:
+        import pytwain
+
         self.logger.info("Initializing pytwain...")
         app_id = pytwain.ApplicationId(
             product_name="AutoScanner"
@@ -139,7 +137,11 @@ class AutoScanner(Scanner):
             self.logger.info("WIA-compatible scanner detected.")
             return WiaScanner()
 
-        if pytwain:
+        try:
+            import pytwain
+        except ImportError:
+            pass
+        else:
             app_id = pytwain.ApplicationId(product_name="AutoScanner")
             manager = pytwain.SourceManager(app_id)
             sources = manager.get_sources()

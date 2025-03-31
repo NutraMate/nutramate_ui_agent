@@ -1,7 +1,9 @@
 """Pages to manage all prescriptions."""
 
 import logging
+from collections.abc import Callable
 from datetime import datetime
+from typing import ParamSpec, TypeVar
 
 import solara
 import solara.lab
@@ -20,6 +22,9 @@ from nutramate_ui_agent.utils.themes import Color
 __all__ = [
     "Page",
 ]
+
+T = TypeVar("T")
+P = ParamSpec("P")
 
 logger = logging.getLogger(__name__)
 
@@ -45,6 +50,17 @@ def Page() -> None:  # noqa: C901, PLR0915
     work_name_error = solara.use_reactive("")
 
     solara.use_effect(lambda: works.set(list(storage.load_all())), [])
+
+    def overlay_handler(func: Callable[P, T]) -> Callable[P, T]:
+        def wrapper(*args: P.args, **kwargs: P.kwargs) -> T:
+            show_overlay.value = True
+
+            try:
+                return func(*args, **kwargs)
+            finally:
+                show_overlay.value = False
+
+        return wrapper
 
     @components.component
     def WorkCard(index: int, work: storage.Work) -> None:
@@ -186,16 +202,15 @@ def Page() -> None:  # noqa: C901, PLR0915
         is_loading.value = False
 
     @handle_error(router=router)
+    @overlay_handler
     def collect() -> None:
         is_loading.value = True
-        show_overlay.value = True
         try:
             work = kroll.collect_inbound_data()
         except KrollError as e:
             alert.error(f"Could not collect prescriptions from Kroll: {e}")
             logger.exception("")
             is_loading.value = False
-            show_overlay.value = False
             return
         except Exception:
             alert.error(
@@ -203,7 +218,6 @@ def Page() -> None:  # noqa: C901, PLR0915
             )
             logger.exception("")
             is_loading.value = False
-            show_overlay.value = False
             return
 
         alert.success(
@@ -212,6 +226,7 @@ def Page() -> None:  # noqa: C901, PLR0915
         router.push(f"/work/{work.name}")
 
     @handle_error(router=router)
+    @overlay_handler
     def scan() -> None:
         if not platform.IS_WINDOWS:
             alert.error("This feature is only available on Windows.")
@@ -243,15 +258,17 @@ def Page() -> None:  # noqa: C901, PLR0915
             data_path = work.path / data_name
 
             data_path.mkdir(parents=True, exist_ok=True)
-            doc.save(data_path)
+            file_path = data_path / data_name
+
+            doc.save(file_path)
 
             try:
                 p, _ = prescription.extract(
                     File(
                         name=data_name,
-                        size=data_path.stat().st_size,
-                        type_="application/pdf",
-                        data=data_path,
+                        size=file_path.stat().st_size,
+                        type_="image/jpeg",
+                        data=file_path,
                     ),
                     work_name=work.name,
                 )
@@ -264,6 +281,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                 break
             except PrescriptionError as e:
                 alert.error(f"Failed to extract the prescription '{data_name}': {e}")
+                break
             except Exception:
                 alert.error(
                     "Something went wrong for the "
@@ -271,11 +289,15 @@ def Page() -> None:  # noqa: C901, PLR0915
                     f"Please try again later."
                 )
                 logger.exception("")
+                break
 
             work.append(p.to_data(work_name=work.name))
 
-        work.save()
+        if len(work) == 0:
+            work.delete()
+            return
 
+        work.save()
         alert.success(f"Created a work '{work.name}' with scanned prescriptions.")
 
     with solara.Column(style={"height": "100%", "width": "100%"}):
