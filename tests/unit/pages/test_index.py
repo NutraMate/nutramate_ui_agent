@@ -16,8 +16,7 @@ from reacton.find import Finder
 
 from nutramate_ui_agent.api import storage
 from nutramate_ui_agent.pages.a_index import Page, is_descending, search_query, sort_by
-
-from . import create_mock_works
+from tests.unit.pages import create_mock_works
 
 
 @pytest.fixture

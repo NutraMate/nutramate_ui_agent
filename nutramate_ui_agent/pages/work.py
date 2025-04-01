@@ -66,10 +66,18 @@ def _init(work_name: str) -> None:
             loaded_work[i] = new_d
 
     work.value = loaded_work
+    data_index.value = 0
+    medicine_index.value = 0
 
-    field_data.value = work.value[0] if len(work.value) > 0 else storage.Data()
+    field_data.value = (
+        work.value[data_index.value] if len(work.value) > 0 else storage.Data()
+    )
     field_medicines.value = field_data.value.medicines if len(work.value) > 0 else []
+
     is_disabled.value = len(work.value) == 0
+    show_overlay.value = False
+    overlay_progress.value = None
+    continue_with_error.value = False
 
     logger.info("Workspace has been initialized.")
 
@@ -150,7 +158,7 @@ def _navigate(index: int) -> None:
 
     _save_all()
 
-    logger.info("Navigated to %dth data", index)
+    logger.info("Navigated to %dth data", index + 1)
 
 
 def _submit(index: int) -> None:

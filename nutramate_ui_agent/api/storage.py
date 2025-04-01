@@ -586,7 +586,11 @@ class Work(Replaceable, MutableSequence[Data]):
 
     @override
     def __str__(self) -> str:
-        return self.name
+        return f"Work(name='{self.name}', data={self.data})"
+
+    @override
+    def __repr__(self) -> str:
+        return str(self)
 
     @override
     def __eq__(self, other: object) -> bool:
