@@ -301,6 +301,8 @@ def Page() -> None:  # noqa: C901, PLR0915
             f"Created a work '{work.name}' with {len(work)} scanned prescriptions."
         )
 
+        router.push(f"/work/{work.name}")
+
     with solara.Column(style={"height": "100%", "width": "100%"}):
         if show_overlay.value:
             components.Overlay(progress=overlay_progress.value)
