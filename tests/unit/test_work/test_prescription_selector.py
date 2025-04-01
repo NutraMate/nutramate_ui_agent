@@ -15,7 +15,7 @@ from nutramate_ui_agent.pages.work import (
     _navigate,
     work,
 )
-from tests.unit import create_data, create_works
+from tests.unit import create_mock_works
 
 WORK_NAME = "test"
 
@@ -39,7 +39,7 @@ def _render() -> _RenderContext:
 def test_prev_button(rc: _RenderContext) -> None:
     """Test previous button."""
     data_len = 3
-    work.value = work.value.replace(data=create_data(WORK_NAME, data_len))
+    work.value = work.value.replace(data=storage.create_mock_data(WORK_NAME, data_len))
 
     prev_button = rc.find(v.Btn).widgets[0]
     _navigate(0)
@@ -57,7 +57,7 @@ def test_next_button(rc: _RenderContext) -> None:
     """Test next button."""
     data_len = 3
 
-    create_works([WORK_NAME], data_len)[0].save()
+    create_mock_works([WORK_NAME], data_len)[0].save()
     _init(WORK_NAME)
 
     next_button = rc.find(v.Btn).widgets[1]
@@ -75,7 +75,7 @@ def test_next_button(rc: _RenderContext) -> None:
 def test_select(rc: _RenderContext) -> None:
     """Test selecting a prescription."""
     data_len = 3
-    work.value = work.value.replace(data=create_data(WORK_NAME, data_len))
+    work.value = work.value.replace(data=storage.create_mock_data(WORK_NAME, data_len))
 
     select = rc.find(v.Select).widget
     assert len(select.items) == data_len, f"Should have {data_len} items"

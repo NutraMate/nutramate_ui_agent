@@ -10,14 +10,14 @@ import solara.lab
 from reacton import ipyvuetify as rv
 
 from nutramate_ui_agent import components
-from nutramate_ui_agent.api import kroll, prescription, storage
+from nutramate_ui_agent.api import kroll, prescription, scanner, storage
 from nutramate_ui_agent.api.exceptions import (
     KrollError,
     PrescriptionError,
     RateLimitError,
 )
-from nutramate_ui_agent.utils import File, alert, handle_error, platform, to_ordinal
-from nutramate_ui_agent.utils.platform import OperatingSystem
+from nutramate_ui_agent.api.scanner import ScannerNotFoundError
+from nutramate_ui_agent.utils import File, alert, handle_error, to_ordinal
 from nutramate_ui_agent.utils.themes import Color
 
 __all__ = [
@@ -48,6 +48,8 @@ def Page() -> None:  # noqa: C901, PLR0915
 
     is_loading = solara.use_reactive(value=False)
     show_overlay = solara.use_reactive(value=False)
+    overlay_progress: solara.Reactive[int | None] = solara.use_reactive(None)
+
     work_name_error = solara.use_reactive("")
 
     solara.use_effect(lambda: works.set(list(storage.load_all())), [])
@@ -60,6 +62,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                 return func(*args, **kwargs)
             finally:
                 show_overlay.value = False
+                overlay_progress.value = None
 
         return wrapper
 
@@ -205,10 +208,6 @@ def Page() -> None:  # noqa: C901, PLR0915
     @handle_error(router=router)
     @handle_overlay
     def collect() -> None:
-        if platform.get() != OperatingSystem.WINDOWS:
-            alert.error("This feature is only available on Windows.")
-            return
-
         try:
             work = kroll.collect_inbound_data()
         except KrollError as e:
@@ -229,85 +228,82 @@ def Page() -> None:  # noqa: C901, PLR0915
 
     @handle_error(router=router)
     @handle_overlay
-    def scan() -> None:
-        if platform.get() != OperatingSystem.WINDOWS:
-            alert.error("This feature is only available on Windows.")
-            return
-
-        from nutramate_ui_agent.api.scanner import AutoScanner, ScannerNotFoundError
-
+    def scan() -> None:  # noqa: C901
         try:
-            docs = AutoScanner().scan_documents()
+            docs = scanner.scan()
         except ScannerNotFoundError:
             alert.error("Could not find a connected scanner.")
             logger.exception("")
             return
         except Exception:
-            alert.error("Something went wrong while scanning prescriptions.")
+            alert.error("Something went wrong while connecting to a scanner.")
             logger.exception("")
             return
 
-        if len(docs) == 0:
-            alert.info("No prescriptions scanned from the connected scanner.")
+        if not any(docs):
+            alert.warning("No documents found on the connected scanner.")
             return
 
         work = storage.create(
             "Scanned_" + datetime.now().astimezone().strftime("%Y%m%d%H%M%S")
         )
 
-        for doc in docs:
-            data_name = f"{datetime.now().astimezone().strftime('%Y%m%d%H%M%S')}.jpg"
-            logger.debug("Scanned document name: %s", data_name)
-            data_path = work.path / data_name
+        try:
+            for i, doc in enumerate(docs):
+                data_name = f"scanned_{i}.jpg"
+                data = doc.data()
 
-            data_path.mkdir(parents=True, exist_ok=True)
-            file_path = data_path / data_name
+                try:
+                    p = prescription.extract(
+                        File(
+                            name=data_name,
+                            size=len(data),
+                            type_="image/jpeg",
+                            data=data,
+                        ),
+                        work_name=work.name,
+                    )
+                except RateLimitError:
+                    alert.error(
+                        "You have reached your daily limit for the "
+                        f"prescription '{data_name}'. "
+                        "Please try again tomorrow."
+                    )
+                except PrescriptionError as e:
+                    alert.error(
+                        f"Failed to extract the prescription '{data_name}': {e}"
+                    )
+                except Exception:
+                    alert.error(
+                        "Something went wrong for the "
+                        f"prescription '{data_name}'. "
+                        f"Please try again later."
+                    )
+                    logger.exception("")
+                    break
+                else:
+                    work.append(p.to_data(work_name=work.name))
 
-            doc.save(file_path)
-
-            try:
-                p, _ = prescription.extract(
-                    File(
-                        name=data_name,
-                        size=file_path.stat().st_size,
-                        type_="image/jpg",
-                        data=file_path,
-                    ),
-                    work_name=work.name,
-                )
-            except RateLimitError:
-                alert.error(
-                    "You have reached your daily limit for the "
-                    f"prescription '{data_name}'. "
-                    "Please try again tomorrow."
-                )
-                break
-            except PrescriptionError as e:
-                alert.error(f"Failed to extract the prescription '{data_name}': {e}")
-                break
-            except Exception:
-                alert.error(
-                    "Something went wrong for the "
-                    f"prescription '{data_name}'. "
-                    f"Please try again later."
-                )
-                logger.exception("")
-                break
-
-            work.append(p.to_data(work_name=work.name))
+        except Exception:
+            alert.error("Something went wrong while scanning prescriptions.")
+            logger.exception("")
 
         if len(work) == 0:
             work.delete()
-            alert.info("No work created because no prescription was processed.")
+            alert.info(
+                "No work created because no prescription was successfully processed."
+            )
             return
 
         work.save()
         works.value = [*works.value, work]
-        alert.success(f"Created a work '{work.name}' with scanned prescriptions.")
+        alert.success(
+            f"Created a work '{work.name}' with {len(work)} scanned prescriptions."
+        )
 
     with solara.Column(style={"height": "100%", "width": "100%"}):
         if show_overlay.value:
-            components.Overlay()
+            components.Overlay(progress=overlay_progress.value)
 
         with solara.Row(justify="space-between").meta(ref="toolbar"):
             rv.TextField(

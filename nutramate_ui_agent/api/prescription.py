@@ -3,6 +3,8 @@
 import base64
 import json
 import logging
+import shutil
+import time
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
@@ -14,7 +16,8 @@ import requests
 
 from nutramate_ui_agent.api import storage
 from nutramate_ui_agent.api.exceptions import PrescriptionError, RateLimitError
-from nutramate_ui_agent.utils import File, JsonLike
+from nutramate_ui_agent.utils import File, JsonLike, is_testing
+from nutramate_ui_agent.utils.constants import APP_DIR
 
 from . import BASE_URL, USE_GPT
 
@@ -28,6 +31,8 @@ __all__ = [
 ]
 
 URL = BASE_URL / "rxs_extractor/upload-prescription"
+
+_MOCK_SAMPLE_PATH = APP_DIR / "assets" / "blank.pdf"
 
 _DEFAULT_DATE = datetime(year=1970, month=1, day=1, tzinfo=UTC)
 _EXTRACTION_TIMEOUT = timedelta(minutes=1)
@@ -406,8 +411,6 @@ def _parse_date(date: str | datetime) -> datetime:
     return dateutil.parser.parse(date).replace(tzinfo=UTC)
 
 
-IS_DEBUG = False
-
 _MOCK_PRESCRIPTION_JSON: PrescriptionJson = {
     "Doctor-Details": {
         "Title": "Dr.",
@@ -494,7 +497,7 @@ def _raise_for_status(response: requests.Response) -> None:
         raise RuntimeError(response.text)
 
 
-def _get_name(work_name: str, file: File) -> str:
+def _get_new_file(work_name: str, file: File) -> File:
     name = file.name
     suffix = 1
     while storage.has_data(work_name, data_name=name):
@@ -507,7 +510,7 @@ def _get_name(work_name: str, file: File) -> str:
         name = f"{file_name.rsplit('_', 1)[0]}_{suffix}.{ext}".rstrip(".")
         suffix += 1
 
-    return name
+    return file.replace(name=name)
 
 
 def is_available() -> bool:
@@ -537,54 +540,36 @@ def _is_error_json(json: object) -> TypeGuard[ErrorResponse]:
     return all(key in json for key in ErrorResponse.__annotations__)
 
 
-def extract(
-    file: File, *, work_name: str, from_cache: bool = True
-) -> tuple[Prescription, bool]:
+def extract(file: File, *, work_name: str) -> Prescription:
     """Extract the prescription from the pdf.
 
     :param file: The file object to extract a prescription from
     :param work_name: The name of the work
-    :param from_cache: Whether to load from cache if present
-    :returns: Extracted prescription, and whether it was loaded from cache or not
+    :param overwrite: Whether to overwrite data if it already exists
+    :returns: Extracted prescription
     :raises PrescriptionError: If the prescription could not be extracted
     """
-    # ruff: noqa: ERA001
+    file = _get_new_file(work_name, file)
 
-    name = _get_name(work_name, file)
-    file = file.replace(name=name)
+    sample_path = storage.get_sample_path(work_name, data_name=file.name)
 
-    sample_path = storage.get_sample_path(work_name, data_name=name)
+    if is_testing():
+        time.sleep(1)
 
-    if IS_DEBUG:
-        _save(file, _MOCK_PRESCRIPTION_JSON, base64.b64decode("invalid"), work_name)
+        shutil.copyfile(_MOCK_SAMPLE_PATH, sample_path)
+
+        _save(file, _MOCK_PRESCRIPTION_JSON, sample_path.read_bytes(), work_name)
 
         return Prescription.from_json(
             _MOCK_PRESCRIPTION_JSON,
-            name=name,
             file=file,
             corrected_file=File(
-                name=name,
+                name=file.name,
                 data=sample_path,
                 size=1,
                 type_="application/pdf",
             ),
-        ), True
-
-    if from_cache and _get_extraction_path(work_name, data_name=name).exists():
-        data = json.loads(_get_extraction_path(work_name, data_name=name).read_text())
-        pdf = sample_path.read_bytes()
-
-        return Prescription.from_json(
-            data,
-            name=name,
-            file=file,
-            corrected_file=File(
-                name=sample_path.name,
-                data=sample_path,
-                size=1,
-                type_="application/pdf",
-            ),
-        ), True
+        )
 
     if not is_available():
         raise PrescriptionError("Server is temporarily not available.")
@@ -626,7 +611,7 @@ def extract(
         prescription = Prescription.from_json(
             response_json,
             file=file.replace(
-                data=storage.get_data_file_path(work_name, data_name=name)
+                data=storage.get_data_file_path(work_name, data_name=file.name)
             ),
             corrected_file=File(
                 name=sample_path.name,
@@ -642,4 +627,4 @@ def extract(
     else:
         _save(file, response_json, pdf, work_name)
 
-    return prescription, False
+    return prescription

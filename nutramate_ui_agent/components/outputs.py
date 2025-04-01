@@ -139,20 +139,38 @@ def ProgressCircular(value: int | None = None) -> None:
 
     :param value: The progress value between 0 and 100 or None for indeterminate
     """
-    rv.ProgressCircular(
-        value=value,
-        rotate=270,
-        size=100,
-        width=15,
-        color=Color.primary,
-        indeterminate=value is None,
-        children=[f"{value}%"] if value is not None else [],
-    )
+    with solara.Column(
+        style={
+            "width": "100%",
+            "height": "100%",
+            "display": "flex",
+            "justify-content": "center",
+            "align-items": "center",
+            "font-size": "1.5rem",
+            "text-align": "center",
+            "font-weight": "bold",
+            "background-color": "transparent",
+            "color": Color.primary,
+        }
+    ):
+        rv.ProgressCircular(
+            value=value,
+            rotate=270,
+            size=100,
+            width=15,
+            color=Color.primary,
+            indeterminate=value is None,
+            children=[f"{value}%"] if value is not None else [],
+        )
 
 
 @components.component
-def Overlay(opacity: float | str = 1.0) -> None:
-    """Overlay component."""
+def Overlay(*, opacity: float | str = 1.0, progress: int | None = None) -> None:
+    """Overlay component.
+
+    :param opacity: The opacity of the overlay
+    :param progress: The progress value between 0 and 100 or None for indeterminate
+    """
     with solara.Div(
         style={
             "display": "flex",
@@ -168,4 +186,4 @@ def Overlay(opacity: float | str = 1.0) -> None:
             "opacity": str(opacity),
         }
     ):
-        ProgressCircular()
+        ProgressCircular(progress)

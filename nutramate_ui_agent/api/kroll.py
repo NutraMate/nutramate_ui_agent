@@ -1,6 +1,11 @@
 """Kroll API."""
 
+import logging
+import time
+from datetime import datetime
+
 from nutramate_ui_agent.api import storage
+from nutramate_ui_agent.utils import is_testing
 
 from .exceptions import KrollError
 
@@ -9,6 +14,8 @@ __all__ = [
     "send",
 ]
 
+logger = logging.getLogger(__name__)
+
 
 def collect_inbound_data() -> storage.Work:
     """Collect inbound data from Kroll.
@@ -16,6 +23,17 @@ def collect_inbound_data() -> storage.Work:
     :return: A newly created work containing the inbound data
     :raise: KrollError if collecting inbound data fails
     """
+    if is_testing():
+        work = storage.create(
+            f"Mock_Collected_{datetime.now().astimezone().strftime('%Y%m%d%H%M%S')}"
+        )
+        work = work.replace(
+            data=storage.create_mock_data(work.name, 3),
+        )
+        work.save()
+        time.sleep(1)
+        return work
+
     from .automation_engine.load_inbound_data import CollectInboundData
 
     result = CollectInboundData(
@@ -35,10 +53,12 @@ def send(data: storage.Data) -> None:
     :param data: Data to send
     :raise: KrollError if sending data fails
     """
-    from .automation_engine.kroll_upload_prescription import KrollUploadPrescription
+    if is_testing():
+        logger.info("Simulating sending data to Kroll: %s", str(data))
+        time.sleep(1)
+        return
 
-    # ruff: noqa: ERA001
-    # return print(data)
+    from .automation_engine.kroll_upload_prescription import KrollUploadPrescription
 
     if data.work_name is None:
         raise ValueError("Work name is required")

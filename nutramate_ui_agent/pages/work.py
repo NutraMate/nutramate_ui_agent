@@ -2,7 +2,6 @@
 
 import logging
 from collections.abc import Callable, Iterable, Sequence
-from datetime import datetime
 from typing import ParamSpec, TypeVar
 
 import solara
@@ -10,15 +9,16 @@ import solara.lab
 from reacton import ipyvuetify as rv
 
 from nutramate_ui_agent import components
-from nutramate_ui_agent.api import kroll, prescription, storage
+from nutramate_ui_agent.api import kroll, prescription, scanner, storage
 from nutramate_ui_agent.api.exceptions import (
     KrollError,
     PrescriptionError,
     RateLimitError,
 )
-from nutramate_ui_agent.utils import File, alert, handle_error, listeners, platform
+from nutramate_ui_agent.api.scanner import ScannerNotFoundError
+from nutramate_ui_agent.utils import File, alert, handle_error, listeners
 from nutramate_ui_agent.utils.constants import NOT_FOUND_URL
-from nutramate_ui_agent.utils.platform import OperatingSystem, OSNotSupportedError
+from nutramate_ui_agent.utils.platform import OSNotSupportedError
 from nutramate_ui_agent.utils.themes import Color, Style
 
 __all__ = ["Page"]
@@ -39,6 +39,7 @@ field_medicines: solara.Reactive[list[storage.Medicine]] = solara.reactive([])
 
 is_disabled = solara.reactive(value=True)
 show_overlay = solara.reactive(value=False)
+overlay_progress: solara.Reactive[int | None] = solara.reactive(None)
 continue_with_error = solara.reactive(value=False)
 
 
@@ -140,6 +141,7 @@ def _navigate(index: int) -> None:
     )
 
     data_index.value = index
+
     work.value[data_index.value] = work.value[data_index.value].replace(is_seen=True)
     field_data.value = work.value[data_index.value]
 
@@ -152,10 +154,6 @@ def _navigate(index: int) -> None:
 
 
 def _submit(index: int) -> None:
-    if platform.get() != OperatingSystem.WINDOWS:
-        alert.error("This feature is only available on Windows.")
-        raise OSNotSupportedError
-
     logger.debug("Submitting data to Kroll: %s", str(field_data.value))
 
     _save_all()
@@ -185,6 +183,7 @@ def _handle_overlay(func: Callable[P, T]) -> Callable[P, T]:
             return func(*args, **kwargs)
         finally:
             show_overlay.value = False
+            overlay_progress.value = None
 
     return wrapper
 
@@ -787,8 +786,6 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
 
     color = "lightblue"
 
-    progress: solara.Reactive[bool | int] = solara.use_reactive(value=False)
-
     @handle_error(router=router)
     def on_file(files_list: list[File]) -> None:
         files = set(files_list)
@@ -804,7 +801,7 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
         if len(files) == len(removed):
             return
 
-        data = extract(files)
+        data = add_files(files)
         if len(data) == 0:
             return
 
@@ -817,29 +814,17 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
         field_medicines.value = field_data.value.medicines
 
     @handle_error(router=router)
-    def extract(
-        files: Iterable[File], *, from_cache: bool | list[bool] = True
-    ) -> list[storage.Data]:
+    @_handle_overlay
+    def add_files(files: Iterable[File]) -> list[storage.Data]:
         files_list = list(files)
-        if isinstance(from_cache, bool):
-            from_cache = [from_cache] * len(files_list)
-        elif len(from_cache) != len(files_list):
-            raise ValueError("'from_cache' must have the same length as 'files'")
 
-        progress.value = 1
-        is_disabled.value = True
+        overlay_progress.value = 1
 
         prescriptions: list[prescription.Prescription] = []
         for i, file in enumerate(files):
             try:
-                p, is_from_cache = prescription.extract(
-                    file, work_name=work_name, from_cache=from_cache[i]
-                )
+                p = prescription.extract(file, work_name=work_name)
                 prescriptions.append(p)
-                if is_from_cache:
-                    alert.info(
-                        f"Prescription '{file.name}' was loaded from the storage."
-                    )
             except RateLimitError:
                 alert.error(
                     "You have reached your daily limit for the "
@@ -857,9 +842,9 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
                 )
                 logger.exception("")
 
-            progress.value = int((i + 1) / len(files_list) * 100)
+            overlay_progress.value = int((i + 1) / len(files_list) * 100)
 
-        progress.value = 100
+        overlay_progress.value = 100
 
         data = [
             p.to_data(
@@ -869,73 +854,92 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
             for p in prescriptions
         ]
 
-        progress.value = False
         is_disabled.value = len(data) + len(work.value) == 0
-
-        logger.info("Number of extracted data: %d", len(data))
 
         return data
 
     @handle_error(router=router)
     @_handle_overlay
-    def scan() -> None:
-        if platform.get() != OperatingSystem.WINDOWS:
-            alert.error("This feature is only available on Windows.")
-            return
-
-        from nutramate_ui_agent.api.scanner import AutoScanner, ScannerNotFoundError
-
+    def scan() -> None:  # noqa: C901
         try:
-            docs = AutoScanner().scan_documents()
+            docs = scanner.scan()
         except ScannerNotFoundError:
             alert.error("Could not find a connected scanner.")
             logger.exception("")
             return
         except Exception:
+            alert.error("Something went wrong while connecting to a scanner.")
+            logger.exception("")
+            return
+
+        if not any(docs):
+            alert.warning("No documents found on the connected scanner.")
+            return
+
+        old_work = work.value
+
+        try:
+            for i, doc in enumerate(docs):
+                data_name = f"scanned_{i}.jpg"
+                data = doc.data()
+
+                try:
+                    p = prescription.extract(
+                        File(
+                            name=data_name,
+                            size=len(data),
+                            type_="image/jpeg",
+                            data=data,
+                        ),
+                        work_name=work_name,
+                    )
+                except RateLimitError:
+                    alert.error(
+                        "You have reached your daily limit for the "
+                        f"prescription '{data_name}'. "
+                        "Please try again tomorrow."
+                    )
+                    break
+                except PrescriptionError as e:
+                    alert.error(
+                        f"Failed to extract the prescription '{data_name}': {e}"
+                    )
+                except Exception:
+                    alert.error(
+                        "Something went wrong for the "
+                        f"prescription '{data_name}'. "
+                        "Please try again later."
+                    )
+                    logger.exception("")
+                else:
+                    work.value = work.value.replace(
+                        name=work_name,
+                        data=[*work.value.data, p.to_data(work_name=work_name)],
+                    )
+                    work.value.save()
+        except Exception:
             alert.error("Something went wrong while scanning prescriptions.")
             logger.exception("")
             return
 
-        if len(docs) == 0:
-            alert.info("No prescriptions scanned from the connected scanner.")
+        num_scanned = len(work.value) - len(old_work)
+
+        if num_scanned == 0:
             return
 
-        files: list[File] = []
-        for doc in docs:
-            data_name = f"{datetime.now().astimezone().strftime('%Y%m%d%H%M%S')}.jpg"
-            data_path = work.value.path / data_name
+        alert.success(f"Scanned {num_scanned} prescription(s) from the scanner.")
 
-            data_path.mkdir(parents=True)
-            file_path = data_path / data_name
-
-            doc.save(file_path)
-
-            files.append(
-                File(
-                    name=data_name,
-                    size=file_path.stat().st_size,
-                    type_="image/jpeg",
-                    data=file_path,
-                )
-            )
-
-        data = extract(files)
-
-        if len(data) == 0:
+        if len(old_work) == 0:
+            _init(work_name)
             return
 
-        old_work = work.value
-        work.value = work.value.replace(name=work_name, data=[*work.value.data, *data])
-        work.value.save()
-
-        logger.info("Scanned %d documents.", len(data))
         _navigate(len(old_work))
 
     @handle_error(router=router)
     def refresh() -> None:
         _save_all()
 
-        data = extract([field_data.value.prescription_file], from_cache=False)
+        data = add_files([field_data.value.prescription_file])
 
         work.value[data_index.value] = data[0]
         field_data.value = work.value[data_index.value]
@@ -948,9 +952,8 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
     def refresh_all() -> None:
         _save_all()
         work.value = work.value.replace(
-            data=extract(
+            data=add_files(
                 [d.prescription_file for d in work.value],
-                from_cache=False,
             )
         )
 
@@ -994,25 +997,6 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
         old_work.clear_data()
 
     with components.Section(color=color, fill=True):
-        if progress.value:
-            with solara.Column(
-                style={
-                    "width": "100%",
-                    "height": "100%",
-                    "display": "flex",
-                    "justify-content": "center",
-                    "align-items": "center",
-                    "font-size": "1.5rem",
-                    "text-align": "center",
-                    "font-weight": "bold",
-                    "background-color": "transparent",
-                    "color": Color.primary,
-                }
-            ):
-                components.ProgressCircular(
-                    progress.value,
-                )
-            return
         if field_data.value.corrected_prescription_file.size == 0:
             components.FileDrop(file_types=ACCEPTED_FILE_TYPES, on_change=on_file)
             with solara.Tooltip("Scan prescriptions from the connected scanner"):
@@ -1054,7 +1038,7 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
                 _save_all()
                 old_work = work.value
 
-                data = extract(files)
+                data = add_files(files)
                 if len(data) == 0:
                     return
 
@@ -1357,7 +1341,7 @@ def Page(work_name: str) -> None:
         },
     ):
         if show_overlay.value:
-            components.Overlay()
+            components.Overlay(progress=overlay_progress.value)
             return
 
         with solara.Column(

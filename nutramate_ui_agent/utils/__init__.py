@@ -1,6 +1,7 @@
 """Utils for the application."""
 
 import logging
+import os
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 from dataclasses import is_dataclass, replace
@@ -20,6 +21,7 @@ __all__ = [
     "Replaceable",
     "RequiredMixin",
     "flatten_style",
+    "is_testing",
     "to_ordinal",
 ]
 
@@ -200,9 +202,13 @@ class File(Replaceable):
     @override
     def __str__(self) -> str:
         return (
-            f"{self.__class__.__name__}(name={self._name}, size={self._size}, "
-            f"type={self._type})"
+            f"{self.__class__.__name__}(name='{self._name}', size={self._size}, "
+            f"type='{self._type}')"
         )
+
+    @override
+    def __repr__(self) -> str:
+        return str(self)
 
     @override
     def __eq__(self, other: object) -> bool:
@@ -231,3 +237,12 @@ def flatten_style(style: dict[str, str] | None) -> str:
         return ""
 
     return "; ".join(f"{k}: {v}" for k, v in style.items())
+
+
+def is_testing() -> bool:
+    """Check if the application is running in a testing environment.
+
+    :return: True if the application is running in a testing environment,
+    False otherwise
+    """
+    return "PYTEST_CURRENT_TEST" in os.environ

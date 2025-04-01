@@ -2,7 +2,6 @@
 
 import json
 import logging
-import os
 import shutil
 from collections.abc import Iterable, Iterator, MutableSequence
 from dataclasses import dataclass, field
@@ -19,6 +18,7 @@ from nutramate_ui_agent.utils import (
     JsonLike,
     Replaceable,
     RequiredMixin,
+    is_testing,
 )
 
 __all__ = [
@@ -41,9 +41,7 @@ def get_inbound_storage_path() -> Path:
 
 def get_storage_path() -> Path:
     """Get the path to the storage directory."""
-    path = ROOT_DIR / (
-        "test_storage" if "PYTEST_CURRENT_TEST" in os.environ else "storage"
-    )
+    path = ROOT_DIR / ("test_storage" if is_testing() else "storage")
     path.mkdir(parents=True, exist_ok=True)
     return path
 
@@ -575,7 +573,7 @@ class Work(Replaceable, MutableSequence[Data]):
 
     @override
     def replace(self, **changes: object) -> Self:
-        name = changes.get("name", self.name)
+        name = changes.get("name") or self.name
         data = changes.get("data", self.data)
 
         if not isinstance(name, str):
@@ -813,3 +811,28 @@ def clear() -> None:
     """Clear all works from storage."""
     for work in load_all():
         work.delete()
+
+
+def create_mock_data(work_name: str, data_len: int) -> list[Data]:
+    """Create mock data for a work.
+
+    :param data_len: The length of the data to create.
+
+    :returns: The created mock data
+    """
+    return [
+        Data(
+            name=str(i),
+            work_name=work_name,
+            prescription_file=File(
+                name=str(i), data=b"invalid", size=5, type_="application/pdf"
+            ),
+            corrected_prescription_file=File(
+                name=get_sample_path(work_name, data_name=str(i)).name,
+                data=b"invalid",
+                size=5,
+                type_="application/pdf",
+            ),
+        )
+        for i in range(data_len)
+    ]

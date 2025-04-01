@@ -17,7 +17,7 @@ from reacton.find import Finder
 from nutramate_ui_agent.api import storage
 from nutramate_ui_agent.pages.a_index import Page, is_descending, search_query, sort_by
 
-from . import create_works
+from . import create_mock_works
 
 
 @pytest.fixture
@@ -160,7 +160,7 @@ def test_sort_by_name(rc: _RenderContext) -> None:
 def test_sort_by_num_documents(rc: _RenderContext) -> None:
     """Test sorting works by number of documents."""
     work_names = list(string.ascii_lowercase[:5])
-    create_works(work_names)
+    create_mock_works(work_names)
 
     rc = _render()
 
@@ -182,7 +182,7 @@ def test_sort_by_num_documents(rc: _RenderContext) -> None:
 def test_sort_by_updated_at(rc: _RenderContext) -> None:
     """Test sorting works by date."""
     work_names = list(string.ascii_lowercase[:5])
-    create_works(work_names)
+    create_mock_works(work_names)
 
     rc = _render()
 
@@ -204,7 +204,7 @@ def test_sort_by_updated_at(rc: _RenderContext) -> None:
 def test_descending(rc: _RenderContext) -> None:
     """Test sorting works in descending order."""
     work_names = list(string.ascii_lowercase[:5])
-    create_works(work_names)
+    create_mock_works(work_names)
 
     rc = _render()
 
@@ -242,7 +242,7 @@ def test_delete_with_data(rc: _RenderContext) -> None:
     """Test deleting a work with data."""
     work_name = "test"
     for data_len in range(1, 5):
-        create_works([work_name], data_len)
+        create_mock_works([work_name], data_len)
 
         rc = _render()
 
