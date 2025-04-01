@@ -342,10 +342,10 @@ class Data(RequiredMixin, JsonLike["Data", DataJson], Replaceable):
     def path(self) -> Path:
         """Get the path of the data."""
         if self.name is None:
-            raise TypeError("Name is not set")
+            raise TypeError("Cannot get the path when the name is not set")
 
         if self.work_name is None:
-            raise TypeError("Work name is not set")
+            raise TypeError("Cannot get the path when the work name is not set")
 
         return _get_path(self.work_name) / self.name
 

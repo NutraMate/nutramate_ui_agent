@@ -33,3 +33,8 @@ def create_mock_works(
         works.append(work)
 
     return works
+
+
+def get_patch_target(obj: object) -> str:
+    """Get the patch target of the given object."""
+    return f"{obj.__module__}.{obj.__qualname__}"
