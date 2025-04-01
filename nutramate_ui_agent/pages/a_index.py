@@ -305,7 +305,7 @@ def Page() -> None:  # noqa: C901, PLR0915
 
     with solara.Column(style={"height": "100%", "width": "100%"}):
         if show_overlay.value:
-            components.Overlay(progress=overlay_progress.value)
+            components.ProgressOverlay(progress=overlay_progress.value)
 
         with solara.Row(justify="space-between").meta(ref="toolbar"):
             rv.TextField(

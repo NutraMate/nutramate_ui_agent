@@ -1341,7 +1341,7 @@ def Page(work_name: str) -> None:
         },
     ):
         if show_overlay.value:
-            components.Overlay(progress=overlay_progress.value)
+            components.ProgressOverlay(progress=overlay_progress.value)
             return
 
         with solara.Column(

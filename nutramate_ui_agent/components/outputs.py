@@ -12,7 +12,15 @@ from nutramate_ui_agent import components
 from nutramate_ui_agent.utils import flatten_style
 from nutramate_ui_agent.utils.themes import Color, Style
 
-__all__ = ["Alert", "Image", "Overlay", "PDFViewer", "ProgressCircular", "Section"]
+__all__ = [
+    "Alert",
+    "Image",
+    "Overlay",
+    "PDFViewer",
+    "ProgressCircular",
+    "ProgressOverlay",
+    "Section",
+]
 
 # ruff: noqa: PLR0913
 
@@ -100,7 +108,7 @@ def Section(
     *,
     padding: str = Style.gap,
     color: str = "white",
-    children: Component | None = None,
+    children: list[Component] | None = None,
     fill: bool = False,
     style: dict[str, str] | None = None,
 ) -> None:
@@ -165,13 +173,15 @@ def ProgressCircular(value: int | None = None) -> None:
 
 
 @components.component
-def Overlay(*, opacity: float | str = 1.0, progress: int | None = None) -> None:
+def Overlay(
+    *, opacity: float | str = 1.0, children: list[Component] | None = None
+) -> None:
     """Overlay component.
 
     :param opacity: The opacity of the overlay
-    :param progress: The progress value between 0 and 100 or None for indeterminate
+    :param children: Children of the overlay
     """
-    with solara.Div(
+    solara.Div(
         style={
             "display": "flex",
             "justify-content": "center",
@@ -184,6 +194,17 @@ def Overlay(*, opacity: float | str = 1.0, progress: int | None = None) -> None:
             "background-color": "white",
             "z-index": "9999",
             "opacity": str(opacity),
-        }
-    ):
+        },
+        children=children,
+    )
+
+
+@components.component
+def ProgressOverlay(*, opacity: float | str = 1.0, progress: int | None = None) -> None:
+    """Overlay with progress component.
+
+    :param opacity: The opacity of the overlay
+    :param progress: The progress value between 0 and 100 or None for indeterminate
+    """
+    with Overlay(opacity=opacity):
         ProgressCircular(progress)
