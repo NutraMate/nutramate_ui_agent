@@ -7,6 +7,8 @@ from email.message import EmailMessage
 
 from dotenv import load_dotenv
 
+from nutramate_ui_agent.utils import is_testing
+
 if not load_dotenv():
     raise RuntimeError("Failed to load environment variables")
 
@@ -29,9 +31,13 @@ def send(body: str) -> None:
     msg["To"] = EMAIL_ADDRESS
     msg.set_content(body)
 
-    logger.info("Sending email: %s", str(msg))
+    if is_testing():
+        logger.info("Simulating sending email: %s", msg.get_content())
+        return
 
     with smtplib.SMTP(SMTP_SERVER, SMTP_PORT) as server:
         server.starttls()
         server.login(EMAIL_ADDRESS, EMAIL_PASSWORD)
         server.send_message(msg)
+
+    logger.info("Email sent: %s", msg.get_content())

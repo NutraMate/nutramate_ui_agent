@@ -16,7 +16,7 @@ from reacton.core import Element
 
 from nutramate_ui_agent import components, utils
 from nutramate_ui_agent.api import email_
-from nutramate_ui_agent.utils import alert, listeners
+from nutramate_ui_agent.utils import alert, handle_error, listeners
 from nutramate_ui_agent.utils.themes import Color
 
 if not load_dotenv():
@@ -28,6 +28,7 @@ logger = logging.getLogger(__name__)
 @components.component
 def Header() -> None:
     """Header of the page."""
+    router = solara.use_router()
     dialog_opened = solara.use_reactive(value=False)
 
     is_button_disabled = solara.use_reactive(value=False)
@@ -38,6 +39,22 @@ def Header() -> None:
     solara.use_effect(
         lambda: is_button_disabled.set(not feedback.value.strip()), [feedback.value]
     )
+
+    @handle_error(router=router)
+    def send_feedback() -> None:
+        is_loading.value = True
+        is_button_disabled.value = True
+
+        try:
+            email_.send(feedback.value)
+        except Exception:
+            alert.error("Something went wrong. Please try again later.")
+            logger.exception("")
+        else:
+            alert.success("Thank you for your feedback!")
+        finally:
+            is_loading.value = False
+            is_button_disabled.value = False
 
     with components.Head():
         solara.Title("NutraMate AI")
@@ -54,15 +71,19 @@ def Header() -> None:
             "align-items": "center",
         },
     ):
-        solara.Text(
-            "Empowering pharmacies with AI",
+        with solara.Div(
             style={
-                "font-size": "1.2rem",
-                "font-weight": "bold",
-                "color": Color.primary,
                 "width": "33%",
-            },
-        )
+                "display": "flex",
+                "justify-content": "flex-start",
+            }
+        ):
+            solara.Button(
+                "Feedback",
+                outlined=True,
+                color=Color.primary,
+                on_click=lambda: dialog_opened.set(True),
+            ).meta(ref="feedback_button")
 
         with solara.Link(
             "/",
@@ -86,34 +107,16 @@ def Header() -> None:
 
             rv.use_event(image, "click", lambda *_: on_click())
 
-        with solara.Div(
+        solara.Text(
+            "Empowering pharmacies with AI",
             style={
+                "text-align": "right",
+                "font-size": "1.2rem",
+                "font-weight": "bold",
+                "color": Color.primary,
                 "width": "33%",
-                "display": "flex",
-                "justify-content": "flex-end",
-            }
-        ):
-            solara.Button(
-                "Feedback",
-                outlined=True,
-                color=Color.primary,
-                on_click=lambda: dialog_opened.set(True),
-            ).meta(ref="feedback_button")
-
-    def send_feedback() -> None:
-        is_loading.value = True
-        is_button_disabled.value = True
-
-        try:
-            email_.send(feedback.value)
-        except Exception:
-            alert.error("Something went wrong. Please try again later.")
-            logger.exception("")
-        else:
-            alert.success("Thank you for your feedback!")
-        finally:
-            is_loading.value = False
-            is_button_disabled.value = False
+            },
+        )
 
     with solara.lab.ConfirmationDialog(
         dialog_opened,
