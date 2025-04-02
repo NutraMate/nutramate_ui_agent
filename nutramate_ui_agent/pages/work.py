@@ -294,24 +294,17 @@ def Medicines() -> None:  # noqa: C901, PLR0915
     def is_medicine_disabled() -> bool:
         return is_disabled.value or not any(_get_medicines())
 
-    can_go_next_medicine = solara.use_reactive(
-        False if is_disabled.value else get_item().are_required_filled()
-    )
+    @handle_error(router=router)
+    def can_navigate_medicine() -> bool:
+        return not is_medicine_disabled() and get_item().are_required_filled()
 
     @handle_error(router=router)
-    def calculate_total_quantity(medicine: storage.Medicine) -> int:
+    def get_total_quantity() -> int:
+        if not any(_get_medicines()):
+            return 0
+
+        medicine = get_item()
         return medicine.quantity * (medicine.refills + 1)
-
-    total_quantity = solara.use_reactive(
-        0 if not any(_get_medicines()) else calculate_total_quantity(get_item())
-    )
-
-    @handle_error(router=router)
-    def update() -> None:
-        total_quantity.value = calculate_total_quantity(get_item())
-        can_go_next_medicine.value = (
-            not is_disabled.value and get_item().are_required_filled()
-        )
 
     @handle_error(router=router)
     def update_item(**changes: object) -> None:
@@ -321,7 +314,21 @@ def Medicines() -> None:  # noqa: C901, PLR0915
         field_medicines.value = new_medicines
         field_data.value = field_data.value.replace(medicines=[*field_medicines.value])
 
-        update()
+    @handle_error(router=router)
+    def get_navigation_disabled_reason(*, is_previous: bool) -> str | None:
+        if can_navigate_medicine():
+            return None
+
+        return (
+            "Fill "
+            + ", ".join(
+                [
+                    f"'{field.title().replace('_', ' ')}'"
+                    for field in get_item().get_missing_fields()
+                ]
+            )
+            + f" before moving to the {'previous' if is_previous else 'next'} medicine"
+        )
 
     with solara.Column(gap="0", style={"height": "100%"}):
         with components.Section(
@@ -340,7 +347,7 @@ def Medicines() -> None:  # noqa: C901, PLR0915
                             str(medicine_index.value + 1) if len(medicines) > 0 else "0"
                         ),
                         style=font_style,
-                    )
+                    ).meta(ref="medicine_title")
 
                 with solara.Row(style=row_style):
                     solara.Text(
@@ -357,7 +364,7 @@ def Medicines() -> None:  # noqa: C901, PLR0915
                             "border": "1px solid grey",
                             "border-radius": Style.border_radius,
                         },
-                    )
+                    ).meta(ref="medicine_count")
                     if not is_disabled.value and any(medicines):
                         with solara.GridFixed(
                             columns=min(10, len(medicines)),
@@ -377,7 +384,7 @@ def Medicines() -> None:  # noqa: C901, PLR0915
                         large=True,
                         color="error",
                         on_click=lambda: None,
-                    )
+                    ).meta(ref="medicine_delete_button")
 
                     with (
                         solara.Tooltip("Open the menu to select a medicine to delete"),
@@ -406,12 +413,11 @@ def Medicines() -> None:  # noqa: C901, PLR0915
                                 )
 
                                 _save()
-                                update()
 
                             with solara.Tooltip(f"Delete {medicine.name}"):
                                 solara.Button(
                                     medicine.name, on_click=on_delete, block=True
-                                )
+                                ).meta(ref="medicine_delete_menu_item")
 
                     button = solara.IconButton(
                         "mdi-plus-circle",
@@ -419,7 +425,7 @@ def Medicines() -> None:  # noqa: C901, PLR0915
                         large=True,
                         color="info",
                         on_click=lambda: None,
-                    )
+                    ).meta(ref="medicine_add_button")
 
                     with (
                         solara.Tooltip("Open the menu to add a new medicine"),
@@ -458,12 +464,11 @@ def Medicines() -> None:  # noqa: C901, PLR0915
                                 field_medicines.value = new_medicines
 
                                 _save()
-                                update()
 
                             with solara.Tooltip(f"Add {medicine.name}"):
                                 solara.Button(
                                     medicine.name, on_click=on_add, block=True
-                                )
+                                ).meta(ref="medicine_add_menu_item")
 
             row_style = {
                 **row_style,
@@ -531,7 +536,7 @@ def Medicines() -> None:  # noqa: C901, PLR0915
                     disabled=is_medicine_disabled(),
                     outer_label=True,
                     on_value=lambda value: update_item(quantity=value),
-                )
+                ).meta(ref="medicine_quantity_text_field")
                 solara.Text("+", style=font_style)
                 components.InputInt(
                     "Refills",
@@ -539,15 +544,15 @@ def Medicines() -> None:  # noqa: C901, PLR0915
                     disabled=is_medicine_disabled(),
                     outer_label=True,
                     on_value=lambda value: update_item(refills=value),
-                )
+                ).meta(ref="medicine_refills_text_field")
                 solara.Text("=", style=font_style)
                 components.InputInt(
                     "Auth Qty",
-                    value=total_quantity.value,
+                    value=get_total_quantity(),
                     disabled=is_medicine_disabled(),
                     outer_label=True,
                     on_value=lambda *_: None,
-                )
+                ).meta(ref="medicine_total_quantity_text_field")
 
             with solara.Row(
                 gap=f"calc({Style.gap} * 2)",
@@ -596,7 +601,7 @@ def Medicines() -> None:  # noqa: C901, PLR0915
                     value=get_item().is_special_case,
                     disabled=is_medicine_disabled(),
                     on_value=lambda value: on_special_case(is_special_case=value),
-                )
+                ).meta(ref="medicine_special_case_checkbox")
 
                 if get_item().is_special_case:
                     components.Checkbox(
@@ -605,7 +610,7 @@ def Medicines() -> None:  # noqa: C901, PLR0915
                         value=get_item().is_special_case
                         and get_item().dispense_in_pack_size,
                         on_value=lambda value: update_item(dispense_in_pack_size=value),
-                    )
+                    ).meta(ref="medicine_dispense_in_pack_size_checkbox")
 
             row_style.pop("margin")
 
@@ -634,13 +639,18 @@ def Medicines() -> None:  # noqa: C901, PLR0915
                     _save()
                     update_item(is_seen=True)
 
-                with solara.Tooltip("Move to the previous medicine"):
-                    solara.Button(
-                        "Previous",
-                        disabled=is_disabled.value
-                        or not any(_get_medicines())
-                        or medicine_index.value == 0,
-                        on_click=on_previous,
+                button = solara.Button(
+                    "Previous",
+                    disabled=not can_navigate_medicine() or medicine_index.value == 0,
+                    on_click=on_previous,
+                    style={"pointer-events": "auto"},
+                ).meta(ref="medicine_prev_button")
+
+                if not is_medicine_disabled() and medicine_index.value > 0:
+                    solara.Tooltip(
+                        get_navigation_disabled_reason(is_previous=True)
+                        or "Move to the previous medicine",
+                        [button],
                     )
 
                 medicines = list(_get_medicines())
@@ -662,13 +672,11 @@ def Medicines() -> None:  # noqa: C901, PLR0915
                         "font-weight": "bold",
                         "font-size": "1.5rem",
                     },
-                )
+                ).meta(ref="medicine_page_text")
 
                 button = solara.Button(
                     "Next",
-                    disabled=is_disabled.value
-                    or not any(_get_medicines())
-                    or not can_go_next_medicine.value
+                    disabled=not can_navigate_medicine()
                     or not medicine_index.value < len(list(_get_medicines())) - 1,
                     on_click=on_next,
                     color=Color.primary,
@@ -677,29 +685,17 @@ def Medicines() -> None:  # noqa: C901, PLR0915
                         # Show the tooltip even if the button is disabled
                         "pointer-events": "auto",
                     },
-                )
+                ).meta(ref="medicine_next_button")
 
                 if (
-                    is_medicine_disabled()
-                    or medicine_index.value >= len(list(_get_medicines())) - 1
+                    not is_medicine_disabled()
+                    and medicine_index.value < len(list(_get_medicines())) - 1
                 ):
-                    return
-
-                if can_go_next_medicine.value:
-                    tooltip = "Move to the next medicine"
-                else:
-                    tooltip = (
-                        "Fill "
-                        + ", ".join(
-                            [
-                                f"'{field.title().replace('_', ' ')}'"
-                                for field in get_item().get_missing_fields()
-                            ]
-                        )
-                        + " before moving to the next medicine"
+                    solara.Tooltip(
+                        get_navigation_disabled_reason(is_previous=False)
+                        or "Move to the next medicine",
+                        children=[button],
                     )
-
-                solara.Tooltip(tooltip, children=[button])
 
 
 @components.component
