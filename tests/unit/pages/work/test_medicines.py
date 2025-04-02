@@ -361,15 +361,15 @@ def test_prev_button_required_unfilled(rc: _RenderContext) -> None:
     with patch(
         get_patch_target(storage.Medicine.are_required_filled), return_value=False
     ):
-        button = _get_prev_button(rc)
+        rc = _render()
 
         for i in range(NUM_MEDICINES):
-            assert button.disabled, (
+            _navigate_medicine(i)
+
+            assert _get_prev_button(rc).disabled, (
                 f"Prev button should be disabled on {i + 1}th medicine "
                 "when required fields are not filled"
             )
-
-            _navigate_medicine(i + 1)
 
 
 def test_prev_button_required_filled(rc: _RenderContext) -> None:
@@ -378,22 +378,21 @@ def test_prev_button_required_filled(rc: _RenderContext) -> None:
         get_patch_target(storage.Medicine.are_required_filled), return_value=True
     ):
         rc = _render()
-        button = _get_prev_button(rc)
 
         for i in range(NUM_MEDICINES):
+            _navigate_medicine(i)
+
             if i == 0:
-                assert button.disabled, (
+                assert _get_prev_button(rc).disabled, (
                     f"Prev button should be disabled on {i + 1}th medicine "
                     "when required fields are filled"
                 )
                 continue
 
-            assert not button.disabled, (
+            assert not _get_prev_button(rc).disabled, (
                 f"Prev button should be enabled on {i + 1}th medicine "
                 "when required fields are filled"
             )
-
-            _navigate_medicine(i + 1)
 
 
 def test_prev_button_click(rc: _RenderContext) -> None:
@@ -446,15 +445,14 @@ def test_next_button_required_unfilled(rc: _RenderContext) -> None:
         get_patch_target(storage.Medicine.are_required_filled), return_value=False
     ):
         rc = _render()
-        button = _get_next_button(rc)
 
         for i in range(NUM_MEDICINES):
-            assert button.disabled, (
+            _navigate_medicine(i)
+
+            assert _get_next_button(rc).disabled, (
                 f"Next button should be disabled on {i + 1}th medicine "
                 "when required fields are not filled"
             )
-
-            _navigate_medicine(i + 1)
 
 
 def test_next_button_required_filled(rc: _RenderContext) -> None:
@@ -465,6 +463,8 @@ def test_next_button_required_filled(rc: _RenderContext) -> None:
         rc = _render()
 
         for i in range(NUM_MEDICINES):
+            _navigate_medicine(i)
+
             button = _get_next_button(rc)
 
             if i == NUM_MEDICINES - 1:
@@ -478,8 +478,6 @@ def test_next_button_required_filled(rc: _RenderContext) -> None:
                 f"Next button should be enabled on {i + 1}th medicine "
                 "when required fields are filled"
             )
-
-            _navigate_medicine(i + 1)
 
 
 def test_next_button_click(rc: _RenderContext) -> None:
