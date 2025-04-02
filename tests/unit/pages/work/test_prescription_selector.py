@@ -110,9 +110,9 @@ def test_prev_button_no_medicines(rc: _RenderContext) -> None:
 
 def test_prev_button_unchecked_medicines(rc: _RenderContext) -> None:
     """Test previous button when there are unchecked medicines."""
-    button = _get_prev_button(rc)
-
     with patch(get_patch_target(storage.Data.are_required_filled), return_value=True):
+        rc = _render()
+        button = _get_prev_button(rc)
         for i in range(1, 3):
             field_medicines.value = [storage.Medicine() for _ in range(i)]
             assert button.disabled, (
@@ -176,10 +176,9 @@ def test_next_button_required_unfilled(rc: _RenderContext) -> None:
 
 def test_next_button_required_filled(rc: _RenderContext) -> None:
     """Test next button when required fields are filled."""
-    button = _get_next_button(rc)
-
     with patch(get_patch_target(storage.Data.are_required_filled), return_value=True):
-        _init(WORK_NAME)
+        rc = _render()
+        button = _get_next_button(rc)
 
         for i in range(NUM_DATA - 1):
             _navigate(i)
@@ -192,10 +191,9 @@ def test_next_button_required_filled(rc: _RenderContext) -> None:
 
 def test_next_button_no_medicines(rc: _RenderContext) -> None:
     """Test next button when there are no medicines."""
-    button = _get_next_button(rc)
-
     with patch(get_patch_target(storage.Data.are_required_filled), return_value=True):
-        _init(WORK_NAME)
+        rc = _render()
+        button = _get_next_button(rc)
 
         field_medicines.value = []
         assert not button.disabled, (
@@ -205,10 +203,9 @@ def test_next_button_no_medicines(rc: _RenderContext) -> None:
 
 def test_next_button_unchecked_medicines(rc: _RenderContext) -> None:
     """Test next button when there are unchecked medicines."""
-    button = _get_next_button(rc)
-
     with patch(get_patch_target(storage.Data.are_required_filled), return_value=True):
-        _init(WORK_NAME)
+        rc = _render()
+        button = _get_next_button(rc)
 
         for i in range(1, 3):
             field_medicines.value = [storage.Medicine() for _ in range(i)]
@@ -248,9 +245,10 @@ def test_next_button_clicked(rc: _RenderContext) -> None:
 
 def test_select_required_unfilled(rc: _RenderContext) -> None:
     """Test select when required fields are not filled."""
-    select = _get_select(rc)
-
     with patch(get_patch_target(storage.Data.are_required_filled), return_value=False):
+        rc = _render()
+        select = _get_select(rc)
+
         assert select.disabled, (
             "Select should be disabled when required fields are not filled"
         )
@@ -271,10 +269,9 @@ def test_select_required_unfilled(rc: _RenderContext) -> None:
 
 def test_select_required_filled(rc: _RenderContext) -> None:
     """Test select when required fields are filled."""
-    select = _get_select(rc)
-
     with patch(get_patch_target(storage.Data.are_required_filled), return_value=True):
-        _init(WORK_NAME)
+        rc = _render()
+        select = _get_select(rc)
 
         assert not select.disabled, (
             "Select should be enabled when required fields are filled"
@@ -284,13 +281,14 @@ def test_select_required_filled(rc: _RenderContext) -> None:
 def test_select_status_indicator(rc: _RenderContext) -> None:
     """Test the status indicator of the select."""
     select = _get_select(rc)
-
     default_bg_color = select.background_color
-
     default_text: str = select.v_model["title"]
 
     with patch(get_patch_target(storage.Data.is_sent_successfully), return_value=True):
-        _init(WORK_NAME)
+        rc = _render()
+
+        select = _get_select(rc)
+
         success_bg_color = select.background_color
         success_text: str = select.v_model["title"]
 
@@ -306,7 +304,9 @@ def test_select_status_indicator(rc: _RenderContext) -> None:
     with patch(
         get_patch_target(storage.Data.is_sent_unsuccessfully), return_value=True
     ):
-        _init(WORK_NAME)
+        rc = _render()
+
+        select = _get_select(rc)
         error_bg_color = select.background_color
         error_text: str = select.v_model["title"]
 
