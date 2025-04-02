@@ -330,6 +330,29 @@ def Medicines() -> None:  # noqa: C901, PLR0915
             + f" before moving to the {'previous' if is_previous else 'next'} medicine"
         )
 
+    @handle_error(router=router)
+    def on_previous() -> None:
+        if not any(_get_medicines()) or medicine_index.value <= 0:
+            return
+
+        medicine_index.value -= 1
+
+        _save()
+        update_item(is_seen=True)
+
+    @handle_error(router=router)
+    def on_next() -> None:
+        if (
+            not any(_get_medicines())
+            or medicine_index.value >= len(list(_get_medicines())) - 1
+        ):
+            return
+
+        medicine_index.value += 1
+
+        _save()
+        update_item(is_seen=True)
+
     with solara.Column(gap="0", style={"height": "100%"}):
         with components.Section(
             color=color,
@@ -615,30 +638,6 @@ def Medicines() -> None:  # noqa: C901, PLR0915
             row_style.pop("margin")
 
             with solara.Row(justify="space-between", style=row_style):
-
-                @handle_error(router=router)
-                def on_previous() -> None:
-                    if medicine_index.value <= 0:
-                        return
-
-                    medicine_index.value -= 1
-
-                    _save()
-                    update_item(is_seen=True)
-
-                @handle_error(router=router)
-                def on_next() -> None:
-                    if (
-                        not any(_get_medicines())
-                        and medicine_index.value >= len(list(_get_medicines())) - 1
-                    ):
-                        return
-
-                    medicine_index.value += 1
-
-                    _save()
-                    update_item(is_seen=True)
-
                 button = solara.Button(
                     "Previous",
                     disabled=not can_navigate_medicine() or medicine_index.value == 0,

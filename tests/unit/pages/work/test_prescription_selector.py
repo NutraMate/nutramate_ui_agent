@@ -328,15 +328,14 @@ def test_select_status_indicator(rc: _RenderContext) -> None:
 
 
 def test_select_realtime_update(rc: _RenderContext) -> None:
-    """Test if the value of the selected item updates as field data updates."""
+    """Test if the value of the selected item updates as patient name updates."""
     select = _get_select(rc)
 
-    def update_patient_first_name(value: str) -> None:
-        new_patient = field_data.value.patient.replace(first_name=value)
-        field_data.value = field_data.value.replace(patient=new_patient)
-
     prev_value = select.v_model["title"]
-    update_patient_first_name("New Patient First Name")
+
+    new_patient = field_data.value.patient.replace(first_name="New Patient First Name")
+    field_data.value = field_data.value.replace(patient=new_patient)
+
     assert select.v_model["title"] != prev_value, (
-        "Value of selected item should update as field data updates"
+        "Value of selected item should update as patient name updates"
     )
