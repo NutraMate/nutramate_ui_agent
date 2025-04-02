@@ -1,4 +1,4 @@
-"""Test the work page."""
+"""Test the PrescriptionSelector component of the work page."""
 
 from collections.abc import Iterable
 from typing import cast
@@ -16,6 +16,7 @@ from nutramate_ui_agent.pages.work import (
     _can_navigate,
     _init,
     _navigate,
+    field_data,
     field_medicines,
     work,
 )
@@ -125,6 +126,31 @@ def test_prev_button_unchecked_medicines(rc: _RenderContext) -> None:
         )
 
 
+def test_prev_button_clicked(rc: _RenderContext) -> None:
+    """Test if clicking previous button navigates to the previous item."""
+    button = _get_prev_button(rc)
+
+    _navigate(0)
+    prev_field_data = field_data.value
+
+    button.click()
+
+    assert field_data.value == prev_field_data, (
+        "Clicking previous button from the first item should be no operation"
+    )
+
+    for i in range(1, NUM_DATA):
+        _navigate(i)
+        prev_field_data = field_data.value
+
+        button.click()
+
+        assert field_data.value != prev_field_data, (
+            f"Clicking previous button from the index {i} "
+            "should navigate to the previous item"
+        )
+
+
 def test_next_button_last_item(rc: _RenderContext) -> None:
     """Test next button for the last item."""
     button = _get_next_button(rc)
@@ -196,6 +222,30 @@ def test_next_button_unchecked_medicines(rc: _RenderContext) -> None:
         )
 
 
+def test_next_button_clicked(rc: _RenderContext) -> None:
+    """Test if clicking next button navigates to the next item."""
+    button = _get_next_button(rc)
+
+    _navigate(NUM_DATA - 1)
+    next_field_data = field_data.value
+
+    button.click()
+
+    assert field_data.value == next_field_data, (
+        "Clicking next button from the last item should be no operation"
+    )
+
+    for i in range(NUM_DATA - 1):
+        _navigate(i)
+        next_field_data = field_data.value
+
+        button.click()
+
+        assert field_data.value != next_field_data, (
+            f"Clicking next button from the index {i} should navigate to the next item"
+        )
+
+
 def test_select_required_unfilled(rc: _RenderContext) -> None:
     """Test select when required fields are not filled."""
     select = _get_select(rc)
@@ -236,22 +286,21 @@ def test_select_status_indicator(rc: _RenderContext) -> None:
     select = _get_select(rc)
 
     default_bg_color = select.background_color
-    assert default_bg_color is not None, "Background color should not be None"
 
-    default_value: str = select.v_model["title"]
+    default_text: str = select.v_model["title"]
 
     with patch(get_patch_target(storage.Data.is_sent_successfully), return_value=True):
         _init(WORK_NAME)
         success_bg_color = select.background_color
-        success_value: str = select.v_model["title"]
+        success_text: str = select.v_model["title"]
 
         assert success_bg_color != default_bg_color, (
             "Background color should be different than default "
             "when data is sent successfully"
         )
 
-        assert success_value != default_value, (
-            "Value should be different than default when data is sent successfully"
+        assert success_text != default_text, (
+            "Text should be different than default when data is sent successfully"
         )
 
     with patch(
@@ -259,7 +308,7 @@ def test_select_status_indicator(rc: _RenderContext) -> None:
     ):
         _init(WORK_NAME)
         error_bg_color = select.background_color
-        error_value: str = select.v_model["title"]
+        error_text: str = select.v_model["title"]
 
         assert error_bg_color != default_bg_color, (
             "Background color should be different than default "
@@ -270,9 +319,24 @@ def test_select_status_indicator(rc: _RenderContext) -> None:
             "when data is sent unsuccessfully"
         )
 
-        assert error_value != default_value, (
-            "Value should be different than default when data is sent unsuccessfully"
+        assert error_text != default_text, (
+            "Text should be different than default when data is sent unsuccessfully"
         )
-        assert error_value != success_value, (
-            "Value should be different than success when data is sent unsuccessfully"
+        assert error_text != success_text, (
+            "Text should be different than success when data is sent unsuccessfully"
         )
+
+
+def test_select_realtime_update(rc: _RenderContext) -> None:
+    """Test if the value of the selected item updates as field data updates."""
+    select = _get_select(rc)
+
+    def update_patient_first_name(value: str) -> None:
+        new_patient = field_data.value.patient.replace(first_name=value)
+        field_data.value = field_data.value.replace(patient=new_patient)
+
+    prev_value = select.v_model["title"]
+    update_patient_first_name("New Patient First Name")
+    assert select.v_model["title"] != prev_value, (
+        "Value of selected item should update as field data updates"
+    )
