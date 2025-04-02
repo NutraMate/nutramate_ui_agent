@@ -158,7 +158,7 @@ def test_title_with_medicines(rc: _RenderContext) -> None:
     title = _get_title(rc)
 
     for i in range(NUM_MEDICINES):
-        text = title.children[0]
+        text: str = title.children[0]
         num = int(text.split("#")[1])
 
         assert num == i + 1, f"The number should be {i + 1} with {i + 1}th medicines"
@@ -171,10 +171,7 @@ def test_medicine_count(rc: _RenderContext) -> None:
     for i in range(5):
         field_medicines.value = [storage.Medicine() for _ in range(i)]
 
-        rc = _render()
-        count = _get_count(rc)
-
-        assert int(count.children[0]) == i, (
+        assert int(_get_count(rc).children[0]) == i, (
             f"The count should be {i} with {i} medicines"
         )
 
@@ -183,10 +180,7 @@ def test_delete_button_disabled(rc: _RenderContext) -> None:
     """Test that the delete button is disabled when there are no medicines."""
     field_medicines.value = []
 
-    rc = _render()
-    button = _get_delete_button(rc)
-
-    assert button.disabled, (
+    assert _get_delete_button(rc).disabled, (
         "Delete button should be disabled when there are no medicines"
     )
 
@@ -196,10 +190,7 @@ def test_delete_button_enabled(rc: _RenderContext) -> None:
     for i in range(1, 5):
         field_medicines.value = [storage.Medicine() for _ in range(i)]
 
-        rc = _render()
-        button = _get_delete_button(rc)
-
-        assert not button.disabled, (
+        assert not _get_delete_button(rc).disabled, (
             f"Delete button should be enabled when there are {i} medicines"
         )
 
@@ -209,10 +200,7 @@ def test_delete_menu_items_count(rc: _RenderContext) -> None:
     for i in range(1, 5):
         field_medicines.value = [storage.Medicine() for _ in range(i)]
 
-        rc = _render()
-        menu_items = _get_delete_menu_items(rc)
-
-        assert len(menu_items) == i, (
+        assert len(_get_delete_menu_items(rc)) == i, (
             f"The number of menu items should be {i} with {i} medicines"
         )
 
@@ -223,12 +211,14 @@ def test_delete_menu_items_click(rc: _RenderContext) -> None:
         first_menu_item = _get_delete_menu_items(rc)[0]
         first_menu_item.click()
 
-        assert len(list(_get_medicines())) == NUM_MEDICINES - i - 1, (
+        medicines = list(_get_medicines())
+
+        assert len(medicines) == NUM_MEDICINES - i - 1, (
             "The number of medicines should decrease by 1 "
             "after clicking the first menu item"
         )
 
-        assert str(i) not in [medicine.name for medicine in _get_medicines()], (
+        assert str(i) not in [medicine.name for medicine in medicines], (
             "The first medicine should be deleted after clicking the first menu item"
         )
 
@@ -250,7 +240,6 @@ def test_delete_menu_items_click(rc: _RenderContext) -> None:
 def test_add_menu_items_count(rc: _RenderContext) -> None:
     """Test if the number of items in the add menu is correct."""
     for i in range(NUM_MEDICINES):
-        rc = _render()
         menu_items = _get_add_menu_items(rc)
 
         assert len(menu_items) == i + 1, (
@@ -263,7 +252,6 @@ def test_add_menu_items_count(rc: _RenderContext) -> None:
 def test_adding_new_medicine(rc: _RenderContext) -> None:
     """Test if adding a new medicine works correctly."""
     for i in range(NUM_MEDICINES):
-        rc = _render()
         _get_add_menu_items(rc)[0].click()
 
         assert len(list(_get_medicines())) == NUM_MEDICINES + i + 1, (
@@ -277,7 +265,6 @@ def test_undoing_deleted_medicines(rc: _RenderContext) -> None:
     for i in range(NUM_MEDICINES):
         _delete_medicine(i)
 
-        rc = _render()
         second_menu_item = _get_add_menu_items(rc)[1]
         second_menu_item.click()
 
@@ -290,8 +277,6 @@ def test_undoing_deleted_medicines(rc: _RenderContext) -> None:
             "The added back medicine should preserve its data "
             "that the deleted medicine had"
         )
-
-        rc = _render()
 
         assert len(_get_add_menu_items(rc)) == 1, (
             "The added back medicine should not be in the add menu anymore"
@@ -376,7 +361,6 @@ def test_prev_button_required_unfilled(rc: _RenderContext) -> None:
     with patch(
         get_patch_target(storage.Medicine.are_required_filled), return_value=False
     ):
-        rc = _render()
         button = _get_prev_button(rc)
 
         for i in range(NUM_MEDICINES):
@@ -394,10 +378,9 @@ def test_prev_button_required_filled(rc: _RenderContext) -> None:
         get_patch_target(storage.Medicine.are_required_filled), return_value=True
     ):
         rc = _render()
+        button = _get_prev_button(rc)
 
         for i in range(NUM_MEDICINES):
-            button = _get_prev_button(rc)
-
             if i == 0:
                 assert button.disabled, (
                     f"Prev button should be disabled on {i + 1}th medicine "

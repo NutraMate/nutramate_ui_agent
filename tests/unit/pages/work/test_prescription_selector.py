@@ -58,22 +58,23 @@ def _get_next_button(rc: _RenderContext) -> Btn:
 
 def test_prev_button_first_item(rc: _RenderContext) -> None:
     """Test previous button for the first item."""
-    button = _get_prev_button(rc)
+    with patch(get_patch_target(_can_navigate), return_value=True):
+        rc = _render()
 
-    with patch(get_patch_target(_can_navigate)) as mock:
-        mock.return_value = True
         _navigate(0)
-        assert button.disabled, "Previous button should be disabled for the first item"
+        assert _get_prev_button(rc).disabled, (
+            "Previous button should be disabled for the first item"
+        )
 
 
 def test_prev_button_required_unfilled(rc: _RenderContext) -> None:
     """Test previous button when required fields are not filled."""
-    button = _get_prev_button(rc)
-
     with patch(get_patch_target(storage.Data.are_required_filled), return_value=False):
+        rc = _render()
+
         for i in range(1, NUM_DATA):
             _navigate(i)
-            assert button.disabled, (
+            assert _get_prev_button(rc).disabled, (
                 f"Previous button should be disabled for index {i} "
                 f"with the number of items {NUM_DATA} "
                 "when required fields are not filled"
@@ -85,6 +86,8 @@ def test_prev_button_required_filled(rc: _RenderContext) -> None:
     button = _get_prev_button(rc)
 
     with patch(get_patch_target(storage.Data.are_required_filled), return_value=True):
+        rc = _render()
+
         for i in range(1, NUM_DATA):
             _navigate(i)
 
@@ -100,6 +103,8 @@ def test_prev_button_no_medicines(rc: _RenderContext) -> None:
     button = _get_prev_button(rc)
 
     with patch(get_patch_target(storage.Data.are_required_filled), return_value=True):
+        rc = _render()
+
         _navigate(1)
 
         field_medicines.value = []
@@ -112,26 +117,25 @@ def test_prev_button_unchecked_medicines(rc: _RenderContext) -> None:
     """Test previous button when there are unchecked medicines."""
     with patch(get_patch_target(storage.Data.are_required_filled), return_value=True):
         rc = _render()
-        button = _get_prev_button(rc)
+
         for i in range(1, 3):
             field_medicines.value = [storage.Medicine() for _ in range(i)]
-            assert button.disabled, (
+            assert _get_prev_button(rc).disabled, (
                 "Previous button should be disabled for the item "
                 "when all medicines are unchecked"
             )
 
         field_medicines.value = [storage.Medicine(is_seen=i != 0) for i in range(3)]
-        assert button.disabled, (
+        assert _get_prev_button(rc).disabled, (
             "Previous button should be disabled when at least one medicine is unchecked"
         )
 
 
 def test_prev_button_clicked(rc: _RenderContext) -> None:
     """Test if clicking previous button navigates to the previous item."""
-    button = _get_prev_button(rc)
-
     _navigate(0)
     prev_field_data = field_data.value
+    button = _get_prev_button(rc)
 
     button.click()
 
@@ -153,21 +157,23 @@ def test_prev_button_clicked(rc: _RenderContext) -> None:
 
 def test_next_button_last_item(rc: _RenderContext) -> None:
     """Test next button for the last item."""
-    button = _get_next_button(rc)
-
     with patch(get_patch_target(_can_navigate), return_value=True):
+        rc = _render()
+
         _navigate(NUM_DATA - 1)
-        assert button.disabled, "Next button should be disabled for the last item"
+        assert _get_next_button(rc).disabled, (
+            "Next button should be disabled for the last item"
+        )
 
 
 def test_next_button_required_unfilled(rc: _RenderContext) -> None:
     """Test next button when required fields are not filled."""
-    button = _get_next_button(rc)
-
     with patch(get_patch_target(storage.Data.are_required_filled), return_value=False):
+        rc = _render()
+
         for i in range(NUM_DATA - 1):
             _navigate(i)
-            assert button.disabled, (
+            assert _get_next_button(rc).disabled, (
                 f"Next button should be disabled for the index {i} "
                 f"with the number of items {NUM_DATA} "
                 "when required fields are not filled"
@@ -178,11 +184,10 @@ def test_next_button_required_filled(rc: _RenderContext) -> None:
     """Test next button when required fields are filled."""
     with patch(get_patch_target(storage.Data.are_required_filled), return_value=True):
         rc = _render()
-        button = _get_next_button(rc)
 
         for i in range(NUM_DATA - 1):
             _navigate(i)
-            assert not button.disabled, (
+            assert not _get_next_button(rc).disabled, (
                 f"Next button should be enabled for the index {i} "
                 f"with the number of items {NUM_DATA} "
                 "when required fields are filled"
@@ -193,10 +198,9 @@ def test_next_button_no_medicines(rc: _RenderContext) -> None:
     """Test next button when there are no medicines."""
     with patch(get_patch_target(storage.Data.are_required_filled), return_value=True):
         rc = _render()
-        button = _get_next_button(rc)
 
         field_medicines.value = []
-        assert not button.disabled, (
+        assert not _get_next_button(rc).disabled, (
             "Next button should be enabled when there are no medicines"
         )
 
@@ -205,16 +209,15 @@ def test_next_button_unchecked_medicines(rc: _RenderContext) -> None:
     """Test next button when there are unchecked medicines."""
     with patch(get_patch_target(storage.Data.are_required_filled), return_value=True):
         rc = _render()
-        button = _get_next_button(rc)
 
         for i in range(1, 3):
             field_medicines.value = [storage.Medicine() for _ in range(i)]
-            assert button.disabled, (
+            assert _get_next_button(rc).disabled, (
                 "Next button should be disabled when all medicines are unchecked"
             )
 
         field_medicines.value = [storage.Medicine(is_seen=i != 0) for i in range(3)]
-        assert button.disabled, (
+        assert _get_next_button(rc).disabled, (
             "Next button should be disabled when at least one medicine is unchecked"
         )
 
@@ -247,21 +250,20 @@ def test_select_required_unfilled(rc: _RenderContext) -> None:
     """Test select when required fields are not filled."""
     with patch(get_patch_target(storage.Data.are_required_filled), return_value=False):
         rc = _render()
-        select = _get_select(rc)
 
-        assert select.disabled, (
+        assert _get_select(rc).disabled, (
             "Select should be disabled when required fields are not filled"
         )
 
         for i in range(4):
             field_medicines.value = [storage.Medicine() for _ in range(i)]
-            assert select.disabled, (
+            assert _get_select(rc).disabled, (
                 "Select should be disabled with unfilled required fields "
                 f"and {i} unchecked medicines"
             )
 
             field_medicines.value = [storage.Medicine(is_seen=True) for _ in range(i)]
-            assert select.disabled, (
+            assert _get_select(rc).disabled, (
                 "Select should be disabled with unfilled required fields "
                 "and checked medicines"
             )
@@ -271,9 +273,8 @@ def test_select_required_filled(rc: _RenderContext) -> None:
     """Test select when required fields are filled."""
     with patch(get_patch_target(storage.Data.are_required_filled), return_value=True):
         rc = _render()
-        select = _get_select(rc)
 
-        assert not select.disabled, (
+        assert not _get_select(rc).disabled, (
             "Select should be enabled when required fields are filled"
         )
 
@@ -329,13 +330,11 @@ def test_select_status_indicator(rc: _RenderContext) -> None:
 
 def test_select_realtime_update(rc: _RenderContext) -> None:
     """Test if the value of the selected item updates as patient name updates."""
-    select = _get_select(rc)
-
-    prev_value = select.v_model["title"]
+    prev_value = _get_select(rc).v_model["title"]
 
     new_patient = field_data.value.patient.replace(first_name="New Patient First Name")
     field_data.value = field_data.value.replace(patient=new_patient)
 
-    assert select.v_model["title"] != prev_value, (
+    assert _get_select(rc).v_model["title"] != prev_value, (
         "Value of selected item should update as patient name updates"
     )
