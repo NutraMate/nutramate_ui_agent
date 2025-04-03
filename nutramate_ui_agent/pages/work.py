@@ -939,7 +939,7 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
         _navigate(len(old_work))
 
     @handle_error(router=router)
-    def refresh() -> None:
+    def re_extract() -> None:
         _save_all()
 
         data = add_files([field_data.value.prescription_file])
@@ -952,7 +952,7 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
         _save_all()
 
     @handle_error(router=router)
-    def refresh_all() -> None:
+    def re_extract_all() -> None:
         _save_all()
         work.value = work.value.replace(
             data=add_files(
@@ -1004,7 +1004,7 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
             components.FileDrop(file_types=ACCEPTED_FILE_TYPES, on_change=on_file)
             with solara.Tooltip("Scan prescriptions from the connected scanner"):
                 solara.Button("Scan Prescriptions", on_click=scan).meta(
-                    ref="scan_button"
+                    ref="viewer_scan_button"
                 )
             return
 
@@ -1070,12 +1070,16 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
                             on_change=on_more,
                         ),
                     ):
-                        solara.Button("Select Files", block=True)
+                        solara.Button("Select Files", block=True).meta(
+                            ref="viewer_more_files_button"
+                        )
 
                     with solara.Tooltip(
                         "Scan prescriptions from the connected scanner"
                     ):
-                        solara.Button("Scan Prescriptions", on_click=scan, block=True)
+                        solara.Button(
+                            "Scan Prescriptions", on_click=scan, block=True
+                        ).meta(ref="viewer_more_scan_button")
 
             if len(work.value) > 1:
                 with solara.Tooltip(
@@ -1087,7 +1091,7 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
                         disabled=is_disabled.value,
                         value=continue_with_error.value,
                         on_value=lambda value: continue_with_error.set(value),
-                    )
+                    ).meta(ref="viewer_continue_with_error_checkbox")
             with solara.Row(style={"background-color": "transparent"}):
                 with (
                     solara.Tooltip(
@@ -1110,18 +1114,18 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
                         ):
                             solara.Button(
                                 field_data.value.title,
-                                on_click=refresh,
+                                on_click=re_extract,
                                 block=True,
-                            )
+                            ).meta(ref="viewer_re_extract_button")
                         if len(work.value) > 1:
                             with solara.Tooltip(
                                 "Re-extract all prescriptions from this workspace"
                             ):
                                 solara.Button(
                                     "All",
-                                    on_click=refresh_all,
+                                    on_click=re_extract_all,
                                     block=True,
-                                )
+                                ).meta(ref="viewer_re_extract_all_button")
 
                 activator = solara.Button(
                     "Delete",
@@ -1144,7 +1148,7 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
                             field_data.value.title,
                             on_click=delete,
                             block=True,
-                        )
+                        ).meta(ref="viewer_delete_button")
                     if len(work.value) > 1:
                         with solara.Tooltip(
                             "Delete all prescriptions from this workspace"
@@ -1153,7 +1157,7 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
                                 "All",
                                 on_click=delete_all,
                                 block=True,
-                            )
+                            ).meta(ref="viewer_delete_all_button")
 
 
 @components.component
