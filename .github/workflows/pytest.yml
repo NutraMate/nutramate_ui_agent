@@ -20,10 +20,9 @@ jobs:
           cache: "pip"
           cache-dependency-path: nutramate_ui_agent/requirements-dev.txt
 
-      - name: Load environment variables
-        uses: falti/dotenv-action@v1.1.4
-        with:
-          path: .env.example
+      - name: Create .env file
+        run: |
+          cp .env.example .env
 
       - name: Install dependencies
         run: |
