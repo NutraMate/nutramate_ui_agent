@@ -191,6 +191,11 @@ class Patient(RequiredMixin, JsonLike["Patient", PatientJson], Replaceable):
         }
 
 
+MedicineNameType = Literal[
+    "Brand",
+    "Generic",
+]
+
 MedicineStatus = Literal[
     "Fill",
     "Unfill",
@@ -202,6 +207,9 @@ MedicineJson = TypedDict(
     "MedicineJson",
     {
         "Name": str,
+        "NameType": MedicineNameType,
+        "BrandName": str,
+        "GenericName": str,
         "Strength": str,
         "Form": str,
         "Sig-Instruction": str,
@@ -222,7 +230,10 @@ MedicineJson = TypedDict(
 class Medicine(RequiredMixin, JsonLike["Medicine", MedicineJson], Replaceable):
     """Medicine for Kroll."""
 
-    name: str = ""
+    brand_name: str = ""
+    generic_name: str = ""
+    name_type: MedicineNameType = get_args(MedicineNameType)[0]
+
     strength: str = ""
     form: str = ""
     sig_instruction: str = ""
@@ -237,6 +248,16 @@ class Medicine(RequiredMixin, JsonLike["Medicine", MedicineJson], Replaceable):
 
     is_seen: bool = False
     is_deleted: bool = False
+
+    @property
+    def name(self) -> str:
+        """Medicine name."""
+        return self.brand_name if self.name_type == "Brand" else self.generic_name
+
+    @staticmethod
+    def get_name_types() -> tuple[str]:
+        """Return the name types."""
+        return get_args(MedicineNameType)
 
     @staticmethod
     def get_status_options() -> tuple[str]:
@@ -256,8 +277,13 @@ class Medicine(RequiredMixin, JsonLike["Medicine", MedicineJson], Replaceable):
         if len(kwargs) > 0:
             raise ValueError(f"Unexpected keywords: {list(kwargs.keys())}")
 
+        brand_name = json.get("BrandName", Medicine.brand_name)
+        generic_name = json.get("GenericName", Medicine.generic_name)
+
         return Medicine(
-            name=json.get("Name", Medicine.name),
+            name_type=json.get("NameType", "Generic" if generic_name else "Brand"),
+            brand_name=brand_name,
+            generic_name=generic_name,
             strength=json.get("Strength", Medicine.strength),
             form=json.get("Form", Medicine.form),
             sig_instruction=json.get("Sig-Instruction", Medicine.sig_instruction),
@@ -278,6 +304,9 @@ class Medicine(RequiredMixin, JsonLike["Medicine", MedicineJson], Replaceable):
     def to_json(self) -> MedicineJson:
         return {
             "Name": self.name,
+            "NameType": self.name_type,
+            "BrandName": self.brand_name,
+            "GenericName": self.generic_name,
             "Strength": self.strength,
             "Form": self.form,
             "Sig-Instruction": self.sig_instruction,
@@ -291,6 +320,16 @@ class Medicine(RequiredMixin, JsonLike["Medicine", MedicineJson], Replaceable):
             "Rx-Status": self.status,
             "Seen": self.is_seen,
         }
+
+    @override
+    def replace(self, **changes: object) -> Self:
+        name = changes.pop("name", None)
+        if name is not None:
+            changes["brand_name" if self.name_type == "Brand" else "generic_name"] = (
+                name
+            )
+
+        return super().replace(**changes)
 
 
 AdjudicationDecision = Literal[

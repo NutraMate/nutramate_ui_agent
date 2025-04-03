@@ -36,7 +36,7 @@ def rc() -> Iterable[_RenderContext]:
 
     _init(WORK_NAME)
     field_medicines.value = [
-        storage.Medicine(name=str(i), sig_instruction=str(i))
+        storage.Medicine(brand_name=str(i), sig_instruction=str(i))
         for i in range(NUM_MEDICINES)
     ]
 
@@ -218,7 +218,7 @@ def test_delete_menu_items_click(rc: _RenderContext) -> None:
             "after clicking the first menu item"
         )
 
-        assert str(i) not in [medicine.name for medicine in medicines], (
+        assert str(i) not in [medicine.brand_name for medicine in medicines], (
             "The first medicine should be deleted after clicking the first menu item"
         )
 
@@ -268,7 +268,7 @@ def test_undoing_deleted_medicines(rc: _RenderContext) -> None:
         second_menu_item = _get_add_menu_items(rc)[1]
         second_menu_item.click()
 
-        assert str(i) in [medicine.name for medicine in _get_medicines()], (
+        assert str(i) in [medicine.brand_name for medicine in _get_medicines()], (
             "The first deleted medicine should be added back "
             "after clicking the second menu item"
         )

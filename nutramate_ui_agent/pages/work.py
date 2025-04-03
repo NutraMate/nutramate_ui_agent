@@ -437,7 +437,7 @@ def Medicines() -> None:  # noqa: C901, PLR0915
 
                                 _save()
 
-                            with solara.Tooltip(f"Delete {medicine.name}"):
+                            with solara.Tooltip(f"Delete {medicine.brand_name}"):
                                 solara.Button(
                                     medicine.name, on_click=on_delete, block=True
                                 ).meta(ref="medicine_delete_menu_item")
@@ -457,7 +457,7 @@ def Medicines() -> None:  # noqa: C901, PLR0915
                     ):
                         for i, medicine in enumerate(
                             [
-                                storage.Medicine(name="New", is_deleted=True),
+                                storage.Medicine(brand_name="New", is_deleted=True),
                                 *field_medicines.value,
                             ]
                         ):
@@ -488,9 +488,9 @@ def Medicines() -> None:  # noqa: C901, PLR0915
 
                                 _save()
 
-                            with solara.Tooltip(f"Add {medicine.name}"):
+                            with solara.Tooltip(f"Add {medicine.brand_name}"):
                                 solara.Button(
-                                    medicine.name, on_click=on_add, block=True
+                                    medicine.brand_name, on_click=on_add, block=True
                                 ).meta(ref="medicine_add_menu_item")
 
             row_style = {
@@ -503,11 +503,18 @@ def Medicines() -> None:  # noqa: C901, PLR0915
             ):
                 components.RequiredInputText(
                     "Name",
-                    label_right_margin="1.3rem",
+                    label_right_margin="1.4rem",
                     value=get_item().name,
                     disabled=is_medicine_disabled(),
                     outer_label=True,
                     on_value=lambda value: update_item(name=value),
+                )
+                components.RadioGroup(
+                    values=get_item().get_name_types(),
+                    on_value=lambda _, value: update_item(name_type=value),
+                    disabled=is_medicine_disabled(),
+                    index=get_item().get_name_types().index(get_item().name_type),
+                    horizontal=True,
                 )
 
             with solara.Row(gap=f"calc({Style.gap} * 2)", style=row_style):
@@ -1161,18 +1168,11 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
 
 
 @components.component
-def Controller() -> None:  # noqa: C901, PLR0915
+def Controller() -> None:  # noqa: C901
     router = solara.use_router()
 
     color = "lightblue"
     row_style = {"background-color": "transparent", "align-items": "center"}
-
-    options = field_data.value.get_adjudication_decision_options()
-    option = (
-        options[0]
-        if len(work.value) == 0 or not field_data.value.adjudication_decision
-        else field_data.value.adjudication_decision
-    )
 
     @handle_error(router=router)
     @_handle_overlay
@@ -1241,31 +1241,15 @@ def Controller() -> None:  # noqa: C901, PLR0915
         components.Section(color=color),
         solara.Row(justify="space-between", style=row_style),
     ):
-        with (
-            rv.RadioGroup(
-                row=True,
-                color=Color.primary,
-                disabled=is_disabled.value,
-                v_model=option,
-                hide_details=True,
-                style_="margin: 0; padding: 0;",
-            ) as group,
-            solara.Row(
-                justify="space-evenly",
-                style=row_style,
+        components.RadioGroup(
+            values=field_data.value.get_adjudication_decision_options(),
+            on_value=lambda _, value: update(adjudication_decision=value),
+            index=field_data.value.get_adjudication_decision_options().index(
+                field_data.value.adjudication_decision
             ),
-        ):
-            for option in options:
-                rv.Radio(
-                    label=option,
-                    value=option,
-                    color=Color.primary,
-                    style_="white-space: nowrap;",
-                )
-
-            rv.use_event(
-                group, "change", lambda *args: update(adjudication_decision=args[2])
-            )
+            horizontal=True,
+            disabled=is_disabled.value,
+        )
 
         with solara.Row(style=row_style):
             # ruff: noqa: ERA001

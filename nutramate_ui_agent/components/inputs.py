@@ -14,11 +14,13 @@ from nutramate_ui_agent.utils.themes import Color, Style
 
 __all__ = [
     "Checkbox",
+    "Combobox",
     "FileDrop",
     "FileUpload",
     "InputInt",
     "InputText",
     "Menu",
+    "RadioGroup",
     "RequiredInputText",
     "Select",
 ]
@@ -29,7 +31,7 @@ T = TypeVar("T")
 
 
 @components.component
-def _InputTextInnerLabel(
+def _TextField(
     label: str | None,
     *,
     value: str | None = None,
@@ -73,30 +75,6 @@ def _Label(
 
 
 @components.component
-def _InputTextOuterLabel(
-    label: str,
-    *,
-    label_right_margin: str | None = None,
-    value: str | None = None,
-    disabled: bool = False,
-    on_value: Callable[[str], None] | None = None,
-    error: bool = False,
-) -> None:
-    with solara.Row(
-        gap="0",
-        style={
-            "width": "100%",
-            "align-items": "center",
-            "background-color": "transparent",
-        },
-    ):
-        _Label(label, right_margin=label_right_margin, disabled=disabled, error=error)
-        _InputTextInnerLabel(
-            None, value=value, disabled=disabled, on_value=on_value, error=error
-        )
-
-
-@components.component
 def _InputText(
     label: str,
     *,
@@ -108,16 +86,22 @@ def _InputText(
     error: bool = False,
 ) -> None:
     if outer_label:
-        _InputTextOuterLabel(
-            label,
-            label_right_margin=label_right_margin,
-            value=value,
-            disabled=disabled,
-            on_value=on_value,
-            error=error,
-        )
+        with solara.Row(
+            gap="0",
+            style={
+                "width": "100%",
+                "align-items": "center",
+                "background-color": "transparent",
+            },
+        ):
+            _Label(
+                label, right_margin=label_right_margin, disabled=disabled, error=error
+            )
+            _TextField(
+                None, value=value, disabled=disabled, on_value=on_value, error=error
+            )
     else:
-        _InputTextInnerLabel(
+        _TextField(
             label, value=value, disabled=disabled, on_value=on_value, error=error
         )
 
@@ -452,7 +436,7 @@ def Menu(
 
 
 @components.component
-def _SelectInnerLabel(
+def _Select(
     label: str | None,
     *,
     index: int,
@@ -482,6 +466,7 @@ def _SelectInnerLabel(
         "hide_details": True,
         "color": Color.primary,
         "filled": True,
+        "dense": True,
         "style_": flatten_style(style),
         **kwargs,
     }
@@ -521,38 +506,6 @@ def _SelectInnerLabel(
 
 
 @components.component
-def _SelectOuterLabel(
-    label: str,
-    *,
-    label_right_margin: str | None = None,
-    index: int,
-    values: Sequence[T],
-    on_value: Callable[[int, T], None],
-    disabled: bool = False,
-    style: dict[str, str] | None = None,
-    **kwargs: object,
-) -> None:
-    with solara.Row(
-        gap="0",
-        style={
-            "width": "100%",
-            "align-items": "center",
-            "background-color": "transparent",
-        },
-    ):
-        _Label(label, right_margin=label_right_margin, disabled=disabled)
-        _SelectInnerLabel(
-            None,
-            index=index,
-            values=values,
-            on_value=on_value,
-            disabled=disabled,
-            style=style,
-            **kwargs,
-        )
-
-
-@components.component
 def Select(
     label: str,
     *,
@@ -578,18 +531,26 @@ def Select(
     :param kwargs: Additional keyword arguments to pass to the component
     """
     if outer_label:
-        _SelectOuterLabel(
-            label=label,
-            label_right_margin=label_right_margin,
-            index=index,
-            values=values,
-            on_value=on_value,
-            disabled=disabled,
-            style=style,
-            **kwargs,
-        )
+        with solara.Row(
+            gap="0",
+            style={
+                "width": "100%",
+                "align-items": "center",
+                "background-color": "transparent",
+            },
+        ):
+            _Label(label, right_margin=label_right_margin, disabled=disabled)
+            _Select(
+                None,
+                index=index,
+                values=values,
+                on_value=on_value,
+                disabled=disabled,
+                style=style,
+                **kwargs,
+            )
     else:
-        _SelectInnerLabel(
+        _Select(
             label=label,
             index=index,
             values=values,
@@ -598,3 +559,168 @@ def Select(
             style=style,
             **kwargs,
         )
+
+
+@components.component
+def _Combobox(
+    label: str | None,
+    *,
+    values: Sequence[str],
+    disabled: bool = False,
+    on_value: Callable[[str], None],
+    style: dict[str, str] | None = None,
+    **kwargs: object,
+) -> None:
+    if style is None:
+        style = {}
+
+    style = {
+        "border": Style.border,
+        "border-radius": Style.border_radius,
+        **style,
+    }
+
+    kwargs = {
+        "hide_details": True,
+        "dense": True,
+        "color": Color.primary,
+        "filled": True,
+        "background_color": "white",
+        "auto_select_first": True,
+        "style_": flatten_style(style),
+        **kwargs,
+    }
+
+    combobox = rv.Combobox(
+        label=label,
+        disabled=disabled,
+        items=values,
+        **kwargs,
+    )
+
+    rv.use_event(combobox, "input", lambda *args: on_value(args[2]))
+
+
+@components.component
+def Combobox(
+    label: str,
+    *,
+    label_right_margin: str | None = None,
+    values: Sequence[str],
+    on_value: Callable[[str], None],
+    disabled: bool = False,
+    outer_label: bool = False,
+    style: dict[str, str] | None = None,
+    **kwargs: object,
+) -> None:
+    """Create a combobox component.
+
+    :param label: Label of the combobox
+    :param label_right_margin: Right margin of the label
+    :param index: The index of the selected value
+    :param values: List of selectable values
+    :param on_value: Function to call when the combobox item changes
+    :param disabled: Whether the component is disabled or not
+    :param outer_label: Whether the label is outside the combobox
+    :param style: Style of the component
+    :param kwargs: Additional keyword arguments to pass to the component
+    """
+    if outer_label:
+        with solara.Row(
+            gap="0",
+            style={
+                "width": "100%",
+                "align-items": "center",
+                "background-color": "transparent",
+            },
+        ):
+            _Label(label, right_margin=label_right_margin, disabled=disabled)
+            _Combobox(
+                None,
+                values=values,
+                on_value=on_value,
+                disabled=disabled,
+                style=style,
+                **kwargs,
+            )
+    else:
+        _Combobox(
+            label=label,
+            values=values,
+            on_value=on_value,
+            disabled=disabled,
+            style=style,
+            **kwargs,
+        )
+
+
+@components.component
+def RadioGroup(
+    *,
+    values: Sequence[str],
+    on_value: Callable[[int, str], None],
+    index: int = 0,
+    horizontal: bool = False,
+    disabled: bool = False,
+    style: dict[str, str] | None = None,
+    radio_style: dict[str, str] | None = None,
+) -> None:
+    """Create a radio group component.
+
+    :param values: List of selectable values
+    :param on_value: Function to call when the radio button is clicked
+    :param index: The index of the selected radio button
+    :param horizontal: Whether the radio buttons line up horizontally or not
+    :param disabled: Whether the component is disabled or not
+    :param style: Style of the component
+    :param radio_style: Style of the radio buttons
+    """
+    index_reactive = solara.use_reactive(index)
+    values_reactive = solara.use_reactive(values)
+
+    if style is None:
+        style = {}
+
+    if radio_style is None:
+        radio_style = {}
+
+    style = {
+        "margin": "0",
+        "padding": "0",
+        **style,
+    }
+
+    radio_style = {
+        "white-space": "nowrap",
+        **radio_style,
+    }
+
+    def on_update(index: int) -> None:
+        index_reactive.value = index
+        on_value(index, values[index])
+
+    with (
+        rv.RadioGroup(
+            row=True,
+            color=Color.primary,
+            disabled=disabled,
+            v_model=index_reactive.value,
+            hide_details=True,
+            style_=flatten_style(style),
+        ) as group,
+        solara.Div(
+            style={
+                "display": "flex",
+                "flex-direction": "row" if horizontal else "column",
+            }
+        ),
+    ):
+        for i, value in enumerate(values_reactive.value):
+            rv.Radio(
+                label=value,
+                value=i,
+                color=Color.primary,
+                style_=flatten_style(radio_style),
+            )
+
+    rv.use_event(group, "change", lambda *args: on_update(args[2]))

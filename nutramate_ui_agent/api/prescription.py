@@ -279,8 +279,7 @@ class Prescription(JsonLike["Prescription", PrescriptionJson]):
 
         invalid_medicine_keys = {
             "is_substitution_allowed",
-            "generic_name",
-            "brand_name",
+            "name",
             "start_date",
             "end_date",
         }
@@ -294,6 +293,7 @@ class Prescription(JsonLike["Prescription", PrescriptionJson]):
                         for k, v in asdict(m).items()
                         if k not in invalid_medicine_keys
                     },
+                    name_type="Generic" if m.generic_name else "Brand",
                     is_seen=j == 0,
                 )
                 for j, m in enumerate(self.medicines)
@@ -451,7 +451,7 @@ _MOCK_PRESCRIPTION_JSON: PrescriptionJson = {
         {
             "SubstitutionAllowed": False,
             "Name": "Tylenol",
-            "GenericName": "Tylenol",
+            "GenericName": "Acetaminophen",
             "OriginalName": "Tylenol",
             "Strength": "325mg",
             "Form": "Tablet",
