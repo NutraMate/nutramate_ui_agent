@@ -19,6 +19,7 @@ __all__ = [
     "FileUpload",
     "InputInt",
     "InputText",
+    "Label",
     "Menu",
     "RadioGroup",
     "RequiredInputText",
@@ -55,28 +56,42 @@ def _TextField(
 
 
 @components.component
-def _Label(
+def Label(
     label: str,
     *,
     right_margin: str | None = None,
     disabled: bool = False,
     error: bool = False,
+    style: dict[str, str] | None = None,
 ) -> None:
+    """Create a label.
+
+    :param label: The text of the label
+    :param right_margin: The right margin of the label
+    :param disabled: Whether to display the label as disabled state or not
+    :param error: Whether to display the label as error state or not
+    """
+    if style is None:
+        style = {}
+
+    style = {
+        "font-size": "0.8rem",
+        "white-space": "nowrap",
+        "margin-right": right_margin or "0.5rem",
+        "color": Color.error if not disabled and error else "black",
+        "opacity": "0.3" if disabled else "1",
+        **style,
+    }
+
     solara.Text(
         label,
-        style={
-            "font-size": "0.8rem",
-            "white-space": "nowrap",
-            "margin-right": right_margin or "0.5rem",
-            "color": "red" if not disabled and error else "black",
-            "opacity": "0.3" if disabled else "1",
-        },
+        style=style,
     )
 
 
 @components.component
 def _InputText(
-    label: str,
+    label: str | None,
     *,
     label_right_margin: str | None = None,
     value: str | None = None,
@@ -85,7 +100,7 @@ def _InputText(
     on_value: Callable[[str], None] | None = None,
     error: bool = False,
 ) -> None:
-    if outer_label:
+    if outer_label and label is not None:
         with solara.Row(
             gap="0",
             style={
@@ -94,7 +109,7 @@ def _InputText(
                 "background-color": "transparent",
             },
         ):
-            _Label(
+            Label(
                 label, right_margin=label_right_margin, disabled=disabled, error=error
             )
             _TextField(
@@ -108,7 +123,7 @@ def _InputText(
 
 @components.component
 def InputText(
-    label: str,
+    label: str | None,
     *,
     label_right_margin: str | None = None,
     value: str | None = None,
@@ -145,7 +160,7 @@ def InputText(
 
 @components.component
 def RequiredInputText(
-    label: str,
+    label: str | None,
     *,
     label_right_margin: str | None = None,
     value: str | None = None,
@@ -174,7 +189,7 @@ def RequiredInputText(
             on_value(value)
 
     _InputText(
-        label + "*",
+        label + "*" if label is not None else None,
         label_right_margin=label_right_margin,
         value=reactive_value.value,
         disabled=disabled,
@@ -186,7 +201,7 @@ def RequiredInputText(
 
 @components.component
 def InputInt(
-    label: str,
+    label: str | None,
     *,
     label_right_margin: str | None = None,
     value: int | None = None,
@@ -219,7 +234,7 @@ def InputInt(
             on_value(int(value) if value else 0)
 
     InputText(
-        label + "*",
+        label + "*" if label is not None else None,
         label_right_margin=label_right_margin,
         value=str(reactive_value.value),
         disabled=disabled,
@@ -467,6 +482,7 @@ def _Select(
         "color": Color.primary,
         "filled": True,
         "dense": True,
+        "background_color": "white",
         "style_": flatten_style(style),
         **kwargs,
     }
@@ -507,7 +523,7 @@ def _Select(
 
 @components.component
 def Select(
-    label: str,
+    label: str | None,
     *,
     label_right_margin: str | None = None,
     index: int,
@@ -530,7 +546,7 @@ def Select(
     :param style: Style of the component
     :param kwargs: Additional keyword arguments to pass to the component
     """
-    if outer_label:
+    if outer_label and label is not None:
         with solara.Row(
             gap="0",
             style={
@@ -539,7 +555,7 @@ def Select(
                 "background-color": "transparent",
             },
         ):
-            _Label(label, right_margin=label_right_margin, disabled=disabled)
+            Label(label, right_margin=label_right_margin, disabled=disabled)
             _Select(
                 None,
                 index=index,
@@ -603,7 +619,7 @@ def _Combobox(
 
 @components.component
 def Combobox(
-    label: str,
+    label: str | None,
     *,
     label_right_margin: str | None = None,
     values: Sequence[str],
@@ -625,7 +641,7 @@ def Combobox(
     :param style: Style of the component
     :param kwargs: Additional keyword arguments to pass to the component
     """
-    if outer_label:
+    if outer_label and label is not None:
         with solara.Row(
             gap="0",
             style={
@@ -634,7 +650,7 @@ def Combobox(
                 "background-color": "transparent",
             },
         ):
-            _Label(label, right_margin=label_right_margin, disabled=disabled)
+            Label(label, right_margin=label_right_margin, disabled=disabled)
             _Combobox(
                 None,
                 values=values,

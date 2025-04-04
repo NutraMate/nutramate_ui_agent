@@ -498,24 +498,40 @@ def Medicines() -> None:  # noqa: C901, PLR0915
                 "margin": "0.5rem 0 !important",
             }
 
-            with solara.Row(
-                style=row_style,
-            ):
-                components.RequiredInputText(
-                    "Name",
-                    label_right_margin="1.4rem",
-                    value=get_item().name,
-                    disabled=is_medicine_disabled(),
-                    outer_label=True,
-                    on_value=lambda value: update_item(name=value),
-                )
-                components.RadioGroup(
-                    values=get_item().get_name_types(),
-                    on_value=lambda _, value: update_item(name_type=value),
-                    disabled=is_medicine_disabled(),
-                    index=get_item().get_name_types().index(get_item().name_type),
-                    horizontal=True,
-                )
+            with solara.Row(style=row_style):
+                if get_item().has_generic_name:
+                    components.Label(
+                        "Name*",
+                        right_margin="0.6rem",
+                        disabled=is_medicine_disabled(),
+                        error=len(get_item().name.strip()) == 0,
+                    )
+                    with solara.Column(style={"width": "8rem"}):
+                        components.Select(
+                            None,
+                            index=get_item()
+                            .get_name_types()
+                            .index(get_item().name_type),
+                            disabled=is_medicine_disabled(),
+                            values=get_item().get_name_types(),
+                            on_value=lambda _, value: update_item(name_type=value),
+                        )
+                    components.RequiredInputText(
+                        None,
+                        value=get_item().name,
+                        disabled=is_medicine_disabled(),
+                        outer_label=True,
+                        on_value=lambda value: update_item(name=value),
+                    )
+                else:
+                    components.RequiredInputText(
+                        "Name",
+                        label_right_margin="1.4rem",
+                        value=get_item().name,
+                        disabled=is_medicine_disabled(),
+                        outer_label=True,
+                        on_value=lambda value: update_item(brand_name=value),
+                    ).meta(ref="medicine_name_text_field")
 
             with solara.Row(gap=f"calc({Style.gap} * 2)", style=row_style):
                 components.InputText(
@@ -1284,27 +1300,31 @@ def Controller() -> None:  # noqa: C901
                 if submit_all_disabled_reason:
                     break
 
-            with solara.Tooltip(
-                submit_disabled_reason
-                or f"Send prescription '{field_data.value.title}' to Kroll"
-            ):
-                solara.Button(
-                    "Submit",
-                    on_click=on_submit,
-                    disabled=is_disabled.value or len(submit_disabled_reason) > 0,
-                    color=Color.primary,
-                    style={"color": "white", "pointer-events": "auto"},
-                )
+            button = solara.Button(
+                "Submit",
+                on_click=on_submit,
+                disabled=is_disabled.value or len(submit_disabled_reason) > 0,
+                color=Color.primary,
+                style={"color": "white", "pointer-events": "auto"},
+            )
 
-            with solara.Tooltip(
-                submit_all_disabled_reason or "Send all prescriptions to Kroll"
-            ):
-                solara.Button(
+            solara.Tooltip(
+                submit_disabled_reason
+                or f"Send prescription '{field_data.value.title}' to Kroll",
+                children=[] if is_disabled.value else [button],
+            )
+
+            if len(work.value) > 1:
+                button = solara.Button(
                     "Submit All",
                     on_click=on_submit_all,
                     disabled=is_disabled.value or len(submit_all_disabled_reason) > 0,
                     color=Color.primary,
                     style={"color": "white", "pointer-events": "auto"},
+                )
+                solara.Tooltip(
+                    submit_all_disabled_reason or "Send all prescriptions to Kroll",
+                    children=[] if is_disabled.value else [button],
                 )
 
 

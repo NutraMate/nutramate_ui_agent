@@ -158,7 +158,7 @@ MedicineJson = TypedDict(
     {
         "SubstitutionAllowed": bool,
         "Name": str,
-        "GenericName": str,
+        "GenericName": str | None,
         "OriginalName": str,
         "Strength": str,
         "Form": str,
@@ -181,7 +181,7 @@ class Medicine(JsonLike["Medicine", MedicineJson]):
 
     is_substitution_allowed: bool = False
     name: str = ""
-    generic_name: str = ""
+    generic_name: str | None = None
     brand_name: str = ""
     strength: str = ""
     form: str = ""
@@ -204,7 +204,7 @@ class Medicine(JsonLike["Medicine", MedicineJson]):
         return Medicine(
             is_substitution_allowed=bool(json["SubstitutionAllowed"]),
             name=json["Name"],
-            generic_name=json["GenericName"],
+            generic_name=json["GenericName"] or None,
             brand_name=json["OriginalName"],
             strength=json["Strength"],
             form=json["Form"],

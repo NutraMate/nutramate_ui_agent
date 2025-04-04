@@ -10,6 +10,7 @@ class Color:
     """Colors of the application."""
 
     primary = "#077d76"
+    error = "red"
 
 
 @dataclass

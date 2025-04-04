@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 import pytest
 import solara
-from ipyvuetify import Btn, Checkbox, Html, ProgressLinear, TextField
+from ipyvuetify import Btn, Checkbox, Html, ProgressLinear, RadioGroup, TextField
 from reacton.core import _RenderContext
 from reacton.find import Finder
 
@@ -71,6 +71,36 @@ def _get_add_button(rc: _RenderContext) -> Btn:
 
 def _get_add_menu_items(rc: _RenderContext) -> list[Btn]:
     return cast("list[Btn]", rc.find(Btn, meta_ref="medicine_add_menu_item").widgets)
+
+
+def _get_brand_name_text_field_finder(rc: _RenderContext) -> Finder[TextField]:
+    return cast(
+        "Finder[TextField]",
+        rc.find(TextField, meta_ref="medicine_brand_name_text_field"),
+    )
+
+
+def _get_generic_name_text_field_finder(
+    rc: _RenderContext,
+) -> Finder[TextField]:
+    return cast(
+        "Finder[TextField]",
+        rc.find(TextField, meta_ref="medicine_generic_name_text_field"),
+    )
+
+
+def _get_name_text_field_finder(rc: _RenderContext) -> Finder[TextField]:
+    return cast(
+        "Finder[TextField]",
+        rc.find(meta_ref="medicine_name_text_field").find(TextField),
+    )
+
+
+def _get_name_type_radio_group_finder(rc: _RenderContext) -> Finder[RadioGroup]:
+    return cast(
+        "Finder[RadioGroup]",
+        rc.find(RadioGroup, meta_ref="medicine_name_type_radio_group"),
+    )
 
 
 def _get_quantity_text_field(rc: _RenderContext) -> TextField:

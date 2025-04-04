@@ -7,7 +7,15 @@ from collections.abc import Iterable, Iterator, MutableSequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Literal, Self, TypedDict, cast, get_args, overload, override
+from typing import (
+    Literal,
+    Self,
+    TypedDict,
+    cast,
+    get_args,
+    overload,
+    override,
+)
 
 import dateutil.parser
 import yaml
@@ -209,7 +217,7 @@ MedicineJson = TypedDict(
         "Name": str,
         "NameType": MedicineNameType,
         "BrandName": str,
-        "GenericName": str,
+        "GenericName": str | None,
         "Strength": str,
         "Form": str,
         "Sig-Instruction": str,
@@ -231,7 +239,7 @@ class Medicine(RequiredMixin, JsonLike["Medicine", MedicineJson], Replaceable):
     """Medicine for Kroll."""
 
     brand_name: str = ""
-    generic_name: str = ""
+    generic_name: str | None = None
     name_type: MedicineNameType = get_args(MedicineNameType)[0]
 
     strength: str = ""
@@ -250,9 +258,18 @@ class Medicine(RequiredMixin, JsonLike["Medicine", MedicineJson], Replaceable):
     is_deleted: bool = False
 
     @property
+    def has_generic_name(self) -> bool:
+        """Check if the medicine has a generic name."""
+        return self.generic_name is not None
+
+    @property
     def name(self) -> str:
         """Medicine name."""
-        return self.brand_name if self.name_type == "Brand" else self.generic_name
+        return (
+            self.brand_name
+            if self.name_type == "Brand" or self.generic_name is None
+            else self.generic_name
+        )
 
     @staticmethod
     def get_name_types() -> tuple[str]:
