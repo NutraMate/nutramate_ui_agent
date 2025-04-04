@@ -18,7 +18,6 @@ from nutramate_ui_agent.api.exceptions import (
 from nutramate_ui_agent.api.scanner import ScannerNotFoundError
 from nutramate_ui_agent.utils import File, alert, handle_error, listeners
 from nutramate_ui_agent.utils.constants import NOT_FOUND_URL
-from nutramate_ui_agent.utils.platform import OSNotSupportedError
 from nutramate_ui_agent.utils.themes import Color, Style
 
 __all__ = ["Page"]
@@ -1192,7 +1191,7 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
 
 
 @components.component
-def Controller() -> None:  # noqa: C901
+def Controller() -> None:  # noqa: C901, PLR0915
     router = solara.use_router()
 
     color = "lightblue"
@@ -1200,35 +1199,53 @@ def Controller() -> None:  # noqa: C901
 
     @handle_error(router=router)
     @_handle_overlay
-    def on_submit() -> None:
-        is_disabled.value = True
-
+    def submit() -> None:
         try:
             _submit(data_index.value)
-        except OSNotSupportedError:
-            pass
         except Exception:
             logger.exception(msg="")
-        finally:
-            is_disabled.value = False
 
     @handle_error(router=router)
     @_handle_overlay
-    def on_submit_all() -> None:
-        is_disabled.value = True
-
+    def submit_all() -> None:
         for i in range(len(work.value)):
             try:
                 _submit(i)
-            except OSNotSupportedError:
-                break
             except Exception:
                 logger.exception("")
 
                 if not continue_with_error.value:
                     break
 
-        is_disabled.value = False
+    @handle_error(router=router)
+    @_handle_overlay
+    def submit_not_sent() -> None:
+        for i, data in enumerate(work.value):
+            if data.is_sent:
+                continue
+
+            try:
+                _submit(i)
+            except Exception:
+                logger.exception("")
+
+                if not continue_with_error.value:
+                    break
+
+    @handle_error(router=router)
+    @_handle_overlay
+    def submit_failed() -> None:
+        for i, data in enumerate(work.value):
+            if not data.is_sent_unsuccessfully:
+                continue
+
+            try:
+                _submit(i)
+            except Exception:
+                logger.exception("")
+
+                if not continue_with_error.value:
+                    break
 
     @handle_error(router=router)
     def update(**changes: object) -> None:
@@ -1296,21 +1313,40 @@ def Controller() -> None:  # noqa: C901
             )
 
             submit_all_disabled_reason = ""
+            submit_not_sent_disabled_reason = (
+                ""
+                if any(not d.is_sent for d in work.value)
+                else "There are no prescriptions that are not processed"
+            )
+            submit_failed_disabled_reason = (
+                ""
+                if any(d.is_sent_unsuccessfully for d in work.value)
+                else "There are no prescriptions that are failed to send to Kroll"
+            )
 
             for i, d in enumerate(work.value):
                 data = field_data.value if i == data_index.value else d
                 medicines = (
                     field_medicines.value if i == data_index.value else d.medicines
                 )
-                submit_all_disabled_reason = (
-                    get_submit_disabled_reason(data, medicines) or ""
-                )
-                if submit_all_disabled_reason:
-                    break
+                if not submit_all_disabled_reason:
+                    submit_all_disabled_reason = (
+                        get_submit_disabled_reason(data, medicines) or ""
+                    )
+
+                if not submit_not_sent_disabled_reason and not d.is_sent:
+                    submit_not_sent_disabled_reason = (
+                        get_submit_disabled_reason(data, medicines) or ""
+                    )
+
+                if not submit_failed_disabled_reason and d.is_sent_unsuccessfully:
+                    submit_failed_disabled_reason = (
+                        get_submit_disabled_reason(data, medicines) or ""
+                    )
 
             button = solara.Button(
                 "Submit",
-                on_click=on_submit,
+                on_click=submit,
                 disabled=is_disabled.value or len(submit_disabled_reason) > 0,
                 color=Color.primary,
                 style={"color": "white", "pointer-events": "auto"},
@@ -1323,17 +1359,51 @@ def Controller() -> None:  # noqa: C901
             )
 
             if len(work.value) > 1:
-                button = solara.Button(
-                    "Submit All",
-                    on_click=on_submit_all,
+                activator = solara.Button(
+                    "Submit Multiple",
                     disabled=is_disabled.value or len(submit_all_disabled_reason) > 0,
                     color=Color.primary,
                     style={"color": "white", "pointer-events": "auto"},
                 )
-                solara.Tooltip(
-                    submit_all_disabled_reason or "Send all prescriptions to Kroll",
-                    children=[] if is_disabled.value else [button],
-                )
+
+                with components.Menu(activator=activator):
+                    with solara.Tooltip(
+                        submit_not_sent_disabled_reason
+                        or "Send prescription(s) that are not processed yet to Kroll"
+                    ):
+                        solara.Button(
+                            "Not Processed",
+                            disabled=len(submit_not_sent_disabled_reason) > 0,
+                            on_click=submit_not_sent,
+                            block=True,
+                            style={"pointer-events": "auto"},
+                        )
+
+                    with solara.Tooltip(
+                        submit_failed_disabled_reason
+                        or (
+                            "Send prescription(s) that were not sent "
+                            "successfully to Kroll"
+                        )
+                    ):
+                        solara.Button(
+                            "Failed",
+                            disabled=len(submit_failed_disabled_reason) > 0,
+                            on_click=submit_failed,
+                            block=True,
+                            style={"pointer-events": "auto"},
+                        )
+
+                    with solara.Tooltip(
+                        submit_all_disabled_reason or "Send all prescriptions to Kroll"
+                    ):
+                        solara.Button(
+                            "All",
+                            disabled=len(submit_all_disabled_reason) > 0,
+                            on_click=submit_all,
+                            block=True,
+                            style={"pointer-events": "auto"},
+                        )
 
 
 @components.page
