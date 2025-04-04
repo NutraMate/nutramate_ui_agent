@@ -881,7 +881,7 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
                 work_name=work_name,
                 is_seen=i == 0,
             )
-            for p in prescriptions
+            for i, p in enumerate(prescriptions)
         ]
 
         is_disabled.value = len(data) + len(work.value) == 0
