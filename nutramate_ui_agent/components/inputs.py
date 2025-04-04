@@ -487,10 +487,20 @@ def _Select(
         **kwargs,
     }
 
-    select = rv.Select(
+    def on_update(index: int) -> None:
+        index_reactive.value = index
+        value_reactive.value = {
+            "title": str(values[index_reactive.value]),
+            "index": index_reactive.value,
+        }
+
+        on_value(index, values[index])
+
+    rv.Select(
         label=label,
         disabled=disabled,
         v_model=value_reactive.value,
+        on_v_model=on_update,
         items=[
             value_reactive.value
             if i == index_reactive.value
@@ -503,21 +513,6 @@ def _Select(
         item_text="title",
         item_value="index",
         **kwargs,
-    )
-
-    def on_update(index: int) -> None:
-        index_reactive.value = index
-        value_reactive.value = {
-            "title": str(values[index_reactive.value]),
-            "index": index_reactive.value,
-        }
-
-        on_value(index, values[index])
-
-    rv.use_event(
-        select,
-        "input",
-        lambda *args: on_update(args[2]),
     )
 
 

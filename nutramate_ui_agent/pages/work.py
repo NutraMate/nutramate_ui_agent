@@ -499,7 +499,16 @@ def Medicines() -> None:  # noqa: C901, PLR0915
             }
 
             with solara.Row(style=row_style):
-                if get_item().has_generic_name:
+                if get_item().generic_name is None:
+                    components.RequiredInputText(
+                        "Name",
+                        label_right_margin="1.4rem",
+                        value=get_item().name,
+                        disabled=is_medicine_disabled(),
+                        outer_label=True,
+                        on_value=lambda value: update_item(brand_name=value),
+                    ).meta(ref="medicine_brand_name_text_field")
+                else:
                     components.Label(
                         "Name*",
                         right_margin="0.6rem",
@@ -515,22 +524,13 @@ def Medicines() -> None:  # noqa: C901, PLR0915
                             disabled=is_medicine_disabled(),
                             values=get_item().get_name_types(),
                             on_value=lambda _, value: update_item(name_type=value),
-                        )
+                        ).meta(ref="medicine_name_type_select")
                     components.RequiredInputText(
                         None,
                         value=get_item().name,
                         disabled=is_medicine_disabled(),
                         outer_label=True,
                         on_value=lambda value: update_item(name=value),
-                    )
-                else:
-                    components.RequiredInputText(
-                        "Name",
-                        label_right_margin="1.4rem",
-                        value=get_item().name,
-                        disabled=is_medicine_disabled(),
-                        outer_label=True,
-                        on_value=lambda value: update_item(brand_name=value),
                     ).meta(ref="medicine_name_text_field")
 
             with solara.Row(gap=f"calc({Style.gap} * 2)", style=row_style):

@@ -258,11 +258,6 @@ class Medicine(RequiredMixin, JsonLike["Medicine", MedicineJson], Replaceable):
     is_deleted: bool = False
 
     @property
-    def has_generic_name(self) -> bool:
-        """Check if the medicine has a generic name."""
-        return self.generic_name is not None
-
-    @property
     def name(self) -> str:
         """Medicine name."""
         return (

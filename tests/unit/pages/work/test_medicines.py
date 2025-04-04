@@ -6,7 +6,14 @@ from unittest.mock import patch
 
 import pytest
 import solara
-from ipyvuetify import Btn, Checkbox, Html, ProgressLinear, RadioGroup, TextField
+from ipyvuetify import (
+    Btn,
+    Checkbox,
+    Html,
+    ProgressLinear,
+    Select,
+    TextField,
+)
 from reacton.core import _RenderContext
 from reacton.find import Finder
 
@@ -73,19 +80,10 @@ def _get_add_menu_items(rc: _RenderContext) -> list[Btn]:
     return cast("list[Btn]", rc.find(Btn, meta_ref="medicine_add_menu_item").widgets)
 
 
-def _get_brand_name_text_field_finder(rc: _RenderContext) -> Finder[TextField]:
+def _get_name_type_select_finder(rc: _RenderContext) -> Finder[Select]:
     return cast(
-        "Finder[TextField]",
-        rc.find(TextField, meta_ref="medicine_brand_name_text_field"),
-    )
-
-
-def _get_generic_name_text_field_finder(
-    rc: _RenderContext,
-) -> Finder[TextField]:
-    return cast(
-        "Finder[TextField]",
-        rc.find(TextField, meta_ref="medicine_generic_name_text_field"),
+        "Finder[Select]",
+        rc.find(Select, meta_ref="medicine_name_type_select"),
     )
 
 
@@ -96,10 +94,10 @@ def _get_name_text_field_finder(rc: _RenderContext) -> Finder[TextField]:
     )
 
 
-def _get_name_type_radio_group_finder(rc: _RenderContext) -> Finder[RadioGroup]:
+def _get_brand_name_text_field_finder(rc: _RenderContext) -> Finder[TextField]:
     return cast(
-        "Finder[RadioGroup]",
-        rc.find(RadioGroup, meta_ref="medicine_name_type_radio_group"),
+        "Finder[TextField]",
+        rc.find(meta_ref="medicine_brand_name_text_field").find(TextField),
     )
 
 
@@ -311,6 +309,85 @@ def test_undoing_deleted_medicines(rc: _RenderContext) -> None:
         assert len(_get_add_menu_items(rc)) == 1, (
             "The added back medicine should not be in the add menu anymore"
         )
+
+
+def test_brand_name_text_field_visible_without_generic_name(rc: _RenderContext) -> None:
+    """Test if the text field for brand name is visible
+    when a medicine has no generic name.
+    """
+    field_medicines.value = [storage.Medicine()]
+    _navigate_medicine(0)
+
+    _get_brand_name_text_field_finder(rc).assert_single()
+
+
+def test_brand_name_text_field_hidden_with_generic_name(rc: _RenderContext) -> None:
+    """Test if the text field for brand name is hidden
+    when a medicine has generic name.
+    """
+    field_medicines.value = [storage.Medicine(generic_name="generic name")]
+    _navigate_medicine(0)
+
+    _get_brand_name_text_field_finder(rc).assert_empty()
+
+
+def test_name_select_type_visible_with_generic_name(rc: _RenderContext) -> None:
+    """Test if the select component for name type is visible
+    when a medicine has generic name.
+    """
+    field_medicines.value = [storage.Medicine(generic_name="generic name")]
+    _navigate_medicine(0)
+
+    _get_name_type_select_finder(rc).assert_single()
+
+
+def test_name_select_type_hidden_without_generic_name(rc: _RenderContext) -> None:
+    """Test if the select component for name type is hidden
+    when a medicine has no generic name.
+    """
+    field_medicines.value = [storage.Medicine()]
+    _navigate_medicine(0)
+
+    _get_name_type_select_finder(rc).assert_empty()
+
+
+def test_name_text_field_visible_with_generic_name(rc: _RenderContext) -> None:
+    """Test if the text field for name is visible
+    when a medicine has generic name.
+    """
+    field_medicines.value = [storage.Medicine(generic_name="generic name")]
+    _navigate_medicine(0)
+
+    _get_name_text_field_finder(rc).assert_single()
+
+
+def test_name_field_hidden_without_generic_name(rc: _RenderContext) -> None:
+    """Test if the text field for name is hidden
+    when a medicine has no generic name.
+    """
+    field_medicines.value = [storage.Medicine()]
+    _navigate_medicine(0)
+
+    _get_name_text_field_finder(rc).assert_empty()
+
+
+def test_name_type_select_update_text_field(rc: _RenderContext) -> None:
+    """Test if the selecting a name type updates the text field."""
+    brand_name = "my brand name"
+    generic_name = "my generic name"
+    field_medicines.value = [
+        storage.Medicine(brand_name=brand_name, generic_name=generic_name)
+    ]
+    _navigate_medicine(0)
+
+    select = _get_name_type_select_finder(rc).widget
+    text_field = _get_name_text_field_finder(rc).widget
+
+    select.v_model = 0
+    assert text_field.v_model == brand_name
+
+    select.v_model = 1
+    assert text_field.v_model == generic_name
 
 
 def test_total_quantity_update(rc: _RenderContext) -> None:
