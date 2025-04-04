@@ -29,6 +29,8 @@ NUM_DATA = 3
 @pytest.fixture
 def rc() -> Iterable[_RenderContext]:
     """Fixture that runs for each test case."""
+    storage.clear()
+
     w = storage.create(WORK_NAME)
     work.value = w.replace(data=storage.create_mock_data(WORK_NAME, NUM_DATA))
     work.value.save()
@@ -281,9 +283,25 @@ def test_select_required_filled(rc: _RenderContext) -> None:
 
 def test_select_status_indicator(rc: _RenderContext) -> None:
     """Test the status indicator of the select."""
+    field_data.value = field_data.value.replace(is_seen=False)
+
     select = _get_select(rc)
     default_bg_color = select.background_color
     default_text: str = select.v_model["title"]
+
+    field_data.value = field_data.value.replace(is_seen=True)
+
+    seen_color = select.background_color
+    seen_text: str = select.v_model["title"]
+
+    assert seen_color != default_bg_color, (
+        "Background color should be different than default "
+        "when the prescription is seen"
+    )
+
+    assert seen_text != default_text, (
+        "Text should be different than default when the prescription is seen"
+    )
 
     with patch(get_patch_target(storage.Data.is_sent_successfully), return_value=True):
         rc = _render()
@@ -298,8 +316,18 @@ def test_select_status_indicator(rc: _RenderContext) -> None:
             "when data is sent successfully"
         )
 
+        assert success_bg_color != seen_color, (
+            "Background color should be different for seen prescription "
+            "when data is sent successfully"
+        )
+
         assert success_text != default_text, (
             "Text should be different than default when data is sent successfully"
+        )
+
+        assert success_text != seen_text, (
+            "Text should be different for seen prescription "
+            "when data is sent successfully"
         )
 
     with patch(
@@ -315,6 +343,12 @@ def test_select_status_indicator(rc: _RenderContext) -> None:
             "Background color should be different than default "
             "when data is sent unsuccessfully"
         )
+
+        assert error_bg_color != seen_color, (
+            "Background color should be different for seen prescription "
+            "when data is sent unsuccessfully"
+        )
+
         assert error_bg_color != success_bg_color, (
             "Background color should be different than success "
             "when data is sent unsuccessfully"
@@ -323,6 +357,12 @@ def test_select_status_indicator(rc: _RenderContext) -> None:
         assert error_text != default_text, (
             "Text should be different than default when data is sent unsuccessfully"
         )
+
+        assert error_text != seen_text, (
+            "Text should be different for seen prescription "
+            "when data is sent unsuccessfully"
+        )
+
         assert error_text != success_text, (
             "Text should be different than success when data is sent unsuccessfully"
         )

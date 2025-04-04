@@ -721,7 +721,7 @@ def Medicines() -> None:  # noqa: C901, PLR0915
 
 
 @components.component
-def PrescriptionSelector() -> None:
+def PrescriptionSelector() -> None:  # noqa: C901, PLR0912
     if not field_data.value.are_required_filled():
         tooltip = (
             "Fill "
@@ -759,6 +759,8 @@ def PrescriptionSelector() -> None:
             bg_color = "#90EE90"  # light green
         elif field_data.value.is_sent_unsuccessfully:
             bg_color = "#F08080"  # light coral
+        elif field_data.value.is_seen:
+            bg_color = "white"
         else:
             bg_color = "#FFFFE0"  # light yellow
 
@@ -781,6 +783,8 @@ def PrescriptionSelector() -> None:
                     values[i] = f"🟢 {values[i]}"
                 elif d.is_sent_unsuccessfully:
                     values[i] = f"🔴 {values[i]}"
+                elif d.is_seen:
+                    values[i] = f"⚪️ {values[i]}"
                 else:
                     values[i] = f"🟡️ {values[i]}"
 

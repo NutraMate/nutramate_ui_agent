@@ -418,7 +418,7 @@ class Data(RequiredMixin, JsonLike["Data", DataJson], Replaceable):
     @property
     def is_sent(self) -> bool:
         """Check if the data is sent to Kroll. Returns True even if it failed.
-        To check if it was successful, use `is_sent_successfully`.
+        To check if it was successfully sent, use `is_sent_successfully`.
         """
         if not self.exists:
             return False
