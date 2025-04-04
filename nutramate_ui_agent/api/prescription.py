@@ -293,7 +293,6 @@ class Prescription(JsonLike["Prescription", PrescriptionJson]):
                         for k, v in asdict(m).items()
                         if k not in invalid_medicine_keys
                     },
-                    name_type="Generic" if m.generic_name else "Brand",
                     is_seen=j == 0,
                 )
                 for j, m in enumerate(self.medicines)
@@ -434,7 +433,7 @@ _MOCK_PRESCRIPTION_JSON: PrescriptionJson = {
         {
             "SubstitutionAllowed": True,
             "Name": "Ibuprofen",
-            "GenericName": "Ibuprofen",
+            "GenericName": "",
             "OriginalName": "Advil",
             "Strength": "325mg",
             "Form": "Tablet",
