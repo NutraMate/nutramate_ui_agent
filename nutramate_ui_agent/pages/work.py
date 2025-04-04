@@ -1361,7 +1361,7 @@ def Controller() -> None:  # noqa: C901, PLR0915
             if len(work.value) > 1:
                 activator = solara.Button(
                     "Submit Multiple",
-                    disabled=is_disabled.value or len(submit_all_disabled_reason) > 0,
+                    disabled=is_disabled.value,
                     color=Color.primary,
                     style={"color": "white", "pointer-events": "auto"},
                 )
