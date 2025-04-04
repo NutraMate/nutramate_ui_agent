@@ -233,36 +233,68 @@ def test_delete_menu_items_count(rc: _RenderContext) -> None:
         )
 
 
-def test_delete_menu_items_click(rc: _RenderContext) -> None:
+def test_delete_menu_first_item_click(rc: _RenderContext) -> None:
+    """Test if clicking the first menu item deletes the medicine."""
+    first_menu_item = _get_delete_menu_items(rc)[0]
+
+    first_menu_item.click()
+
+    medicines = list(_get_medicines())
+
+    assert len(medicines) == NUM_MEDICINES - 1, (
+        "The number of medicines should decrease by 1 "
+        "after clicking the first menu item"
+    )
+
+    assert str(0) not in [medicine.brand_name for medicine in medicines], (
+        "The first medicine should be deleted after clicking the first menu item"
+    )
+
+
+def test_delete_menu_middle_item_click(rc: _RenderContext) -> None:
     """Test if clicking a menu item deletes the medicine."""
-    for i in range(NUM_MEDICINES):
-        first_menu_item = _get_delete_menu_items(rc)[0]
-        first_menu_item.click()
+    target_index = NUM_MEDICINES // 2
+    menu_item = _get_delete_menu_items(rc)[target_index]
 
-        medicines = list(_get_medicines())
+    menu_item.click()
 
-        assert len(medicines) == NUM_MEDICINES - i - 1, (
-            "The number of medicines should decrease by 1 "
-            "after clicking the first menu item"
-        )
+    medicines = list(_get_medicines())
 
-        assert str(i) not in [medicine.brand_name for medicine in medicines], (
-            "The first medicine should be deleted after clicking the first menu item"
-        )
+    assert len(medicines) == NUM_MEDICINES - 1, (
+        "The number of medicines should decrease by 1 "
+        "after clicking the middle menu item"
+    )
 
-        rc = _render()
-        menu_items = _get_delete_menu_items(rc)
+    assert str(target_index) not in [medicine.brand_name for medicine in medicines], (
+        "The middle medicine should be deleted after clicking the middle menu item"
+    )
 
-        assert len(menu_items) == NUM_MEDICINES - i - 1, (
-            "The number of menu items should decrease by 1 "
-            "after clicking the first menu item"
-        )
+    rc = _render()
+    assert menu_item not in _get_delete_menu_items(rc), (
+        "The menu item should be deleted after clicking it"
+    )
 
-        if len(menu_items) > 0:
-            assert first_menu_item != menu_items[0], (
-                "The first menu item should not be the same "
-                "because the first medicine was deleted"
-            )
+
+def test_delete_menu_last_item_click(rc: _RenderContext) -> None:
+    """Test if clicking the last menu item deletes the medicine."""
+    last_menu_item = _get_delete_menu_items(rc)[-1]
+
+    last_menu_item.click()
+
+    medicines = list(_get_medicines())
+
+    assert len(medicines) == NUM_MEDICINES - 1, (
+        "The number of medicines should decrease by 1 after clicking the last menu item"
+    )
+
+    assert str(NUM_MEDICINES - 1) not in [
+        medicine.brand_name for medicine in medicines
+    ], "The last medicine should be deleted after clicking the last menu item"
+
+    rc = _render()
+    assert last_menu_item not in _get_delete_menu_items(rc), (
+        "The menu item should be deleted after clicking it"
+    )
 
 
 def test_add_menu_items_count(rc: _RenderContext) -> None:
