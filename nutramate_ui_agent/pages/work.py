@@ -1081,6 +1081,10 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
 
                 _save_all()
 
+                alert.success(f"Added {len(data)} more prescription(s).")
+
+                _navigate(len(old_work))
+
             with (
                 solara.Tooltip(
                     "Open the menu to add more prescriptions to this workspace"
