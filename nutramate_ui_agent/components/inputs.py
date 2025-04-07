@@ -265,6 +265,7 @@ def Checkbox(
 
     style = {
         "margin": "0",
+        "text-wrap": "nowrap",
         **style,
     }
 

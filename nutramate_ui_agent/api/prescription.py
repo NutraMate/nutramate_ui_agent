@@ -157,9 +157,8 @@ MedicineJson = TypedDict(
     "MedicineJson",
     {
         "SubstitutionAllowed": bool,
-        "Name": str,
-        "GenericName": str | None,
-        "OriginalName": str,
+        "GenericName": str,
+        "BrandName": str,
         "Strength": str,
         "Form": str,
         "Special_Case": bool,
@@ -180,8 +179,7 @@ class Medicine(JsonLike["Medicine", MedicineJson]):
     """Medicine data."""
 
     is_substitution_allowed: bool = False
-    name: str = ""
-    generic_name: str | None = None
+    generic_name: str = ""
     brand_name: str = ""
     strength: str = ""
     form: str = ""
@@ -203,9 +201,8 @@ class Medicine(JsonLike["Medicine", MedicineJson]):
 
         return Medicine(
             is_substitution_allowed=bool(json["SubstitutionAllowed"]),
-            name=json["Name"],
-            generic_name=json["GenericName"] or None,
-            brand_name=json["OriginalName"],
+            generic_name=json["GenericName"],
+            brand_name=json["BrandName"],
             strength=json["Strength"],
             form=json["Form"],
             is_special_case=bool(json["Special_Case"]),
@@ -224,9 +221,8 @@ class Medicine(JsonLike["Medicine", MedicineJson]):
     def to_json(self) -> MedicineJson:
         return {
             "SubstitutionAllowed": self.is_substitution_allowed,
-            "Name": self.name,
             "GenericName": self.generic_name,
-            "OriginalName": self.brand_name,
+            "BrandName": self.brand_name,
             "Strength": self.strength,
             "Form": self.form,
             "Special_Case": self.is_special_case,
@@ -293,6 +289,8 @@ class Prescription(JsonLike["Prescription", PrescriptionJson]):
                         for k, v in asdict(m).items()
                         if k not in invalid_medicine_keys
                     },
+                    name_type="Generic" if m.is_substitution_allowed else "Brand",
+                    dispense_in_pack_size=m.is_special_case,
                     is_seen=j == 0,
                 )
                 for j, m in enumerate(self.medicines)
@@ -432,9 +430,8 @@ _MOCK_PRESCRIPTION_JSON: PrescriptionJson = {
     "Medicine-Details": [
         {
             "SubstitutionAllowed": True,
-            "Name": "Ibuprofen",
             "GenericName": "",
-            "OriginalName": "Advil",
+            "BrandName": "Advil",
             "Strength": "325mg",
             "Form": "Tablet",
             "Special_Case": False,
@@ -449,13 +446,12 @@ _MOCK_PRESCRIPTION_JSON: PrescriptionJson = {
         },
         {
             "SubstitutionAllowed": False,
-            "Name": "Tylenol",
             "GenericName": "Acetaminophen",
-            "OriginalName": "Tylenol",
+            "BrandName": "Tylenol",
             "Strength": "325mg",
             "Form": "Tablet",
-            "Special_Case": False,
-            "Additional_Action": "",
+            "Special_Case": True,
+            "Additional_Action": "Use with caution",
             "Sig-Instruction": "Take 2 tablets daily",
             "Quantity": 2,
             "Refills": 3,

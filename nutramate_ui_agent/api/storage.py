@@ -217,7 +217,7 @@ MedicineJson = TypedDict(
         "Name": str,
         "NameType": MedicineNameType,
         "BrandName": str,
-        "GenericName": str | None,
+        "GenericName": str,
         "Strength": str,
         "Form": str,
         "Sig-Instruction": str,
@@ -227,7 +227,7 @@ MedicineJson = TypedDict(
         "Route": str,
         "Special_Case": bool,
         "Additional_Action": str,
-        "Disp_In_Pack_Size": bool,
+        "DispInPackSize": bool,
         "Rx-Status": MedicineStatus,
         "Seen": bool,
     },
@@ -239,7 +239,7 @@ class Medicine(RequiredMixin, JsonLike["Medicine", MedicineJson], Replaceable):
     """Medicine for Kroll."""
 
     brand_name: str = ""
-    generic_name: str | None = None
+    generic_name: str = ""
     name_type: MedicineNameType = get_args(MedicineNameType)[0]
 
     strength: str = ""
@@ -260,11 +260,7 @@ class Medicine(RequiredMixin, JsonLike["Medicine", MedicineJson], Replaceable):
     @property
     def name(self) -> str:
         """Medicine name."""
-        return (
-            self.brand_name
-            if self.name_type == "Brand" or self.generic_name is None
-            else self.generic_name
-        )
+        return self.brand_name if self.name_type == "Brand" else self.generic_name
 
     @staticmethod
     def get_name_types() -> tuple[str]:
@@ -306,7 +302,7 @@ class Medicine(RequiredMixin, JsonLike["Medicine", MedicineJson], Replaceable):
             is_special_case=bool(json.get("Special_Case", Medicine.is_special_case)),
             additional_action=json.get("Additional_Action", Medicine.additional_action),
             dispense_in_pack_size=bool(
-                json.get("Disp_In_Pack_Size", Medicine.dispense_in_pack_size)
+                json.get("DispInPackSize", Medicine.dispense_in_pack_size)
             ),
             status=json.get("Rx-Status", Medicine.status),
             is_seen=bool(json.get("Seen", Medicine.is_seen)),
@@ -328,7 +324,7 @@ class Medicine(RequiredMixin, JsonLike["Medicine", MedicineJson], Replaceable):
             "Route": self.route,
             "Special_Case": self.is_special_case,
             "Additional_Action": self.additional_action,
-            "Disp_In_Pack_Size": self.dispense_in_pack_size,
+            "DispInPackSize": self.dispense_in_pack_size,
             "Rx-Status": self.status,
             "Seen": self.is_seen,
         }

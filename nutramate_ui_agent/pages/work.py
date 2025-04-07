@@ -498,44 +498,32 @@ def Medicines() -> None:  # noqa: C901, PLR0915
             }
 
             with solara.Row(style=row_style):
-                if get_item().generic_name is None:
-                    components.RequiredInputText(
-                        "Name",
-                        label_right_margin="1.4rem",
-                        value=get_item().name,
-                        disabled=is_medicine_disabled(),
-                        outer_label=True,
-                        on_value=lambda value: update_item(brand_name=value),
-                    ).meta(ref="medicine_brand_name_text_field")
-                else:
-                    components.Label(
-                        "Name*",
-                        right_margin="0.6rem",
-                        disabled=is_medicine_disabled(),
-                        error=len(get_item().name.strip()) == 0,
-                    )
-                    with solara.Column(style={"width": "8rem"}):
-                        components.Select(
-                            None,
-                            index=get_item()
-                            .get_name_types()
-                            .index(get_item().name_type),
-                            disabled=is_medicine_disabled(),
-                            values=get_item().get_name_types(),
-                            on_value=lambda _, value: update_item(name_type=value),
-                        ).meta(ref="medicine_name_type_select")
-                    components.RequiredInputText(
+                components.Label(
+                    "Name*",
+                    right_margin="3.2rem",
+                    disabled=is_medicine_disabled(),
+                    error=len(get_item().name.strip()) == 0,
+                )
+                with solara.Column(style={"width": "8rem"}):
+                    components.Select(
                         None,
-                        value=get_item().name,
+                        index=get_item().get_name_types().index(get_item().name_type),
                         disabled=is_medicine_disabled(),
-                        outer_label=True,
-                        on_value=lambda value: update_item(name=value),
-                    ).meta(ref="medicine_name_text_field")
+                        values=get_item().get_name_types(),
+                        on_value=lambda _, value: update_item(name_type=value),
+                    ).meta(ref="medicine_name_type_select")
+                components.RequiredInputText(
+                    None,
+                    value=get_item().name,
+                    disabled=is_medicine_disabled(),
+                    outer_label=True,
+                    on_value=lambda value: update_item(name=value),
+                ).meta(ref="medicine_name_text_field")
 
             with solara.Row(gap=f"calc({Style.gap} * 2)", style=row_style):
                 components.InputText(
                     "Strength",
-                    label_right_margin="0.8rem",
+                    label_right_margin="3.5rem",
                     value=get_item().strength,
                     disabled=is_medicine_disabled(),
                     outer_label=True,
@@ -564,7 +552,7 @@ def Medicines() -> None:  # noqa: C901, PLR0915
             ):
                 components.RequiredInputText(
                     "Sig",
-                    label_right_margin="2.4rem",
+                    label_right_margin="5rem",
                     value=get_item().sig_instruction,
                     disabled=is_medicine_disabled(),
                     outer_label=True,
@@ -577,6 +565,7 @@ def Medicines() -> None:  # noqa: C901, PLR0915
             ):
                 components.InputInt(
                     "Disp Qty",
+                    label_right_margin="3.2rem",
                     value=get_item().quantity,
                     disabled=is_medicine_disabled(),
                     outer_label=True,
@@ -606,7 +595,7 @@ def Medicines() -> None:  # noqa: C901, PLR0915
             ):
                 components.InputInt(
                     "Days",
-                    label_right_margin="1.7rem",
+                    label_right_margin="4.5rem",
                     value=get_item().days,
                     disabled=is_medicine_disabled(),
                     outer_label=True,
@@ -633,6 +622,16 @@ def Medicines() -> None:  # noqa: C901, PLR0915
                 )
 
             with solara.Row(gap=Style.gap, style=row_style):
+                with solara.Row(gap="0", style={**row_style, "width": "100%"}):
+                    components.Label(
+                        "Additional Action",
+                        disabled=is_medicine_disabled(),
+                    )
+                    components.InputText(
+                        None,
+                        value=get_item().additional_action,
+                        disabled=True,
+                    )
 
                 @handle_error(router=router)
                 def on_special_case(*, is_special_case: bool) -> None:
@@ -644,7 +643,7 @@ def Medicines() -> None:  # noqa: C901, PLR0915
                 components.Checkbox(
                     label="Special Case",
                     value=get_item().is_special_case,
-                    disabled=is_medicine_disabled(),
+                    disabled=True,
                     on_value=lambda value: on_special_case(is_special_case=value),
                 ).meta(ref="medicine_special_case_checkbox")
 
