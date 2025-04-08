@@ -1346,7 +1346,7 @@ def Controller() -> None:  # noqa: C901, PLR0915
             button = solara.Button(
                 "Submit",
                 on_click=submit,
-                disabled=is_disabled.value or submit_disabled_reason is not None,
+                disabled=is_disabled.value or submit_disabled_reason is None,
                 color=Color.primary,
                 style={"color": "white", "pointer-events": "auto"},
             )
@@ -1377,7 +1377,7 @@ def Controller() -> None:  # noqa: C901, PLR0915
                     ):
                         solara.Button(
                             "Not Processed",
-                            disabled=submit_not_sent_disabled_reason is not None,
+                            disabled=submit_not_sent_disabled_reason is None,
                             on_click=submit_not_sent,
                             block=True,
                             style={"pointer-events": "auto"},
@@ -1392,7 +1392,7 @@ def Controller() -> None:  # noqa: C901, PLR0915
                     ):
                         solara.Button(
                             "Failed",
-                            disabled=submit_failed_disabled_reason is not None,
+                            disabled=submit_failed_disabled_reason is None,
                             on_click=submit_failed,
                             block=True,
                             style={"pointer-events": "auto"},
@@ -1403,7 +1403,7 @@ def Controller() -> None:  # noqa: C901, PLR0915
                     ):
                         solara.Button(
                             "All",
-                            disabled=submit_all_disabled_reason is not None,
+                            disabled=submit_all_disabled_reason is None,
                             on_click=submit_all,
                             block=True,
                             style={"pointer-events": "auto"},
