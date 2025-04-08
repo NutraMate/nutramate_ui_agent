@@ -717,9 +717,10 @@ def RadioGroup(
             color=Color.primary,
             disabled=disabled,
             v_model=index_reactive.value,
+            on_v_model=on_update,
             hide_details=True,
             style_=flatten_style(style),
-        ) as group,
+        ),
         solara.Div(
             style={
                 "display": "flex",
@@ -734,5 +735,3 @@ def RadioGroup(
                 color=Color.primary,
                 style_=flatten_style(radio_style),
             )
-
-    rv.use_event(group, "change", lambda *args: on_update(args[2]))

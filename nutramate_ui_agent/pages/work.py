@@ -1289,7 +1289,7 @@ def Controller() -> None:  # noqa: C901, PLR0915
             ),
             horizontal=True,
             disabled=is_disabled.value,
-        )
+        ).meta(ref="controller_radio_group")
 
         with solara.Row(style=row_style):
             # ruff: noqa: ERA001
@@ -1348,7 +1348,7 @@ def Controller() -> None:  # noqa: C901, PLR0915
                 disabled=is_disabled.value or submit_disabled_reason is not None,
                 color=Color.primary,
                 style={"color": "white", "pointer-events": "auto"},
-            )
+            ).meta(ref="controller_submit_button")
 
             solara.Tooltip(
                 submit_disabled_reason
@@ -1380,7 +1380,7 @@ def Controller() -> None:  # noqa: C901, PLR0915
                             on_click=submit_not_sent,
                             block=True,
                             style={"pointer-events": "auto"},
-                        )
+                        ).meta(ref="controller_submit_not_sent_button")
 
                     with solara.Tooltip(
                         submit_failed_disabled_reason
@@ -1395,7 +1395,7 @@ def Controller() -> None:  # noqa: C901, PLR0915
                             on_click=submit_failed,
                             block=True,
                             style={"pointer-events": "auto"},
-                        )
+                        ).meta(ref="controller_submit_failed_button")
 
                     with solara.Tooltip(
                         submit_all_disabled_reason or "Send all prescriptions to Kroll"
@@ -1406,7 +1406,7 @@ def Controller() -> None:  # noqa: C901, PLR0915
                             on_click=submit_all,
                             block=True,
                             style={"pointer-events": "auto"},
-                        )
+                        ).meta(ref="controller_submit_all_button")
 
 
 @components.page
