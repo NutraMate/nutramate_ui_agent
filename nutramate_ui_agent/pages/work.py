@@ -1311,13 +1311,13 @@ def Controller() -> None:  # noqa: C901, PLR0915
                 or ""
             )
 
-            submit_all_disabled_reason = ""
-            submit_not_sent_disabled_reason = (
+            submit_all_disabled_reason: str | None = ""
+            submit_not_sent_disabled_reason: str | None = (
                 ""
                 if any(not d.is_sent for d in work.value)
                 else "There are no prescriptions that are not processed"
             )
-            submit_failed_disabled_reason = (
+            submit_failed_disabled_reason: str | None = (
                 ""
                 if any(d.is_sent_unsuccessfully for d in work.value)
                 else "There are no prescriptions that are failed to send to Kroll"
@@ -1329,24 +1329,24 @@ def Controller() -> None:  # noqa: C901, PLR0915
                     field_medicines.value if i == data_index.value else d.medicines
                 )
                 if not submit_all_disabled_reason:
-                    submit_all_disabled_reason = (
-                        get_submit_disabled_reason(data, medicines) or ""
+                    submit_all_disabled_reason = get_submit_disabled_reason(
+                        data, medicines
                     )
 
                 if not submit_not_sent_disabled_reason and not d.is_sent:
-                    submit_not_sent_disabled_reason = (
-                        get_submit_disabled_reason(data, medicines) or ""
+                    submit_not_sent_disabled_reason = get_submit_disabled_reason(
+                        data, medicines
                     )
 
                 if not submit_failed_disabled_reason and d.is_sent_unsuccessfully:
-                    submit_failed_disabled_reason = (
-                        get_submit_disabled_reason(data, medicines) or ""
+                    submit_failed_disabled_reason = get_submit_disabled_reason(
+                        data, medicines
                     )
 
             button = solara.Button(
                 "Submit",
                 on_click=submit,
-                disabled=is_disabled.value or len(submit_disabled_reason) > 0,
+                disabled=is_disabled.value or submit_disabled_reason is not None,
                 color=Color.primary,
                 style={"color": "white", "pointer-events": "auto"},
             )
@@ -1364,15 +1364,20 @@ def Controller() -> None:  # noqa: C901, PLR0915
                     color=Color.primary,
                     style={"color": "white", "pointer-events": "auto"},
                 )
-
-                with components.Menu(activator=activator):
+                with (
+                    solara.Tooltip(
+                        "Open the menu to send multiple prescriptions to Kroll"
+                    ),
+                    solara.Column(),
+                    components.Menu(activator=activator),
+                ):
                     with solara.Tooltip(
                         submit_not_sent_disabled_reason
                         or "Send prescription(s) that are not processed yet to Kroll"
                     ):
                         solara.Button(
                             "Not Processed",
-                            disabled=len(submit_not_sent_disabled_reason) > 0,
+                            disabled=submit_not_sent_disabled_reason is not None,
                             on_click=submit_not_sent,
                             block=True,
                             style={"pointer-events": "auto"},
@@ -1387,7 +1392,7 @@ def Controller() -> None:  # noqa: C901, PLR0915
                     ):
                         solara.Button(
                             "Failed",
-                            disabled=len(submit_failed_disabled_reason) > 0,
+                            disabled=submit_failed_disabled_reason is not None,
                             on_click=submit_failed,
                             block=True,
                             style={"pointer-events": "auto"},
@@ -1398,7 +1403,7 @@ def Controller() -> None:  # noqa: C901, PLR0915
                     ):
                         solara.Button(
                             "All",
-                            disabled=len(submit_all_disabled_reason) > 0,
+                            disabled=submit_all_disabled_reason is not None,
                             on_click=submit_all,
                             block=True,
                             style={"pointer-events": "auto"},
