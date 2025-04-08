@@ -1306,19 +1306,18 @@ def Controller() -> None:  # noqa: C901, PLR0915
             #         style={"white-space": "nowrap"},
             #     )
 
-            submit_disabled_reason = (
-                get_submit_disabled_reason(field_data.value, field_medicines.value)
-                or ""
+            submit_disabled_reason = get_submit_disabled_reason(
+                field_data.value, field_medicines.value
             )
 
-            submit_all_disabled_reason: str | None = ""
+            submit_all_disabled_reason: str | None = None
             submit_not_sent_disabled_reason: str | None = (
-                ""
+                None
                 if any(not d.is_sent for d in work.value)
                 else "There are no prescriptions that are not processed"
             )
             submit_failed_disabled_reason: str | None = (
-                ""
+                None
                 if any(d.is_sent_unsuccessfully for d in work.value)
                 else "There are no prescriptions that are failed to send to Kroll"
             )
@@ -1328,17 +1327,17 @@ def Controller() -> None:  # noqa: C901, PLR0915
                 medicines = (
                     field_medicines.value if i == data_index.value else d.medicines
                 )
-                if not submit_all_disabled_reason:
+                if submit_all_disabled_reason is None:
                     submit_all_disabled_reason = get_submit_disabled_reason(
                         data, medicines
                     )
 
-                if not submit_not_sent_disabled_reason and not d.is_sent:
+                if submit_not_sent_disabled_reason is None and not d.is_sent:
                     submit_not_sent_disabled_reason = get_submit_disabled_reason(
                         data, medicines
                     )
 
-                if not submit_failed_disabled_reason and d.is_sent_unsuccessfully:
+                if submit_failed_disabled_reason is None and d.is_sent_unsuccessfully:
                     submit_failed_disabled_reason = get_submit_disabled_reason(
                         data, medicines
                     )
@@ -1346,7 +1345,7 @@ def Controller() -> None:  # noqa: C901, PLR0915
             button = solara.Button(
                 "Submit",
                 on_click=submit,
-                disabled=is_disabled.value or submit_disabled_reason is None,
+                disabled=is_disabled.value or submit_disabled_reason is not None,
                 color=Color.primary,
                 style={"color": "white", "pointer-events": "auto"},
             )
@@ -1377,7 +1376,7 @@ def Controller() -> None:  # noqa: C901, PLR0915
                     ):
                         solara.Button(
                             "Not Processed",
-                            disabled=submit_not_sent_disabled_reason is None,
+                            disabled=submit_not_sent_disabled_reason is not None,
                             on_click=submit_not_sent,
                             block=True,
                             style={"pointer-events": "auto"},
@@ -1392,7 +1391,7 @@ def Controller() -> None:  # noqa: C901, PLR0915
                     ):
                         solara.Button(
                             "Failed",
-                            disabled=submit_failed_disabled_reason is None,
+                            disabled=submit_failed_disabled_reason is not None,
                             on_click=submit_failed,
                             block=True,
                             style={"pointer-events": "auto"},
@@ -1403,7 +1402,7 @@ def Controller() -> None:  # noqa: C901, PLR0915
                     ):
                         solara.Button(
                             "All",
-                            disabled=submit_all_disabled_reason is None,
+                            disabled=submit_all_disabled_reason is not None,
                             on_click=submit_all,
                             block=True,
                             style={"pointer-events": "auto"},
