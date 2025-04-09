@@ -11,3 +11,7 @@ class RateLimitError(Exception):
 
 class KrollError(Exception):
     """Kroll error."""
+
+
+class UnauthorizedError(Exception):
+    """Exception raised when the user is not authenticated."""

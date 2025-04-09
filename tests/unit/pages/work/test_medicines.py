@@ -43,7 +43,7 @@ def rc() -> Iterable[_RenderContext]:
 
     _init(WORK_NAME)
     field_medicines.value = [
-        storage.Medicine(brand_name=str(i), sig_instruction=str(i))
+        storage.Medicine(BrandName=str(i), Strength=str(i))
         for i in range(NUM_MEDICINES)
     ]
 
@@ -326,7 +326,7 @@ def test_undoing_deleted_medicines(rc: _RenderContext) -> None:
             "after clicking the second menu item"
         )
 
-        assert str(i) in [medicine.sig_instruction for medicine in _get_medicines()], (
+        assert str(i) in [medicine.strength for medicine in _get_medicines()], (
             "The added back medicine should preserve its data "
             "that the deleted medicine had"
         )
@@ -342,7 +342,7 @@ def test_name_type_select_update_text_field(rc: _RenderContext) -> None:
     generic_name = "my generic name"
     names = [(brand_name, generic_name), (brand_name, ""), ("", generic_name)]
     field_medicines.value = [
-        storage.Medicine(brand_name=brand_name, generic_name=generic_name)
+        storage.Medicine(BrandName=brand_name, GenericName=generic_name)
         for brand_name, generic_name in names
     ]
     for i in range(len(names)):

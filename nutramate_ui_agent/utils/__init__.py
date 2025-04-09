@@ -6,9 +6,15 @@ from abc import ABC, abstractmethod
 from collections.abc import Callable
 from dataclasses import is_dataclass, replace
 from pathlib import Path
-from typing import ParamSpec, Protocol, Self, TypedDict, TypeVar, cast, override
+from typing import (
+    ParamSpec,
+    Self,
+    TypeVar,
+    cast,
+    override,
+)
 
-from solara import Generic
+from pydantic import BaseModel, PrivateAttr
 from solara.routing import Router
 
 from .alert import *
@@ -17,7 +23,6 @@ from .constants import ERROR_URL
 from .themes import *
 
 __all__ = [
-    "JsonLike",
     "Replaceable",
     "RequiredMixin",
     "flatten_style",
@@ -26,13 +31,8 @@ __all__ = [
 ]
 
 
-class _TypedDict(TypedDict):
-    pass
-
-
 T = TypeVar("T")
 P = ParamSpec("P")
-D = TypeVar("D", bound=_TypedDict)
 
 
 def handle_error(*, router: Router) -> Callable[[Callable[P, T]], Callable[P, T]]:
@@ -83,25 +83,6 @@ class RequiredMixin(ABC):
         return [field for field in self.required_fields() if not getattr(self, field)]
 
 
-class JsonLike(Generic[T, D], Protocol):
-    """Protocol for json-like objects."""
-
-    @staticmethod
-    def from_json(json: D | None, **kwargs: object) -> T:
-        """Create an object from a json-like dictionary.
-
-        :param json: The json-like dictionary or None to create a default object
-        :param kwargs: Additional keyword arguments to pass to the constructor
-        :return: The object created from the json-like dictionary
-        """
-
-    def to_json(self) -> D:
-        """Convert this data to a json-like dictionary.
-
-        :return: A dictionary representation of this data
-        """
-
-
 def to_ordinal(n: int) -> str:
     """Convert an integer to an ordinal string.
 
@@ -126,52 +107,35 @@ class Replaceable:
         :param changes: The changes to replace
         :return: The replaced instance
         """
-        if not is_dataclass(self):
-            raise NotImplementedError(
-                f"This method is not implemented for class {type(self)}"
-            )
+        if is_dataclass(self):
+            return cast("Self", replace(self, **changes))
 
-        return cast("Self", replace(self, **changes))
+        if isinstance(self, BaseModel):
+            return cast("Self", self.model_copy(update=changes))
+
+        raise NotImplementedError(
+            f"This method is not implemented for class {type(self)}"
+        )
 
 
-class File(Replaceable):
+class File(BaseModel, Replaceable):
     """A file."""
+
+    name: str = ""
+    size: int = 0
+    type_: str = ""
+    _data: bytes | Path = PrivateAttr(b"")
+
+    model_config = {
+        "frozen": True,
+    }
 
     @override
     def __init__(
-        self,
-        *,
-        name: str = "",
-        size: int = 0,
-        type_: str = "",
-        data: bytes | Path = b"",
+        self, name: str = "", size: int = 0, type_: str = "", data: bytes | Path = b""
     ) -> None:
-        """Create a file.
-
-        :param name: Name of the file
-        :param size: Size of the file in bytes
-        :param type_: Type of the file, e.g. "image/png"
-        :param data: Binary data of the file or Path to the file
-        """
-        self._name = name
-        self._size = size
-        self._type = type_
+        super().__init__(name=name, size=size, type_=type_)
         self._data = data
-
-    @property
-    def name(self) -> str:
-        """Get the name of the file."""
-        return self._name
-
-    @property
-    def size(self) -> int:
-        """Get the size of the file."""
-        return self._size
-
-    @property
-    def type(self) -> str:
-        """Get the type of the file."""
-        return self._type
 
     @property
     def data(self) -> bytes:
@@ -180,9 +144,9 @@ class File(Replaceable):
 
     @override
     def replace(self, **changes: object) -> Self:
-        name = changes.get("name", self._name)
-        size = changes.get("size", self._size)
-        type_ = changes.get("type", self._type)
+        name = changes.get("name", self.name)
+        size = changes.get("size", self.size)
+        type_ = changes.get("type", self.type_)
         data = changes.get("data", self._data)
 
         if not isinstance(name, str):
@@ -202,8 +166,8 @@ class File(Replaceable):
     @override
     def __str__(self) -> str:
         return (
-            f"{self.__class__.__name__}(name='{self._name}', size={self._size}, "
-            f"type='{self._type}')"
+            f"{self.__class__.__name__}(name='{self.name}', size={self.size}, "
+            f"type='{self.type_}')"
         )
 
     @override
@@ -216,15 +180,15 @@ class File(Replaceable):
             return False
 
         return (
-            self._name == other._name
-            and self._size == other._size
-            and self._type == other._type
+            self.name == other.name
+            and self.size == other.size
+            and self.type_ == other.type_
             and self._data == other._data
         )
 
     @override
     def __hash__(self) -> int:
-        return hash((self._name, self._size, self._type, self._data))
+        return hash((self.name, self.size, self.type_, self._data))
 
 
 def flatten_style(style: dict[str, str] | None) -> str:

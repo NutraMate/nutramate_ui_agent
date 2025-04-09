@@ -4,13 +4,12 @@ import json
 import logging
 import shutil
 from collections.abc import Iterable, Iterator, MutableSequence
-from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import (
+    ClassVar,
     Literal,
     Self,
-    TypedDict,
     cast,
     get_args,
     overload,
@@ -19,11 +18,18 @@ from typing import (
 
 import dateutil.parser
 import yaml
+from pydantic import (
+    BaseModel,
+    Field,
+    SerializationInfo,
+    computed_field,
+    field_serializer,
+    field_validator,
+)
 
 from nutramate_ui_agent.utils import (
     ROOT_DIR,
     File,
-    JsonLike,
     Replaceable,
     RequiredMixin,
     is_testing,
@@ -64,94 +70,43 @@ _DEFAULT_DATE = datetime(year=1970, month=1, day=1, tzinfo=UTC)
 logger = logging.getLogger(__name__)
 
 
-DoctorJson = TypedDict(
-    "DoctorJson",
-    {
-        "Title": str,
-        "First-Name": str,
-        "Last-Name": str,
-        "Suffix": str,
-        "Phone": str,
-        "Fax": str,
-        "Address": str,
-    },
-)
-
-
-@dataclass(frozen=True)
-class Doctor(RequiredMixin, JsonLike["Doctor", DoctorJson], Replaceable):
+class Doctor(RequiredMixin, BaseModel, Replaceable):
     """Doctor for Kroll."""
 
-    title: str = ""
-    first_name: str = ""
-    last_name: str = ""
-    suffix: str = ""
-    phone: str = ""
-    fax: str = ""
-    address: str = ""
+    title: str = Field(default="", alias="Title")
+    first_name: str = Field(default="", alias="First-Name")
+    last_name: str = Field(default="", alias="Last-Name")
+    suffix: str = Field(default="", alias="Suffix")
+    phone: str = Field(default="", alias="Phone")
+    fax: str = Field(default="", alias="Fax")
+    address: str = Field(default="", alias="Address")
+
+    model_config = {
+        "frozen": True,
+    }
 
     @override
     def required_fields(self) -> list[str]:
         return ["first_name", "last_name"]
         # return ["first_name", "last_name", "phone"]  # noqa: ERA001
 
-    @override
-    @staticmethod
-    def from_json(json: DoctorJson | None, **kwargs: object) -> "Doctor":
-        if json is None:
-            return Doctor()
 
-        return Doctor(
-            title=json.get("Title", Doctor.title),
-            first_name=json.get("First-Name", Doctor.first_name),
-            last_name=json.get("Last-Name", Doctor.last_name),
-            suffix=json.get("Suffix", Doctor.suffix),
-            phone=json.get("Phone", Doctor.phone),
-            fax=json.get("Fax", Doctor.fax),
-            address=json.get("Address", Doctor.address),
-            **kwargs,
-        )
-
-    @override
-    def to_json(self) -> DoctorJson:
-        return {
-            "Title": self.title,
-            "First-Name": self.first_name,
-            "Last-Name": self.last_name,
-            "Suffix": self.suffix,
-            "Phone": self.phone,
-            "Fax": self.fax,
-            "Address": self.address,
-        }
-
-
-PatientJson = TypedDict(
-    "PatientJson",
-    {
-        "First-Name": str,
-        "Last-Name": str,
-        "Phone": str,
-        "Gender": str,
-        "DOB": str,
-        "PHN": str,
-        "Address": str,
-    },
-)
-
-
-@dataclass(frozen=True)
-class Patient(RequiredMixin, JsonLike["Patient", PatientJson], Replaceable):
+class Patient(RequiredMixin, BaseModel, Replaceable):
     """Patient for Kroll."""
 
-    first_name: str = ""
-    last_name: str = ""
-    phone: str = ""
-    gender: str = ""
-    date_of_birth: datetime = _DEFAULT_DATE
-    phn: str = ""
-    address: str = ""
+    first_name: str = Field(default="", alias="First-Name")
+    last_name: str = Field(default="", alias="Last-Name")
+    phone: str = Field(default="", alias="Phone")
+    gender: str = Field(default="", alias="Gender")
+    date_of_birth: datetime = Field(default=_DEFAULT_DATE, alias="DOB")
+    phn: str = Field(default="", alias="PHN")
+    address: str = Field(default="", alias="Address")
 
-    _DATETIME_FORMAT = "%d/%m/%Y"
+    _DATETIME_FORMAT: ClassVar[str] = "%d/%m/%Y"
+
+    model_config = {
+        "frozen": True,
+    }
 
     @property
     def full_name(self) -> str:
@@ -162,41 +117,17 @@ class Patient(RequiredMixin, JsonLike["Patient", PatientJson], Replaceable):
     def required_fields(self) -> list[str]:
         return ["first_name", "last_name", "phn"]
 
-    @override
-    @staticmethod
-    def from_json(json: PatientJson | None, **kwargs: object) -> "Patient":
-        if json is None:
-            return Patient()
+    @field_validator("date_of_birth", mode="before")
+    @classmethod
+    def _parse_date(cls, value: object) -> object:
+        if isinstance(value, str):
+            return dateutil.parser.parse(value)
 
-        try:
-            date_of_birth = dateutil.parser.parse(
-                json.get("DOB", str(Patient.date_of_birth))
-            )
-        except ValueError:
-            date_of_birth = Patient.date_of_birth
+        return value
 
-        return Patient(
-            first_name=json.get("First-Name", Patient.first_name),
-            last_name=json.get("Last-Name", Patient.last_name),
-            phone=json.get("Phone", Patient.phone),
-            gender=json.get("Gender", Patient.gender),
-            date_of_birth=date_of_birth,
-            phn=json.get("PHN", Patient.phn),
-            address=json.get("Address", Patient.address),
-            **kwargs,
-        )
-
-    @override
-    def to_json(self) -> PatientJson:
-        return {
-            "First-Name": self.first_name,
-            "Last-Name": self.last_name,
-            "Phone": self.phone,
-            "Gender": self.gender,
-            "DOB": self.date_of_birth.strftime(self._DATETIME_FORMAT),
-            "PHN": self.phn,
-            "Address": self.address,
-        }
+    @field_serializer("date_of_birth")
+    def _serialize_date(self, value: datetime, _: SerializationInfo) -> str:
+        return value.strftime(self._DATETIME_FORMAT)
 
 
 MedicineNameType = Literal[
@@ -211,51 +142,30 @@ MedicineStatus = Literal[
     "Stock Trans",
 ]
 
-MedicineJson = TypedDict(
-    "MedicineJson",
-    {
-        "Name": str,
-        "NameType": MedicineNameType,
-        "BrandName": str,
-        "GenericName": str,
-        "Strength": str,
-        "Form": str,
-        "Sig-Instruction": str,
-        "Quantity": str,
-        "Refills": str,
-        "Days": str,
-        "Route": str,
-        "Special_Case": bool,
-        "Additional_Action": str,
-        "DispInPackSize": bool,
-        "Rx-Status": MedicineStatus,
-        "Seen": bool,
-    },
-)
 
-
-@dataclass(frozen=True)
-class Medicine(RequiredMixin, JsonLike["Medicine", MedicineJson], Replaceable):
+class Medicine(RequiredMixin, BaseModel, Replaceable):
     """Medicine for Kroll."""
 
-    brand_name: str = ""
-    generic_name: str = ""
-    name_type: MedicineNameType = get_args(MedicineNameType)[0]
+    brand_name: str = Field(default="", alias="BrandName")
+    generic_name: str = Field(default="", alias="GenericName")
+    name_type: MedicineNameType = Field(get_args(MedicineNameType)[0], alias="NameType")
 
-    strength: str = ""
-    form: str = ""
-    sig_instruction: str = ""
-    quantity: int = 1
-    refills: int = 0
-    days: int = 1
-    route: str = ""
-    is_special_case: bool = False
-    additional_action: str = ""
-    dispense_in_pack_size: bool = False
-    status: MedicineStatus = get_args(MedicineStatus)[0]
+    strength: str = Field(default="", alias="Strength")
+    form: str = Field(default="", alias="Form")
+    sig_instruction: str = Field(default="", alias="Sig-Instruction")
+    quantity: int = Field(default=1, alias="Quantity")
+    refills: int = Field(default=0, alias="Refills")
+    days: int = Field(default=1, alias="Days")
+    route: str = Field(default="", alias="Route")
+    is_special_case: bool = Field(default=False, alias="Special_Case")
+    additional_action: str = Field(default="", alias="Additional_Action")
+    dispense_in_pack_size: bool = Field(default=False, alias="DispInPackSize")
+    status: MedicineStatus = Field(
+        default=get_args(MedicineStatus)[0], alias="Rx-Status"
+    )
 
-    is_seen: bool = False
-    is_deleted: bool = False
+    is_seen: bool = Field(default=False, alias="Seen")
+    is_deleted: bool = Field(default=False, exclude=True)
 
     @property
     def name(self) -> str:
@@ -276,106 +186,46 @@ class Medicine(RequiredMixin, JsonLike["Medicine", MedicineJson], Replaceable):
     def required_fields(self) -> list[str]:
         return ["name", "sig_instruction"]
 
-    @override
-    @staticmethod
-    def from_json(json: MedicineJson | None, **kwargs: object) -> "Medicine":
-        if json is None:
-            return Medicine()
-
-        if len(kwargs) > 0:
-            raise ValueError(f"Unexpected keywords: {list(kwargs.keys())}")
-
-        brand_name = json.get("BrandName", Medicine.brand_name)
-        generic_name = json.get("GenericName", Medicine.generic_name)
-
-        return Medicine(
-            name_type=json.get("NameType", "Generic" if generic_name else "Brand"),
-            brand_name=brand_name,
-            generic_name=generic_name,
-            strength=json.get("Strength", Medicine.strength),
-            form=json.get("Form", Medicine.form),
-            sig_instruction=json.get("Sig-Instruction", Medicine.sig_instruction),
-            quantity=int(json.get("Quantity", Medicine.quantity)),
-            refills=int(json.get("Refills", Medicine.refills)),
-            days=int(json.get("Days", Medicine.days)),
-            route=json.get("Route", Medicine.route),
-            is_special_case=bool(json.get("Special_Case", Medicine.is_special_case)),
-            additional_action=json.get("Additional_Action", Medicine.additional_action),
-            dispense_in_pack_size=bool(
-                json.get("DispInPackSize", Medicine.dispense_in_pack_size)
-            ),
-            status=json.get("Rx-Status", Medicine.status),
-            is_seen=bool(json.get("Seen", Medicine.is_seen)),
-        )
-
-    @override
-    def to_json(self) -> MedicineJson:
-        return {
-            "Name": self.name,
-            "NameType": self.name_type,
-            "BrandName": self.brand_name,
-            "GenericName": self.generic_name,
-            "Strength": self.strength,
-            "Form": self.form,
-            "Sig-Instruction": self.sig_instruction,
-            "Quantity": str(self.quantity),
-            "Refills": str(self.refills),
-            "Days": str(self.days),
-            "Route": self.route,
-            "Special_Case": self.is_special_case,
-            "Additional_Action": self.additional_action,
-            "DispInPackSize": self.dispense_in_pack_size,
-            "Rx-Status": self.status,
-            "Seen": self.is_seen,
-        }
-
-    @override
-    def replace(self, **changes: object) -> Self:
-        name = changes.pop("name", None)
-        if name is not None:
-            changes["brand_name" if self.name_type == "Brand" else "generic_name"] = (
-                name
-            )
-
-        return super().replace(**changes)
-
 
 AdjudicationDecision = Literal[
     "Ignore", "Fill Later", "Fill Now", "Finalize Work Order"
 ]
 
-DataJson = TypedDict(
-    "DataJson",
-    {
-        "Doctor-Details": DoctorJson,
-        "Patient-Details": PatientJson,
-        "Medicine-Details": list[MedicineJson],
-        "Prescription-Date": str,
-        "Adjudication-Decision": AdjudicationDecision,
-        "Image-Path": str,
-        "Seen": bool,
-    },
-)
 
-
-@dataclass(frozen=True)
-class Data(RequiredMixin, JsonLike["Data", DataJson], Replaceable):
+class Data(RequiredMixin, BaseModel, Replaceable):
     """Storage data."""
 
-    name: str | None = None
-    work_name: str | None = None
+    name: str | None = Field(default=None, exclude=True)
+    work_name: str | None = Field(default=None, exclude=True)
 
-    doctor: Doctor = field(default_factory=Doctor)
-    patient: Patient = field(default_factory=Patient)
-    medicines: list[Medicine] = field(default_factory=list)
-    prescription_date: datetime = field(default_factory=datetime.now)
-    adjudication_decision: AdjudicationDecision = get_args(AdjudicationDecision)[0]
-    prescription_file: File = field(default_factory=File)
-    corrected_prescription_file: File = field(default_factory=File)
+    doctor: Doctor = Field(default_factory=Doctor, alias="Doctor-Details")
+    patient: Patient = Field(default_factory=Patient, alias="Patient-Details")
+    medicines: list[Medicine] = Field(default_factory=list, alias="Medicine-Details")
+    prescription_date: datetime = Field(
+        default_factory=datetime.now, alias="Prescription-Date"
+    )
+    adjudication_decision: AdjudicationDecision = Field(
+        default=get_args(AdjudicationDecision)[0], alias="Adjudication-Decision"
+    )
+    is_seen: bool = Field(default=False, alias="Seen")
 
-    is_seen: bool = False
-    start_over: bool = True
-    medicine_index: int = 0
+    prescription_file: File = Field(default_factory=File, exclude=True)
+    corrected_prescription_file: File = Field(default_factory=File, exclude=True)
+    start_over: bool = Field(default=True, exclude=True)
+    medicine_index: int = Field(default=0, exclude=True)
+
+    model_config = {
+        "frozen": True,
+    }
+
+    @computed_field(alias="Image-Path")
+    def image_path(self) -> str:
+        """Get the image path."""
+        return str(self.path / self.corrected_prescription_file.name)
+
+    @field_serializer("prescription_date")
+    def _serialize_date(self, value: datetime, _: SerializationInfo) -> str:
+        return value.strftime("%Y-%m-%d")
 
     @property
     def title(self) -> str:
@@ -446,10 +296,6 @@ class Data(RequiredMixin, JsonLike["Data", DataJson], Replaceable):
 
     @override
     def are_required_filled(self) -> bool:
-        """Check if all required fields are filled.
-
-        :return: True if all required fields are filled, False otherwise
-        """
         return all(
             (
                 self.doctor.are_required_filled(),
@@ -481,48 +327,12 @@ class Data(RequiredMixin, JsonLike["Data", DataJson], Replaceable):
         """
         return get_args(AdjudicationDecision)
 
-    @override
-    @staticmethod
-    def from_json(json: DataJson | None, **kwargs: object) -> "Data":
-        if json is None:
-            return Data()
-
-        return Data(
-            doctor=Doctor.from_json(json.get("Doctor-Details", None)),
-            patient=Patient.from_json(json.get("Patient-Details", None)),
-            medicines=[Medicine.from_json(m) for m in json.get("Medicine-Details", [])],
-            adjudication_decision=json.get(
-                "Adjudication-Decision", Data.adjudication_decision
-            ),
-            is_seen=json.get("Seen", Data.is_seen),
-            **kwargs,  # type: ignore[arg-type]
-        )
-
-    @override
-    def to_json(self) -> DataJson:
-        return {
-            "Doctor-Details": self.doctor.to_json(),
-            "Patient-Details": self.patient.to_json(),
-            "Medicine-Details": [
-                m.to_json() for m in self.medicines if not m.is_deleted
-            ],
-            "Prescription-Date": self.prescription_date.strftime("%Y-%m-%d"),
-            "Adjudication-Decision": self.adjudication_decision,
-            "Image-Path": str(
-                (self.path / self.corrected_prescription_file.name).absolute()
-            ),
-            "Seen": self.is_seen,
-        }
-
     def save(self) -> None:
         """Save data to work."""
         self.path.mkdir(parents=True, exist_ok=True)
 
         (self.path / _PRESCRIPTION_FILE_NAME).write_text(
-            json.dumps(
-                self.to_json(),
-                indent=4,
-            )
+            self.model_dump_json(by_alias=True, indent=4),
         )
 
         if self.prescription_file.size > 0:
@@ -678,7 +488,7 @@ class Work(Replaceable, MutableSequence[Data]):
             raise TypeError(f"value must be Data, got {type(value)}")
 
         if isinstance(value, Iterable):
-            self._data[index] = value
+            self._data[index] = cast("Iterable[Data]", value)
             return
 
         raise TypeError(f"value must be Iterable, got {type(value)}")
@@ -790,8 +600,8 @@ def load(name: str) -> Work:
 
         try:
             data.append(
-                Data.from_json(
-                    json.loads(
+                Data(
+                    **json.loads(
                         prescription_path.read_text(),
                     ),
                     prescription_file=File(

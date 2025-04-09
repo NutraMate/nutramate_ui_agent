@@ -5,7 +5,6 @@ from collections.abc import Callable, Iterable, Sequence
 from typing import ParamSpec, TypeVar
 
 import solara
-import solara.lab
 from reacton import ipyvuetify as rv
 
 from nutramate_ui_agent import components
@@ -820,7 +819,7 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
         removed = set()
 
         for file in files:
-            if file.type in ACCEPTED_FILE_TYPES:
+            if file.type_ in ACCEPTED_FILE_TYPES:
                 continue
 
             removed.add(file)
