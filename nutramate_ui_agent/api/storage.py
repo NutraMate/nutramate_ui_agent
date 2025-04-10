@@ -131,8 +131,8 @@ class Patient(RequiredMixin, BaseModel, Replaceable):
 
 
 MedicineNameType = Literal[
-    "Brand",
-    "Generic",
+    "Brand Name",
+    "Generic Name",
 ]
 
 MedicineStatus = Literal[
@@ -170,7 +170,7 @@ class Medicine(RequiredMixin, BaseModel, Replaceable):
     @property
     def name(self) -> str:
         """Medicine name."""
-        return self.brand_name if self.name_type == "Brand" else self.generic_name
+        return self.brand_name if self.name_type == "Brand Name" else self.generic_name
 
     @staticmethod
     def get_name_types() -> tuple[str]:

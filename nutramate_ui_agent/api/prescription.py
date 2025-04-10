@@ -208,7 +208,9 @@ class Prescription(BaseModel):
                     m.model_dump(),
                     by_name=True,
                 ).replace(
-                    name_type="Generic" if m.is_substitution_allowed else "Brand",
+                    name_type="Generic Name"
+                    if m.is_substitution_allowed
+                    else "Brand Name",
                     dispense_in_pack_size=m.is_special_case,
                     is_seen=j == 0,
                 )
