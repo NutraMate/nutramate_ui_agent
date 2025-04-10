@@ -201,6 +201,15 @@ class Prescription(BaseModel):
             storage.Patient.model_validate(self.patient.model_dump(), by_name=True),
         )
 
+        def get_medicine_name_type(medicine: Medicine) -> storage.MedicineNameType:
+            if (
+                len(medicine.generic_name.split()) > 0
+                and medicine.is_substitution_allowed
+            ):
+                return "Generic Name"
+
+            return "Brand Name"
+
         medicines = changes.pop(
             "medicines",
             [
@@ -208,9 +217,7 @@ class Prescription(BaseModel):
                     m.model_dump(),
                     by_name=True,
                 ).replace(
-                    name_type="Generic Name"
-                    if m.is_substitution_allowed
-                    else "Brand Name",
+                    name_type=get_medicine_name_type(m),
                     dispense_in_pack_size=m.is_special_case,
                     is_seen=j == 0,
                 )
@@ -299,7 +306,7 @@ _MOCK_PRESCRIPTION_JSON = {
     },
     "Medicine-Details": [
         {
-            "SubstitutionAllowed": True,
+            "SubstitutionAllowed": False,
             "GenericName": "",
             "BrandName": "Advil",
             "Strength": "325mg",
@@ -315,7 +322,7 @@ _MOCK_PRESCRIPTION_JSON = {
             "End-Date": "01-JAN-2022",
         },
         {
-            "SubstitutionAllowed": False,
+            "SubstitutionAllowed": True,
             "GenericName": "Acetaminophen",
             "BrandName": "Tylenol",
             "Strength": "325mg",
