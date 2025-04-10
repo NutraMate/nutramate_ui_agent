@@ -887,8 +887,7 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
         data = [
             p.to_data(
                 work_name=work_name,
-                Seen=i == 0,
-            )
+            ).replace(is_seen=i == 0)
             for i, p in enumerate(prescriptions)
         ]
 
