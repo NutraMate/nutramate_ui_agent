@@ -159,7 +159,7 @@ class Medicine(RequiredMixin, BaseModel, Replaceable):
     route: str = Field(default="", alias="Route")
     is_special_case: bool = Field(default=False, alias="Special_Case")
     additional_action: str = Field(default="", alias="Additional_Action")
-    dispense_in_pack_size: bool = Field(default=False, alias="DispInPackSize")
+    dispense_in_pack_size: bool = Field(default=False, alias="Disp_In_Pack_Size")
     status: MedicineStatus = Field(
         default=get_args(MedicineStatus)[0], alias="Rx-Status"
     )
@@ -171,6 +171,10 @@ class Medicine(RequiredMixin, BaseModel, Replaceable):
     def name(self) -> str:
         """Medicine name."""
         return self.brand_name if self.name_type == "Brand Name" else self.generic_name
+
+    @computed_field(alias="Name")
+    def _name(self) -> str:
+        return self.name
 
     @staticmethod
     def get_name_types() -> tuple[str]:
