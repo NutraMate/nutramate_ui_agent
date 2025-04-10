@@ -6,7 +6,6 @@ import logging
 import shutil
 import time
 from datetime import UTC, datetime, timedelta
-from http import HTTPStatus
 from pathlib import Path
 from typing import ClassVar
 
@@ -19,11 +18,11 @@ from pydantic import (
 )
 
 from nutramate_ui_agent.api import storage
-from nutramate_ui_agent.api.exceptions import PrescriptionError, RateLimitError
+from nutramate_ui_agent.api.exceptions import PrescriptionError
 from nutramate_ui_agent.utils import File, is_testing
 from nutramate_ui_agent.utils.constants import APP_DIR
 
-from . import BASE_URL, USE_LLM, is_available
+from . import BASE_URL, USE_LLM, is_available, raise_for_status
 
 __all__ = [
     "Prescription",
@@ -31,7 +30,7 @@ __all__ = [
     "is_available",
 ]
 
-URL = BASE_URL / "rxs_extractor/upload-prescription"
+URL = BASE_URL / "rxs_extractor" / "upload-prescription"
 
 _MOCK_SAMPLE_PATH = APP_DIR / "assets" / "blank.pdf"
 
@@ -202,6 +201,15 @@ class Prescription(BaseModel):
             storage.Patient.model_validate(self.patient.model_dump(), by_name=True),
         )
 
+        def get_medicine_name_type(medicine: Medicine) -> storage.MedicineNameType:
+            if (
+                len(medicine.generic_name.split()) > 0
+                and medicine.is_substitution_allowed
+            ):
+                return "Generic Name"
+
+            return "Brand Name"
+
         medicines = changes.pop(
             "medicines",
             [
@@ -209,7 +217,7 @@ class Prescription(BaseModel):
                     m.model_dump(),
                     by_name=True,
                 ).replace(
-                    name_type="Generic" if m.is_substitution_allowed else "Brand",
+                    name_type=get_medicine_name_type(m),
                     dispense_in_pack_size=m.is_special_case,
                     is_seen=j == 0,
                 )
@@ -298,7 +306,7 @@ _MOCK_PRESCRIPTION_JSON = {
     },
     "Medicine-Details": [
         {
-            "SubstitutionAllowed": True,
+            "SubstitutionAllowed": False,
             "GenericName": "",
             "BrandName": "Advil",
             "Strength": "325mg",
@@ -314,7 +322,7 @@ _MOCK_PRESCRIPTION_JSON = {
             "End-Date": "01-JAN-2022",
         },
         {
-            "SubstitutionAllowed": False,
+            "SubstitutionAllowed": True,
             "GenericName": "Acetaminophen",
             "BrandName": "Tylenol",
             "Strength": "325mg",
@@ -349,14 +357,6 @@ def _save(file: File, response_json: object, sample: bytes, work_name: str) -> N
     path = _get_extraction_path(work_name, data_name=file.name)
     path.write_text(json.dumps(response_json, indent=4))
     logger.info("Saved extraction to %s", path)
-
-
-def _raise_for_status(response: requests.Response) -> None:
-    if response.status_code == HTTPStatus.TOO_MANY_REQUESTS:
-        raise RateLimitError("Rate limit exceeded.")
-
-    if response.status_code not in (HTTPStatus.OK, HTTPStatus.CREATED):
-        raise RuntimeError(response.text)
 
 
 def _get_new_file(work_name: str, file: File) -> File:
@@ -433,7 +433,7 @@ def extract(file: File, *, work_name: str) -> Prescription:
         timeout=_EXTRACTION_TIMEOUT.total_seconds(),
     )
 
-    _raise_for_status(response)
+    raise_for_status(response)
 
     response_json: dict[str, object] = response.json()
     success_response = Response.model_validate(response_json, by_alias=True)

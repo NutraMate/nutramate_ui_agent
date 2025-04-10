@@ -11,6 +11,7 @@ from ipyvuetify import (
     Checkbox,
     Html,
     ProgressLinear,
+    RadioGroup,
     Select,
     TextField,
 )
@@ -65,7 +66,7 @@ def _get_count(rc: _RenderContext) -> Html:
 
 
 def _get_delete_button(rc: _RenderContext) -> Btn:
-    return cast("Btn", rc.find(Btn, meta_ref="medicine_delete_button").widget)
+    return rc.find(Btn, meta_ref="medicine_delete_button").widget
 
 
 def _get_delete_menu_items(rc: _RenderContext) -> list[Btn]:
@@ -73,7 +74,7 @@ def _get_delete_menu_items(rc: _RenderContext) -> list[Btn]:
 
 
 def _get_add_button(rc: _RenderContext) -> Btn:
-    return cast("Btn", rc.find(Btn, meta_ref="medicine_add_button").widget)
+    return rc.find(Btn, meta_ref="medicine_add_button").widget  # pragma: no cover
 
 
 def _get_add_menu_items(rc: _RenderContext) -> list[Btn]:
@@ -81,45 +82,39 @@ def _get_add_menu_items(rc: _RenderContext) -> list[Btn]:
 
 
 def _get_name_type_select(rc: _RenderContext) -> Select:
-    return cast(
-        "Select",
-        rc.find(Select, meta_ref="medicine_name_type_select").widget,
-    )
+    return rc.find(Select, meta_ref="medicine_name_type_select").widget
+
+
+def _get_brand_name_text_field(rc: _RenderContext) -> TextField:
+    return rc.find(meta_ref="medicine_brand_name_text_field").find(TextField).widget
+
+
+def _get_generic_name_text_field(rc: _RenderContext) -> TextField:
+    return rc.find(meta_ref="medicine_generic_name_text_field").find(TextField).widget
+
+
+def _get_search_by_radio_group(rc: _RenderContext) -> RadioGroup:
+    return rc.find(RadioGroup, meta_ref="medicine_search_by_radio_group").widget
 
 
 def _get_name_text_field(rc: _RenderContext) -> TextField:
-    return cast(
-        "TextField",
-        rc.find(meta_ref="medicine_name_text_field").find(TextField).widget,
-    )
+    return rc.find(meta_ref="medicine_name_text_field").find(TextField).widget
 
 
 def _get_quantity_text_field(rc: _RenderContext) -> TextField:
-    return cast(
-        "TextField",
-        rc.find(meta_ref="medicine_quantity_text_field").find(TextField).widget,
-    )
+    return rc.find(meta_ref="medicine_quantity_text_field").find(TextField).widget
 
 
 def _get_refills_text_field(rc: _RenderContext) -> TextField:
-    return cast(
-        "TextField",
-        rc.find(meta_ref="medicine_refills_text_field").find(TextField).widget,
-    )
+    return rc.find(meta_ref="medicine_refills_text_field").find(TextField).widget
 
 
 def _get_total_quantity_text_field(rc: _RenderContext) -> TextField:
-    return cast(
-        "TextField",
-        rc.find(meta_ref="medicine_total_quantity_text_field").find(TextField).widget,
-    )
+    return rc.find(meta_ref="medicine_total_quantity_text_field").find(TextField).widget
 
 
 def _get_special_case_checkbox(rc: _RenderContext) -> Checkbox:
-    return cast(
-        "Checkbox",
-        rc.find(Checkbox, meta_ref="medicine_special_case_checkbox").widget,
-    )
+    return rc.find(Checkbox, meta_ref="medicine_special_case_checkbox").widget
 
 
 def _get_dispense_in_pack_size_checkbox_finder(rc: _RenderContext) -> Finder[Checkbox]:
@@ -130,19 +125,19 @@ def _get_dispense_in_pack_size_checkbox_finder(rc: _RenderContext) -> Finder[Che
 
 
 def _get_prev_button(rc: _RenderContext) -> Btn:
-    return cast("Btn", rc.find(Btn, meta_ref="medicine_prev_button").widget)
+    return rc.find(Btn, meta_ref="medicine_prev_button").widget
 
 
 def _get_progress_bar(rc: _RenderContext) -> ProgressLinear:
-    return cast("ProgressLinear", rc.find(ProgressLinear).widget)
+    return rc.find(ProgressLinear).widget
 
 
 def _get_page_text(rc: _RenderContext) -> Html:
-    return cast("Html", rc.find(meta_ref="medicine_page_text").widget)
+    return cast("Html", rc.find(Html, meta_ref="medicine_page_text").widget)
 
 
 def _get_next_button(rc: _RenderContext) -> Btn:
-    return cast("Btn", rc.find(Btn, meta_ref="medicine_next_button").widget)
+    return rc.find(Btn, meta_ref="medicine_next_button").widget
 
 
 def _delete_medicine(index: int) -> None:
@@ -302,6 +297,13 @@ def test_add_menu_items_count(rc: _RenderContext) -> None:
         _delete_medicine(i)
 
 
+def test_add_menu_first_item(rc: _RenderContext) -> None:
+    """Test if clicking the first menu item has medicine name New."""
+    assert _get_add_menu_items(rc)[0].children[0] == "New", (
+        "The first menu item should have the text 'New'"
+    )
+
+
 def test_adding_new_medicine(rc: _RenderContext) -> None:
     """Test if adding a new medicine works correctly."""
     for i in range(NUM_MEDICINES):
@@ -336,27 +338,61 @@ def test_undoing_deleted_medicines(rc: _RenderContext) -> None:
         )
 
 
-def test_name_type_select_update_text_field(rc: _RenderContext) -> None:
-    """Test if the selecting a name type updates the text field."""
+def test_search_by_radio_group_disable_text_field(rc: _RenderContext) -> None:
+    """Test if selecting a search by radio group
+    disables the corresponding text field.
+    """
+    radio_group = _get_search_by_radio_group(rc)
+
+    radio_group.v_model = 0
+    assert not _get_brand_name_text_field(rc).disabled, (
+        "The brand name text field should not be disabled when "
+        "brand name is selected from the radio group"
+    )
+    assert _get_generic_name_text_field(rc).disabled, (
+        "The generic name text field should be disabled when "
+        "brand name is selected from the radio group"
+    )
+
+    radio_group.v_model = 1
+    assert not _get_generic_name_text_field(rc).disabled, (
+        "The generic name text field should not be disabled when "
+        "generic name is selected from the radio group"
+    )
+    assert _get_brand_name_text_field(rc).disabled, (
+        "The brand name text field should be disabled when "
+        "generic name is selected from the radio group"
+    )
+
+
+def test_search_by_radio_group_select_name(rc: _RenderContext) -> None:
+    """Test if selecting a search by radio group
+    selects the correct medicine name.
+    """
     brand_name = "my brand name"
     generic_name = "my generic name"
     names = [(brand_name, generic_name), (brand_name, ""), ("", generic_name)]
-    field_medicines.value = [
-        storage.Medicine(BrandName=brand_name, GenericName=generic_name)
-        for brand_name, generic_name in names
-    ]
-    for i in range(len(names)):
-        _navigate_medicine(i)
-        brand_name, generic_name = names[i]
 
-        select = _get_name_type_select(rc)
-        text_field = _get_name_text_field(rc)
+    for brand, generic in names:
+        field_medicines.value = [
+            storage.Medicine(
+                BrandName=brand,
+                GenericName=generic,
+            )
+        ]
+        radio_group = _get_search_by_radio_group(rc)
 
-        select.v_model = 0
-        assert text_field.v_model == brand_name
+        radio_group.v_model = 0
+        assert field_medicines.value[0].name == brand, (
+            "The name should be the brand name when "
+            "brand name is selected from the radio group"
+        )
 
-        select.v_model = 1
-        assert text_field.v_model == generic_name
+        radio_group.v_model = 1
+        assert field_medicines.value[0].name == generic, (
+            "The name should be the generic name when "
+            "generic name is selected from the radio group"
+        )
 
 
 def test_total_quantity_update(rc: _RenderContext) -> None:
