@@ -11,6 +11,7 @@ from ipyvuetify import (
     Checkbox,
     Html,
     ProgressLinear,
+    RadioGroup,
     Select,
     TextField,
 )
@@ -73,7 +74,7 @@ def _get_delete_menu_items(rc: _RenderContext) -> list[Btn]:
 
 
 def _get_add_button(rc: _RenderContext) -> Btn:
-    return rc.find(Btn, meta_ref="medicine_add_button").widget
+    return rc.find(Btn, meta_ref="medicine_add_button").widget  # pragma: no cover
 
 
 def _get_add_menu_items(rc: _RenderContext) -> list[Btn]:
@@ -82,6 +83,18 @@ def _get_add_menu_items(rc: _RenderContext) -> list[Btn]:
 
 def _get_name_type_select(rc: _RenderContext) -> Select:
     return rc.find(Select, meta_ref="medicine_name_type_select").widget
+
+
+def _get_brand_name_text_field(rc: _RenderContext) -> TextField:
+    return rc.find(meta_ref="medicine_brand_name_text_field").find(TextField).widget
+
+
+def _get_generic_name_text_field(rc: _RenderContext) -> TextField:
+    return rc.find(meta_ref="medicine_generic_name_text_field").find(TextField).widget
+
+
+def _get_search_by_radio_group(rc: _RenderContext) -> RadioGroup:
+    return rc.find(RadioGroup, meta_ref="medicine_search_by_radio_group").widget
 
 
 def _get_name_text_field(rc: _RenderContext) -> TextField:
@@ -325,27 +338,61 @@ def test_undoing_deleted_medicines(rc: _RenderContext) -> None:
         )
 
 
-def test_name_type_select_update_text_field(rc: _RenderContext) -> None:
-    """Test if the selecting a name type updates the text field."""
+def test_search_by_radio_group_disable_text_field(rc: _RenderContext) -> None:
+    """Test if selecting a search by radio group
+    disables the corresponding text field.
+    """
+    radio_group = _get_search_by_radio_group(rc)
+
+    radio_group.v_model = 0
+    assert not _get_brand_name_text_field(rc).disabled, (
+        "The brand name text field should not be disabled when "
+        "brand name is selected from the radio group"
+    )
+    assert _get_generic_name_text_field(rc).disabled, (
+        "The generic name text field should be disabled when "
+        "brand name is selected from the radio group"
+    )
+
+    radio_group.v_model = 1
+    assert not _get_generic_name_text_field(rc).disabled, (
+        "The generic name text field should not be disabled when "
+        "generic name is selected from the radio group"
+    )
+    assert _get_brand_name_text_field(rc).disabled, (
+        "The brand name text field should be disabled when "
+        "generic name is selected from the radio group"
+    )
+
+
+def test_search_by_radio_group_select_name(rc: _RenderContext) -> None:
+    """Test if selecting a search by radio group
+    selects the correct medicine name.
+    """
     brand_name = "my brand name"
     generic_name = "my generic name"
     names = [(brand_name, generic_name), (brand_name, ""), ("", generic_name)]
-    field_medicines.value = [
-        storage.Medicine(BrandName=brand_name, GenericName=generic_name)
-        for brand_name, generic_name in names
-    ]
-    for i in range(len(names)):
-        _navigate_medicine(i)
-        brand_name, generic_name = names[i]
 
-        select = _get_name_type_select(rc)
-        text_field = _get_name_text_field(rc)
+    for brand, generic in names:
+        field_medicines.value = [
+            storage.Medicine(
+                BrandName=brand,
+                GenericName=generic,
+            )
+        ]
+        radio_group = _get_search_by_radio_group(rc)
 
-        select.v_model = 0
-        assert text_field.v_model == brand_name
+        radio_group.v_model = 0
+        assert field_medicines.value[0].name == brand, (
+            "The name should be the brand name when "
+            "brand name is selected from the radio group"
+        )
 
-        select.v_model = 1
-        assert text_field.v_model == generic_name
+        radio_group.v_model = 1
+        assert field_medicines.value[0].name == generic, (
+            "The name should be the generic name when "
+            "generic name is selected from the radio group"
+        )
 
 
 def test_total_quantity_update(rc: _RenderContext) -> None:

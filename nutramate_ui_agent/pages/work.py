@@ -505,7 +505,7 @@ def Medicines() -> None:  # noqa: C901, PLR0915
                     or get_item().name_type != "Brand Name",
                     outer_label=True,
                     on_value=lambda value: update_item(brand_name=value),
-                )
+                ).meta(ref="medicine_brand_name_text_field")
                 components.RequiredInputText(
                     "Generic Name",
                     value=get_item().generic_name,
@@ -513,7 +513,7 @@ def Medicines() -> None:  # noqa: C901, PLR0915
                     or get_item().name_type != "Generic Name",
                     outer_label=True,
                     on_value=lambda value: update_item(generic_name=value),
-                )
+                ).meta(ref="medicine_generic_name_text_field")
 
             with solara.Row(style=row_style):
                 components.Label(
@@ -527,7 +527,7 @@ def Medicines() -> None:  # noqa: C901, PLR0915
                     disabled=is_medicine_disabled(),
                     index=get_item().get_name_types().index(get_item().name_type),
                     horizontal=True,
-                )
+                ).meta(ref="medicine_search_by_radio_group")
 
             with solara.Row(gap=f"calc({Style.gap} * 2)", style=row_style):
                 components.InputText(
