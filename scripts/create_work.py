@@ -54,7 +54,7 @@ setup_logger(debug=True)
 logger = logging.getLogger(__name__)
 AWS_GPU = furl("http://34.239.174.192")
 RXS_EXTRACTOR_URL = AWS_GPU / "rxs_extractor/upload-prescription"
-USE_GPT = True
+USE_LLM = True
 
 
 class CreateWorkItems:
@@ -205,7 +205,7 @@ class CreateWorkItems:
         with open(file_path, "rb") as file:
             response = requests.post(
                 RXS_EXTRACTOR_URL,
-                data={"use_gpt": USE_GPT},
+                data={"use_llm": USE_LLM},
                 files={"prescription_file": file},
             )
 

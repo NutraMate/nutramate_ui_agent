@@ -23,7 +23,7 @@ from nutramate_ui_agent.api.exceptions import PrescriptionError, RateLimitError
 from nutramate_ui_agent.utils import File, is_testing
 from nutramate_ui_agent.utils.constants import APP_DIR
 
-from . import BASE_URL, USE_GPT, is_available
+from . import BASE_URL, USE_LLM, is_available
 
 __all__ = [
     "Prescription",
@@ -421,7 +421,7 @@ def extract(file: File, *, work_name: str) -> Prescription:
     response = requests.post(
         URL,
         data={
-            "use_gpt": USE_GPT,
+            "use_llm": USE_LLM,
         },
         files={
             "prescription_file": (

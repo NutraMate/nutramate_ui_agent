@@ -11,7 +11,7 @@ from nutramate_ui_agent.api.exceptions import RateLimitError, UnauthorizedError
 BASE_URL = furl("http://34.239.174.192")
 BASE_URL_GPT = furl("http://44.200.24.23")
 
-USE_GPT: Final[bool] = True
+USE_LLM: Final[bool] = True
 
 
 def is_available(url: furl = BASE_URL) -> bool:
