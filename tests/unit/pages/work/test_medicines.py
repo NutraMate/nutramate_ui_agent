@@ -65,7 +65,7 @@ def _get_count(rc: _RenderContext) -> Html:
 
 
 def _get_delete_button(rc: _RenderContext) -> Btn:
-    return cast("Btn", rc.find(Btn, meta_ref="medicine_delete_button").widget)
+    return rc.find(Btn, meta_ref="medicine_delete_button").widget
 
 
 def _get_delete_menu_items(rc: _RenderContext) -> list[Btn]:
@@ -73,7 +73,7 @@ def _get_delete_menu_items(rc: _RenderContext) -> list[Btn]:
 
 
 def _get_add_button(rc: _RenderContext) -> Btn:
-    return cast("Btn", rc.find(Btn, meta_ref="medicine_add_button").widget)
+    return rc.find(Btn, meta_ref="medicine_add_button").widget
 
 
 def _get_add_menu_items(rc: _RenderContext) -> list[Btn]:
@@ -81,45 +81,27 @@ def _get_add_menu_items(rc: _RenderContext) -> list[Btn]:
 
 
 def _get_name_type_select(rc: _RenderContext) -> Select:
-    return cast(
-        "Select",
-        rc.find(Select, meta_ref="medicine_name_type_select").widget,
-    )
+    return rc.find(Select, meta_ref="medicine_name_type_select").widget
 
 
 def _get_name_text_field(rc: _RenderContext) -> TextField:
-    return cast(
-        "TextField",
-        rc.find(meta_ref="medicine_name_text_field").find(TextField).widget,
-    )
+    return rc.find(meta_ref="medicine_name_text_field").find(TextField).widget
 
 
 def _get_quantity_text_field(rc: _RenderContext) -> TextField:
-    return cast(
-        "TextField",
-        rc.find(meta_ref="medicine_quantity_text_field").find(TextField).widget,
-    )
+    return rc.find(meta_ref="medicine_quantity_text_field").find(TextField).widget
 
 
 def _get_refills_text_field(rc: _RenderContext) -> TextField:
-    return cast(
-        "TextField",
-        rc.find(meta_ref="medicine_refills_text_field").find(TextField).widget,
-    )
+    return rc.find(meta_ref="medicine_refills_text_field").find(TextField).widget
 
 
 def _get_total_quantity_text_field(rc: _RenderContext) -> TextField:
-    return cast(
-        "TextField",
-        rc.find(meta_ref="medicine_total_quantity_text_field").find(TextField).widget,
-    )
+    return rc.find(meta_ref="medicine_total_quantity_text_field").find(TextField).widget
 
 
 def _get_special_case_checkbox(rc: _RenderContext) -> Checkbox:
-    return cast(
-        "Checkbox",
-        rc.find(Checkbox, meta_ref="medicine_special_case_checkbox").widget,
-    )
+    return rc.find(Checkbox, meta_ref="medicine_special_case_checkbox").widget
 
 
 def _get_dispense_in_pack_size_checkbox_finder(rc: _RenderContext) -> Finder[Checkbox]:
@@ -130,19 +112,19 @@ def _get_dispense_in_pack_size_checkbox_finder(rc: _RenderContext) -> Finder[Che
 
 
 def _get_prev_button(rc: _RenderContext) -> Btn:
-    return cast("Btn", rc.find(Btn, meta_ref="medicine_prev_button").widget)
+    return rc.find(Btn, meta_ref="medicine_prev_button").widget
 
 
 def _get_progress_bar(rc: _RenderContext) -> ProgressLinear:
-    return cast("ProgressLinear", rc.find(ProgressLinear).widget)
+    return rc.find(ProgressLinear).widget
 
 
 def _get_page_text(rc: _RenderContext) -> Html:
-    return cast("Html", rc.find(meta_ref="medicine_page_text").widget)
+    return cast("Html", rc.find(Html, meta_ref="medicine_page_text").widget)
 
 
 def _get_next_button(rc: _RenderContext) -> Btn:
-    return cast("Btn", rc.find(Btn, meta_ref="medicine_next_button").widget)
+    return rc.find(Btn, meta_ref="medicine_next_button").widget
 
 
 def _delete_medicine(index: int) -> None:
@@ -300,6 +282,13 @@ def test_add_menu_items_count(rc: _RenderContext) -> None:
         )
 
         _delete_medicine(i)
+
+
+def test_add_menu_first_item(rc: _RenderContext) -> None:
+    """Test if clicking the first menu item has medicine name New."""
+    assert _get_add_menu_items(rc)[0].children[0] == "New", (
+        "The first menu item should have the text 'New'"
+    )
 
 
 def test_adding_new_medicine(rc: _RenderContext) -> None:

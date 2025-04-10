@@ -455,7 +455,7 @@ def Medicines() -> None:  # noqa: C901, PLR0915
                     ):
                         for i, medicine in enumerate(
                             [
-                                storage.Medicine(brand_name="New", is_deleted=True),
+                                storage.Medicine(BrandName="New", is_deleted=True),
                                 *field_medicines.value,
                             ]
                         ):

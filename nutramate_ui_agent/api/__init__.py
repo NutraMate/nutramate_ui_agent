@@ -9,8 +9,6 @@ from furl import furl
 from nutramate_ui_agent.api.exceptions import RateLimitError, UnauthorizedError
 
 BASE_URL = furl("http://34.239.174.192")
-BASE_URL_GPT = furl("http://44.200.24.23")
-
 USE_LLM: Final[bool] = True
 
 

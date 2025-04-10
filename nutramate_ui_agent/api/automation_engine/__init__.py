@@ -1,7 +1,6 @@
 from furl import furl
 
 AWS_GPU = furl("http://34.239.174.192")
-AWS_GPT = furl("http://44.200.24.23")
 AWS_UI_ANALYSIS = furl("http://98.84.24.255")
 
 RXS_EXTRACTOR_URL = AWS_GPU / "rxs_extractor/upload-prescription"
