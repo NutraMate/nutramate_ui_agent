@@ -29,13 +29,14 @@ def raise_for_status(response: requests.Response) -> None:
     """Check for the status code and raise an exception if necessary.
     :param response: The response to check.
     :raises RateLimitError: If the rate limit is exceeded.
+    :raises UnauthorizedError: If the user is not authorized.
     :raises RuntimeError: If the status code is not OK or CREATED.
     """
     if response.status_code == HTTPStatus.TOO_MANY_REQUESTS:
-        raise RateLimitError("Rate limit exceeded.")
+        raise RateLimitError
 
     if response.status_code == HTTPStatus.UNAUTHORIZED:
-        raise UnauthorizedError("Unauthorized.")
+        raise UnauthorizedError
 
     if response.status_code not in (HTTPStatus.OK, HTTPStatus.CREATED):
         raise RuntimeError(response.text)
