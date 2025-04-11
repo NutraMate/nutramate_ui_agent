@@ -282,7 +282,10 @@ class KrollUploadPrescription:
                 if "right_node" in first_value.keys():
                     if len(first_value["right_node"]["position"]):
                         age = re.sub(r"[^0-9]", "", first_value["right_node"]["text"])
-                        self.patient_age = int(age)
+                        try:
+                            self.patient_age = int(age)
+                        except ValueError:
+                            self.logging.error(f"Invalid age value: {age}")
 
         self.logging.info(f"Patient is in Nursing Home: {self.patient_nursing}")
         self.logging.info(f"Patient Age: {self.patient_age}")
@@ -753,6 +756,7 @@ class KrollUploadPrescription:
         self.logging.info(f"Days: {days}")
         self.logging.info(f"AUTH QTY: {auth_qty}")
 
+        self.ui_action.action("tab")    # only for demo, remove after that and think for auto pick
         self.ui_action.action("tab")
         self.ui_action.ctrl_hotkey("a")
         self.ui_action.action("backspace")
