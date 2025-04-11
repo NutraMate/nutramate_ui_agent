@@ -308,7 +308,15 @@ def Medicines() -> None:  # noqa: C901, PLR0915
     def update_item(**changes: object) -> None:
         new_medicines = field_medicines.value.copy()
 
-        new_medicines[medicine_index.value] = get_item().replace(**changes)
+        # Find the absolute index for all medicines
+        index = medicine_index.value
+        while index < len(new_medicines) - 1:
+            if not new_medicines[index].is_deleted:
+                break
+
+            index += 1
+
+        new_medicines[index] = get_item().replace(**changes)
         field_medicines.value = new_medicines
         field_data.value = field_data.value.replace(medicines=[*field_medicines.value])
 
