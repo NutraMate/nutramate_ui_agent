@@ -155,7 +155,7 @@ class KrollUploadPrescription:
                     
                 px, py = jd_button_pos
                 self.ui_action.move_cursor_at(px, py)
-                # self.ui_action.click_at(px, py)
+                self.ui_action.click_at(px, py)
 
             process_end_time = time.time() - process_start_time
             self.logging.info(f"Process completed in {process_end_time} seconds.")
