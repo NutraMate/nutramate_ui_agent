@@ -14,7 +14,7 @@ from nutramate_ui_agent.api.exceptions import (
     PrescriptionError,
     RateLimitError,
 )
-from nutramate_ui_agent.api.scanner import ScannerNotFoundError
+from nutramate_ui_agent.api.scanner import PaperJammedError, ScannerNotFoundError
 from nutramate_ui_agent.utils import File, alert, handle_error, listeners
 from nutramate_ui_agent.utils.constants import NOT_FOUND_URL
 from nutramate_ui_agent.utils.themes import Color, Style
@@ -906,25 +906,10 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
     @handle_error(router=router)
     @_handle_overlay
     def scan() -> None:  # noqa: C901
-        try:
-            docs = scanner.scan()
-        except ScannerNotFoundError:
-            alert.error("Could not find a connected scanner.")
-            logger.exception("")
-            return
-        except Exception:
-            alert.error("Something went wrong while connecting to a scanner.")
-            logger.exception("")
-            return
-
-        if not any(docs):
-            alert.warning("No documents found on the connected scanner.")
-            return
-
         old_work = work.value
 
         try:
-            for i, doc in enumerate(docs):
+            for i, doc in enumerate(scanner.scan()):
                 data_name = f"scanned_{i}.jpg"
                 data = doc.data()
 
@@ -962,6 +947,14 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
                         data=[*work.value.data, p.to_data(work_name=work_name)],
                     )
                     work.value.save()
+        except ScannerNotFoundError:
+            alert.error("Could not find a connected scanner.")
+            return
+        except PaperJammedError:
+            alert.error(
+                "The paper in the scanner is jammed. "
+                "Please clean it before trying again."
+            )
         except Exception:
             alert.error("Something went wrong while scanning prescriptions.")
             logger.exception("")

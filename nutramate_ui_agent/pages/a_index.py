@@ -16,7 +16,10 @@ from nutramate_ui_agent.api.exceptions import (
     PrescriptionError,
     RateLimitError,
 )
-from nutramate_ui_agent.api.scanner import ScannerNotFoundError
+from nutramate_ui_agent.api.scanner import (
+    PaperJammedError,
+    ScannerNotFoundError,
+)
 from nutramate_ui_agent.utils import File, alert, handle_error, to_ordinal
 from nutramate_ui_agent.utils.themes import Color
 
@@ -228,28 +231,13 @@ def Page() -> None:  # noqa: C901, PLR0915
 
     @handle_error(router=router)
     @handle_overlay
-    def scan() -> None:  # noqa: C901
-        try:
-            docs = scanner.scan()
-        except ScannerNotFoundError:
-            alert.error("Could not find a connected scanner.")
-            logger.exception("")
-            return
-        except Exception:
-            alert.error("Something went wrong while connecting to a scanner.")
-            logger.exception("")
-            return
-
-        if not any(docs):
-            alert.warning("No documents found on the connected scanner.")
-            return
-
+    def scan() -> None:
         work = storage.create(
             "Scanned_" + datetime.now().astimezone().strftime("%Y%m%d%H%M%S")
         )
 
         try:
-            for i, doc in enumerate(docs):
+            for i, doc in enumerate(scanner.scan()):
                 data_name = f"scanned_{i}.jpg"
                 data = doc.data()
 
@@ -283,17 +271,18 @@ def Page() -> None:  # noqa: C901, PLR0915
                     break
                 else:
                     work.append(p.to_data(work_name=work.name))
-
+        except ScannerNotFoundError:
+            alert.error("Could not find a connected scanner.")
+            work.delete()
+            return
+        except PaperJammedError:
+            alert.error(
+                "The paper in the scanner is jammed. "
+                "Please clean it before trying again."
+            )
         except Exception:
             alert.error("Something went wrong while scanning prescriptions.")
             logger.exception("")
-
-        if len(work) == 0:
-            work.delete()
-            alert.info(
-                "No work created because no prescription was successfully processed."
-            )
-            return
 
         work.save()
         works.value = [*works.value, work]
