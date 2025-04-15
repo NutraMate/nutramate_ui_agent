@@ -7,7 +7,7 @@ import tempfile
 import time
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Iterable
-from enum import Enum
+from enum import IntEnum
 from pathlib import Path
 from typing import override
 
@@ -141,10 +141,10 @@ class TwainScanner(Scanner):
 class WiaScanner(Scanner):
     """Scanner class that uses the WIA interface for scanning documents."""
 
-    class ErrorCode(Enum):
+    class ErrorCode(IntEnum):
         """Error codes returned by the WIA interface."""
 
-        NO_DOCUMENTS_LEFT = -1  # This value is incorrect. Figure out the value and fix
+        NO_DOCUMENTS_LEFT = -2145320957
         PAPER_JAMMED = -2145320958
 
     @override
@@ -184,12 +184,9 @@ class WiaScanner(Scanner):
 
                     _, _, description, *_, error_code = details
 
-                    # Figure out the error code for no documents and place it
-                    # inside match statement instead
-                    if "no documents left" in description.lower():
-                        break
-
                     match error_code:
+                        case self.ErrorCode.NO_DOCUMENTS_LEFT:
+                            break
                         case self.ErrorCode.PAPER_JAMMED:
                             raise PaperJammedError(
                                 "Paper jammed while scanning "
@@ -244,7 +241,10 @@ class AutoScanner(Scanner):
         return None
 
     def _get_twain_scanner(self) -> TwainScanner | None:
-        import pytwain
+        try:
+            import pytwain
+        except ImportError:
+            return None
 
         try:
             app_id = pytwain.ApplicationId(product_name="AutoScanner")
