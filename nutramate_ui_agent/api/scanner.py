@@ -8,8 +8,11 @@ import time
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Iterable
 from enum import IntEnum
+from io import BytesIO
 from pathlib import Path
-from typing import override
+from typing import cast, override
+
+from PIL import Image, ImageFile
 
 from nutramate_ui_agent.utils import is_testing, platform, to_ordinal
 from nutramate_ui_agent.utils.constants import APP_DIR
@@ -114,28 +117,34 @@ class TwainScanner(Scanner):
 
     @override
     def scan(self) -> Iterable[Document]:
-        import pytwain
+        import twain
 
-        self.logger.info("Initializing pytwain...")
-        app_id = pytwain.ApplicationId(
-            product_name="AutoScanner"
-        )  # Create TWAIN application ID
-        manager = pytwain.SourceManager(app_id)  # Get TWAIN source manager
-        sources = manager.get_sources()  # Get available TWAIN sources
+        with twain.SourceManager() as sm:
+            src_names = sm.GetSourceList()
+            if not src_names:
+                raise ScannerNotFoundError("No compatible TWAIN scanner found.")
 
-        if not sources:
-            raise ScannerNotFoundError("No TWAIN-compatible devices found.") from None
+            src = sm.open_source(src_names[0])
+            if src is None:
+                raise ScannerNotFoundError("No compatible TWAIN scanner found.")
 
-        source = sources[0]  # Use the first available source
-        self.logger.info("Selected TWAIN source: %s", source.name)
-        source.open()  # Open scanner source
+            self.logger.info("Using TWAIN source: %s", src.GetSourceName())
+            src.request_acquire(show_ui=False, modal_ui=False)
 
-        try:
-            images = source.acquire()  # Acquire images from scanner
-        finally:
-            source.close()  # Always close the source after scan
+            handle, _ = src.xfer_image_natively()
 
-        return [DocumentImpl(img.save) for img in images]
+            if handle is None:
+                yield from []
+
+            bmp_bytes = twain.dib_to_bm_file(handle)
+            img = Image.open(BytesIO(bmp_bytes), formats=["bmp"])
+
+            # Ensure image is in RGB mode for JPEG compatibility
+            if img.mode != "RGB":
+                img = img.convert("RGB")
+
+            yield DocumentImpl(img.save)
+            time.sleep(1)
 
 
 class WiaScanner(Scanner):
@@ -217,7 +226,7 @@ class AutoScanner(Scanner):
         self._scanner = self._get_scanner()
 
     def _get_scanner(self) -> Scanner:
-        scanner = self._get_wia_scanner() or self._get_twain_scanner()
+        scanner = self._get_twain_scanner()
         if scanner is None:
             raise ScannerNotFoundError("No compatible scanner found.")
 
@@ -241,22 +250,7 @@ class AutoScanner(Scanner):
         return None
 
     def _get_twain_scanner(self) -> TwainScanner | None:
-        try:
-            import pytwain
-        except ImportError:
-            return None
-
-        try:
-            app_id = pytwain.ApplicationId(product_name="AutoScanner")
-            manager = pytwain.SourceManager(app_id)
-            sources = manager.get_sources()
-            if sources:
-                self.logger.info("TWAIN-compatible scanner detected.")
-                return TwainScanner()
-        except Exception:
-            self.logger.exception("Unexpected error while using TWAIN.")
-
-        return None
+        return TwainScanner()
 
     @override
     def scan(self) -> Iterable[Document]:

@@ -1,7 +1,7 @@
 openpyxl
 numpy
 pandas
-pillow
+pillow~=11.2.1
 pyautogui
 pyyaml
 setuptools
