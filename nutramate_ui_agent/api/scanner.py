@@ -37,10 +37,6 @@ class ScannerNotFoundError(ScannerError):
     """Exception raised when no compatible scanner is found."""
 
 
-class NoPaperError(ScannerError):
-    """Exception raised when there is no paper in the scanner."""
-
-
 class PaperJammedError(ScannerError):
     """Exception raised when the paper in the scanner is jammed."""
 
@@ -111,6 +107,10 @@ class Scanner(ABC):
         :returns: An iterable of scanned documents.
         """
 
+    @abstractmethod
+    def is_available(self) -> bool:
+        """Check if the scanner is available."""
+
 
 class TwainScanner(Scanner):
     """Scanner class that uses the TWAIN interface for scanning documents."""
@@ -168,6 +168,23 @@ class TwainScanner(Scanner):
             yield DocumentImpl(img.save)
             time.sleep(1)
 
+    @override
+    def is_available(self) -> bool:
+        import twain
+
+        with twain.SourceManager() as sm:
+            source_names = sm.source_list
+
+            if len(source_names) == 0:
+                return False
+
+            try:
+                sm.open_source(source_names[0])
+            except twain.exceptions.CheckDeviceOnlineError:
+                return False
+
+        return True
+
 
 class WiaScanner(Scanner):
     """Scanner class that uses the WIA interface for scanning documents."""
@@ -217,9 +234,6 @@ class WiaScanner(Scanner):
 
                     match error_code:
                         case self.ErrorCode.NO_DOCUMENTS_LEFT:
-                            if count == 0:
-                                raise NoPaperError("No paper in the scanner.") from e
-
                             break
                         case self.ErrorCode.PAPER_JAMMED:
                             raise PaperJammedError(
@@ -235,53 +249,23 @@ class WiaScanner(Scanner):
         finally:
             pythoncom.CoUninitialize()  # Cleanup COM
 
-
-class AutoScanner(Scanner):
-    """Automatically detects the available scanner interface (WIA or TWAIN) and
-    performs scanning.
-    """
-
     @override
-    def __init__(self) -> None:
-        self.logger = logging.getLogger(self.__class__.__name__)
-        self._scanner = self._get_scanner()
-
-    def _get_scanner(self) -> Scanner:
-        scanner = self._get_twain_scanner()
-        if scanner is None:
-            raise ScannerNotFoundError("No compatible scanner found.")
-
-        return scanner
-
-    def _get_wia_scanner(self) -> WiaScanner | None:
+    def is_available(self) -> bool:
         import pythoncom
         from win32com.client import Dispatch
 
-        try:
-            pythoncom.CoInitialize()  # Start COM for WIA
-            wia = Dispatch("WIA.CommonDialog")  # Attempt to use WIA
-            device = wia.ShowSelectDevice()  # Show device selector
-            pythoncom.CoUninitialize()  # Cleanup COM
-            if device is not None:
-                self.logger.info("WIA-compatible scanner detected.")
-                return WiaScanner()
-        except Exception:
-            self.logger.exception("Unexpected error while using WIA.")
-
-        return None
-
-    def _get_twain_scanner(self) -> TwainScanner | None:
-        return TwainScanner()
-
-    @override
-    def scan(self) -> Iterable[Document]:
-        return self._scanner.scan()
+        pythoncom.CoInitialize()  # Start COM for WIA
+        wia = Dispatch("WIA.CommonDialog")  # Attempt to use WIA
+        device = wia.ShowSelectDevice()  # Show device selector
+        pythoncom.CoUninitialize()  # Cleanup COM
+        return device is not None
 
 
 def scan() -> Iterable[Document]:
     """Scan documents from the connected scanner.
 
     :returns: An iterable of scanned documents
+    :raises ScannerNotFoundError: If no compatible scanner is found
     """
     if is_testing():
         num_documents = secrets.randbelow(5) + 1
@@ -294,4 +278,10 @@ def scan() -> Iterable[Document]:
     if platform.get() != OperatingSystem.WINDOWS:
         raise OSNotSupportedError("scan() is only supported on Windows.")
 
-    yield from AutoScanner().scan()
+    for scanner_class in [TwainScanner, WiaScanner]:
+        scanner: Scanner = scanner_class()
+        if scanner.is_available():
+            yield from scanner.scan()
+            return
+
+    raise ScannerNotFoundError("No compatible scanner found.")
