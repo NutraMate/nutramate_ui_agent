@@ -12,7 +12,7 @@ from io import BytesIO
 from pathlib import Path
 from typing import cast, override
 
-from PIL import Image, ImageFile
+from PIL import Image
 
 from nutramate_ui_agent.utils import is_testing, platform, to_ordinal
 from nutramate_ui_agent.utils.constants import APP_DIR
@@ -35,6 +35,10 @@ class ScannerError(Exception):
 
 class ScannerNotFoundError(ScannerError):
     """Exception raised when no compatible scanner is found."""
+
+
+class NoPaperError(ScannerError):
+    """Exception raised when there is no paper in the scanner."""
 
 
 class PaperJammedError(ScannerError):
@@ -119,29 +123,47 @@ class TwainScanner(Scanner):
     def scan(self) -> Iterable[Document]:
         import twain
 
-        with twain.SourceManager() as sm:
-            src_names = sm.GetSourceList()
-            if not src_names:
-                raise ScannerNotFoundError("No compatible TWAIN scanner found.")
+        def has_paper(src: twain.Source) -> bool:
+            return cast("bool", src.get_capability_current(twain.CAP_FEEDERLOADED)[1])
 
-            src = sm.open_source(src_names[0])
-            if src is None:
-                raise ScannerNotFoundError("No compatible TWAIN scanner found.")
+        def set_num_scans(src: twain.Source, num: int) -> None:
+            """Set how many papers to scan at once."""
+            src.set_capability(twain.CAP_XFERCOUNT, twain.TWTY_INT16, num)
 
-            self.logger.info("Using TWAIN source: %s", src.GetSourceName())
-            src.request_acquire(show_ui=False, modal_ui=False)
+        while True:
+            with twain.SourceManager() as sm:
+                src_names = sm.source_list
+                if len(src_names) == 0:
+                    raise ScannerNotFoundError("No compatible TWAIN scanner found.")
 
-            handle, _ = src.xfer_image_natively()
+                try:
+                    src = sm.open_source(src_names[0])
+                except twain.exceptions.CheckDeviceOnlineError as e:
+                    raise ScannerNotFoundError(
+                        "No compatible TWAIN scanner found."
+                    ) from e
 
-            if handle is None:
-                yield from []
+                if src is None:
+                    raise ScannerNotFoundError("No compatible TWAIN scanner found.")
 
-            bmp_bytes = twain.dib_to_bm_file(handle)
+                self.logger.info("Using TWAIN source: %s", src.name)
+
+                set_num_scans(src, 1)
+
+                if not has_paper(src):
+                    self.logger.info("No more papers detected in the scanner.")
+                    break
+
+                src.request_acquire(show_ui=False, modal_ui=False)
+
+                try:
+                    handle, _ = src.xfer_image_natively()
+                except twain.exceptions.DSTransferCancelled:
+                    break
+
+                bmp_bytes = twain.dib_to_bm_file(handle)
+
             img = Image.open(BytesIO(bmp_bytes), formats=["bmp"])
-
-            # Ensure image is in RGB mode for JPEG compatibility
-            if img.mode != "RGB":
-                img = img.convert("RGB")
 
             yield DocumentImpl(img.save)
             time.sleep(1)
@@ -180,7 +202,7 @@ class WiaScanner(Scanner):
             )
             self.logger.info("Starting WIA scan.")
 
-            count = 1
+            count = 0
             while True:
                 try:
                     # Their indexing starts with 1. Why???
@@ -195,18 +217,17 @@ class WiaScanner(Scanner):
 
                     match error_code:
                         case self.ErrorCode.NO_DOCUMENTS_LEFT:
+                            if count == 0:
+                                raise NoPaperError("No paper in the scanner.") from e
+
                             break
                         case self.ErrorCode.PAPER_JAMMED:
                             raise PaperJammedError(
                                 "Paper jammed while scanning "
-                                f"{to_ordinal(count)} document."
+                                f"{to_ordinal(count + 1)} document."
                             ) from e
 
-                    raise ScannerError(description) from e
-                except Exception as e:
-                    raise ScannerError(
-                        f"Unknown error while scanning {to_ordinal(count)} document."
-                    ) from e
+                    raise ScannerError(f"{error_code}: {description}") from e
                 else:
                     yield DocumentImpl(image.SaveFile)
                     time.sleep(1)
