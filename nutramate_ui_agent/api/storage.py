@@ -46,6 +46,13 @@ __all__ = [
 ]
 
 
+def get_scanned_storage_path() -> Path:
+    """Get the path to the scanned storage directory."""
+    path = ROOT_DIR / "scanned_storage"
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
 def get_inbound_storage_path() -> Path:
     """Get the path to the inbound storage directory."""
     path = ROOT_DIR / "inbound_storage"

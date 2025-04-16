@@ -13,9 +13,6 @@ __pycache__/
 # Distribution / packaging
 .Python
 .idea/
-storage/
-test_storage/
-inbound_storage/
 build/
 develop-eggs/
 dist/
@@ -194,6 +191,12 @@ temp.xlsx
 # temps
 **/temp
 **/screenshot.jpg
+
+# databases
+storage/
+test_storage/
+inbound_storage/
+scanned_storage/
 
 
 # End of https://www.toptal.com/developers/gitignore/api/python

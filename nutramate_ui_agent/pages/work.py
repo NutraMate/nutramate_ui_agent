@@ -913,6 +913,8 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
                 data_name = f"scanned_{i}.jpg"
                 data = doc.data()
 
+                doc.save(storage.get_scanned_storage_path() / data_name)
+
                 try:
                     p = prescription.extract(
                         File(
