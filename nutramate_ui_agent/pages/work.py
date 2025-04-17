@@ -21,6 +21,7 @@ from nutramate_ui_agent.utils import (
     get_random_string,
     handle_error,
     listeners,
+    to_ordinal,
 )
 from nutramate_ui_agent.utils.constants import NOT_FOUND_URL
 from nutramate_ui_agent.utils.themes import Color, Style
@@ -44,6 +45,7 @@ field_medicines: solara.Reactive[list[storage.Medicine]] = solara.reactive([])
 is_disabled = solara.reactive(value=True)
 show_overlay = solara.reactive(value=False)
 overlay_progress: solara.Reactive[int | None] = solara.reactive(None)
+overlay_message: solara.Reactive[str | None] = solara.reactive(None)
 continue_with_error = solara.reactive(value=False)
 
 
@@ -196,6 +198,7 @@ def _handle_overlay(func: Callable[P, T]) -> Callable[P, T]:
         finally:
             show_overlay.value = False
             overlay_progress.value = None
+            overlay_message.value = None
 
     return wrapper
 
@@ -919,6 +922,8 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
     def scan() -> None:  # noqa: C901
         old_work = work.value
 
+        overlay_message.value = "Scanning the 1st document..."
+
         try:
             for i, doc in enumerate(scanner.scan()):
                 data_name = f"scanned_{get_random_string(5)}.jpg"
@@ -934,6 +939,11 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
                 )
 
                 failed = True
+
+                overlay_message.value = (
+                    "Extracting the prescription from the "
+                    f"{to_ordinal(i + 1)} document..."
+                )
 
                 try:
                     p = prescription.extract(file, work_name=work_name)
@@ -958,6 +968,10 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
                 if failed:
                     p = prescription.get_empty(file, work_name=work_name)
 
+                overlay_message.value = (
+                    f"Saving the {to_ordinal(i + 1)} prescription..."
+                )
+
                 work.value = work.value.replace(
                     name=work_name,
                     data=[
@@ -966,6 +980,8 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
                     ],
                 )
                 work.value.save()
+
+                overlay_message.value = f"Scanning the {to_ordinal(i + 2)} document..."
         except ScannerNotFoundError:
             alert.error("Could not find a connected scanner.")
             return
@@ -1462,7 +1478,10 @@ def Page(work_name: str) -> None:
         },
     ):
         if show_overlay.value:
-            components.ProgressOverlay(progress=overlay_progress.value)
+            components.ProgressOverlay(
+                progress=overlay_progress.value,
+                message=overlay_message.value,
+            )
             return
 
         with solara.Column(
