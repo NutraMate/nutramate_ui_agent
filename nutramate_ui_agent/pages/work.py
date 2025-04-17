@@ -15,7 +15,13 @@ from nutramate_ui_agent.api.exceptions import (
     RateLimitError,
 )
 from nutramate_ui_agent.api.scanner import PaperJammedError, ScannerNotFoundError
-from nutramate_ui_agent.utils import File, alert, handle_error, listeners
+from nutramate_ui_agent.utils import (
+    File,
+    alert,
+    get_random_string,
+    handle_error,
+    listeners,
+)
 from nutramate_ui_agent.utils.constants import NOT_FOUND_URL
 from nutramate_ui_agent.utils.themes import Color, Style
 
@@ -915,7 +921,7 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
 
         try:
             for i, doc in enumerate(scanner.scan()):
-                data_name = f"scanned_{i}.jpg"
+                data_name = f"scanned_{get_random_string(5)}.jpg"
                 doc_data = doc.data()
 
                 doc.save(storage.get_scanned_storage_path() / data_name)

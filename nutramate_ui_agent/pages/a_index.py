@@ -20,7 +20,13 @@ from nutramate_ui_agent.api.scanner import (
     PaperJammedError,
     ScannerNotFoundError,
 )
-from nutramate_ui_agent.utils import File, alert, handle_error, to_ordinal
+from nutramate_ui_agent.utils import (
+    File,
+    alert,
+    get_random_string,
+    handle_error,
+    to_ordinal,
+)
 from nutramate_ui_agent.utils.themes import Color
 
 __all__ = [
@@ -237,8 +243,8 @@ def Page() -> None:  # noqa: C901, PLR0915
         )
 
         try:
-            for i, doc in enumerate(scanner.scan()):
-                data_name = f"scanned_{i}.jpg"
+            for doc in scanner.scan():
+                data_name = f"scanned_{get_random_string(5)}.jpg"
                 doc_data = doc.data()
 
                 doc.save(storage.get_scanned_storage_path() / data_name)
