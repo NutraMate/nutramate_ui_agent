@@ -239,20 +239,21 @@ def Page() -> None:  # noqa: C901, PLR0915
         try:
             for i, doc in enumerate(scanner.scan()):
                 data_name = f"scanned_{i}.jpg"
-                data = doc.data()
+                doc_data = doc.data()
 
                 doc.save(storage.get_scanned_storage_path() / data_name)
 
+                file = File(
+                    name=data_name,
+                    size=len(doc_data),
+                    type_="image/jpeg",
+                    data=doc_data,
+                )
+
+                failed = True
+
                 try:
-                    p = prescription.extract(
-                        File(
-                            name=data_name,
-                            size=len(data),
-                            type_="image/jpeg",
-                            data=data,
-                        ),
-                        work_name=work.name,
-                    )
+                    p = prescription.extract(file, work_name=work.name)
                 except RateLimitError:
                     alert.error(
                         "You have reached your daily limit for the "
@@ -265,14 +266,16 @@ def Page() -> None:  # noqa: C901, PLR0915
                     )
                 except Exception:
                     alert.error(
-                        "Something went wrong for the "
-                        f"prescription '{data_name}'. "
-                        f"Please try again later."
+                        f"Something went wrong for the prescription '{data_name}'. "
                     )
                     logger.exception("")
-                    break
                 else:
-                    work.append(p.to_data(work_name=work.name))
+                    failed = False
+
+                if failed:
+                    p = prescription.get_empty(file, work_name=work.name)
+
+                work.append(p.to_data(work_name=work.name))
         except ScannerNotFoundError:
             alert.error("Could not find a connected scanner.")
             work.delete()
