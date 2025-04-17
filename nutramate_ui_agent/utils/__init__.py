@@ -1,6 +1,7 @@
 """Utils for the application."""
 
 import logging
+import math
 import os
 from abc import ABC, abstractmethod
 from collections.abc import Callable
@@ -201,6 +202,15 @@ def flatten_style(style: dict[str, str] | None) -> str:
         return ""
 
     return "; ".join(f"{k}: {v}" for k, v in style.items())
+
+
+def get_random_string(length: int) -> str:
+    """Get a random string of the given length.
+
+    :param length: The length of the string
+    :return: The random string
+    """
+    return os.urandom(math.ceil(length / 2)).hex()[:length]
 
 
 def is_testing() -> bool:

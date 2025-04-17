@@ -14,8 +14,14 @@ from nutramate_ui_agent.api.exceptions import (
     PrescriptionError,
     RateLimitError,
 )
-from nutramate_ui_agent.api.scanner import ScannerNotFoundError
-from nutramate_ui_agent.utils import File, alert, handle_error, listeners
+from nutramate_ui_agent.api.scanner import PaperJammedError, ScannerNotFoundError
+from nutramate_ui_agent.utils import (
+    File,
+    alert,
+    get_random_string,
+    handle_error,
+    listeners,
+)
 from nutramate_ui_agent.utils.constants import NOT_FOUND_URL
 from nutramate_ui_agent.utils.themes import Color, Style
 
@@ -867,27 +873,32 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
         overlay_progress.value = 1
 
         prescriptions: list[prescription.Prescription] = []
+
         for i, file in enumerate(files):
+            failed = True
+
             try:
                 p = prescription.extract(file, work_name=work_name)
-                prescriptions.append(p)
             except RateLimitError:
                 alert.error(
                     "You have reached your daily limit for the "
                     f"prescription '{file.name}'. "
                     "Please try again tomorrow."
                 )
-                break
             except PrescriptionError as e:
                 alert.error(f"Failed to extract the prescription '{file.name}': {e}")
             except Exception:
                 alert.error(
-                    "Something went wrong for the "
-                    f"prescription '{file.name}'. "
-                    f"Please try again later."
+                    f"Something went wrong for the prescription '{file.name}'. "
                 )
                 logger.exception("")
+            else:
+                failed = False
 
+            if failed:
+                p = prescription.get_empty(file, work_name=work_name)
+
+            prescriptions.append(p)
             overlay_progress.value = int((i + 1) / len(files_list) * 100)
 
         overlay_progress.value = 100
@@ -906,62 +917,63 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
     @handle_error(router=router)
     @_handle_overlay
     def scan() -> None:  # noqa: C901
-        try:
-            docs = scanner.scan()
-        except ScannerNotFoundError:
-            alert.error("Could not find a connected scanner.")
-            logger.exception("")
-            return
-        except Exception:
-            alert.error("Something went wrong while connecting to a scanner.")
-            logger.exception("")
-            return
-
-        if not any(docs):
-            alert.warning("No documents found on the connected scanner.")
-            return
-
         old_work = work.value
 
         try:
-            for i, doc in enumerate(docs):
-                data_name = f"scanned_{i}.jpg"
-                data = doc.data()
+            for i, doc in enumerate(scanner.scan()):
+                data_name = f"scanned_{get_random_string(5)}.jpg"
+                doc_data = doc.data()
+
+                doc.save(storage.get_scanned_storage_path() / data_name)
+
+                file = File(
+                    name=data_name,
+                    size=len(doc_data),
+                    type_="image/jpeg",
+                    data=doc_data,
+                )
+
+                failed = True
 
                 try:
-                    p = prescription.extract(
-                        File(
-                            name=data_name,
-                            size=len(data),
-                            type_="image/jpeg",
-                            data=data,
-                        ),
-                        work_name=work_name,
-                    )
+                    p = prescription.extract(file, work_name=work_name)
                 except RateLimitError:
                     alert.error(
                         "You have reached your daily limit for the "
                         f"prescription '{data_name}'. "
                         "Please try again tomorrow."
                     )
-                    break
                 except PrescriptionError as e:
                     alert.error(
                         f"Failed to extract the prescription '{data_name}': {e}"
                     )
                 except Exception:
                     alert.error(
-                        "Something went wrong for the "
-                        f"prescription '{data_name}'. "
-                        "Please try again later."
+                        f"Something went wrong for the prescription '{data_name}'. "
                     )
                     logger.exception("")
                 else:
-                    work.value = work.value.replace(
-                        name=work_name,
-                        data=[*work.value.data, p.to_data(work_name=work_name)],
-                    )
-                    work.value.save()
+                    failed = False
+
+                if failed:
+                    p = prescription.get_empty(file, work_name=work_name)
+
+                work.value = work.value.replace(
+                    name=work_name,
+                    data=[
+                        *work.value.data,
+                        p.to_data(work_name=work_name).replace(is_seen=i == 0),
+                    ],
+                )
+                work.value.save()
+        except ScannerNotFoundError:
+            alert.error("Could not find a connected scanner.")
+            return
+        except PaperJammedError:
+            alert.error(
+                "The paper in the scanner is jammed. "
+                "Please clean it before trying again."
+            )
         except Exception:
             alert.error("Something went wrong while scanning prescriptions.")
             logger.exception("")

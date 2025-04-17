@@ -21,6 +21,7 @@ from nutramate_ui_agent.api import storage
 from nutramate_ui_agent.api.exceptions import PrescriptionError
 from nutramate_ui_agent.utils import File, is_testing
 from nutramate_ui_agent.utils.constants import APP_DIR
+from nutramate_ui_agent.utils.image import image2pdf
 
 from . import BASE_URL, USE_LLM, is_available, raise_for_status
 
@@ -373,6 +374,26 @@ def _get_new_file(work_name: str, file: File) -> File:
         suffix += 1
 
     return file.replace(name=name)
+
+
+def get_empty(file: File, *, work_name: str) -> Prescription:
+    """Get an empty prescription.
+
+    :param file: The file object to get an empty prescription from
+    :param work_name: The name of the work
+    :returns: Empty prescription
+    """
+    data = image2pdf(file.data)
+
+    return Prescription(
+        file=file,
+        corrected_file=File(
+            name=storage.get_sample_path(work_name, data_name=file.name).name,
+            size=len(data),
+            type_="application/pdf",
+            data=data,
+        ),
+    )
 
 
 def extract(file: File, *, work_name: str) -> Prescription:
