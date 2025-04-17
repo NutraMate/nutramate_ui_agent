@@ -34,6 +34,7 @@ from nutramate_ui_agent.utils import (
     RequiredMixin,
     is_testing,
 )
+from nutramate_ui_agent.utils.image import image2pdf
 
 __all__ = [
     "Data",
@@ -583,6 +584,23 @@ def has(name: str) -> bool:
     return _get_path(name).exists()
 
 
+def _get_empty_data(name: str, *, image_path: Path) -> Data:
+    data = image2pdf(image_path.read_bytes())
+    return Data(
+        name=image_path.name,
+        work_name=name,
+        prescription_file=File(
+            name=image_path.name,
+            size=image_path.stat().st_size,
+            type_=image_path.suffix,
+            data=data,
+        ),
+        corrected_prescription_file=File(
+            name=_SAMPLE_FILE_NAME, size=len(data), type_="application/pdf", data=data
+        ),
+    )
+
+
 def load(name: str) -> Work:
     """Load a work from storage.
 
@@ -603,11 +621,18 @@ def load(name: str) -> Work:
         sample_path = d / _SAMPLE_FILE_NAME
 
         if not prescription_path.exists() or not sample_path.exists():
-            shutil.rmtree(d)
-            logger.info(
-                "Removed corrupted data '%s' from work '%s': %s", d.name, name, d
-            )
-            continue
+            logger.info("Found corrupted data '%s' from work '%s': %s", d.name, name, d)
+
+            data_file_path = get_data_file_path(name, data_name=d.name)
+            if data_file_path.exists():
+                _get_empty_data(name, image_path=data_file_path).save()
+                logger.info("Saved empty data '%s' to work '%s': %s", d.name, name, d)
+            else:
+                shutil.rmtree(d)
+                logger.info(
+                    "Removed corrupted data '%s' from work '%s': %s", d.name, name, d
+                )
+                continue
 
         try:
             data.append(
