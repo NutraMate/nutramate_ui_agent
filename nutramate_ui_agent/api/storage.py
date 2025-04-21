@@ -42,6 +42,7 @@ __all__ = [
     "Medicine",
     "Patient",
     "Work",
+    "get_archive_path",
     "get_inbound_storage_path",
     "get_storage_path",
 ]
@@ -64,6 +65,13 @@ def get_inbound_storage_path() -> Path:
 def get_storage_path() -> Path:
     """Get the path to the storage directory."""
     path = ROOT_DIR / ("test_storage" if is_testing() else "storage")
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def get_archive_path() -> Path:
+    """Get the path to the archive directory."""
+    path = ROOT_DIR / "archive"
     path.mkdir(parents=True, exist_ok=True)
     return path
 
@@ -439,6 +447,14 @@ class Work(Replaceable, MutableSequence[Data]):
         shutil.rmtree(self.path)
 
         logger.info("Work %s removed: %s", self.name, self._path)
+
+    def archive(self) -> None:
+        """Archive the work in the separate archive directory."""
+        path = get_archive_path() / self.name
+
+        shutil.copytree(self.path, path, dirs_exist_ok=True)
+
+        logger.info("Work %s archived: %s", self.name, path)
 
     @override
     def replace(self, **changes: object) -> Self:

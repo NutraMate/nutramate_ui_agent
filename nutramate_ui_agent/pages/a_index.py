@@ -108,6 +108,20 @@ def Page() -> None:  # noqa: C901, PLR0915
 
             is_delete_confirmation_open.value = True
 
+        @handle_error(router=router)
+        def archive() -> None:
+            is_loading.value = True
+            try:
+                work.archive()
+            except Exception:
+                alert.error(f"Something went wrong while archiving work '{work.name}'.")
+                logger.exception("")
+                is_loading.value = False
+                return
+
+            alert.success(f"Work '{work.name}' archived.")
+            is_loading.value = False
+
         with solara.Card(title=work.name).meta(ref="work_card"):
             with solara.Column(style={"margin-bottom": "1rem !important"}).meta(
                 ref="work_card_content"
@@ -137,13 +151,21 @@ def Page() -> None:  # noqa: C901, PLR0915
                         outlined=True,
                     )
 
-                solara.Button(
-                    "Delete",
-                    color="error",
-                    disabled=is_loading.value,
-                    on_click=on_delete,
-                    outlined=True,
-                ).meta(ref="delete_button")
+                with solara.Row():
+                    solara.Button(
+                        "Archive",
+                        color="info",
+                        disabled=is_loading.value,
+                        on_click=archive,
+                        outlined=True,
+                    ).meta(ref="archive_button")
+                    solara.Button(
+                        "Delete",
+                        color="error",
+                        disabled=is_loading.value,
+                        on_click=on_delete,
+                        outlined=True,
+                    ).meta(ref="delete_button")
 
         solara.lab.ConfirmationDialog(
             is_delete_confirmation_open,
