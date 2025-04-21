@@ -58,6 +58,7 @@ def Page() -> None:  # noqa: C901, PLR0915
     is_loading = solara.use_reactive(value=False)
     show_overlay = solara.use_reactive(value=False)
     overlay_progress: solara.Reactive[int | None] = solara.use_reactive(None)
+    overlay_message: solara.Reactive[str | None] = solara.use_reactive(None)
 
     work_name_error = solara.use_reactive("")
 
@@ -72,6 +73,7 @@ def Page() -> None:  # noqa: C901, PLR0915
             finally:
                 show_overlay.value = False
                 overlay_progress.value = None
+                overlay_message.value = None
 
         return wrapper
 
@@ -242,8 +244,10 @@ def Page() -> None:  # noqa: C901, PLR0915
             "Scanned_" + datetime.now().astimezone().strftime("%Y%m%d%H%M%S")
         )
 
+        overlay_message.value = "Scanning the 1st document..."
+
         try:
-            for doc in scanner.scan():
+            for i, doc in enumerate(scanner.scan()):
                 data_name = f"scanned_{get_random_string(5)}.jpg"
                 doc_data = doc.data()
 
@@ -257,6 +261,11 @@ def Page() -> None:  # noqa: C901, PLR0915
                 )
 
                 failed = True
+
+                overlay_message.value = (
+                    "Extracting the prescription from the "
+                    f"{to_ordinal(i + 1)} document..."
+                )
 
                 try:
                     p = prescription.extract(file, work_name=work.name)
@@ -282,6 +291,8 @@ def Page() -> None:  # noqa: C901, PLR0915
                     p = prescription.get_empty(file, work_name=work.name)
 
                 work.append(p.to_data(work_name=work.name))
+
+                overlay_message.value = f"Scanning the {to_ordinal(i + 2)} document..."
         except ScannerNotFoundError:
             alert.error("Could not find a connected scanner.")
             work.delete()
@@ -305,9 +316,13 @@ def Page() -> None:  # noqa: C901, PLR0915
 
     with solara.Column(style={"height": "100%", "width": "100%"}):
         if show_overlay.value:
-            components.ProgressOverlay(progress=overlay_progress.value)
+            components.ProgressOverlay(
+                progress=overlay_progress.value, message=overlay_message.value
+            )
 
-        with solara.Row(justify="space-between").meta(ref="toolbar"):
+        with solara.Row(justify="space-between", style={"align-items": "center"}).meta(
+            ref="toolbar"
+        ):
             rv.TextField(
                 label="Search",
                 prepend_inner_icon="mdi-magnify",
@@ -317,7 +332,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                 on_v_model=search_query.set,
             )
 
-            with solara.Row():
+            with solara.Row(style={"align-items": "center"}):
                 components.Select(
                     label="Sort By",
                     index=sort_by.value,

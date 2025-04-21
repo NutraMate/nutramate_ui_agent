@@ -150,7 +150,6 @@ def ProgressCircular(value: int | None = None) -> None:
     with solara.Column(
         style={
             "width": "100%",
-            "height": "100%",
             "display": "flex",
             "justify-content": "center",
             "align-items": "center",
@@ -174,37 +173,54 @@ def ProgressCircular(value: int | None = None) -> None:
 
 @components.component
 def Overlay(
-    *, opacity: float | str = 1.0, children: list[Component] | None = None
+    *,
+    opacity: float | str = 1.0,
+    children: list[Component] | None = None,
+    style: dict[str, str] | None = None,
 ) -> None:
     """Overlay component.
 
     :param opacity: The opacity of the overlay
     :param children: Children of the overlay
     """
+    if style is None:
+        style = {}
+
+    style = {
+        "display": "flex",
+        "flex-direction": "column",
+        "justify-content": "center",
+        "align-items": "center",
+        "position": "fixed",
+        "top": "0",
+        "left": "0",
+        "width": "100vw",
+        "height": "100vh",
+        "background-color": "white",
+        "z-index": "9999",
+        "opacity": str(opacity),
+        **style,
+    }
     solara.Div(
-        style={
-            "display": "flex",
-            "justify-content": "center",
-            "align-items": "center",
-            "position": "fixed",
-            "top": "0",
-            "left": "0",
-            "width": "100vw",
-            "height": "100vh",
-            "background-color": "white",
-            "z-index": "9999",
-            "opacity": str(opacity),
-        },
+        style=style,
         children=children,
     )
 
 
 @components.component
-def ProgressOverlay(*, opacity: float | str = 1.0, progress: int | None = None) -> None:
+def ProgressOverlay(
+    *,
+    opacity: float | str = 1.0,
+    progress: int | None = None,
+    message: str | None = None,
+) -> None:
     """Overlay with progress component.
 
     :param opacity: The opacity of the overlay
     :param progress: The progress value between 0 and 100 or None for indeterminate
+    :param message: The message to display
     """
     with Overlay(opacity=opacity):
         ProgressCircular(progress)
+        if message is not None:
+            solara.Text(message, style={"font-size": "1.5rem"})
