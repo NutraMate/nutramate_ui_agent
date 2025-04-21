@@ -320,7 +320,9 @@ def Page() -> None:  # noqa: C901, PLR0915
                 progress=overlay_progress.value, message=overlay_message.value
             )
 
-        with solara.Row(justify="space-between").meta(ref="toolbar"):
+        with solara.Row(justify="space-between", style={"align-items": "center"}).meta(
+            ref="toolbar"
+        ):
             rv.TextField(
                 label="Search",
                 prepend_inner_icon="mdi-magnify",
@@ -330,7 +332,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                 on_v_model=search_query.set,
             )
 
-            with solara.Row():
+            with solara.Row(style={"align-items": "center"}):
                 components.Select(
                     label="Sort By",
                     index=sort_by.value,
