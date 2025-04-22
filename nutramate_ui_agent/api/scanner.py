@@ -197,6 +197,7 @@ class WiaScanner(Scanner):
     class ErrorCode(IntEnum):
         """Error codes returned by the WIA interface."""
 
+        SCANNER_NOT_AVAILABLE = -2145320939
         NO_DOCUMENTS_LEFT = -2145320957
         PAPER_JAMMED = -2145320958
 
