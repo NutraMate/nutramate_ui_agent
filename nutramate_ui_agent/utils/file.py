@@ -4,7 +4,8 @@ from pathlib import Path
 from typing import Self, override
 
 from pydantic import BaseModel, PrivateAttr
-from utils.interfaces import Replaceable
+
+from nutramate_ui_agent.utils.interfaces import Replaceable
 
 __all__ = ["File"]
 
