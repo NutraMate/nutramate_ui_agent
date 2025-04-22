@@ -400,9 +400,26 @@ def Page() -> None:  # noqa: C901, PLR0915
                 style={"color": "white"},
             ).meta(ref="add_work_button")
 
-        with solara.lab.ConfirmationDialog(
+        def on_work_name_change(value: str) -> None:
+            work_name.value = value.strip()
+            if len(work_name.value) == 0:
+                work_name_error.value = "Work Name cannot be empty."
+            elif storage.has(work_name.value):
+                work_name_error.value = f"Work '{work_name.value}' already exists."
+            else:
+                work_name_error.value = ""
+
+        solara.lab.ConfirmationDialog(
             is_input_dialog_open,
             title="Add Work",
+            content=solara.InputText(
+                "Work Name",
+                value=work_name.value,
+                on_value=on_work_name_change,
+                disabled=is_loading.value,
+                error=work_name_error.value,
+                continuous_update=True,
+            ).meta(ref="add_work_text_field"),
             cancel=solara.Button(
                 "Cancel", disabled=is_loading.value, on_click=lambda: work_name.set("")
             ),
@@ -417,22 +434,4 @@ def Page() -> None:  # noqa: C901, PLR0915
                 style={"color": "white"},
             ),
             persistent=len(work_name.value.strip()) > 0,
-        ).meta(ref="add_work_dialog"):
-
-            def on_work_name_change(value: str) -> None:
-                work_name.value = value.strip()
-                if len(work_name.value) == 0:
-                    work_name_error.value = "Work Name cannot be empty."
-                elif storage.has(work_name.value):
-                    work_name_error.value = f"Work '{work_name.value}' already exists."
-                else:
-                    work_name_error.value = ""
-
-            solara.InputText(
-                "Work Name",
-                value=work_name.value,
-                on_value=on_work_name_change,
-                disabled=is_loading.value,
-                error=work_name_error.value,
-                continuous_update=True,
-            )
+        ).meta(ref="add_work_dialog")
