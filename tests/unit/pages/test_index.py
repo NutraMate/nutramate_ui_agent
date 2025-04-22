@@ -3,7 +3,6 @@
 import random
 import string
 from collections.abc import Iterable
-from typing import cast
 
 import dateutil.parser
 import ipyvuetify as v
@@ -38,11 +37,11 @@ def _render() -> _RenderContext:
 
 
 def _get_toolbar(rc: _RenderContext) -> Finder[Sheet]:
-    return cast("Finder[Sheet]", rc.find(Sheet, meta_ref="toolbar"))
+    return rc.find(Sheet, meta_ref="toolbar")
 
 
 def _get_work_cards(rc: _RenderContext) -> Finder[Card]:
-    return cast("Finder[Card]", rc.find(Card, meta_ref="work_card"))
+    return rc.find(Card, meta_ref="work_card")
 
 
 def test_work_card(rc: _RenderContext) -> None:

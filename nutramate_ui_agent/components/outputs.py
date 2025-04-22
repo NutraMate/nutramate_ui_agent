@@ -2,13 +2,13 @@
 
 import base64
 from pathlib import Path
-from typing import Literal
+from typing import Literal, cast
 
 import solara
 from reacton import ipyvuetify as rv
 from reacton.core import Component
 
-from nutramate_ui_agent import components
+from nutramate_ui_agent.components import component
 from nutramate_ui_agent.utils import flatten_style
 from nutramate_ui_agent.utils.themes import Color, Style
 
@@ -25,7 +25,7 @@ __all__ = [
 # ruff: noqa: PLR0913
 
 
-@components.component
+@component
 def Alert(text: str, type_: Literal["success", "info", "warning", "error"]) -> None:
     """Alert component."""
     icons = {
@@ -73,7 +73,7 @@ def _PDFViewer(*, base64_data: str, style: str) -> None:
     pass
 
 
-@components.component
+@component
 def PDFViewer(data: bytes | str, style: dict[str, str] | None = None) -> None:
     """PDF viewer.
 
@@ -86,7 +86,7 @@ def PDFViewer(data: bytes | str, style: dict[str, str] | None = None) -> None:
     _PDFViewer(base64_data=data, style=flatten_style(style))
 
 
-@components.component
+@component
 def Image(path: str | Path, style: dict[str, str] | None = None) -> None:
     """Image component.
 
@@ -103,7 +103,7 @@ def Image(path: str | Path, style: dict[str, str] | None = None) -> None:
     )
 
 
-@components.component
+@component
 def Section(
     *,
     padding: str = Style.gap,
@@ -141,7 +141,7 @@ def Section(
     solara.Div(children=children, style=style)
 
 
-@components.component
+@component
 def ProgressCircular(value: int | None = None) -> None:
     """Progress circular component.
 
@@ -161,7 +161,7 @@ def ProgressCircular(value: int | None = None) -> None:
         }
     ):
         rv.ProgressCircular(
-            value=value,
+            value=cast("float", value),
             rotate=270,
             size=100,
             width=15,
@@ -171,7 +171,7 @@ def ProgressCircular(value: int | None = None) -> None:
         )
 
 
-@components.component
+@component
 def Overlay(
     *,
     opacity: float | str = 1.0,
@@ -207,7 +207,7 @@ def Overlay(
     )
 
 
-@components.component
+@component
 def ProgressOverlay(
     *,
     opacity: float | str = 1.0,

@@ -61,6 +61,7 @@ class DocumentImpl(Document):
 
     @override
     def __init__(self, save_func: Callable[[str], None]) -> None:
+        super().__init__()
         self.logger = logging.getLogger(self.__class__.__name__)
         self._save_func = save_func
 
@@ -85,6 +86,7 @@ class MockDocument(Document):
 
     @override
     def __init__(self) -> None:
+        super().__init__()
         self.logger = logging.getLogger(self.__class__.__name__)
 
     @override
@@ -117,6 +119,7 @@ class TwainScanner(Scanner):
 
     @override
     def __init__(self) -> None:
+        super().__init__()
         self.logger = logging.getLogger(self.__class__.__name__)
 
     @override
@@ -161,7 +164,9 @@ class TwainScanner(Scanner):
                 except twain.exceptions.DSTransferCancelled:
                     break
 
-                bmp_bytes = twain.dib_to_bm_file(handle)
+                # since path is not given to dib_to_bm_file(),
+                # we know that the return type is bytes
+                bmp_bytes = cast("bytes", twain.dib_to_bm_file(handle))
 
             img = Image.open(BytesIO(bmp_bytes), formats=["bmp"])
 
@@ -197,6 +202,7 @@ class WiaScanner(Scanner):
 
     @override
     def __init__(self) -> None:
+        super().__init__()
         self.logger = logging.getLogger(self.__class__.__name__)
 
     @override
@@ -240,6 +246,8 @@ class WiaScanner(Scanner):
                                 "Paper jammed while scanning "
                                 f"{to_ordinal(count + 1)} document."
                             ) from e
+                        case _:
+                            pass
 
                     raise ScannerError(f"{error_code}: {description}") from e
                 else:

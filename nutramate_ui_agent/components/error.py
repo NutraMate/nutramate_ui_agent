@@ -3,7 +3,8 @@
 import solara
 
 from nutramate_ui_agent import components
-from nutramate_ui_agent.utils import Color
+from nutramate_ui_agent.utils import flatten_style
+from nutramate_ui_agent.utils.themes import Color
 
 __all__ = [
     "Error",
@@ -24,12 +25,14 @@ def Error(status_code: int, message: str) -> None:
         solara.HTML(
             tag="h1",
             unsafe_innerHTML=str(status_code),
-            style={
-                "font-size": "10rem",
-                "line-height": "80%",
-                "font-weight": "bold",
-                "color": Color.primary,
-            },
+            style=flatten_style(
+                {
+                    "font-size": "10rem",
+                    "line-height": "80%",
+                    "font-weight": "bold",
+                    "color": Color.primary,
+                }
+            ),
         )
 
         solara.Text(message, style={"font-size": "1.5rem"})

@@ -2,7 +2,7 @@
 
 import logging
 from collections.abc import Callable, Iterable, Sequence
-from typing import ParamSpec, TypeVar
+from typing import ParamSpec, TypeVar, cast
 
 import solara
 from reacton import ipyvuetify as rv
@@ -16,14 +16,14 @@ from nutramate_ui_agent.api.exceptions import (
 )
 from nutramate_ui_agent.api.scanner import PaperJammedError, ScannerNotFoundError
 from nutramate_ui_agent.utils import (
-    File,
-    alert,
     get_random_string,
-    handle_error,
     listeners,
     to_ordinal,
 )
+from nutramate_ui_agent.utils.alert import alert
 from nutramate_ui_agent.utils.constants import NOT_FOUND_URL
+from nutramate_ui_agent.utils.decorators import handle_error
+from nutramate_ui_agent.utils.file import File
 from nutramate_ui_agent.utils.themes import Color, Style
 
 __all__ = ["Page"]
@@ -416,13 +416,16 @@ def Medicines() -> None:  # noqa: C901, PLR0915
                             ]
                         solara.Tooltip(group, children=[text])
 
-                    button = solara.IconButton(
-                        "mdi-minus-circle",
-                        disabled=is_medicine_disabled(),
-                        large=True,
-                        color="error",
-                        on_click=lambda: None,
-                    ).meta(ref="medicine_delete_button")
+                    button = cast(
+                        "solara.Element[None]",
+                        solara.IconButton(
+                            "mdi-minus-circle",
+                            disabled=is_medicine_disabled(),
+                            large=True,
+                            color="error",
+                            on_click=lambda: None,
+                        ).meta(ref="medicine_delete_button"),
+                    )
 
                     with (
                         solara.Tooltip("Open the menu to select a medicine to delete"),
@@ -457,13 +460,16 @@ def Medicines() -> None:  # noqa: C901, PLR0915
                                     medicine.name, on_click=on_delete, block=True
                                 ).meta(ref="medicine_delete_menu_item")
 
-                    button = solara.IconButton(
-                        "mdi-plus-circle",
-                        disabled=is_disabled.value,
-                        large=True,
-                        color="info",
-                        on_click=lambda: None,
-                    ).meta(ref="medicine_add_button")
+                    button = cast(
+                        "solara.Element[None]",
+                        solara.IconButton(
+                            "mdi-plus-circle",
+                            disabled=is_disabled.value,
+                            large=True,
+                            color="info",
+                            on_click=lambda: None,
+                        ).meta(ref="medicine_add_button"),
+                    )
 
                     with (
                         solara.Tooltip("Open the menu to add a new medicine"),
@@ -612,7 +618,7 @@ def Medicines() -> None:  # noqa: C901, PLR0915
                     value=get_total_quantity(),
                     disabled=is_medicine_disabled(),
                     outer_label=True,
-                    on_value=lambda *_: None,
+                    on_value=lambda _: None,
                 ).meta(ref="medicine_total_quantity_text_field")
 
             with solara.Row(
@@ -686,12 +692,16 @@ def Medicines() -> None:  # noqa: C901, PLR0915
             row_style.pop("margin")
 
             with solara.Row(justify="space-between", style=row_style):
-                button = solara.Button(
-                    "Previous",
-                    disabled=not can_navigate_medicine() or medicine_index.value == 0,
-                    on_click=on_previous,
-                    style={"pointer-events": "auto"},
-                ).meta(ref="medicine_prev_button")
+                button = cast(
+                    "solara.Element[None]",
+                    solara.Button(
+                        "Previous",
+                        disabled=not can_navigate_medicine()
+                        or medicine_index.value == 0,
+                        on_click=on_previous,
+                        style={"pointer-events": "auto"},
+                    ).meta(ref="medicine_prev_button"),
+                )
 
                 if not is_medicine_disabled() and medicine_index.value > 0:
                     solara.Tooltip(
@@ -721,18 +731,21 @@ def Medicines() -> None:  # noqa: C901, PLR0915
                     },
                 ).meta(ref="medicine_page_text")
 
-                button = solara.Button(
-                    "Next",
-                    disabled=not can_navigate_medicine()
-                    or not medicine_index.value < len(list(_get_medicines())) - 1,
-                    on_click=on_next,
-                    color=Color.primary,
-                    style={
-                        "color": "white",
-                        # Show the tooltip even if the button is disabled
-                        "pointer-events": "auto",
-                    },
-                ).meta(ref="medicine_next_button")
+                button = cast(
+                    "solara.Element[None]",
+                    solara.Button(
+                        "Next",
+                        disabled=not can_navigate_medicine()
+                        or not medicine_index.value < len(list(_get_medicines())) - 1,
+                        on_click=on_next,
+                        color=Color.primary,
+                        style={
+                            "color": "white",
+                            # Show the tooltip even if the button is disabled
+                            "pointer-events": "auto",
+                        },
+                    ).meta(ref="medicine_next_button"),
+                )
 
                 if (
                     not is_medicine_disabled()
@@ -844,7 +857,7 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
     @handle_error(router=router)
     def on_file(files_list: list[File]) -> None:
         files = set(files_list)
-        removed = set()
+        removed: set[File] = set()
 
         for file in files:
             if file.type_ in ACCEPTED_FILE_TYPES:
@@ -901,7 +914,7 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
             if failed:
                 p = prescription.get_empty(file, work_name=work_name)
 
-            prescriptions.append(p)
+            prescriptions.append(p)  # pyright: ignore[reportPossiblyUnboundVariable]
             overlay_progress.value = int((i + 1) / len(files_list) * 100)
 
         overlay_progress.value = 100
@@ -976,7 +989,7 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
                     name=work_name,
                     data=[
                         *work.value.data,
-                        p.to_data(work_name=work_name).replace(is_seen=i == 0),
+                        p.to_data(work_name=work_name).replace(is_seen=i == 0),  # pyright: ignore[reportPossiblyUnboundVariable]
                     ],
                 )
                 work.value.save()
@@ -1134,7 +1147,10 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
                 ),
                 solara.Column(),
             ):
-                activator = solara.Button("Add More", disabled=is_disabled.value)
+                activator = cast(
+                    "solara.Element[None]",
+                    solara.Button("Add More", disabled=is_disabled.value),
+                )
                 with components.Menu(activator):
                     with (
                         solara.Tooltip("Select files to upload"),
@@ -1174,10 +1190,13 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
                     ),
                     solara.Column(),
                 ):
-                    activator = solara.Button(
-                        "Re-extract",
-                        disabled=is_disabled.value,
-                        color="success",
+                    activator = cast(
+                        "solara.Element[None]",
+                        solara.Button(
+                            "Re-extract",
+                            disabled=is_disabled.value,
+                            color="success",
+                        ),
                     )
 
                     with components.Menu(activator):
@@ -1201,10 +1220,13 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
                                     block=True,
                                 ).meta(ref="viewer_re_extract_all_button")
 
-                activator = solara.Button(
-                    "Delete",
-                    disabled=is_disabled.value,
-                    color="error",
+                activator = cast(
+                    "solara.Element[None]",
+                    solara.Button(
+                        "Delete",
+                        disabled=is_disabled.value,
+                        color="error",
+                    ),
                 )
 
                 with (
@@ -1387,13 +1409,16 @@ def Controller() -> None:  # noqa: C901, PLR0915
                         data, medicines
                     )
 
-            button = solara.Button(
-                "Submit",
-                on_click=submit,
-                disabled=is_disabled.value or submit_disabled_reason is not None,
-                color=Color.primary,
-                style={"color": "white", "pointer-events": "auto"},
-            ).meta(ref="controller_submit_button")
+            button = cast(
+                "solara.Element[None]",
+                solara.Button(
+                    "Submit",
+                    on_click=submit,
+                    disabled=is_disabled.value or submit_disabled_reason is not None,
+                    color=Color.primary,
+                    style={"color": "white", "pointer-events": "auto"},
+                ).meta(ref="controller_submit_button"),
+            )
 
             solara.Tooltip(
                 submit_disabled_reason
@@ -1402,11 +1427,14 @@ def Controller() -> None:  # noqa: C901, PLR0915
             )
 
             if len(work.value) > 1:
-                activator = solara.Button(
-                    "Submit Multiple",
-                    disabled=is_disabled.value,
-                    color=Color.primary,
-                    style={"color": "white", "pointer-events": "auto"},
+                activator = cast(
+                    "solara.Element[None]",
+                    solara.Button(
+                        "Submit Multiple",
+                        disabled=is_disabled.value,
+                        color=Color.primary,
+                        style={"color": "white", "pointer-events": "auto"},
+                    ),
                 )
                 with (
                     solara.Tooltip(

@@ -2,14 +2,15 @@
 
 import base64
 from collections.abc import Callable, Iterable, Sequence
-from typing import TypedDict, TypeVar
+from typing import TypedDict, TypeVar, cast
 
 import solara
 from reacton import ipyvuetify as rv
 from reacton.core import Element
 
 from nutramate_ui_agent import components
-from nutramate_ui_agent.utils import File, flatten_style
+from nutramate_ui_agent.utils import flatten_style
+from nutramate_ui_agent.utils.file import File
 from nutramate_ui_agent.utils.themes import Color, Style
 
 __all__ = [
@@ -41,10 +42,10 @@ def _TextField(
     error: bool = False,
 ) -> None:
     rv.TextField(
-        label=label,
+        label=label,  # pyright: ignore[reportArgumentType]
         v_model=value,
         disabled=disabled,
-        on_v_model=on_value,
+        on_v_model=on_value,  # pyright: ignore[reportArgumentType]
         filled=True,
         dense=True,
         color=Color.primary,
@@ -273,7 +274,7 @@ def Checkbox(
         label=label,
         disabled=disabled,
         v_model=value,
-        on_v_model=on_value,
+        on_v_model=on_value,  # pyright: ignore[reportArgumentType]
         color=Color.primary,
         hide_details=True,
         style_=flatten_style(style),
@@ -378,6 +379,9 @@ def FileUpload(
 
         on_change(new_files)
 
+    if children is None:
+        raise TypeError("'children' cannot be None")
+
     _FileUpload(
         accept=", ".join(file_types),
         color=Color.primary,
@@ -439,6 +443,9 @@ def Menu(
         if not value and on_close:
             on_close()
 
+    if children is None:
+        raise TypeError("'children' cannot be None")
+
     _Menu(
         activator=activator,
         children=children,
@@ -498,7 +505,7 @@ def _Select(
         on_value(index, values[index])
 
     rv.Select(
-        label=label,
+        label=label,  # pyright: ignore[reportArgumentType]
         disabled=disabled,
         v_model=value_reactive.value,
         on_v_model=on_update,
@@ -513,7 +520,7 @@ def _Select(
         ],
         item_text="title",
         item_value="index",
-        **kwargs,
+        **kwargs,  # pyright: ignore[reportArgumentType]
     )
 
 
@@ -604,13 +611,13 @@ def _Combobox(
     }
 
     combobox = rv.Combobox(
-        label=label,
+        label=label,  # pyright: ignore [reportArgumentType]
         disabled=disabled,
-        items=values,
-        **kwargs,
+        items=list(values),
+        **kwargs,  # pyright: ignore [reportArgumentType]
     )
 
-    rv.use_event(combobox, "input", lambda *args: on_value(args[2]))
+    rv.use_event(combobox, "input", lambda *args: on_value(cast("str", args[2])))  # pyright: ignore[reportUnknownLambdaType]
 
 
 @components.component

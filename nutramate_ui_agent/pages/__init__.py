@@ -1,22 +1,18 @@
 """Layout for the pages."""
 
 import logging
-import logging.config
-
-__all__ = [
-    "on_home",
-]
 
 import solara
 import solara.lab
-import solara.server.starlette
 from dotenv import load_dotenv
 from reacton import ipyvuetify as rv
 from reacton.core import Element
 
-from nutramate_ui_agent import components, utils
+from nutramate_ui_agent import components
 from nutramate_ui_agent.api import email_
-from nutramate_ui_agent.utils import alert, handle_error, listeners
+from nutramate_ui_agent.utils import listeners
+from nutramate_ui_agent.utils.alert import AlertProvider, alert
+from nutramate_ui_agent.utils.decorators import handle_error
 from nutramate_ui_agent.utils.themes import Color
 
 if not load_dotenv():
@@ -105,7 +101,7 @@ def Header() -> None:
                 for func in listeners.get_on_home_listeners():
                     func()
 
-            rv.use_event(image, "click", lambda *_: on_click())
+            rv.use_event(image, "click", lambda *_: on_click())  # pyright: ignore[reportUnknownLambdaType]
 
         solara.Text(
             "Empowering pharmacies with AI",
@@ -155,7 +151,7 @@ def Layout(children: list[Element[None]]) -> None:
     solara.lab.theme.themes.light.primary = Color.primary
     solara.Column(
         gap="0",
-        children=[utils.AlertProvider(), Header(), *children],
+        children=[AlertProvider(), Header(), *children],
         style={
             "height": f"calc(100vh - {padding})",
             "padding": f"0 {padding}",

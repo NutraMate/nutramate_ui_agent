@@ -1,0 +1,19 @@
+name: pyright
+
+on:
+  push:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  pyright:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Run pyright  
+        uses: jakebailey/pyright-action@v2
+        with:
+          version: 1.1.399

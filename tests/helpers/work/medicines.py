@@ -48,7 +48,7 @@ def get_delete_button(rc: _RenderContext) -> Btn:
 
 def get_delete_menu_items(rc: _RenderContext) -> list[Btn]:
     """Get the menu items for the delete button."""
-    return cast("list[Btn]", rc.find(Btn, meta_ref="medicine_delete_menu_item").widgets)
+    return rc.find(Btn, meta_ref="medicine_delete_menu_item").widgets
 
 
 def get_add_button(rc: _RenderContext) -> Btn:
@@ -58,7 +58,7 @@ def get_add_button(rc: _RenderContext) -> Btn:
 
 def get_add_menu_items(rc: _RenderContext) -> list[Btn]:
     """Get the menu items for the add button."""
-    return cast("list[Btn]", rc.find(Btn, meta_ref="medicine_add_menu_item").widgets)
+    return rc.find(Btn, meta_ref="medicine_add_menu_item").widgets
 
 
 def get_name_type_select(rc: _RenderContext) -> Select:
@@ -103,10 +103,7 @@ def get_special_case_checkbox(rc: _RenderContext) -> Checkbox:
 
 def get_dispense_in_pack_size_checkbox_finder(rc: _RenderContext) -> Finder[Checkbox]:
     """Get the finder of the checkbox for Dispense In Pack Size."""
-    return cast(
-        "Finder[Checkbox]",
-        rc.find(Checkbox, meta_ref="medicine_dispense_in_pack_size_checkbox"),
-    )
+    return rc.find(Checkbox, meta_ref="medicine_dispense_in_pack_size_checkbox")
 
 
 def get_prev_button(rc: _RenderContext) -> Btn:
@@ -121,7 +118,7 @@ def get_progress_bar(rc: _RenderContext) -> ProgressLinear:
 
 def get_page_text(rc: _RenderContext) -> Html:
     """Get the page text."""
-    return cast("Html", rc.find(Html, meta_ref="medicine_page_text").widget)
+    return rc.find(Html, meta_ref="medicine_page_text").widget
 
 
 def get_next_button(rc: _RenderContext) -> Btn:

@@ -14,4 +14,4 @@ __all__ = [
 def Head(children: list[Element[None]] | None = None) -> None:
     """Manage the "head" tag of the page."""
     with solara.Div(style={"display": "none"}):
-        solara.Head(children)
+        solara.Head(children)  # pyright: ignore[reportArgumentType]

@@ -4,7 +4,8 @@ from collections.abc import Callable
 from typing import Literal, TypedDict
 
 import solara
-import solara.lab
+
+from nutramate_ui_agent.components import component
 
 __all__ = ["AlertProvider", "alert"]
 
@@ -71,7 +72,7 @@ def _Alert(*, alerts: list[AlertState], event_on_close: Callable[[int], None]) -
     pass
 
 
-@solara.component
+@component
 def AlertProvider() -> None:
     """Alert provider."""
     _Alert(

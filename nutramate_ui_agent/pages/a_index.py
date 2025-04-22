@@ -3,7 +3,7 @@
 import logging
 from collections.abc import Callable
 from datetime import datetime
-from typing import ParamSpec, TypeVar
+from typing import ParamSpec, TypeVar, cast
 
 import solara
 import solara.lab
@@ -21,12 +21,12 @@ from nutramate_ui_agent.api.scanner import (
     ScannerNotFoundError,
 )
 from nutramate_ui_agent.utils import (
-    File,
-    alert,
     get_random_string,
-    handle_error,
     to_ordinal,
 )
+from nutramate_ui_agent.utils.alert import alert
+from nutramate_ui_agent.utils.decorators import handle_error
+from nutramate_ui_agent.utils.file import File
 from nutramate_ui_agent.utils.themes import Color
 
 __all__ = [
@@ -160,23 +160,21 @@ def Page() -> None:  # noqa: C901, PLR0915
 
     @components.component
     def WorkContainer() -> None:
-        if sort_by.value is not None:
+        @handle_error(router=router)
+        def key(work: storage.Work) -> str | int | datetime:
+            match sort_by.value:
+                case 0:
+                    return work.name
+                case 1:
+                    return len(work)
+                case _:
+                    return work.updated_at
 
-            @handle_error(router=router)
-            def key(work: storage.Work) -> str | int | datetime:
-                match sort_by.value:
-                    case 0:
-                        return work.name
-                    case 1:
-                        return len(work)
-                    case _:
-                        return work.updated_at
-
-            works.value = sorted(
-                works.value,
-                key=key,
-                reverse=is_descending.value,
-            )
+        works.value = sorted(
+            works.value,
+            key=key,
+            reverse=is_descending.value,
+        )
 
         with solara.GridFixed():
             for i, work in enumerate(works.value):
@@ -290,7 +288,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                 if failed:
                     p = prescription.get_empty(file, work_name=work.name)
 
-                work.append(p.to_data(work_name=work.name))
+                work.append(p.to_data(work_name=work.name))  # pyright: ignore[reportPossiblyUnboundVariable]
 
                 overlay_message.value = f"Scanning the {to_ordinal(i + 2)} document..."
         except ScannerNotFoundError:
@@ -350,7 +348,11 @@ def Page() -> None:  # noqa: C901, PLR0915
                     color=Color.primary,
                 )
 
-                rv.use_event(switch, "change", lambda *args: is_descending.set(args[2]))
+                rv.use_event(
+                    switch,
+                    "change",
+                    lambda *args: is_descending.set(cast("bool", args[2])),  # pyright: ignore[reportUnknownLambdaType]
+                )
 
         rv.Divider()
 

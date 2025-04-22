@@ -1,8 +1,6 @@
 """Create work items."""
 
 # ruff: noqa: PGH004
-
-# mypy: ignore-errors
 # ruff: noqa
 
 import os

@@ -1,5 +1,7 @@
 """Components for the application."""
 
+# pyright: reportImportCycles=none
+
 import functools
 from collections.abc import Callable
 from typing import ParamSpec, TypeVar, get_type_hints
@@ -7,10 +9,11 @@ from typing import ParamSpec, TypeVar, get_type_hints
 import solara
 from reacton.core import Element
 
-from nutramate_ui_agent.utils import handle_error
+from nutramate_ui_agent.utils.decorators import handle_error
 
 __all__ = [
     "component",
+    "page",
 ]
 
 T = TypeVar("T", bound=None)
@@ -50,7 +53,7 @@ def page(func: Callable[..., T]) -> Callable[..., Element[T]]:
 
         return inner(*args, **kwargs)
 
-    return wrapper
+    return wrapper  # pyright: ignore[reportUnknownVariableType]
 
 
 def component(
@@ -71,7 +74,7 @@ def component(
 
         return inner(*args, **kwargs)
 
-    return wrapper
+    return wrapper  # pyright: ignore[reportUnknownVariableType]
 
 
 # ruff: noqa: E402

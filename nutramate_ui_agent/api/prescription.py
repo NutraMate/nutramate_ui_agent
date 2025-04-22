@@ -19,8 +19,9 @@ from pydantic import (
 
 from nutramate_ui_agent.api import storage
 from nutramate_ui_agent.api.exceptions import PrescriptionError
-from nutramate_ui_agent.utils import File, is_testing
+from nutramate_ui_agent.utils import is_testing
 from nutramate_ui_agent.utils.constants import APP_DIR
+from nutramate_ui_agent.utils.file import File
 from nutramate_ui_agent.utils.image import image2pdf
 
 from . import BASE_URL, USE_LLM, is_available, raise_for_status
@@ -169,12 +170,12 @@ class Medicine(BaseModel):
 class Prescription(BaseModel):
     """Prescription data."""
 
-    doctor: Doctor = Field(default=Doctor(), alias="Doctor-Details")
-    patient: Patient = Field(default=Patient(), alias="Patient-Details")
+    doctor: Doctor = Field(default_factory=Doctor, alias="Doctor-Details")
+    patient: Patient = Field(default_factory=Patient, alias="Patient-Details")
     medicines: list[Medicine] = Field(default=[], alias="Medicine-Details")
 
-    file: File = Field(default=File(), exclude=True)
-    corrected_file: File = Field(default=File(), exclude=True)
+    file: File = Field(default_factory=File, exclude=True)
+    corrected_file: File = Field(default_factory=File, exclude=True)
 
     model_config = {
         "extra": "allow",
@@ -258,7 +259,7 @@ class Prescription(BaseModel):
                 "Doctor-Details": doctor,
                 "Patient-Details": patient,
                 "Medicine-Details": medicines,
-            },
+            },  # pyright: ignore[reportArgumentType]
             name=name,
             work_name=work_name,
             prescription_file=prescription_file,
@@ -422,16 +423,14 @@ def extract(file: File, *, work_name: str) -> Prescription:
         )
 
         return Prescription(
-            **{
-                **_MOCK_PRESCRIPTION_JSON,
-                "file": file,
-                "corrected_file": File(
-                    name=file.name,
-                    data=sample_path,
-                    size=sample_path.stat().st_size,
-                    type_="application/pdf",
-                ),
-            }
+            **_MOCK_PRESCRIPTION_JSON,  # pyright: ignore[reportArgumentType]
+            file=file,
+            corrected_file=File(
+                name=file.name,
+                data=sample_path,
+                size=sample_path.stat().st_size,
+                type_="application/pdf",
+            ),
         )
 
     if not is_available(URL):
