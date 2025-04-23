@@ -44,6 +44,10 @@ def _get_work_cards(rc: _RenderContext) -> Finder[Card]:
     return rc.find(Card, meta_ref="work_card")
 
 
+def _get_delete_dialog_finder(rc: _RenderContext) -> Finder[v.Dialog]:
+    return rc.find(v.Dialog, meta_ref="delete_confirmation_dialog")
+
+
 def test_work_card(rc: _RenderContext) -> None:
     """Test the work card."""
     work_name = "test"
@@ -247,12 +251,10 @@ def test_delete_with_data(rc: _RenderContext) -> None:
         card_finder = _get_work_cards(rc)
         card_finder.assert_single()
 
-        dialog_finder = rc.find(v.Dialog, meta_ref="delete_confirmation_dialog")
-        dialog = dialog_finder.widget
-        cancel_button, ok_button = dialog_finder.find(v.Btn).widgets
-
         delete_button = card_finder.find(v.Btn, meta_ref="delete_button").widget
         delete_button.click()
+
+        dialog = _get_delete_dialog_finder(rc).widget
 
         assert dialog.v_model, (
             "Confirmation dialog should be shown when deleting a work with data"
@@ -261,12 +263,16 @@ def test_delete_with_data(rc: _RenderContext) -> None:
             "Work should not be deleted before clicking ok button"
         )
 
+        cancel_button, ok_button = _get_delete_dialog_finder(rc).find(v.Btn).widgets
+
         cancel_button.click()
         assert storage.has(work_name), (
             "Work should not be deleted when clicking cancel button"
         )
 
         dialog.v_model = True
+
+        cancel_button, ok_button = _get_delete_dialog_finder(rc).find(v.Btn).widgets
 
         ok_button.click()
         assert not storage.has(work_name), (

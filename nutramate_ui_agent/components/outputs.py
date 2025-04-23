@@ -377,7 +377,7 @@ def ConfirmationDialog(
         is_open,
         title=title,
         children=[content],
-        actions=[cancel, ok],
+        action_buttons=[cancel, ok],
         on_close=on_cancel,
         is_persistent=is_persistent,
         kwargs=kwargs,
