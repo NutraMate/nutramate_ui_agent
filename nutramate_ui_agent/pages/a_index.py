@@ -6,7 +6,6 @@ from datetime import datetime
 from typing import ParamSpec, TypeVar, cast
 
 import solara
-import solara.lab
 from reacton import ipyvuetify as rv
 
 from nutramate_ui_agent import components
@@ -145,17 +144,17 @@ def Page() -> None:  # noqa: C901, PLR0915
                     outlined=True,
                 ).meta(ref="delete_button")
 
-        solara.lab.ConfirmationDialog(
+        components.ConfirmationDialog(
             is_delete_confirmation_open,
             content=f"Are you sure you want to delete work '{work.name}'?",
-            cancel=solara.Button("Cancel", disabled=is_loading.value),
+            is_cancel_disabled=is_loading.value,
             ok=solara.Button(
                 "Delete",
                 color="error",
                 disabled=is_loading.value,
                 loading=is_loading.value,
                 on_click=delete,
-            ),
+            ),  # pyright: ignore[reportArgumentType]
         ).meta(ref="delete_confirmation_dialog")
 
     @components.component
@@ -409,29 +408,33 @@ def Page() -> None:  # noqa: C901, PLR0915
             else:
                 work_name_error.value = ""
 
-        solara.lab.ConfirmationDialog(
+        with components.Dialog(
             is_input_dialog_open,
             title="Add Work",
-            content=solara.InputText(
+            action_buttons=[
+                solara.Button(
+                    "Cancel",
+                    disabled=is_loading.value,
+                    on_click=lambda: work_name.set(""),
+                ),
+                solara.Button(
+                    "Add",
+                    color=Color.primary,
+                    disabled=is_loading.value
+                    or len(work_name.value.strip()) == 0
+                    or len(work_name_error.value) > 0,
+                    loading=is_loading.value,
+                    on_click=create,
+                    style={"color": "white"},
+                ),
+            ],  # pyright: ignore[reportArgumentType]
+            is_persistent=len(work_name.value.strip()) > 0,
+        ).meta(ref="add_work_dialog"):
+            solara.InputText(
                 "Work Name",
                 value=work_name.value,
                 on_value=on_work_name_change,
                 disabled=is_loading.value,
                 error=work_name_error.value,
                 continuous_update=True,
-            ).meta(ref="add_work_text_field"),
-            cancel=solara.Button(
-                "Cancel", disabled=is_loading.value, on_click=lambda: work_name.set("")
-            ),
-            ok=solara.Button(
-                "Add",
-                color=Color.primary,
-                disabled=is_loading.value
-                or len(work_name.value.strip()) == 0
-                or len(work_name_error.value) > 0,
-                loading=is_loading.value,
-                on_click=create,
-                style={"color": "white"},
-            ),
-            persistent=len(work_name.value.strip()) > 0,
-        ).meta(ref="add_work_dialog")
+            ).meta(ref="add_work_text_field")

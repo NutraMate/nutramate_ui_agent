@@ -6,15 +6,18 @@ import functools
 from collections.abc import Callable
 from typing import ParamSpec, TypeVar, get_type_hints
 
+import reacton.core
 import solara
-from reacton.core import Element
 
 from nutramate_ui_agent.utils.decorators import handle_error
 
 __all__ = [
+    "Component",
     "component",
     "page",
 ]
+
+Component = solara.Element[None]
 
 T = TypeVar("T", bound=None)
 P = ParamSpec("P")
@@ -30,7 +33,7 @@ Then remove the dynamic type checking inside the page decorator.
 """
 
 
-def page(func: Callable[..., T]) -> Callable[..., Element[T]]:
+def page(func: Callable[..., T]) -> Callable[..., reacton.core.Element[T]]:
     """Decorate a function as a Solara page component with additional features."""
     for param, type_hint in get_type_hints(func).items():
         if param == "return":
@@ -58,7 +61,7 @@ def page(func: Callable[..., T]) -> Callable[..., Element[T]]:
 
 def component(
     func: Callable[P, T],
-) -> Callable[P, Element[T]]:
+) -> Callable[P, reacton.core.Element[T]]:
     """Decorate a function as a Solara component with additional features."""
     if func.__name__ == "Page":
         raise ValueError("For Page component, use `page` decorator instead")
