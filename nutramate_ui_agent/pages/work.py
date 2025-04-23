@@ -417,7 +417,7 @@ def Medicines() -> None:  # noqa: C901, PLR0915
                         solara.Tooltip(group, children=[text])
 
                     button = cast(
-                        "solara.Element[None]",
+                        "components.Component",
                         solara.IconButton(
                             "mdi-minus-circle",
                             disabled=is_medicine_disabled(),
@@ -461,7 +461,7 @@ def Medicines() -> None:  # noqa: C901, PLR0915
                                 ).meta(ref="medicine_delete_menu_item")
 
                     button = cast(
-                        "solara.Element[None]",
+                        "components.Component",
                         solara.IconButton(
                             "mdi-plus-circle",
                             disabled=is_disabled.value,
@@ -693,7 +693,7 @@ def Medicines() -> None:  # noqa: C901, PLR0915
 
             with solara.Row(justify="space-between", style=row_style):
                 button = cast(
-                    "solara.Element[None]",
+                    "components.Component",
                     solara.Button(
                         "Previous",
                         disabled=not can_navigate_medicine()
@@ -732,7 +732,7 @@ def Medicines() -> None:  # noqa: C901, PLR0915
                 ).meta(ref="medicine_page_text")
 
                 button = cast(
-                    "solara.Element[None]",
+                    "components.Component",
                     solara.Button(
                         "Next",
                         disabled=not can_navigate_medicine()
@@ -1148,7 +1148,7 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
                 solara.Column(),
             ):
                 activator = cast(
-                    "solara.Element[None]",
+                    "components.Component",
                     solara.Button("Add More", disabled=is_disabled.value),
                 )
                 with components.Menu(activator):
@@ -1191,7 +1191,7 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
                     solara.Column(),
                 ):
                     activator = cast(
-                        "solara.Element[None]",
+                        "components.Component",
                         solara.Button(
                             "Re-extract",
                             disabled=is_disabled.value,
@@ -1221,7 +1221,7 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
                                 ).meta(ref="viewer_re_extract_all_button")
 
                 activator = cast(
-                    "solara.Element[None]",
+                    "components.Component",
                     solara.Button(
                         "Delete",
                         disabled=is_disabled.value,
@@ -1410,7 +1410,7 @@ def Controller() -> None:  # noqa: C901, PLR0915
                     )
 
             button = cast(
-                "solara.Element[None]",
+                "components.Component",
                 solara.Button(
                     "Submit",
                     on_click=submit,
@@ -1428,7 +1428,7 @@ def Controller() -> None:  # noqa: C901, PLR0915
 
             if len(work.value) > 1:
                 activator = cast(
-                    "solara.Element[None]",
+                    "components.Component",
                     solara.Button(
                         "Submit Multiple",
                         disabled=is_disabled.value,

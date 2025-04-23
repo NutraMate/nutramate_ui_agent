@@ -114,25 +114,27 @@ def Header() -> None:
             },
         )
 
-    with solara.lab.ConfirmationDialog(
+    with components.Dialog(
         dialog_opened,
         title="Share Feedback",
-        ok=solara.Button(
-            "Send",
-            color=Color.primary,
-            disabled=is_button_disabled.value,
-            loading=is_loading.value,
-            style={
-                "color": "white",
-            },
-        ),
-        cancel=solara.Button(
-            "Cancel",
-            disabled=is_loading.value,
-        ),
-        on_ok=send_feedback,
+        action_buttons=[
+            solara.Button(
+                "Cancel",
+                disabled=is_loading.value,
+            ),
+            solara.Button(
+                "Send",
+                color=Color.primary,
+                disabled=is_button_disabled.value,
+                loading=is_loading.value,
+                style={
+                    "color": "white",
+                },
+                on_click=send_feedback,
+            ),
+        ],  # pyright: ignore[reportArgumentType]
         on_close=lambda: feedback.set(""),
-        persistent=is_loading.value,
+        is_persistent=is_loading.value,
     ):
         solara.InputTextArea(
             "Your message",

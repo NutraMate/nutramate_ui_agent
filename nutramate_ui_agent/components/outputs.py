@@ -1,19 +1,21 @@
 """Output components."""
 
 import base64
+from collections.abc import Callable
 from pathlib import Path
 from typing import Literal, cast
 
 import solara
 from reacton import ipyvuetify as rv
-from reacton.core import Component
 
-from nutramate_ui_agent.components import component
+from nutramate_ui_agent.components import Component, component
 from nutramate_ui_agent.utils import flatten_style
 from nutramate_ui_agent.utils.themes import Color, Style
 
 __all__ = [
     "Alert",
+    "ConfirmationDialog",
+    "Dialog",
     "Image",
     "Overlay",
     "PDFViewer",
@@ -224,3 +226,159 @@ def ProgressOverlay(
         ProgressCircular(progress)
         if message is not None:
             solara.Text(message, style={"font-size": "1.5rem"})
+
+
+@component
+def Dialog(
+    is_open: solara.Reactive[bool],
+    *,
+    title: str | None = None,
+    children: list[Component] | None = None,
+    action_buttons: list[Component] | None = None,
+    is_persistent: bool = False,
+    max_width: str = "500px",
+    on_close: Callable[[], None] | None = None,
+    **kwargs: object,
+) -> None:
+    """Create a dialog component.
+
+    :param is_open: The solara reactive object to control
+        whether the dialog is open or not.
+    :param title: The title of the dialog
+    :param children: The contents inside the dialog
+    :param action_buttons: The action buttons inside the dialog. When these are clicked,
+        the dialog will be closed.
+    :param is_persistent: Whether the dialog is persistent or not
+    :param max_width: The maximum width of the dialog
+    :param on_close: The callback to call when the dialog is closed
+    :param kwargs: Additional keyword arguments to pass to the dialog component
+    """
+    if children is None:
+        raise TypeError("'children' cannot be None")
+
+    with rv.Card() as card:
+        if title is not None:
+            rv.CardTitle(children=[title])
+
+        rv.CardText(children=children)
+
+        if action_buttons is None:
+            return
+
+        button_action_name = "on_click"
+
+        def decorator(func: Callable[[], None]) -> Callable[[], None]:
+            """Decorate a function such that it closes the dialog after
+            the given function is called.
+
+            :param func: The function to decorate
+            :return: The decorated function
+            """
+
+            def wrapper() -> None:
+                func()
+                is_open.value = False
+
+            return wrapper
+
+        for button in action_buttons:
+            if button_action_name not in button.kwargs:
+                button.kwargs[button_action_name] = lambda: None
+
+            button.kwargs[button_action_name] = decorator(
+                button.kwargs[button_action_name]  # pyright: ignore[reportUnknownArgumentType]
+            )
+
+        with solara.Column(align="end"):
+            rv.CardActions(children=action_buttons)
+
+    def on_change(*, value: bool) -> None:
+        if on_close is not None and not value:
+            on_close()
+
+        is_open.value = value
+
+    rv.Dialog(
+        v_model=is_open.value,
+        on_v_model=lambda v: on_change(value=v),
+        children=[card],
+        persistent=is_persistent,
+        max_width=max_width,
+        **kwargs,  # pyright: ignore[reportArgumentType]
+    )
+
+
+@component
+def ConfirmationDialog(
+    is_open: solara.Reactive[bool],
+    *,
+    title: str = "Confirm",
+    content: str | Component = "Are you sure you want to proceed?",
+    cancel: str | Component = "Cancel",
+    on_cancel: Callable[[], None] | None = None,
+    is_cancel_disabled: bool = False,
+    ok: str | Component = "OK",
+    on_ok: Callable[[], None] | None = None,
+    is_ok_disabled: bool = False,
+    is_persistent: bool = False,
+    **kwargs: object,
+) -> None:
+    """Create a confirmation dialog component.
+
+    :param is_open: The solara reactive object to control
+        whether the dialog is open or not.
+    :param title: The title of the dialog
+    :param content: The content of the dialog
+    :param cancel: The cancel button of the dialog
+    :param on_cancel: The callback to call when the cancel button is clicked.
+        If a component was passed to `cancel`, this will be ignored.
+    :param is_cancel_disabled: Whether the cancel button is disabled.
+        If a component was passed to `cancel`, this will be ignored
+    :param ok: The ok button of the dialog
+    :param on_ok: The callback to call when the ok button is clicked.
+        If a component was passed to `ok`, this will be ignored.
+    :param is_ok_disabled: Whether the ok button is disabled.
+        If a component was passed to `ok`, this will be ignored
+    :param is_persistent: Whether the dialog is persistent or not
+    :param kwargs: Additional keyword arguments to pass to the dialog component
+    """
+    if isinstance(cancel, str):
+
+        def on_click() -> None:
+            if on_cancel is not None:
+                on_cancel()
+
+        cancel = cast(
+            "Component",
+            solara.Button(cancel, disabled=is_cancel_disabled, on_click=on_click),
+        )
+
+    if isinstance(ok, str):
+
+        def on_click() -> None:
+            if on_ok is not None:
+                on_ok()
+
+        ok = cast(
+            "Component",
+            solara.Button(
+                ok,
+                color=Color.primary,
+                disabled=is_ok_disabled,
+                on_click=on_click,
+                style={"color": "white"},
+            ),
+        )
+
+    if isinstance(content, str):
+        content = cast("Component", solara.Text(content))
+
+    Dialog(
+        is_open,
+        title=title,
+        children=[content],
+        action_buttons=[cancel, ok],
+        on_close=on_cancel,
+        is_persistent=is_persistent,
+        kwargs=kwargs,
+    )
