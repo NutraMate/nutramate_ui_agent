@@ -194,6 +194,7 @@ temp.xlsx
 
 # databases
 storage/
+archive/
 test_storage/
 inbound_storage/
 scanned_storage/
