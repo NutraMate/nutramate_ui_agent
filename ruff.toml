@@ -27,6 +27,7 @@ exclude = [
     "site-packages",
     "venv",
     "migrations",
+    "typings",
     "**/automation_engine",
 ]
 

@@ -171,9 +171,6 @@ poetry.toml
 # ruff
 .ruff_cache/
 
-# LSP config files
-pyrightconfig.json
-
 nutramate_ui_agent/ui_quick.py
 ui_agent.log
 temp.xlsx

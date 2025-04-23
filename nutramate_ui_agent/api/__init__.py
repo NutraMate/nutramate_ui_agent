@@ -4,15 +4,15 @@ from http import HTTPStatus
 from typing import Final
 
 import requests
-from furl import furl
 
 from nutramate_ui_agent.api.exceptions import RateLimitError, UnauthorizedError
+from nutramate_ui_agent.utils.url import URL
 
-BASE_URL = furl("http://34.239.174.192")
+BASE_URL = URL("http://34.239.174.192")
 USE_LLM: Final[bool] = True
 
 
-def is_available(url: furl = BASE_URL) -> bool:
+def is_available(url: URL = BASE_URL) -> bool:
     """Check if the service is available.
 
     :return: True if the service is available, False otherwise

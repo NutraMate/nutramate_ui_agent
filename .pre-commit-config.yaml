@@ -9,10 +9,7 @@ repos:
       # Run the formatter.
       - id: ruff-format
 
-  - repo: local
+  - repo: https://github.com/RobertCraigie/pyright-python
+    rev: v1.1.399
     hooks:
-      - id: mypy
-        name: mypy
-        entry: mypy
-        language: system
-        types: [python]
+    - id: pyright

@@ -27,14 +27,11 @@ from pydantic import (
     field_validator,
 )
 
-from nutramate_ui_agent.utils import (
-    ROOT_DIR,
-    File,
-    Replaceable,
-    RequiredMixin,
-    is_testing,
-)
+from nutramate_ui_agent.utils import is_testing
+from nutramate_ui_agent.utils.constants import ROOT_DIR
+from nutramate_ui_agent.utils.file import File
 from nutramate_ui_agent.utils.image import image2pdf
+from nutramate_ui_agent.utils.interfaces import Replaceable, RequiredMixin
 
 __all__ = [
     "Data",
@@ -164,7 +161,9 @@ class Medicine(RequiredMixin, BaseModel, Replaceable):
 
     brand_name: str = Field(default="", alias="BrandName")
     generic_name: str = Field(default="", alias="GenericName")
-    name_type: MedicineNameType = Field(get_args(MedicineNameType)[0], alias="NameType")
+    name_type: MedicineNameType = Field(
+        default=get_args(MedicineNameType)[0], alias="NameType"
+    )
 
     strength: str = Field(default="", alias="Strength")
     form: str = Field(default="", alias="Form")
@@ -220,7 +219,9 @@ class Data(RequiredMixin, BaseModel, Replaceable):
 
     doctor: Doctor = Field(default_factory=Doctor, alias="Doctor-Details")
     patient: Patient = Field(default_factory=Patient, alias="Patient-Details")
-    medicines: list[Medicine] = Field(default_factory=list, alias="Medicine-Details")
+    medicines: list[Medicine] = Field(
+        default_factory=lambda: cast("list[Medicine]", []), alias="Medicine-Details"
+    )
     prescription_date: datetime = Field(
         default_factory=datetime.now, alias="Prescription-Date"
     )
@@ -386,6 +387,7 @@ class Work(Replaceable, MutableSequence[Data]):
         *,
         data: Iterable[Data],
     ) -> None:
+        super().__init__()
         self._path = _get_path(name) if len(name.strip()) > 0 else None
         self._data = list(data)
 
@@ -416,12 +418,13 @@ class Work(Replaceable, MutableSequence[Data]):
 
         return datetime.fromtimestamp(latest).astimezone()
 
-    def append(self, data: Data) -> None:
+    @override
+    def append(self, value: Data) -> None:
         """Append a data to the work.
 
         :param data: The data to append.
         """
-        self._data.append(data)
+        self._data.append(value)
 
     def save(self) -> None:
         """Save the work to storage."""
@@ -467,7 +470,15 @@ class Work(Replaceable, MutableSequence[Data]):
         if not isinstance(data, list):
             raise TypeError(f"data must be a list, got {type(data)}")
 
-        return type(self)(name=name, data=data)
+        data = cast("list[object]", data)
+
+        for i, d in enumerate(data):
+            if not isinstance(d, Data):
+                raise TypeError(
+                    f"data must be a list[data], got {type(d)} for index {i}"
+                )
+
+        return type(self)(name=name, data=cast("list[Data]", data))
 
     @override
     def __str__(self) -> str:
@@ -515,11 +526,7 @@ class Work(Replaceable, MutableSequence[Data]):
 
             raise TypeError(f"value must be Data, got {type(value)}")
 
-        if isinstance(value, Iterable):
-            self._data[index] = cast("Iterable[Data]", value)
-            return
-
-        raise TypeError(f"value must be Iterable, got {type(value)}")
+        self._data[index] = cast("Iterable[Data]", value)
 
     @override
     def __delitem__(self, index: int | slice) -> None:
@@ -628,7 +635,7 @@ def load(name: str) -> Work:
     if not has(name):
         raise ValueError(f"Work {name} does not exist")
 
-    data = []
+    data: list[Data] = []
     for d in path.iterdir():
         if _is_empty(d) or d.is_file():
             continue

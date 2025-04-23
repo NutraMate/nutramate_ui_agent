@@ -3,6 +3,7 @@
 import logging
 import time
 from datetime import datetime
+from typing import cast
 
 from nutramate_ui_agent.api import storage
 from nutramate_ui_agent.utils import is_testing
@@ -36,10 +37,13 @@ def collect_inbound_data() -> storage.Work:
 
     from .automation_engine.load_inbound_data import CollectInboundData
 
-    result = CollectInboundData(
-        inbound_storage_folder=str(storage.get_inbound_storage_path()),
-        work_storage_folder=str(storage.get_storage_path()),
-    ).execute()
+    result = cast(
+        "dict[str, str]",
+        CollectInboundData(
+            inbound_storage_folder=str(storage.get_inbound_storage_path()),
+            work_storage_folder=str(storage.get_storage_path()),
+        ).execute(),
+    )
 
     if "error" in result:
         raise KrollError(result["error"])
@@ -66,9 +70,13 @@ def send(data: storage.Data) -> None:
     if data.name is None:
         raise ValueError("Data name is required")
 
-    result = KrollUploadPrescription(
-        str(storage.get_data_path(data.work_name, data_name=data.name)), data.start_over
-    ).execute()
+    result = cast(
+        "dict[str, str]",
+        KrollUploadPrescription(
+            str(storage.get_data_path(data.work_name, data_name=data.name)),
+            data.start_over,
+        ).execute(),
+    )
 
     if "error" in result:
         raise KrollError(result["error"])

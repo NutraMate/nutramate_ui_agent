@@ -20,7 +20,12 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, Response
 from fastapi.responses import RedirectResponse
 
-from nutramate_ui_agent.utils import APP_DIR, LOGS_DIR, NOT_FOUND_URL, ROOT_DIR
+from nutramate_ui_agent.utils.constants import (
+    APP_DIR,
+    LOGS_DIR,
+    NOT_FOUND_URL,
+    ROOT_DIR,
+)
 
 APP_SCRIPT_NAME = "pages"
 
@@ -63,10 +68,10 @@ class ColoredFormatter(logging.Formatter, ClassPathMixin):
     @override
     def formatException(
         self,
-        exc_info: tuple[type[BaseException], BaseException, TracebackType | None]
+        ei: tuple[type[BaseException], BaseException, TracebackType | None]
         | tuple[None, None, None],
     ) -> str:
-        exc_text = "".join(traceback.format_exception(*exc_info))
+        exc_text = "".join(traceback.format_exception(*ei))
         return f"{self.COLORS['ERROR']}{exc_text}{Style.RESET_ALL}"
 
 
@@ -75,6 +80,7 @@ class LevelFilter(logging.Filter, ClassPathMixin):
 
     @override
     def __init__(self, level: int) -> None:
+        super().__init__()
         self.level = level
 
     @override

@@ -21,7 +21,7 @@ def create_mock_works(
         for _ in range(len(names))
     ]
 
-    works = []
+    works: list[storage.Work] = []
     for i, work_name in enumerate(names):
         work = storage.Work(
             name=work_name,

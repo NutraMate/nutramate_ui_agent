@@ -1,7 +1,6 @@
 """Test the PrescriptionSelector component of the work page."""
 
 from collections.abc import Iterable
-from typing import cast
 from unittest.mock import patch
 
 import pytest
@@ -47,15 +46,15 @@ def _render() -> _RenderContext:
 
 
 def _get_prev_button(rc: _RenderContext) -> Btn:
-    return cast("Btn", rc.find(Btn).widgets[0])
+    return rc.find(Btn).widgets[0]
 
 
 def _get_select(rc: _RenderContext) -> Select:
-    return cast("Select", rc.find(Select).widgets[0])
+    return rc.find(Select).widgets[0]
 
 
 def _get_next_button(rc: _RenderContext) -> Btn:
-    return cast("Btn", rc.find(Btn).widgets[1])
+    return rc.find(Btn).widgets[1]
 
 
 def test_prev_button_first_item(rc: _RenderContext) -> None:
@@ -127,7 +126,7 @@ def test_prev_button_unchecked_medicines(rc: _RenderContext) -> None:
                 "when all medicines are unchecked"
             )
 
-        field_medicines.value = [storage.Medicine(is_seen=i != 0) for i in range(3)]
+        field_medicines.value = [storage.Medicine(Seen=i != 0) for i in range(3)]
         assert _get_prev_button(rc).disabled, (
             "Previous button should be disabled when at least one medicine is unchecked"
         )
@@ -218,7 +217,7 @@ def test_next_button_unchecked_medicines(rc: _RenderContext) -> None:
                 "Next button should be disabled when all medicines are unchecked"
             )
 
-        field_medicines.value = [storage.Medicine(is_seen=i != 0) for i in range(3)]
+        field_medicines.value = [storage.Medicine(Seen=i != 0) for i in range(3)]
         assert _get_next_button(rc).disabled, (
             "Next button should be disabled when at least one medicine is unchecked"
         )
@@ -264,7 +263,7 @@ def test_select_required_unfilled(rc: _RenderContext) -> None:
                 f"and {i} unchecked medicines"
             )
 
-            field_medicines.value = [storage.Medicine(is_seen=True) for _ in range(i)]
+            field_medicines.value = [storage.Medicine(Seen=True) for _ in range(i)]
             assert _get_select(rc).disabled, (
                 "Select should be disabled with unfilled required fields "
                 "and checked medicines"
