@@ -10,11 +10,11 @@ from collections.abc import Callable, Iterable
 from enum import IntEnum
 from io import BytesIO
 from pathlib import Path
-from typing import cast, override
+from typing import NoReturn, cast, override
 
 from PIL import Image
 
-from nutramate_ui_agent.utils import is_testing, platform, to_ordinal
+from nutramate_ui_agent.utils import is_testing, platform
 from nutramate_ui_agent.utils.constants import APP_DIR
 from nutramate_ui_agent.utils.platform import OperatingSystem, OSNotSupportedError
 
@@ -39,6 +39,10 @@ class ScannerNotFoundError(ScannerError):
 
 class PaperJammedError(ScannerError):
     """Exception raised when the paper in the scanner is jammed."""
+
+
+class NoPaperError(ScannerError):
+    """Exception raised when there is no paper in the scanner."""
 
 
 class Document(ABC):
@@ -226,35 +230,18 @@ class WiaScanner(Scanner):
             )
             self.logger.info("Starting WIA scan.")
 
-            count = 0
             while True:
                 try:
                     # Their indexing starts with 1. Why???
                     image = wia.ShowTransfer(device.Items[1])
                 except pywintypes.com_error as e:
-                    _, description, details, _ = e.args
-
-                    if details is None:
-                        raise ScannerError(description) from e
-
-                    _, _, description, *_, error_code = details
-
-                    match error_code:
-                        case self.ErrorCode.NO_DOCUMENTS_LEFT:
-                            break
-                        case self.ErrorCode.PAPER_JAMMED:
-                            raise PaperJammedError(
-                                "Paper jammed while scanning "
-                                f"{to_ordinal(count + 1)} document."
-                            ) from e
-                        case _:
-                            pass
-
-                    raise ScannerError(f"{error_code}: {description}") from e
+                    try:
+                        self._raise(e)
+                    except NoPaperError:
+                        break
                 else:
                     yield DocumentImpl(image.SaveFile)
                     time.sleep(1)
-                    count += 1
         finally:
             pythoncom.CoUninitialize()  # Cleanup COM
 
@@ -265,9 +252,35 @@ class WiaScanner(Scanner):
 
         pythoncom.CoInitialize()  # Start COM for WIA
         wia = Dispatch("WIA.CommonDialog")  # Attempt to use WIA
-        device = wia.ShowSelectDevice()  # Show device selector
-        pythoncom.CoUninitialize()  # Cleanup COM
+        try:
+            device = wia.ShowSelectDevice()  # Show device selector
+        except pythoncom.com_error as e:
+            try:
+                self._raise(e)
+            except ScannerNotFoundError:
+                return False
+        finally:
+            pythoncom.CoUninitialize()
+
         return device is not None
+
+    def _raise(self, e: Exception) -> NoReturn:
+        _, description, details, _ = e.args
+
+        if details is None:
+            raise ScannerError(description) from e
+
+        _, _, description, *_, error_code = details
+
+        match error_code:
+            case self.ErrorCode.SCANNER_NOT_AVAILABLE:
+                raise ScannerNotFoundError(description) from e
+            case self.ErrorCode.NO_DOCUMENTS_LEFT:
+                raise NoPaperError(description) from e
+            case self.ErrorCode.PAPER_JAMMED:
+                raise PaperJammedError(description) from e
+            case _:
+                raise ScannerError(f"{error_code}: {description}") from e
 
 
 def scan() -> Iterable[Document]:
