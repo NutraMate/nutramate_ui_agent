@@ -1,6 +1,6 @@
 """API module."""
 
-from furl import furl
+import logging
 from http import HTTPStatus
 from typing import Final
 
@@ -9,8 +9,10 @@ import requests
 from nutramate_ui_agent.api.exceptions import RateLimitError, UnauthorizedError
 from nutramate_ui_agent.utils.url import URL
 
-BASE_URL = furl("http://34.239.174.192")
+BASE_URL = URL("http://34.239.174.192")
 USE_LLM: Final[bool] = True
+
+logger = logging.getLogger(__name__)
 
 
 def is_available(url: URL = BASE_URL) -> bool:
@@ -18,12 +20,16 @@ def is_available(url: URL = BASE_URL) -> bool:
 
     :return: True if the service is available, False otherwise
     """
+    logger.info("Checking availability of %s", url)
     try:
-        response = requests.get(url, timeout=5)
+        response = requests.head(url, timeout=5)
     except requests.exceptions.Timeout:
         return False
 
-    return response.status_code == HTTPStatus.OK
+    if response.status_code != HTTPStatus.OK:
+        raise RuntimeError(response.status_code)
+
+    return True
 
 
 def raise_for_status(response: requests.Response) -> None:

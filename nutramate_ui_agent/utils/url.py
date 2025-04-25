@@ -9,19 +9,35 @@ __all__ = ["URL"]
 class URL(str):
     """A URL."""
 
-    __slots__ = ()
+    __slots__ = ("_trailing_slash",)
 
-    @override
-    def __new__(cls, base: str) -> "URL":
-        return str.__new__(cls, base.rstrip("/") + "/")
+    def __new__(cls, base: str, *, trailing_slash: bool = False) -> "URL":
+        """Create a new URL.
 
-    def __truediv__(self, other: str) -> "URL":
+        :param base: The base URL
+        :param trailing_slash: Whether the URL should have a trailing slash
+        """
+        base = base.strip("/")
+        if trailing_slash:
+            base = base + "/"
+
+        obj = super().__new__(cls, base)
+        obj._trailing_slash = trailing_slash
+        return obj
+
+    def __truediv__(self, url: str) -> "URL":
         """Join the URL with another string.
 
         :param other: The other string
         :return: The joined URL
         """
-        return URL(urljoin(str(self), other + "/"))
+        base = str(self).rstrip("/") + "/"
+        url = url.strip("/")
+
+        if self._trailing_slash:
+            url = url + "/"
+
+        return URL(urljoin(base, url), trailing_slash=self._trailing_slash)
 
     @override
     def __repr__(self) -> str:

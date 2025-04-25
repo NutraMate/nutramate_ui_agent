@@ -32,7 +32,7 @@ __all__ = [
     "is_available",
 ]
 
-URL = f"{BASE_URL}/rxs_extractor/upload-prescription"
+URL = BASE_URL / "rxs_extractor" / "upload-prescription"
 
 _MOCK_SAMPLE_PATH = APP_DIR / "assets" / "blank.pdf"
 
@@ -433,7 +433,6 @@ def extract(file: File, *, work_name: str) -> Prescription:
             ),
         )
 
-    print(URL)
     if not is_available(URL):
         raise PrescriptionError("Server is temporarily not available.")
 
