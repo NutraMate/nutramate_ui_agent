@@ -212,5 +212,5 @@ class CreateWorkItems:
 
 if __name__ == "__main__":
     pr_folder = r"C:\Users\kroll.KFP\Desktop\ProgramSpace\samples\stress-test"
-    stg = os.path.join(os.getcwd(), "storage")
+    stg = os.path.join(os.path.dirname(os.getcwd()), "storage")
     cit = CreateWorkItems(pr_folder, stg).execute()

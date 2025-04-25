@@ -439,7 +439,7 @@ def extract(file: File, *, work_name: str) -> Prescription:
     logger.info("Sending file to the server for extraction: %s", file.name)
 
     response = requests.post(
-        URL,
+        str(URL),
         data={
             "use_llm": USE_LLM,
         },
