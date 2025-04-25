@@ -5,9 +5,9 @@ from http import HTTPStatus
 from typing import Final
 
 import requests
+from yarl import URL
 
 from nutramate_ui_agent.api.exceptions import RateLimitError, UnauthorizedError
-from nutramate_ui_agent.utils.url import URL
 
 BASE_URL = URL("http://34.239.174.192")
 USE_LLM: Final[bool] = True
@@ -22,7 +22,7 @@ def is_available(url: URL = BASE_URL) -> bool:
     """
     logger.info("Checking availability of %s", url)
     try:
-        response = requests.head(url, timeout=5)
+        response = requests.head(str(url), timeout=5)
     except requests.exceptions.Timeout:
         return False
 
