@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import ClassVar
 
 import dateutil.parser
-import requests
+import httpx
 from pydantic import (
     BaseModel,
     Field,
@@ -438,7 +438,7 @@ def extract(file: File, *, work_name: str) -> Prescription:
 
     logger.info("Sending file to the server for extraction: %s", file.name)
 
-    response = requests.post(
+    response = httpx.post(
         str(URL),
         data={
             "use_llm": USE_LLM,

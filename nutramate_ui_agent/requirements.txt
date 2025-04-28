@@ -17,3 +17,4 @@ pydantic~=2.11.3
 pywin32; sys_platform == "win32"
 pytwain~=2.3.0; sys_platform == "win32"
 yarl~=1.20.0
+httpx~=0.28.1

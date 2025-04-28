@@ -4,7 +4,8 @@ import logging
 from http import HTTPStatus
 from typing import Final
 
-import requests
+import httpx
+from httpx import Response
 from yarl import URL
 
 from nutramate_ui_agent.api.exceptions import RateLimitError, UnauthorizedError
@@ -22,8 +23,8 @@ def is_available(url: URL = BASE_URL) -> bool:
     """
     logger.info("Checking availability of %s", url)
     try:
-        response = requests.head(str(url), timeout=5)
-    except requests.exceptions.Timeout:
+        response = httpx.head(str(url))
+    except httpx.TimeoutException:
         return False
 
     if response.status_code != HTTPStatus.OK:
@@ -32,7 +33,7 @@ def is_available(url: URL = BASE_URL) -> bool:
     return True
 
 
-def raise_for_status(response: requests.Response) -> None:
+def raise_for_status(response: Response) -> None:
     """Check for the status code and raise an exception if necessary.
     :param response: The response to check.
     :raises RateLimitError: If the rate limit is exceeded.
