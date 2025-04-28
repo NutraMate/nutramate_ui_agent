@@ -44,7 +44,7 @@ sort_by = solara.reactive(0)
 is_descending = solara.reactive(value=False)
 
 
-@components.page
+@components.page()
 def Page() -> None:  # noqa: C901, PLR0915
     """Page to manage all prescriptions."""
     headers = ["Name", "Number of Documents", "Updated At"]

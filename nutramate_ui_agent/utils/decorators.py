@@ -29,8 +29,8 @@ def handle_error(*, router: Router) -> Callable[[Callable[P, T]], Callable[P, T]
 
             try:
                 return func(*args, **kwargs)
-            except UnauthorizedError:
-                logger.info("Redirecting to '%s': Unauthorized", SIGN_IN_URL)
+            except UnauthorizedError as e:
+                logger.info("Redirecting to '%s': '%s'", SIGN_IN_URL, type(e))
                 router.push(SIGN_IN_URL)
             except Exception:
                 logger.exception("Unhandled exception in '%s'", func.__name__)

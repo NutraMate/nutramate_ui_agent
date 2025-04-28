@@ -1474,7 +1474,7 @@ def Controller() -> None:  # noqa: C901, PLR0915
                         ).meta(ref="controller_submit_all_button")
 
 
-@components.page
+@components.page()
 def Page(work_name: str) -> None:
     """Work page."""
     router = solara.use_router()
