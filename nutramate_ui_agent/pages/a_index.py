@@ -14,6 +14,7 @@ from nutramate_ui_agent.api.exceptions import (
     KrollError,
     PrescriptionError,
     RateLimitError,
+    UnauthorizedError,
 )
 from nutramate_ui_agent.api.scanner import (
     PaperJammedError,
@@ -24,6 +25,7 @@ from nutramate_ui_agent.utils import (
     to_ordinal,
 )
 from nutramate_ui_agent.utils.alert import alert
+from nutramate_ui_agent.utils.constants import SIGN_IN_URL
 from nutramate_ui_agent.utils.decorators import handle_error
 from nutramate_ui_agent.utils.file import File
 from nutramate_ui_agent.utils.themes import Color
@@ -258,7 +260,7 @@ def Page() -> None:  # noqa: C901, PLR0915
 
     @handle_error(router=router)
     @handle_overlay
-    def scan() -> None:
+    def scan() -> None:  # noqa: C901
         work = storage.create(
             "Scanned_" + datetime.now().astimezone().strftime("%Y%m%d%H%M%S")
         )
@@ -288,6 +290,9 @@ def Page() -> None:  # noqa: C901, PLR0915
 
                 try:
                     p = prescription.extract(file, work_name=work.name)
+                except UnauthorizedError:
+                    alert.error("Your login session has expired. Please sign in again.")
+                    router.push(SIGN_IN_URL)
                 except RateLimitError:
                     alert.error(
                         "You have reached your daily limit for the "

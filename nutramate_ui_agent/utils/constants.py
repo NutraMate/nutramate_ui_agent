@@ -19,5 +19,6 @@ LOGS_DIR: Final[Path] = ROOT_DIR / "logs"
 
 ERROR_URL = "/error"
 NOT_FOUND_URL = "/not-found"
+SIGN_IN_URL = "/sign-in"
 
 IS_PRODUCTION: Final[bool] = bool(os.getenv("PRODUCTION"))

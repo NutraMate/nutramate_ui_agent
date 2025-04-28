@@ -1,5 +1,7 @@
 """API module."""
 
+# pyright: reportImportCycles=none
+
 import logging
 from http import HTTPStatus
 from typing import Final
@@ -10,7 +12,11 @@ from yarl import URL
 
 from nutramate_ui_agent.api.exceptions import RateLimitError, UnauthorizedError
 
+__all__ = ["BASE_URL", "USE_LLM", "is_available", "raise_for_status"]
+
+
 BASE_URL = URL("http://34.239.174.192")
+
 USE_LLM: Final[bool] = True
 
 logger = logging.getLogger(__name__)
@@ -19,16 +25,20 @@ logger = logging.getLogger(__name__)
 def is_available(url: URL = BASE_URL) -> bool:
     """Check if the service is available.
 
+    :param url: The URL to check
     :return: True if the service is available, False otherwise
+    :raises ValueError: If the given URL is invalid
     """
+    from nutramate_ui_agent.api.auth import get_client
+
     logger.info("Checking availability of %s", url)
     try:
-        response = httpx.head(str(url))
+        response = get_client().head(str(url))
     except httpx.TimeoutException:
         return False
 
     if response.status_code != HTTPStatus.OK:
-        raise RuntimeError(response.status_code)
+        raise ValueError(response.status_code)
 
     return True
 

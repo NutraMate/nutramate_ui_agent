@@ -10,7 +10,6 @@ from pathlib import Path
 from typing import ClassVar
 
 import dateutil.parser
-import httpx
 from pydantic import (
     BaseModel,
     Field,
@@ -18,6 +17,7 @@ from pydantic import (
 )
 
 from nutramate_ui_agent.api import storage
+from nutramate_ui_agent.api.auth import get_client
 from nutramate_ui_agent.api.exceptions import PrescriptionError
 from nutramate_ui_agent.utils import is_testing
 from nutramate_ui_agent.utils.constants import APP_DIR
@@ -397,7 +397,7 @@ def get_empty(file: File, *, work_name: str) -> Prescription:
     )
 
 
-def extract(file: File, *, work_name: str) -> Prescription:
+def extract(file: File, *, work_name: str, overwrite: bool = False) -> Prescription:
     """Extract the prescription from the pdf.
 
     :param file: The file object to extract a prescription from
@@ -405,8 +405,10 @@ def extract(file: File, *, work_name: str) -> Prescription:
     :param overwrite: Whether to overwrite data if it already exists
     :returns: Extracted prescription
     :raises PrescriptionError: If the prescription could not be extracted
+    :raises UnauthorizedError: If the client is unauthorized
     """
-    file = _get_new_file(work_name, file)
+    if not overwrite:
+        file = _get_new_file(work_name, file)
 
     sample_path = storage.get_sample_path(work_name, data_name=file.name)
 
@@ -438,7 +440,7 @@ def extract(file: File, *, work_name: str) -> Prescription:
 
     logger.info("Sending file to the server for extraction: %s", file.name)
 
-    response = httpx.post(
+    response = get_client().post(
         str(URL),
         data={
             "use_llm": USE_LLM,
