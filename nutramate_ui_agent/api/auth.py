@@ -17,8 +17,8 @@ from nutramate_ui_agent.api.exceptions import (
 )
 from nutramate_ui_agent.utils.constants import ROOT_DIR
 
-URL = BASE_URL / "token/"
-REFRESH_URL = URL / "refresh/"
+URL = BASE_URL / "token"
+REFRESH_URL = URL / "refresh"
 
 TOKEN_PATH = ROOT_DIR / "token.json"
 

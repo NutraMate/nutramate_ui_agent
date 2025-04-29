@@ -10,6 +10,7 @@ from reacton import ipyvuetify as rv
 
 from nutramate_ui_agent import components
 from nutramate_ui_agent.api import kroll, prescription, scanner, storage
+from nutramate_ui_agent.api.auth import Token
 from nutramate_ui_agent.api.exceptions import (
     KrollError,
     PrescriptionError,
@@ -291,6 +292,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                 try:
                     p = prescription.extract(file, work_name=work.name)
                 except UnauthorizedError:
+                    Token().logout()
                     alert.error("Your login session has expired. Please sign in again.")
                     router.push(SIGN_IN_URL)
                 except RateLimitError:
