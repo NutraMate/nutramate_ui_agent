@@ -1,6 +1,7 @@
 """Page to update and send the prescriptions to Kroll."""
 
 import logging
+import time
 from collections.abc import Callable, Iterable, Sequence
 from typing import ParamSpec, TypeVar, cast
 
@@ -859,6 +860,7 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
 
     @handle_error(router=router)
     def on_file(files_list: list[File]) -> None:
+        start = time.time()
         files = set(files_list)
         removed: set[File] = set()
 
@@ -884,10 +886,19 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
         medicine_index.value = field_data.value.medicine_index
         field_medicines.value = field_data.value.medicines
 
+        end = time.time()
+
+        logger.info(
+            "Uploaded %d prescriptions in %.6f seconds.",
+            len(data),
+            end - start,
+        )
+
     @handle_error(router=router)
     def extract(file: File, *, overwrite: bool = False) -> Prescription | None:
+        start = time.time()
         try:
-            return prescription.extract(file, work_name=work_name, overwrite=overwrite)
+            p = prescription.extract(file, work_name=work_name, overwrite=overwrite)
         except UnauthorizedError:
             Token().logout()
             alert.error("Your login session has expired. Please sign in again.")
@@ -903,6 +914,16 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
         except Exception:
             alert.error(f"Something went wrong for the prescription '{file.name}'. ")
             logger.exception("")
+        else:
+            end = time.time()
+
+            logger.info(
+                "Extracted the prescription '%s' in %.6f seconds.",
+                file.name,
+                end - start,
+            )
+
+            return p
 
         return None
 
@@ -949,6 +970,7 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
 
         try:
             for i, doc in enumerate(scanner.scan()):
+                start = time.time()
                 data_name = f"scanned_{get_random_string(5)}.jpg"
                 doc_data = doc.data()
 
@@ -985,6 +1007,13 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
                 work.value.save()
 
                 overlay_message.value = f"Scanning the {to_ordinal(i + 2)} document..."
+                end = time.time()
+
+                logger.info(
+                    "Scanned the document '%s' in %.6f seconds.",
+                    file.name,
+                    end - start,
+                )
         except ScannerNotFoundError:
             alert.error("Could not find a connected scanner.")
             return
@@ -1014,6 +1043,8 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
     @handle_error(router=router)
     @_handle_overlay
     def re_extract() -> None:
+        start = time.time()
+
         logger.info("Re-extracting the prescription...")
         _save_all()
 
@@ -1026,10 +1057,16 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
 
         _save_all()
 
+        end = time.time()
+        logger.info("Re-extracted the prescription in %.6f seconds.", end - start)
+
     @handle_error(router=router)
     def re_extract_all() -> None:
+        start = time.time()
+
         logger.info("Re-extracting all prescriptions...")
         _save_all()
+
         work.value = work.value.replace(
             data=extract_files(
                 [d.prescription_file for d in work.value],
@@ -1043,6 +1080,9 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
         field_medicines.value = field_data.value.medicines
 
         _save_all()
+
+        end = time.time()
+        logger.info("Re-extracted all prescriptions in %.6f seconds.", end - start)
 
     @handle_error(router=router)
     def delete() -> None:
@@ -1115,6 +1155,7 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
 
             @handle_error(router=router)
             def on_more(files: list[File]) -> None:
+                start = time.time()
                 _save_all()
                 old_work = work.value
 
@@ -1134,6 +1175,14 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
                 alert.success(f"Added {len(data)} more prescription(s).")
 
                 _navigate(len(old_work))
+
+                end = time.time()
+
+                logger.info(
+                    "Uploaded %d more prescriptions in %.6f seconds",
+                    len(data),
+                    end - start,
+                )
 
             with (
                 solara.Tooltip(

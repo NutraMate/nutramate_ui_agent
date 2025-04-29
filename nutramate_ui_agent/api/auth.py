@@ -185,7 +185,7 @@ class Auth(httpx.Auth):
 
             self._set_headers(request)
 
-        yield request
+            yield request
 
     def _set_headers(self, request: Request) -> None:
         request.headers["Authorization"] = f"Bearer {self._token!s}"
