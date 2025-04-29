@@ -61,13 +61,13 @@ class Token:
         :param password: Password
         :raises InvalidCredentialsError: If the username or password is invalid
         """
-        logger.info("Logging in as %s", username)
+        logger.info("Logging in as '%s'", username)
         response = httpx.post(
             str(URL),
             json={"username": username, "password": password},
         )
 
-        if response.status_code == HTTPStatus.FORBIDDEN:
+        if response.status_code == HTTPStatus.UNAUTHORIZED:
             raise InvalidCredentialsError
 
         response.raise_for_status()
@@ -132,9 +132,11 @@ class Token:
             json={"refresh": self._refresh},
         )
 
-        if response.status_code == HTTPStatus.FORBIDDEN:
+        if response.status_code == HTTPStatus.UNAUTHORIZED:
             if self._username is None or self._password is None:
                 raise RefreshTokenExpiredError
+
+            logger.info("Re-creating tokens using username and password on memory")
 
             try:
                 self.login(username=self._username, password=self._password)

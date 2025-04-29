@@ -71,12 +71,12 @@ class TestToken:
         """Test an unsuccessful login.
 
         This test verifies that the login method correctly raises an
-        InvalidCredentialsError when the API returns a 403 response.
+        InvalidCredentialsError when the API returns a 401 response.
 
         It mocks the HTTP POST request to simulate an invalid login response
         and checks that the InvalidCredentialsError is raised.
         """
-        mock_response = MagicMock(status_code=403)
+        mock_response = MagicMock(status_code=401)
 
         with patch(get_patch_target(auth.httpx.post), return_value=mock_response):
             token = Token()
@@ -162,7 +162,7 @@ class TestToken:
         token when the API returns a successful response after retrying the
         refresh request with the login credentials.
 
-        It mocks the HTTP POST request to simulate a forbidden response first
+        It mocks the HTTP POST request to simulate an unauthorized response first
         and then a successful refresh response, and checks that the Token
         instance is correctly populated with the new access token and the
         client is logged in.
@@ -172,7 +172,7 @@ class TestToken:
         token._username = self.USERNAME
         token._password = self.PASSWORD
 
-        forbidden_response = MagicMock(status_code=403)
+        forbidden_response = MagicMock(status_code=401)
         login_response = MagicMock(status_code=200)
         login_response.json.return_value = {
             "access": self.ACCESS_TOKEN,
@@ -194,8 +194,8 @@ class TestToken:
         expired and there are no login credentials available to login again.
 
         This test verifies that the refresh method correctly raises a
-        RefreshTokenExpiredError when the API returns a 403 response and there are
-        no login credentials available to login again.
+        RefreshTokenExpiredError when the API returns a unauthorized response and
+        there are no login credentials available to login again.
 
         It mocks the HTTP POST request to simulate a forbidden response and checks
         that the RefreshTokenExpiredError is raised.
@@ -205,7 +205,7 @@ class TestToken:
         token._username = None
         token._password = None
 
-        mock_response = MagicMock(status_code=403)
+        mock_response = MagicMock(status_code=401)
 
         with (
             patch(get_patch_target(auth.httpx.post), return_value=mock_response),
@@ -218,10 +218,10 @@ class TestToken:
         expired and the login credentials are invalid.
 
         This test verifies that the refresh method correctly raises a
-        RefreshTokenExpiredError when the API returns a 403 response and the
+        RefreshTokenExpiredError when the API returns a unauthorized response and the
         login credentials are invalid.
 
-        It mocks the HTTP POST request to simulate a forbidden response and checks
+        It mocks the HTTP POST request to simulate a unauthorized response and checks
         that the RefreshTokenExpiredError is raised.
         """
         token = Token()
@@ -229,7 +229,7 @@ class TestToken:
         token._username = "invalid_username"
         token._password = "invalid_password"
 
-        mock_response = MagicMock(status_code=403)
+        mock_response = MagicMock(status_code=401)
 
         with (
             patch(get_patch_target(auth.httpx.post), return_value=mock_response),
