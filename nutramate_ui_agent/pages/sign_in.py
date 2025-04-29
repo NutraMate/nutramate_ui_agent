@@ -1,5 +1,7 @@
 """Sign in page."""
 
+import logging
+
 import solara
 
 from nutramate_ui_agent import components
@@ -8,6 +10,8 @@ from nutramate_ui_agent.api.exceptions import InvalidCredentialsError
 from nutramate_ui_agent.utils.alert import alert
 from nutramate_ui_agent.utils.decorators import handle_error
 from nutramate_ui_agent.utils.themes import Color
+
+logger = logging.getLogger(__name__)
 
 
 @components.page(is_login_required=False)
@@ -34,6 +38,9 @@ def Page() -> None:
             alert.error(
                 "Invalid username or password. Please check your details and try again."
             )
+        except Exception:
+            alert.error("Something went wrong. Please try again later.")
+            logger.exception("")
         else:
             router.push("/")
 
