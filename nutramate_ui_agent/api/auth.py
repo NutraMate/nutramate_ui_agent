@@ -14,7 +14,6 @@ from nutramate_ui_agent.api.exceptions import (
     InvalidCredentialsError,
     RefreshTokenExpiredError,
     TokenNotFoundError,
-    UnauthorizedError,
 )
 from nutramate_ui_agent.utils.constants import ROOT_DIR
 
@@ -169,14 +168,10 @@ class Auth(httpx.Auth):
     def __init__(self) -> None:
         """Initialize the Auth class and load the token from the file system.
 
-        :raises UnauthorizedError: If the token file is not found
+        :raises TokenNotFoundError: If the token file is not found
         """
         super().__init__()
-
-        try:
-            self._token = Token()
-        except TokenNotFoundError as e:
-            raise UnauthorizedError("Could not find the saved token") from e
+        self._token = Token()
 
     @override
     def auth_flow(self, request: Request) -> Generator[Request, Response]:

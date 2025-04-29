@@ -1,12 +1,16 @@
 """Auth test cases."""
 
 import json
+from http import HTTPStatus
+from types import GeneratorType
 from unittest.mock import MagicMock, patch
 
+import httpx
 import pytest
+from httpx import Request, Response
 
 from nutramate_ui_agent.api import auth
-from nutramate_ui_agent.api.auth import Token
+from nutramate_ui_agent.api.auth import Auth, Token, get_client
 from nutramate_ui_agent.api.exceptions import (
     InvalidCredentialsError,
     RefreshTokenExpiredError,
@@ -337,3 +341,101 @@ class TestToken:
         token._access = "abc"
         token._refresh = "xyz"
         assert repr(token) == "Token(access=abc, refresh=xyz)"
+
+
+class TestAuth:
+    """Test cases for the Auth middleware."""
+
+    ACCESS_TOKEN = "access_token"
+    REFRESH_TOKEN = "refresh_token"
+    USERNAME = "username"
+    PASSWORD = "password"
+
+    def setup_method(self) -> None:
+        """Reset the state of the Auth class for each test case.
+
+        This method is a pytest setup_method fixture that resets the state of the
+        Auth class for each test case. It sets up a request object that is used
+        throughout the test cases.
+        """
+        self.request = Request("POST", "https://test.com/test")
+
+    def test_init_raises_when_token_not_found(self) -> None:
+        """Test that Auth initialization raises TokenNotFoundError.
+
+        This test verifies that the Auth object raises a TokenNotFoundError
+        when the Token is not found. It mocks the Token class to simulate
+        a TokenNotFoundError and checks that this exception is raised.
+        """
+        with (
+            patch(get_patch_target(auth.Token), side_effect=TokenNotFoundError),
+            pytest.raises(TokenNotFoundError),
+        ):
+            Auth()
+
+    def test_auth_flow_sets_authorization_header(self) -> None:
+        """Test that the auth_flow sets the Authorization header on the request.
+
+        This test verifies that the auth_flow sets the Authorization header
+        on the request with the access token. It creates a fake token that
+        returns the access token when cast to a string, and checks that the
+        Authorization header is set on the request when the auth_flow is
+        run.
+        """
+        mock_token = MagicMock()
+        mock_token.__str__.return_value = self.ACCESS_TOKEN
+
+        with patch(get_patch_target(auth.Token), return_value=mock_token):
+            auth_obj = Auth()
+            flow = auth_obj.auth_flow(self.request)
+
+        assert isinstance(flow, GeneratorType)
+
+        # Run first part of flow
+        response = next(flow)  # this yields the request
+        assert self.request.headers["Authorization"] == f"Bearer {self.ACCESS_TOKEN}"
+        assert response is self.request  # request is yielded first
+
+    def test_auth_flow_refreshes_and_retries_on_401(self) -> None:
+        """Test that the auth_flow refreshes the token and
+        retries the request on a 401 response.
+
+        This test verifies that the auth_flow correctly refreshes the access token
+        and retries the request when the server returns a 401 Unauthorized response.
+        It mocks the Token class to simulate token refresh behavior and checks that
+        the Authorization header is reset on the request and the flow is retried.
+        """
+        mock_token = MagicMock()
+        mock_token.__str__.return_value = self.ACCESS_TOKEN
+
+        unauthorized_response = Response(HTTPStatus.UNAUTHORIZED)
+
+        with patch(get_patch_target(auth.Token), return_value=mock_token):
+            auth_obj = Auth()
+            flow = auth_obj.auth_flow(self.request)
+
+            # First request
+            first_request = next(flow)
+            assert first_request is self.request
+
+            # Simulate 401 response
+            second_request = flow.send(unauthorized_response)
+
+            assert second_request is self.request
+            mock_token.refresh.assert_called_once()
+            assert (
+                self.request.headers["Authorization"] == f"Bearer {self.ACCESS_TOKEN}"
+            )
+
+
+def test_get_client() -> None:
+    """Test that the get_client function returns an httpx client with
+    the Auth middleware.
+
+    This test verifies that the get_client function returns an httpx client
+    with the Auth middleware. It checks that the client is an instance of
+    httpx.Client and that its auth attribute is an instance of Auth.
+    """
+    client = get_client()
+    assert isinstance(client, httpx.Client)
+    assert isinstance(client.auth, Auth)
