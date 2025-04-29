@@ -6,7 +6,6 @@ import solara
 import solara.lab
 from dotenv import load_dotenv
 from reacton import ipyvuetify as rv
-from reacton.core import Element
 
 from nutramate_ui_agent import components
 from nutramate_ui_agent.api import email_
@@ -19,6 +18,9 @@ if not load_dotenv():
     raise RuntimeError("Failed to load environment variables")
 
 logger = logging.getLogger(__name__)
+
+
+HEADER_EXCLUDE_PATHS = {"/sign-in"}
 
 
 @components.component
@@ -89,8 +91,7 @@ def Header() -> None:
                 "justify-content": "center",
             },
         ):
-            image = components.Image(
-                "public/images/logo.webp",
+            logo = components.Logo(
                 style={
                     "width": "100%",
                     "height": "auto",
@@ -101,7 +102,7 @@ def Header() -> None:
                 for func in listeners.get_on_home_listeners():
                     func()
 
-            rv.use_event(image, "click", lambda *_: on_click())  # pyright: ignore[reportUnknownLambdaType]
+            rv.use_event(logo, "click", lambda *_: on_click())  # pyright: ignore[reportUnknownLambdaType]
 
         solara.Text(
             "Empowering pharmacies with AI",
@@ -146,14 +147,25 @@ def Header() -> None:
 
 
 @components.component
-def Layout(children: list[Element[None]]) -> None:
+def Layout(children: list[components.Component]) -> None:
     """Layout for the pages."""
+    router = solara.use_router()
     padding = "1rem"
 
     solara.lab.theme.themes.light.primary = Color.primary
+
+    components = [AlertProvider()]
+
+    if router.path not in HEADER_EXCLUDE_PATHS:
+        components.append(Header())
+    else:
+        padding = "0"
+
+    components.extend(children)
+
     solara.Column(
         gap="0",
-        children=[AlertProvider(), Header(), *children],
+        children=components,
         style={
             "height": f"calc(100vh - {padding})",
             "padding": f"0 {padding}",

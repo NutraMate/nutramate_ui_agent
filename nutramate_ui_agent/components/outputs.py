@@ -17,6 +17,7 @@ __all__ = [
     "ConfirmationDialog",
     "Dialog",
     "Image",
+    "Logo",
     "Overlay",
     "PDFViewer",
     "ProgressCircular",
@@ -89,7 +90,7 @@ def PDFViewer(data: bytes | str, style: dict[str, str] | None = None) -> None:
 
 
 @component
-def Image(path: str | Path, style: dict[str, str] | None = None) -> None:
+def Image(path: str | Path, *, style: dict[str, str] | None = None) -> None:
     """Image component.
 
     :param path: Path to the image
@@ -103,6 +104,15 @@ def Image(path: str | Path, style: dict[str, str] | None = None) -> None:
         style_=flatten_style(style),
         attributes={"src": f"data:image/{path.suffix};base64,{value}"},
     )
+
+
+@component
+def Logo(style: dict[str, str] | None = None) -> None:
+    """Render the company logo as an image component.
+
+    :param style: CSS styles to apply to the logo image
+    """
+    Image("public/images/logo.webp", style=style)
 
 
 @component

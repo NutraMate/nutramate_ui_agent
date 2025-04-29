@@ -4,18 +4,99 @@ import solara
 
 from nutramate_ui_agent import components
 from nutramate_ui_agent.api.auth import Token
+from nutramate_ui_agent.api.exceptions import InvalidCredentialsError
 from nutramate_ui_agent.utils.alert import alert
+from nutramate_ui_agent.utils.decorators import handle_error
+from nutramate_ui_agent.utils.themes import Color
 
 
 @components.page(is_login_required=False)
 def Page() -> None:
     """Sign in page component."""
     router = solara.use_router()
-    solara.Text("Sign In")
 
+    username = solara.use_reactive("")
+    password = solara.use_reactive("")
+
+    @handle_error(router=router)
     def login() -> None:
-        Token().login(username="admin", password="pass")  # noqa: S106
-        alert.success("Logged in as 'admin'")
-        router.push("/")
+        if username.value.strip() == "":
+            alert.error("Username is required.")
+            return
 
-    solara.Button("Login", on_click=login)
+        if password.value.strip() == "":
+            alert.error("Password is required.")
+            return
+
+        try:
+            Token().login(username=username.value, password=password.value)
+        except InvalidCredentialsError:
+            alert.error(
+                "Invalid username or password. Please check your details and try again."
+            )
+        else:
+            router.push("/")
+
+    with solara.Row(
+        gap="0", style={"align-items": "center", "width": "100vw", "height": "100vh"}
+    ):
+        with solara.Div(
+            style={
+                "display": "flex",
+                "flex-direction": "column",
+                "position": "relative",
+                "width": "50%",
+                "height": "100%",
+            }
+        ):
+            components.Image(
+                "public/images/sign_in_background.webp",
+                style={
+                    "width": "auto",
+                    "height": "100%",
+                    "object-fit": "cover",
+                    "filter": "brightness(50%)",
+                },
+            )
+            components.Logo(
+                style={
+                    "position": "absolute",
+                    "top": "50%",
+                    "left": "50%",
+                    "transform": "translate(-50%, -50%)",
+                    "width": "60%",
+                    "height": "auto",
+                }
+            )
+
+        with solara.Column(style={"width": "50%", "padding": "0 5rem"}):
+            solara.Text(
+                "Welcome Back!", style={"font-weight": "bold", "font-size": "2rem"}
+            )
+            solara.Text(
+                "Please sign in to continue",
+                style={
+                    "font-size": "1.2rem",
+                },
+            )
+            with solara.Div(style={"margin": "2rem 0"}):
+                solara.InputText(
+                    "User Name", on_value=username.set, continuous_update=True
+                )
+                solara.InputText(
+                    "Password",
+                    password=True,
+                    on_value=password.set,
+                    continuous_update=True,
+                )
+            solara.Button(
+                "Sign In",
+                color=Color.primary,
+                block=True,
+                x_large=True,
+                on_click=login,
+                disabled=username.value.strip() == "" or password.value.strip() == "",
+                style={
+                    "color": "white",
+                },
+            )
