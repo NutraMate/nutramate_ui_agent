@@ -10,6 +10,7 @@ from reacton import ipyvuetify as rv
 
 from nutramate_ui_agent.components import Component, component
 from nutramate_ui_agent.utils import flatten_style
+from nutramate_ui_agent.utils.constants import IMAGES_DIR
 from nutramate_ui_agent.utils.themes import Color, Style
 
 __all__ = [
@@ -90,13 +91,12 @@ def PDFViewer(data: bytes | str, style: dict[str, str] | None = None) -> None:
 
 
 @component
-def Image(path: str | Path, *, style: dict[str, str] | None = None) -> None:
+def Image(path: Path, *, style: dict[str, str] | None = None) -> None:
     """Image component.
 
     :param path: Path to the image
     :param style: CSS styles to apply
     """
-    path = Path(path)
     value = base64.b64encode(path.read_bytes()).decode()
 
     rv.Html(
@@ -112,7 +112,7 @@ def Logo(style: dict[str, str] | None = None) -> None:
 
     :param style: CSS styles to apply to the logo image
     """
-    Image("public/images/logo.webp", style=style)
+    Image(IMAGES_DIR / "logo.webp", style=style)
 
 
 @component
