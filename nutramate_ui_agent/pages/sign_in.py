@@ -43,14 +43,6 @@ def Page() -> None:
     @handle_error(router=router)
     @handle_loading
     def login() -> None:
-        if username.value.strip() == "":
-            alert.error("Username is required.")
-            return
-
-        if password.value.strip() == "":
-            alert.error("Password is required.")
-            return
-
         try:
             Token().login(username=username.value, password=password.value)
         except InvalidCredentialsError:
@@ -112,14 +104,14 @@ def Page() -> None:
                     on_value=username.set,
                     continuous_update=True,
                     disabled=is_loading.value,
-                )
+                ).meta(ref="username_text_field")
                 solara.InputText(
                     "Password",
                     password=True,
                     on_value=password.set,
                     continuous_update=True,
                     disabled=is_loading.value,
-                )
+                ).meta(ref="password_text_field")
             solara.Button(
                 "Sign In",
                 color=Color.primary,
@@ -135,4 +127,4 @@ def Page() -> None:
                     "color": "white",
                 },
                 loading=is_loading.value,
-            )
+            ).meta(ref="sign_in_button")
