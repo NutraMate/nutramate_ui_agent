@@ -84,6 +84,7 @@ class Token:
 
     def logout(self) -> None:
         """Logout and delete the saved token."""
+        logger.info("Logging out")
         self._access = None
         self._refresh = None
 
