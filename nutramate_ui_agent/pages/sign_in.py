@@ -1,6 +1,8 @@
 """Sign in page."""
 
 import logging
+from collections.abc import Callable
+from typing import ParamSpec, TypeVar
 
 import solara
 
@@ -13,16 +15,33 @@ from nutramate_ui_agent.utils.themes import Color
 
 logger = logging.getLogger(__name__)
 
+P = ParamSpec("P")
+T = TypeVar("T")
+
 
 @components.page(is_login_required=False)
 def Page() -> None:
     """Sign in page component."""
     router = solara.use_router()
 
+    is_loading = solara.use_reactive(value=False)
+
     username = solara.use_reactive("")
     password = solara.use_reactive("")
 
+    def handle_loading(func: Callable[P, T]) -> Callable[P, T]:
+        def wrapper(*args: P.args, **kwargs: P.kwargs) -> T:
+            is_loading.value = True
+
+            try:
+                return func(*args, **kwargs)
+            finally:
+                is_loading.value = False
+
+        return wrapper
+
     @handle_error(router=router)
+    @handle_loading
     def login() -> None:
         if username.value.strip() == "":
             alert.error("Username is required.")
@@ -36,10 +55,11 @@ def Page() -> None:
             Token().login(username=username.value, password=password.value)
         except InvalidCredentialsError:
             alert.error(
-                "Invalid username or password. Please check your details and try again."
+                "User Name or Password is incorrect. "
+                "Please check your details and try again."
             )
         except Exception:
-            alert.error("Something went wrong. Please try again later.")
+            alert.error("Something went wrong on our end. Please try again later.")
             logger.exception("")
         else:
             router.push("/")
@@ -88,13 +108,17 @@ def Page() -> None:
             )
             with solara.Div(style={"margin": "2rem 0"}):
                 solara.InputText(
-                    "User Name", on_value=username.set, continuous_update=True
+                    "User Name",
+                    on_value=username.set,
+                    continuous_update=True,
+                    disabled=is_loading.value,
                 )
                 solara.InputText(
                     "Password",
                     password=True,
                     on_value=password.set,
                     continuous_update=True,
+                    disabled=is_loading.value,
                 )
             solara.Button(
                 "Sign In",
@@ -102,8 +126,13 @@ def Page() -> None:
                 block=True,
                 x_large=True,
                 on_click=login,
-                disabled=username.value.strip() == "" or password.value.strip() == "",
+                disabled=(
+                    username.value.strip() == ""
+                    or password.value.strip() == ""
+                    or is_loading.value
+                ),
                 style={
                     "color": "white",
                 },
+                loading=is_loading.value,
             )
