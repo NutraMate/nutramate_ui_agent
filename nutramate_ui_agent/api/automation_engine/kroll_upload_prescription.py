@@ -638,7 +638,7 @@ class KrollUploadPrescription:
         if current_screen == "drug_profile":
 
             search_for = ["pack size"]
-            search_result = self._find_words_positions(search_for, screen_section="quad_3", right_node=1)
+            search_result = self._find_words_positions(search_for, screen_section="lower_half", right_node=1)
 
             for word in search_result:
                 if word["word"] == "pack size" and len(word["positions"]):
