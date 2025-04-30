@@ -10,7 +10,6 @@ from nutramate_ui_agent import components
 from nutramate_ui_agent.api.auth import Token
 from nutramate_ui_agent.api.exceptions import InvalidCredentialsError
 from nutramate_ui_agent.utils.alert import alert
-from nutramate_ui_agent.utils.constants import IMAGES_DIR
 from nutramate_ui_agent.utils.decorators import handle_error
 from nutramate_ui_agent.utils.themes import Color
 
@@ -78,7 +77,7 @@ def Page() -> None:
             }
         ):
             components.Image(
-                IMAGES_DIR / "sign_in_background.webp",
+                "sign_in_background.webp",
                 style={
                     "width": "auto",
                     "height": "100%",

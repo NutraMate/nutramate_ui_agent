@@ -91,12 +91,19 @@ def PDFViewer(data: bytes | str, style: dict[str, str] | None = None) -> None:
 
 
 @component
-def Image(path: Path, *, style: dict[str, str] | None = None) -> None:
+def Image(path: str | Path, *, style: dict[str, str] | None = None) -> None:
     """Image component.
 
-    :param path: Path to the image
+    :param path: Path to the image, or image name in `IMAGES_DIR`
     :param style: CSS styles to apply
+    :raises ValueError: If the image does not exist
     """
+    if isinstance(path, str):
+        path = IMAGES_DIR / path
+
+    if not path.exists():
+        raise ValueError(f"Image '{path}' does not exist")
+
     value = base64.b64encode(path.read_bytes()).decode()
 
     rv.Html(
@@ -112,7 +119,7 @@ def Logo(style: dict[str, str] | None = None) -> None:
 
     :param style: CSS styles to apply to the logo image
     """
-    Image(IMAGES_DIR / "logo.webp", style=style)
+    Image("logo.webp", style=style)
 
 
 @component
