@@ -32,7 +32,7 @@ source venv/bin/activate
 Install the dependencies
 
 ```bash
-pip install -r nutramate_ui_agent/requirements-dev.txt
+pip install .[dev]
 ```
 
 Following command installs the git hook scripts that runs before every commit.
@@ -70,7 +70,7 @@ source venv/bin/activate
 Install the dependencies
 
 ```bash
-pip install -r nutramate_ui_agent/requirements.txt
+pip install .
 ```
 
 Run the application
@@ -127,4 +127,12 @@ Run the pre-commit hooks
 
 ```bash
 pre-commit run --all-files
+```
+
+## Continuous Deployment
+
+Build the application
+
+```bash
+python -m build
 ```
