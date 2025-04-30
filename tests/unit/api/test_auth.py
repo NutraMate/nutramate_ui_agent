@@ -168,6 +168,7 @@ class TestToken:
         client is logged in.
         """
         token = Token()
+        token._access = self.ACCESS_TOKEN
         token._refresh = self.REFRESH_TOKEN
         token._username = self.USERNAME
         token._password = self.PASSWORD
@@ -201,6 +202,7 @@ class TestToken:
         that the RefreshTokenExpiredError is raised.
         """
         token = Token()
+        token._access = self.ACCESS_TOKEN
         token._refresh = self.REFRESH_TOKEN
         token._username = None
         token._password = None
@@ -225,6 +227,7 @@ class TestToken:
         that the RefreshTokenExpiredError is raised.
         """
         token = Token()
+        token._access = self.ACCESS_TOKEN
         token._refresh = self.REFRESH_TOKEN
         token._username = "invalid_username"
         token._password = "invalid_password"
