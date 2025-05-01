@@ -256,7 +256,7 @@ class Data(RequiredMixin, BaseModel, Replaceable):
 
     prescription_file: File = Field(default_factory=File, exclude=True)
     corrected_prescription_file: File = Field(default_factory=File, exclude=True)
-    start_over: bool = Field(default=True, exclude=True)
+    start_over: bool = Field(default=True, alias="StartOver")
     medicine_index: int = Field(default=0, exclude=True)
 
     model_config = {
