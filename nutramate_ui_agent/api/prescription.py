@@ -7,7 +7,6 @@ import shutil
 import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import ClassVar
 
 import dateutil.parser
 import requests
@@ -15,6 +14,7 @@ from pydantic import (
     BaseModel,
     Field,
     field_validator,
+    model_validator,
 )
 
 from nutramate_ui_agent.api import storage
@@ -88,70 +88,41 @@ class Patient(BaseModel):
 class Medicine(BaseModel):
     """Medicine data."""
 
-    _DEFAULT_IS_SUBSTITUTION_ALLOWED: ClassVar[bool] = False
-    _DEFAULT_IS_SPECIAL_CASE: ClassVar[bool] = False
-    _DEFAULT_QUANTITY: ClassVar[int] = 1
-    _DEFAULT_REFILLS: ClassVar[int] = 0
-    _DEFAULT_DAYS: ClassVar[int] = 1
-
-    is_substitution_allowed: bool = Field(
-        default=_DEFAULT_IS_SUBSTITUTION_ALLOWED, alias="SubstitutionAllowed"
-    )
+    is_substitution_allowed: bool = Field(default=False, alias="SubstitutionAllowed")
     generic_name: str = Field(default="", alias="GenericName")
     brand_name: str = Field(default="", alias="BrandName")
+
+    din: str = Field(default="", alias="DIN")
+    pack_size: str = Field(default="", alias="PackSize")
+
     strength: str = Field(default="", alias="Strength")
     form: str = Field(default="", alias="Form")
-    is_special_case: bool = Field(
-        default=_DEFAULT_IS_SPECIAL_CASE, alias="Special_Case"
-    )
+    is_special_case: bool = Field(default=False, alias="Special_Case")
     additional_action: str = Field(default="", alias="Additional_Action")
     sig_instruction: str = Field(default="", alias="Sig-Instruction")
-    quantity: int = Field(default=_DEFAULT_QUANTITY, alias="Quantity")
-    refills: int = Field(default=_DEFAULT_REFILLS, alias="Refills")
-    days: int = Field(default=_DEFAULT_DAYS, alias="Days")
+    quantity: int = Field(default=1, alias="Quantity")
+    refills: int = Field(default=0, alias="Refills")
+    days: int = Field(default=1, alias="Days")
     route: str = Field(default="", alias="Route")
     start_date: datetime = Field(default=_DEFAULT_DATE, alias="Start-Date")
     end_date: datetime = Field(default=_DEFAULT_DATE, alias="End-Date")
 
-    @field_validator("is_substitution_allowed", mode="before")
+    @model_validator(mode="before")
     @classmethod
-    def _parse_is_substitution_allowed(cls, value: object) -> object:
-        if value == "":
-            return Medicine._DEFAULT_IS_SUBSTITUTION_ALLOWED
+    def _remove_empty_strings(cls, values: dict[str, object]) -> dict[str, object]:
+        """Remove keys with empty string values from the model,
+        so that the fields hold the default values instead.
+        """
+        removed_keys: set[str] = set()
 
-        return value
+        for key, value in values.items():
+            if value == "":
+                removed_keys.add(key)
 
-    @field_validator("is_special_case", mode="before")
-    @classmethod
-    def _parse_is_special_case(cls, value: object) -> object:
-        if value == "":
-            return Medicine._DEFAULT_IS_SPECIAL_CASE
+        for key in removed_keys:
+            values.pop(key)
 
-        return value
-
-    @field_validator("quantity", mode="before")
-    @classmethod
-    def _parse_quantity(cls, value: object) -> object:
-        if value == "":
-            return Medicine._DEFAULT_QUANTITY
-
-        return value
-
-    @field_validator("refills", mode="before")
-    @classmethod
-    def _parse_refills(cls, value: object) -> object:
-        if value == "":
-            return Medicine._DEFAULT_REFILLS
-
-        return value
-
-    @field_validator("days", mode="before")
-    @classmethod
-    def _parse_days(cls, value: object) -> object:
-        if value == "":
-            return Medicine._DEFAULT_DAYS
-
-        return value
+        return values
 
     @field_validator("start_date", "end_date", mode="before")
     @classmethod
@@ -311,6 +282,8 @@ _MOCK_PRESCRIPTION_JSON = {
             "SubstitutionAllowed": False,
             "GenericName": "",
             "BrandName": "Advil",
+            "DIN": "123456789",
+            "PackSize": "2x10ml",
             "Strength": "325mg",
             "Form": "Tablet",
             "Special_Case": False,
@@ -327,6 +300,8 @@ _MOCK_PRESCRIPTION_JSON = {
             "SubstitutionAllowed": True,
             "GenericName": "Acetaminophen",
             "BrandName": "Tylenol",
+            "DIN": "123456789",
+            "PackSize": "2x10ml",
             "Strength": "325mg",
             "Form": "Tablet",
             "Special_Case": True,
@@ -338,6 +313,24 @@ _MOCK_PRESCRIPTION_JSON = {
             "Route": "Oral",
             "Start-Date": "01-JAN-2022",
             "End-Date": "01-JAN-2022",
+        },
+        {
+            "SubstitutionAllowed": "",
+            "GenericName": "",
+            "BrandName": "",
+            "DIN": "",
+            "PackSize": "",
+            "Strength": "",
+            "Form": "",
+            "Special_Case": "",
+            "Additional_Action": "",
+            "Sig-Instruction": "",
+            "Quantity": "",
+            "Refills": "",
+            "Days": "",
+            "Route": "",
+            "Start-Date": "",
+            "End-Date": "",
         },
     ],
 }

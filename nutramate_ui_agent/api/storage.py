@@ -25,6 +25,7 @@ from pydantic import (
     computed_field,
     field_serializer,
     field_validator,
+    model_validator,
 )
 
 from nutramate_ui_agent.utils import is_testing
@@ -187,6 +188,23 @@ class Medicine(RequiredMixin, BaseModel, Replaceable):
 
     is_seen: bool = Field(default=False, alias="Seen")
     is_deleted: bool = Field(default=False, exclude=True)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _remove_empty_strings(cls, values: dict[str, object]) -> dict[str, object]:
+        """Remove keys with empty string values from the model,
+        so that the fields hold the default values instead.
+        """
+        removed_keys: set[str] = set()
+
+        for key, value in values.items():
+            if value == "":
+                removed_keys.add(key)
+
+        for key in removed_keys:
+            values.pop(key)
+
+        return values
 
     @property
     def name(self) -> str:
