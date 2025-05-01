@@ -414,6 +414,7 @@ class KrollUploadPrescription:
                         self.ui_action.sleep(0.5)
                         current_screen = self._get_current_screen(looking_for=["upload_prescription"], retry=10)
                         if current_screen == "upload_prescription":
+                            self.ui_action.sleep(2)
 
                             rx_count_flag = False
                             for _ in range(self.default_retry):
@@ -532,7 +533,7 @@ class KrollUploadPrescription:
             rx_strength = rx_strength_org
 
         rx_strength = re.sub(r"[^\d.]", "", rx_strength)
-        rx_search = f"{rx_name},{rx_strength}"
+        rx_search = f"{rx_name},{rx_strength}" if len(rx_strength) else {rx_name}
 
         self.ui_action.ctrl_hotkey("d")
         self.ui_action.ctrl_hotkey("a")
@@ -541,13 +542,17 @@ class KrollUploadPrescription:
         self.ui_action.write_text(text=rx_search, action="enter")
         self.ui_action.sleep(1)
 
-        current_screen = self._get_current_screen(looking_for=["drop_off", "drug_search_list"])
+        current_screen = self._get_current_screen(looking_for=["drop_off", "drug_search_list", "drug_profile"])
 
         if current_screen == "drop_off":
             self.logging.info(f"Found RX directly using - {rx_search}.")
             step_status = True
             return step_status, ""
-        
+        elif current_screen == "drug_profile":
+            self.logging.info(f"Found RX using - {rx_search}.")
+            self.ui_action.action("f11")
+            step_status = True
+            return step_status, ""
         elif current_screen == "drug_search_list":
 
             brand_name = rx_data["BrandName"]
