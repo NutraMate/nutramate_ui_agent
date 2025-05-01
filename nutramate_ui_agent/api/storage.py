@@ -133,6 +133,9 @@ class Patient(RequiredMixin, BaseModel, Replaceable):
     @field_validator("date_of_birth", mode="before")
     @classmethod
     def _parse_date(cls, value: object) -> object:
+        if value == "":
+            return _DEFAULT_DATE
+
         if isinstance(value, str):
             return dateutil.parser.parse(value)
 
