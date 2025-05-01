@@ -31,7 +31,6 @@ authors = [
     {name = "Mousumi Dhar", email = "mousumi.dhar888@gmail.com"},
 ]
 maintainers = [
-    {name = "Parag Sharma", email = "paragsharma.py@gmail.com"},
     {name = "Peter Kim", email = "peter.kim@seoulsky.dev"},
 ]
 readme = "README.md"
