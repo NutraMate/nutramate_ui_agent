@@ -168,6 +168,9 @@ class Medicine(RequiredMixin, BaseModel, Replaceable):
         default=get_args(MedicineNameType)[0], alias="NameType"
     )
 
+    din: str = Field(default="", alias="DIN")
+    pack_size: str = Field(default="", alias="PackSize")
+
     strength: str = Field(default="", alias="Strength")
     form: str = Field(default="", alias="Form")
     sig_instruction: str = Field(default="", alias="Sig-Instruction")
