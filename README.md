@@ -112,13 +112,7 @@ ruff check --fix
 Run the static type checker
 
 ```bash
-mypy .
-```
-
-For faster static type checking, use `dmypy`
-
-```bash
-dmypy run -- .
+pyright
 ```
 
 ### Git Hooks
