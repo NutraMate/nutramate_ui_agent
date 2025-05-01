@@ -25,9 +25,10 @@ from pydantic import (
     computed_field,
     field_serializer,
     field_validator,
+    model_validator,
 )
 
-from nutramate_ui_agent.utils import is_testing
+from nutramate_ui_agent.utils import is_testing, platform
 from nutramate_ui_agent.utils.constants import ROOT_DIR
 from nutramate_ui_agent.utils.file import File
 from nutramate_ui_agent.utils.image import image2pdf
@@ -133,6 +134,9 @@ class Patient(RequiredMixin, BaseModel, Replaceable):
     @field_validator("date_of_birth", mode="before")
     @classmethod
     def _parse_date(cls, value: object) -> object:
+        if value == "":
+            return _DEFAULT_DATE
+
         if isinstance(value, str):
             return dateutil.parser.parse(value)
 
@@ -165,6 +169,9 @@ class Medicine(RequiredMixin, BaseModel, Replaceable):
         default=get_args(MedicineNameType)[0], alias="NameType"
     )
 
+    din: str = Field(default="", alias="DIN")
+    pack_size: str = Field(default="", alias="PackSize")
+
     strength: str = Field(default="", alias="Strength")
     form: str = Field(default="", alias="Form")
     sig_instruction: str = Field(default="", alias="Sig-Instruction")
@@ -181,6 +188,23 @@ class Medicine(RequiredMixin, BaseModel, Replaceable):
 
     is_seen: bool = Field(default=False, alias="Seen")
     is_deleted: bool = Field(default=False, exclude=True)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _remove_empty_strings(cls, values: dict[str, object]) -> dict[str, object]:
+        """Remove keys with empty string values from the model,
+        so that the fields hold the default values instead.
+        """
+        removed_keys: set[str] = set()
+
+        for key, value in values.items():
+            if value == "":
+                removed_keys.add(key)
+
+        for key in removed_keys:
+            values.pop(key)
+
+        return values
 
     @property
     def name(self) -> str:
@@ -232,7 +256,7 @@ class Data(RequiredMixin, BaseModel, Replaceable):
 
     prescription_file: File = Field(default_factory=File, exclude=True)
     corrected_prescription_file: File = Field(default_factory=File, exclude=True)
-    start_over: bool = Field(default=True, exclude=True)
+    start_over: bool = Field(default=True, alias="StartOver")
     medicine_index: int = Field(default=0, exclude=True)
 
     model_config = {
@@ -636,7 +660,14 @@ def load(name: str) -> Work:
         raise ValueError(f"Work {name} does not exist")
 
     data: list[Data] = []
-    for d in path.iterdir():
+    for d in sorted(
+        path.iterdir(),
+        key=(
+            lambda d: d.stat().st_birthtime
+            if platform.get() == platform.OperatingSystem.WINDOWS
+            else d.name
+        ),
+    ):
         if _is_empty(d) or d.is_file():
             continue
 
