@@ -1,0 +1,9 @@
+exclude *
+
+include pyproject.toml
+include LICENSE.md
+
+recursive-exclude scripts *
+recursive-exclude tests *
+recursive-exclude .github *
+recursive-exclude typings *
