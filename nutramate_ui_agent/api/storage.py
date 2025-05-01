@@ -660,7 +660,7 @@ def load(name: str) -> Work:
         raise ValueError(f"Work {name} does not exist")
 
     data: list[Data] = []
-    for d in path.iterdir():
+    for d in sorted(path.iterdir(), key=lambda d: d.stat().st_birthtime):
         if _is_empty(d) or d.is_file():
             continue
 
