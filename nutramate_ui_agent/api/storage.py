@@ -28,7 +28,7 @@ from pydantic import (
     model_validator,
 )
 
-from nutramate_ui_agent.utils import is_testing
+from nutramate_ui_agent.utils import is_testing, platform
 from nutramate_ui_agent.utils.constants import ROOT_DIR
 from nutramate_ui_agent.utils.file import File
 from nutramate_ui_agent.utils.image import image2pdf
@@ -660,7 +660,14 @@ def load(name: str) -> Work:
         raise ValueError(f"Work {name} does not exist")
 
     data: list[Data] = []
-    for d in sorted(path.iterdir(), key=lambda d: d.stat().st_birthtime):
+    for d in sorted(
+        path.iterdir(),
+        key=(
+            lambda d: d.stat().st_birthtime
+            if platform.get() == platform.OperatingSystem.WINDOWS
+            else d.name
+        ),
+    ):
         if _is_empty(d) or d.is_file():
             continue
 
