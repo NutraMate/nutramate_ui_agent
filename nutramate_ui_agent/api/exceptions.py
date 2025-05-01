@@ -15,3 +15,15 @@ class KrollError(Exception):
 
 class UnauthorizedError(Exception):
     """Exception raised when the user is not authenticated."""
+
+
+class TokenNotFoundError(UnauthorizedError):
+    """Thrown when the token is not found in the file system."""
+
+
+class RefreshTokenExpiredError(UnauthorizedError):
+    """Thrown when the refresh token has expired."""
+
+
+class InvalidCredentialsError(UnauthorizedError):
+    """Thrown when the username or password is invalid."""

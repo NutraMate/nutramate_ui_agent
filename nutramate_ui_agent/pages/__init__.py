@@ -6,12 +6,13 @@ import solara
 import solara.lab
 from dotenv import load_dotenv
 from reacton import ipyvuetify as rv
-from reacton.core import Element
 
 from nutramate_ui_agent import components
 from nutramate_ui_agent.api import email_
+from nutramate_ui_agent.api.auth import Token
 from nutramate_ui_agent.utils import listeners
 from nutramate_ui_agent.utils.alert import AlertProvider, alert
+from nutramate_ui_agent.utils.constants import SIGN_IN_URL
 from nutramate_ui_agent.utils.decorators import handle_error
 from nutramate_ui_agent.utils.themes import Color
 
@@ -21,11 +22,15 @@ if not load_dotenv():
 logger = logging.getLogger(__name__)
 
 
+HEADER_EXCLUDE_PATHS = {"/sign-in"}
+
+
 @components.component
 def Header() -> None:
     """Header of the page."""
     router = solara.use_router()
-    dialog_opened = solara.use_reactive(value=False)
+    is_sidebar_opened = solara.use_reactive(value=False)
+    is_dialog_opened = solara.use_reactive(value=False)
 
     is_button_disabled = solara.use_reactive(value=False)
     is_loading = solara.use_reactive(value=False)
@@ -44,13 +49,18 @@ def Header() -> None:
         try:
             email_.send(feedback.value)
         except Exception:
-            alert.error("Something went wrong. Please try again later.")
+            alert.error("Something went wrong on our end. Please try again later.")
             logger.exception("")
         else:
             alert.success("Thank you for your feedback!")
         finally:
             is_loading.value = False
             is_button_disabled.value = False
+
+    @handle_error(router=router)
+    def logout() -> None:
+        Token().logout()
+        router.push(SIGN_IN_URL)
 
     with components.Head():
         solara.Title("NutraMate AI")
@@ -67,6 +77,38 @@ def Header() -> None:
             "align-items": "center",
         },
     ):
+        with (
+            rv.NavigationDrawer(
+                absolute=True,
+                v_model=is_sidebar_opened.value,
+                on_v_model=is_sidebar_opened.set,
+                temporary=True,
+            ),
+            solara.Div(
+                style={
+                    "display": "flex",
+                    "flex-direction": "column-reverse",
+                    "width": "100%",
+                    "height": "100%",
+                    "padding": "1rem",
+                    "gap": "1rem",
+                }
+            ),
+        ):
+            solara.Button(
+                "Sign out",
+                outlined=True,
+                color="error",
+                on_click=logout,
+            )
+
+            solara.Button(
+                "Feedback",
+                outlined=True,
+                color=Color.primary,
+                on_click=lambda: is_dialog_opened.set(True),
+            ).meta(ref="feedback_button")
+
         with solara.Div(
             style={
                 "width": "33%",
@@ -74,12 +116,11 @@ def Header() -> None:
                 "justify-content": "flex-start",
             }
         ):
-            solara.Button(
-                "Feedback",
-                outlined=True,
-                color=Color.primary,
-                on_click=lambda: dialog_opened.set(True),
-            ).meta(ref="feedback_button")
+            solara.IconButton(
+                "mdi-menu",
+                on_click=lambda: is_sidebar_opened.set(True),
+                x_large=True,
+            )
 
         with solara.Link(
             "/",
@@ -89,8 +130,7 @@ def Header() -> None:
                 "justify-content": "center",
             },
         ):
-            image = components.Image(
-                "public/images/logo.webp",
+            logo = components.Logo(
                 style={
                     "width": "100%",
                     "height": "auto",
@@ -101,7 +141,7 @@ def Header() -> None:
                 for func in listeners.get_on_home_listeners():
                     func()
 
-            rv.use_event(image, "click", lambda *_: on_click())  # pyright: ignore[reportUnknownLambdaType]
+            rv.use_event(logo, "click", lambda *_: on_click())  # pyright: ignore[reportUnknownLambdaType]
 
         solara.Text(
             "Empowering pharmacies with AI",
@@ -115,7 +155,7 @@ def Header() -> None:
         )
 
     with components.Dialog(
-        dialog_opened,
+        is_dialog_opened,
         title="Share Feedback",
         action_buttons=[
             solara.Button(
@@ -146,14 +186,25 @@ def Header() -> None:
 
 
 @components.component
-def Layout(children: list[Element[None]]) -> None:
+def Layout(children: list[components.Component]) -> None:
     """Layout for the pages."""
+    router = solara.use_router()
     padding = "1rem"
 
     solara.lab.theme.themes.light.primary = Color.primary
+
+    components = [AlertProvider()]
+
+    if router.path not in HEADER_EXCLUDE_PATHS:
+        components.append(Header())
+    else:
+        padding = "0px"
+
+    components.extend(children)
+
     solara.Column(
         gap="0",
-        children=[AlertProvider(), Header(), *children],
+        children=components,
         style={
             "height": f"calc(100vh - {padding})",
             "padding": f"0 {padding}",

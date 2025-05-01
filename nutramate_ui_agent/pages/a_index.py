@@ -10,10 +10,12 @@ from reacton import ipyvuetify as rv
 
 from nutramate_ui_agent import components
 from nutramate_ui_agent.api import kroll, prescription, scanner, storage
+from nutramate_ui_agent.api.auth import Token
 from nutramate_ui_agent.api.exceptions import (
     KrollError,
     PrescriptionError,
     RateLimitError,
+    UnauthorizedError,
 )
 from nutramate_ui_agent.api.scanner import (
     PaperJammedError,
@@ -24,6 +26,7 @@ from nutramate_ui_agent.utils import (
     to_ordinal,
 )
 from nutramate_ui_agent.utils.alert import alert
+from nutramate_ui_agent.utils.constants import SIGN_IN_URL
 from nutramate_ui_agent.utils.decorators import handle_error
 from nutramate_ui_agent.utils.file import File
 from nutramate_ui_agent.utils.themes import Color
@@ -42,7 +45,7 @@ sort_by = solara.reactive(0)
 is_descending = solara.reactive(value=False)
 
 
-@components.page
+@components.page()
 def Page() -> None:  # noqa: C901, PLR0915
     """Page to manage all prescriptions."""
     headers = ["Name", "Number of Documents", "Updated At"]
@@ -258,7 +261,7 @@ def Page() -> None:  # noqa: C901, PLR0915
 
     @handle_error(router=router)
     @handle_overlay
-    def scan() -> None:
+    def scan() -> None:  # noqa: C901
         work = storage.create(
             "Scanned_" + datetime.now().astimezone().strftime("%Y%m%d%H%M%S")
         )
@@ -288,6 +291,10 @@ def Page() -> None:  # noqa: C901, PLR0915
 
                 try:
                     p = prescription.extract(file, work_name=work.name)
+                except UnauthorizedError:
+                    Token().logout()
+                    alert.error("Your login session has expired. Please sign in again.")
+                    router.push(SIGN_IN_URL)
                 except RateLimitError:
                     alert.error(
                         "You have reached your daily limit for the "

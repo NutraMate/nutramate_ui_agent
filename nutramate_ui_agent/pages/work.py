@@ -1,6 +1,7 @@
 """Page to update and send the prescriptions to Kroll."""
 
 import logging
+import time
 from collections.abc import Callable, Iterable, Sequence
 from typing import ParamSpec, TypeVar, cast
 
@@ -9,11 +10,14 @@ from reacton import ipyvuetify as rv
 
 from nutramate_ui_agent import components
 from nutramate_ui_agent.api import kroll, prescription, scanner, storage
+from nutramate_ui_agent.api.auth import Token
 from nutramate_ui_agent.api.exceptions import (
     KrollError,
     PrescriptionError,
     RateLimitError,
+    UnauthorizedError,
 )
+from nutramate_ui_agent.api.prescription import Prescription
 from nutramate_ui_agent.api.scanner import PaperJammedError, ScannerNotFoundError
 from nutramate_ui_agent.utils import (
     get_random_string,
@@ -21,7 +25,7 @@ from nutramate_ui_agent.utils import (
     to_ordinal,
 )
 from nutramate_ui_agent.utils.alert import alert
-from nutramate_ui_agent.utils.constants import NOT_FOUND_URL
+from nutramate_ui_agent.utils.constants import NOT_FOUND_URL, SIGN_IN_URL
 from nutramate_ui_agent.utils.decorators import handle_error
 from nutramate_ui_agent.utils.file import File
 from nutramate_ui_agent.utils.themes import Color, Style
@@ -856,6 +860,7 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
 
     @handle_error(router=router)
     def on_file(files_list: list[File]) -> None:
+        start = time.time()
         files = set(files_list)
         removed: set[File] = set()
 
@@ -869,7 +874,7 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
         if len(files) == len(removed):
             return
 
-        data = add_files(files)
+        data = extract_files(files)
         if len(data) == 0:
             return
 
@@ -881,50 +886,76 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
         medicine_index.value = field_data.value.medicine_index
         field_medicines.value = field_data.value.medicines
 
+        end = time.time()
+
+        logger.info(
+            "Uploaded %d prescriptions in %.6f seconds.",
+            len(data),
+            end - start,
+        )
+
+    @handle_error(router=router)
+    def extract(file: File, *, overwrite: bool = False) -> Prescription | None:
+        start = time.time()
+        try:
+            p = prescription.extract(file, work_name=work_name, overwrite=overwrite)
+        except UnauthorizedError:
+            Token().logout()
+            alert.error("Your login session has expired. Please sign in again.")
+            router.push(SIGN_IN_URL)
+        except RateLimitError:
+            alert.error(
+                "You have reached your daily limit for the "
+                f"prescription '{file.name}'. "
+                "Please try again tomorrow."
+            )
+        except PrescriptionError as e:
+            alert.error(f"Failed to extract the prescription '{file.name}': {e}")
+        except Exception:
+            alert.error(f"Something went wrong for the prescription '{file.name}'. ")
+            logger.exception("")
+        else:
+            end = time.time()
+
+            logger.info(
+                "Extracted the prescription '%s' in %.6f seconds.",
+                file.name,
+                end - start,
+            )
+
+            return p
+
+        return None
+
     @handle_error(router=router)
     @_handle_overlay
-    def add_files(files: Iterable[File]) -> list[storage.Data]:
+    def extract_files(
+        files: Iterable[File],
+        *,
+        overwrite: bool = False,
+    ) -> list[storage.Data]:
         files_list = list(files)
 
         overlay_progress.value = 1
 
-        prescriptions: list[prescription.Prescription] = []
+        prescriptions: list[Prescription] = []
 
         for i, file in enumerate(files):
-            failed = True
+            p = extract(file, overwrite=overwrite)
 
-            try:
-                p = prescription.extract(file, work_name=work_name)
-            except RateLimitError:
-                alert.error(
-                    "You have reached your daily limit for the "
-                    f"prescription '{file.name}'. "
-                    "Please try again tomorrow."
-                )
-            except PrescriptionError as e:
-                alert.error(f"Failed to extract the prescription '{file.name}': {e}")
-            except Exception:
-                alert.error(
-                    f"Something went wrong for the prescription '{file.name}'. "
-                )
-                logger.exception("")
-            else:
-                failed = False
-
-            if failed:
+            if p is None:
                 p = prescription.get_empty(file, work_name=work_name)
 
-            prescriptions.append(p)  # pyright: ignore[reportPossiblyUnboundVariable]
+            prescriptions.append(p)
+
             overlay_progress.value = int((i + 1) / len(files_list) * 100)
 
         overlay_progress.value = 100
 
-        data = [
-            p.to_data(
-                work_name=work_name,
-            ).replace(is_seen=i == 0)
-            for i, p in enumerate(prescriptions)
-        ]
+        data: list[storage.Data] = []
+        for i, p in enumerate(prescriptions):
+            d = p.to_data(work_name=work_name).replace(is_seen=i == 0)
+            data.append(d)
 
         is_disabled.value = len(data) + len(work.value) == 0
 
@@ -932,13 +963,14 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
 
     @handle_error(router=router)
     @_handle_overlay
-    def scan() -> None:  # noqa: C901
+    def scan() -> None:
         old_work = work.value
 
         overlay_message.value = "Scanning the 1st document..."
 
         try:
             for i, doc in enumerate(scanner.scan()):
+                start = time.time()
                 data_name = f"scanned_{get_random_string(5)}.jpg"
                 doc_data = doc.data()
 
@@ -951,34 +983,14 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
                     data=doc_data,
                 )
 
-                failed = True
-
                 overlay_message.value = (
                     "Extracting the prescription from the "
                     f"{to_ordinal(i + 1)} document..."
                 )
 
-                try:
-                    p = prescription.extract(file, work_name=work_name)
-                except RateLimitError:
-                    alert.error(
-                        "You have reached your daily limit for the "
-                        f"prescription '{data_name}'. "
-                        "Please try again tomorrow."
-                    )
-                except PrescriptionError as e:
-                    alert.error(
-                        f"Failed to extract the prescription '{data_name}': {e}"
-                    )
-                except Exception:
-                    alert.error(
-                        f"Something went wrong for the prescription '{data_name}'. "
-                    )
-                    logger.exception("")
-                else:
-                    failed = False
+                p = extract(file)
 
-                if failed:
+                if p is None:
                     p = prescription.get_empty(file, work_name=work_name)
 
                 overlay_message.value = (
@@ -989,12 +1001,19 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
                     name=work_name,
                     data=[
                         *work.value.data,
-                        p.to_data(work_name=work_name).replace(is_seen=i == 0),  # pyright: ignore[reportPossiblyUnboundVariable]
+                        p.to_data(work_name=work_name).replace(is_seen=i == 0),
                     ],
                 )
                 work.value.save()
 
                 overlay_message.value = f"Scanning the {to_ordinal(i + 2)} document..."
+                end = time.time()
+
+                logger.info(
+                    "Scanned the document '%s' in %.6f seconds.",
+                    file.name,
+                    end - start,
+                )
         except ScannerNotFoundError:
             alert.error("Could not find a connected scanner.")
             return
@@ -1022,10 +1041,14 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
         _navigate(len(old_work))
 
     @handle_error(router=router)
+    @_handle_overlay
     def re_extract() -> None:
+        start = time.time()
+
+        logger.info("Re-extracting the prescription...")
         _save_all()
 
-        data = add_files([field_data.value.prescription_file])
+        data = extract_files([field_data.value.prescription_file], overwrite=True)
 
         work.value[data_index.value] = data[0]
         field_data.value = work.value[data_index.value]
@@ -1034,13 +1057,21 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
 
         _save_all()
 
+        end = time.time()
+        logger.info("Re-extracted the prescription in %.6f seconds.", end - start)
+
     @handle_error(router=router)
     def re_extract_all() -> None:
+        start = time.time()
+
+        logger.info("Re-extracting all prescriptions...")
         _save_all()
+
         work.value = work.value.replace(
-            data=add_files(
+            data=extract_files(
                 [d.prescription_file for d in work.value],
-            )
+                overwrite=True,
+            ),
         )
 
         data_index.value = 0
@@ -1049,6 +1080,9 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
         field_medicines.value = field_data.value.medicines
 
         _save_all()
+
+        end = time.time()
+        logger.info("Re-extracted all prescriptions in %.6f seconds.", end - start)
 
     @handle_error(router=router)
     def delete() -> None:
@@ -1121,10 +1155,11 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
 
             @handle_error(router=router)
             def on_more(files: list[File]) -> None:
+                start = time.time()
                 _save_all()
                 old_work = work.value
 
-                data = add_files(files)
+                data = extract_files(files)
                 if len(data) == 0:
                     return
 
@@ -1140,6 +1175,14 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
                 alert.success(f"Added {len(data)} more prescription(s).")
 
                 _navigate(len(old_work))
+
+                end = time.time()
+
+                logger.info(
+                    "Uploaded %d more prescriptions in %.6f seconds",
+                    len(data),
+                    end - start,
+                )
 
             with (
                 solara.Tooltip(
@@ -1482,7 +1525,7 @@ def Controller() -> None:  # noqa: C901, PLR0915
                         ).meta(ref="controller_submit_all_button")
 
 
-@components.page
+@components.page()
 def Page(work_name: str) -> None:
     """Work page."""
     router = solara.use_router()

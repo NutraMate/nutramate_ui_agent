@@ -196,5 +196,7 @@ test_storage/
 inbound_storage/
 scanned_storage/
 
+# token
+**/token.json
 
 # End of https://www.toptal.com/developers/gitignore/api/python
