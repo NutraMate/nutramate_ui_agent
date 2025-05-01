@@ -4,7 +4,6 @@ setlocal enabledelayedexpansion
 
 :: Define paths
 set VENV_NAME=.venv
-set REQUIREMENTS_FILE=nutramate_ui_agent\requirements.txt
 
 :: Check if Python is installed
 python --version >nul 2>&1
@@ -45,16 +44,9 @@ if exist %VENV_NAME%\Scripts\activate (
     exit /b 1
 )
 
-:: Check if requirements.txt exists
-if not exist %REQUIREMENTS_FILE% (
-    echo Error: Requirements file not found at "%REQUIREMENTS_FILE%".
-    pause
-    exit /b 1
-)
-
 :: Install requirements
 echo Installing requirements...
-pip install -r %REQUIREMENTS_FILE%
+pip install .
 if errorlevel 1 (
     echo Error: Failed to install some or all requirements.
     pause
