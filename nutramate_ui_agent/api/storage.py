@@ -134,13 +134,13 @@ class Patient(RequiredMixin, BaseModel, Replaceable):
     @field_validator("date_of_birth", mode="before")
     @classmethod
     def _parse_date(cls, value: object) -> object:
+        if not isinstance(value, str):
+            raise TypeError("Date of birth must be a string")
+
         if value == "":
             return _DEFAULT_DATE
 
-        if isinstance(value, str):
-            return dateutil.parser.parse(value)
-
-        return value
+        return dateutil.parser.parse(value)
 
     @field_serializer("date_of_birth")
     def _serialize_date(self, value: datetime, _: SerializationInfo) -> str:
@@ -188,6 +188,10 @@ class Medicine(RequiredMixin, BaseModel, Replaceable):
 
     is_seen: bool = Field(default=False, alias="Seen")
     is_deleted: bool = Field(default=False, exclude=True)
+
+    model_config = {
+        "frozen": True,
+    }
 
     @model_validator(mode="before")
     @classmethod
@@ -334,9 +338,9 @@ class Data(RequiredMixin, BaseModel, Replaceable):
     @override
     def required_fields(self) -> list[str]:
         return (
-            self.doctor.required_fields() + self.patient.required_fields() + []
-            if len(self.medicines) == 0
-            else self.medicines[0].required_fields()
+            self.doctor.required_fields()
+            + self.patient.required_fields()
+            + ([] if len(self.medicines) == 0 else self.medicines[0].required_fields())
         )
 
     @override
@@ -485,7 +489,7 @@ class Work(Replaceable, MutableSequence[Data]):
 
     @override
     def replace(self, **changes: object) -> Self:
-        name = changes.get("name") or self.name
+        name = changes.get("name", self.name)
         data = changes.get("data", self.data)
 
         if not isinstance(name, str):
@@ -524,12 +528,10 @@ class Work(Replaceable, MutableSequence[Data]):
         return len(self._data)
 
     @overload
-    def __getitem__(self, index: int) -> Data:
-        return self._data[index]
+    def __getitem__(self, index: int) -> Data: ...
 
     @overload
-    def __getitem__(self, index: slice) -> list[Data]:
-        return self._data[index]
+    def __getitem__(self, index: slice) -> list[Data]: ...
 
     @override
     def __getitem__(self, index: int | slice) -> Data | list[Data]:
@@ -595,7 +597,7 @@ def has_data(name: str, *, data_name: str) -> bool:
     :param data_name: Name of the data
     :returns: Whether the data exists
     """
-    return (get_data_path(name, data_name=data_name) / data_name).exists()
+    return get_data_path(name, data_name=data_name).exists()
 
 
 def get_sample_path(name: str, *, data_name: str) -> Path:
