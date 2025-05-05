@@ -130,3 +130,9 @@ Build the application
 ```bash
 python -m build
 ```
+
+Build and Run the Docker Container
+
+```bash
+docker compose up --build -d
+```
