@@ -5,7 +5,7 @@ from http import HTTPStatus
 from nutramate_ui_agent import components
 
 
-@components.page
+@components.page(is_login_required=False)
 def Page() -> None:
     """Page to handle 404 errors."""
     components.Error(HTTPStatus.NOT_FOUND, "Oops! Something is missing :(")

@@ -29,7 +29,6 @@ share/python-wheels/
 *.egg-info/
 .installed.cfg
 *.egg
-MANIFEST
 
 # PyInstaller
 #  Usually these files are written by a python script from a template
@@ -196,5 +195,7 @@ test_storage/
 inbound_storage/
 scanned_storage/
 
+# token
+**/token.json
 
 # End of https://www.toptal.com/developers/gitignore/api/python

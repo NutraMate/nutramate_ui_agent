@@ -137,10 +137,10 @@ class Patient(RequiredMixin, BaseModel, Replaceable):
         if value == "":
             return _DEFAULT_DATE
 
-        if isinstance(value, str):
-            return dateutil.parser.parse(value)
+        if not isinstance(value, str):
+            raise TypeError(f"date_of_birth must be a string, got {type(value)}")
 
-        return value
+        return dateutil.parser.parse(value)
 
     @field_serializer("date_of_birth")
     def _serialize_date(self, value: datetime, _: SerializationInfo) -> str:
@@ -188,6 +188,10 @@ class Medicine(RequiredMixin, BaseModel, Replaceable):
 
     is_seen: bool = Field(default=False, alias="Seen")
     is_deleted: bool = Field(default=False, exclude=True)
+
+    model_config = {
+        "frozen": True,
+    }
 
     @model_validator(mode="before")
     @classmethod
@@ -240,6 +244,10 @@ class Data(RequiredMixin, BaseModel, Replaceable):
 
     name: str | None = Field(default=None, exclude=True)
     work_name: str | None = Field(default=None, exclude=True)
+
+    is_substitution_allowed: bool = Field(default=False, alias="SubstitutionAllowed")
+    start_date: datetime = Field(default=_DEFAULT_DATE, alias="Start-Date")
+    end_date: datetime = Field(default=_DEFAULT_DATE, alias="End-Date")
 
     doctor: Doctor = Field(default_factory=Doctor, alias="Doctor-Details")
     patient: Patient = Field(default_factory=Patient, alias="Patient-Details")
@@ -334,9 +342,9 @@ class Data(RequiredMixin, BaseModel, Replaceable):
     @override
     def required_fields(self) -> list[str]:
         return (
-            self.doctor.required_fields() + self.patient.required_fields() + []
-            if len(self.medicines) == 0
-            else self.medicines[0].required_fields()
+            self.doctor.required_fields()
+            + self.patient.required_fields()
+            + ([] if len(self.medicines) == 0 else self.medicines[0].required_fields())
         )
 
     @override
@@ -485,7 +493,7 @@ class Work(Replaceable, MutableSequence[Data]):
 
     @override
     def replace(self, **changes: object) -> Self:
-        name = changes.get("name") or self.name
+        name = changes.get("name", self.name)
         data = changes.get("data", self.data)
 
         if not isinstance(name, str):
@@ -524,12 +532,10 @@ class Work(Replaceable, MutableSequence[Data]):
         return len(self._data)
 
     @overload
-    def __getitem__(self, index: int) -> Data:
-        return self._data[index]
+    def __getitem__(self, index: int) -> Data: ...
 
     @overload
-    def __getitem__(self, index: slice) -> list[Data]:
-        return self._data[index]
+    def __getitem__(self, index: slice) -> list[Data]: ...
 
     @override
     def __getitem__(self, index: int | slice) -> Data | list[Data]:
@@ -595,7 +601,7 @@ def has_data(name: str, *, data_name: str) -> bool:
     :param data_name: Name of the data
     :returns: Whether the data exists
     """
-    return (get_data_path(name, data_name=data_name) / data_name).exists()
+    return get_data_path(name, data_name=data_name).exists()
 
 
 def get_sample_path(name: str, *, data_name: str) -> Path:
