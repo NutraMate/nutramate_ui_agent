@@ -245,6 +245,10 @@ class Data(RequiredMixin, BaseModel, Replaceable):
     name: str | None = Field(default=None, exclude=True)
     work_name: str | None = Field(default=None, exclude=True)
 
+    is_substitution_allowed: bool = Field(default=False, alias="SubstitutionAllowed")
+    start_date: datetime = Field(default=_DEFAULT_DATE, alias="Start-Date")
+    end_date: datetime = Field(default=_DEFAULT_DATE, alias="End-Date")
+
     doctor: Doctor = Field(default_factory=Doctor, alias="Doctor-Details")
     patient: Patient = Field(default_factory=Patient, alias="Patient-Details")
     medicines: list[Medicine] = Field(
