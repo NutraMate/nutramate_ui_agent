@@ -137,7 +137,10 @@ class Patient(RequiredMixin, BaseModel, Replaceable):
         if value == "":
             return _DEFAULT_DATE
 
-        return dateutil.parser.parse(value)
+        if isinstance(value, str):
+            return dateutil.parser.parse(value)
+
+        return value
 
     @field_serializer("date_of_birth")
     def _serialize_date(self, value: datetime, _: SerializationInfo) -> str:
