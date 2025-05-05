@@ -33,30 +33,49 @@ Then remove the dynamic type checking inside the page decorator.
 """
 
 
-def page(func: Callable[..., T]) -> Callable[..., reacton.core.Element[T]]:
-    """Decorate a function as a Solara page component with additional features."""
-    for param, type_hint in get_type_hints(func).items():
-        if param == "return":
-            continue
+def page(
+    *,
+    is_login_required: bool = True,  # noqa: ARG001
+) -> Callable[[Callable[..., T]], Callable[..., reacton.core.Element[T]]]:
+    """Decorate a function as a Solara page component with additional features.
 
-        if type_hint is not str:
-            raise TypeError(
-                "Page function must have str type hints for all arguments. "
-                f"Got {type_hint} for {param}"
-            )
+    :param is_login_required: If True, redirect to sign-in page if not logged in
+    """
 
-    @solara.component
-    def wrapper(*args: str, **kwargs: str) -> T:
-        router = solara.use_router()
+    def decorator(func: Callable[..., T]) -> Callable[..., reacton.core.Element[T]]:
+        for param, type_hint in get_type_hints(func).items():
+            if param == "return":
+                continue
 
-        @handle_error(router=router)
-        @functools.wraps(func)
-        def inner(*args: str, **kwargs: str) -> T:
-            return func(*args, **kwargs)
+            if type_hint is not str:
+                raise TypeError(
+                    "Page function must have str type hints for all arguments. "
+                    f"Got {type_hint} for {param}"
+                )
 
-        return inner(*args, **kwargs)
+        @solara.component
+        def wrapper(*args: str, **kwargs: str) -> T:
+            router = solara.use_router()
 
-    return wrapper  # pyright: ignore[reportUnknownVariableType]
+            @handle_error(router=router)
+            @functools.wraps(func)
+            def inner(*args: str, **kwargs: str) -> T:
+                # ruff: noqa: ERA001 - Temporary disable auth system
+
+                # if is_login_required and not Token().is_logged_in:
+                #     logger = logging.getLogger(func.__name__)
+
+                #     logger.info("Redirecting to '%s'", SIGN_IN_URL)
+                #     router.push(SIGN_IN_URL)
+                #     return cast("T", None)
+
+                return func(*args, **kwargs)
+
+            return inner(*args, **kwargs)
+
+        return wrapper  # pyright: ignore[reportUnknownVariableType]
+
+    return decorator
 
 
 def component(

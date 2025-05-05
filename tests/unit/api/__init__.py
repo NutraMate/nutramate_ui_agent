@@ -1,1 +1,1 @@
-"""Test cases for the api module."""
+"""API test cases."""

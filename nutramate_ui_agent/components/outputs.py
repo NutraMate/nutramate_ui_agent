@@ -10,6 +10,7 @@ from reacton import ipyvuetify as rv
 
 from nutramate_ui_agent.components import Component, component
 from nutramate_ui_agent.utils import flatten_style
+from nutramate_ui_agent.utils.constants import IMAGES_DIR
 from nutramate_ui_agent.utils.themes import Color, Style
 
 __all__ = [
@@ -17,6 +18,7 @@ __all__ = [
     "ConfirmationDialog",
     "Dialog",
     "Image",
+    "Logo",
     "Overlay",
     "PDFViewer",
     "ProgressCircular",
@@ -89,13 +91,19 @@ def PDFViewer(data: bytes | str, style: dict[str, str] | None = None) -> None:
 
 
 @component
-def Image(path: str | Path, style: dict[str, str] | None = None) -> None:
+def Image(path: str | Path, *, style: dict[str, str] | None = None) -> None:
     """Image component.
 
-    :param path: Path to the image
+    :param path: Path to the image, or image name in `IMAGES_DIR`
     :param style: CSS styles to apply
+    :raises ValueError: If the image does not exist
     """
-    path = Path(path)
+    if isinstance(path, str):
+        path = IMAGES_DIR / path
+
+    if not path.exists():
+        raise ValueError(f"Image '{path}' does not exist")
+
     value = base64.b64encode(path.read_bytes()).decode()
 
     rv.Html(
@@ -103,6 +111,15 @@ def Image(path: str | Path, style: dict[str, str] | None = None) -> None:
         style_=flatten_style(style),
         attributes={"src": f"data:image/{path.suffix};base64,{value}"},
     )
+
+
+@component
+def Logo(style: dict[str, str] | None = None) -> None:
+    """Render the company logo as an image component.
+
+    :param style: CSS styles to apply to the logo image
+    """
+    Image("logo.webp", style=style)
 
 
 @component
