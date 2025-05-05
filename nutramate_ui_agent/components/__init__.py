@@ -3,15 +3,12 @@
 # pyright: reportImportCycles=none
 
 import functools
-import logging
 from collections.abc import Callable
-from typing import ParamSpec, TypeVar, cast, get_type_hints
+from typing import ParamSpec, TypeVar, get_type_hints
 
 import reacton.core
 import solara
 
-from nutramate_ui_agent.api.auth import Token
-from nutramate_ui_agent.utils.constants import SIGN_IN_URL
 from nutramate_ui_agent.utils.decorators import handle_error
 
 __all__ = [
@@ -37,7 +34,8 @@ Then remove the dynamic type checking inside the page decorator.
 
 
 def page(
-    *, is_login_required: bool = True
+    *,
+    is_login_required: bool = True,  # noqa: ARG001
 ) -> Callable[[Callable[..., T]], Callable[..., reacton.core.Element[T]]]:
     """Decorate a function as a Solara page component with additional features.
 
@@ -62,12 +60,14 @@ def page(
             @handle_error(router=router)
             @functools.wraps(func)
             def inner(*args: str, **kwargs: str) -> T:
-                if is_login_required and not Token().is_logged_in:
-                    logger = logging.getLogger(func.__name__)
+                # ruff: noqa: ERA001 - Temporary disable auth system
 
-                    logger.info("Redirecting to '%s'", SIGN_IN_URL)
-                    router.push(SIGN_IN_URL)
-                    return cast("T", None)
+                # if is_login_required and not Token().is_logged_in:
+                #     logger = logging.getLogger(func.__name__)
+
+                #     logger.info("Redirecting to '%s'", SIGN_IN_URL)
+                #     router.push(SIGN_IN_URL)
+                #     return cast("T", None)
 
                 return func(*args, **kwargs)
 
