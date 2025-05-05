@@ -134,9 +134,6 @@ class Patient(RequiredMixin, BaseModel, Replaceable):
     @field_validator("date_of_birth", mode="before")
     @classmethod
     def _parse_date(cls, value: object) -> object:
-        if not isinstance(value, str):
-            raise TypeError("Date of birth must be a string")
-
         if value == "":
             return _DEFAULT_DATE
 
