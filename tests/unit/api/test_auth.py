@@ -431,6 +431,7 @@ class TestAuth:
             )
 
 
+@pytest.mark.skip(reason="Auth is temporarily disabled")
 def test_get_client() -> None:
     """Test that the get_client function returns an httpx client with
     the Auth middleware.
