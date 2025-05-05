@@ -180,9 +180,6 @@ LOGGING_CONFIG = {
         },
         **FILE_HANDLERS,
     },
-    "loggers": {
-        "uvicorn.error": {"level": "ERROR"},
-    },
     "root": {
         "level": "DEBUG",
         "handlers": [
@@ -209,7 +206,7 @@ def _create_app() -> FastAPI:
     return app
 
 
-def _run_production(*, host: str, port: int) -> None:
+def _run_production(*, host: str, port: int, open_browser: bool) -> None:
     import time
     from threading import Thread
 
@@ -221,8 +218,8 @@ def _run_production(*, host: str, port: int) -> None:
         uvicorn.Config(
             app=app,
             log_config=LOGGING_CONFIG,
+            host=host,
             port=port,
-            access_log=False,
         )
     )
 
@@ -249,7 +246,8 @@ def _run_production(*, host: str, port: int) -> None:
             browser_error = e
             server.should_exit = True
 
-    Thread(target=target, daemon=True).start()
+    if open_browser:
+        Thread(target=target, daemon=True).start()
 
     try:
         server.run()
@@ -269,8 +267,11 @@ def _run_production(*, host: str, port: int) -> None:
 @click.option("--production", is_flag=True, help="Run in production mode")
 @click.option("--host", "-h", default="localhost", help="Host to run the server on")
 @click.option("--port", "-p", default=8765, help="Port to run the server on")
+@click.option("--open-browser", is_flag=True, help="Open the browser")
 @click.pass_context
-def main(ctx: click.Context, *, production: bool, host: str, port: int) -> None:
+def main(
+    ctx: click.Context, *, production: bool, host: str, port: int, open_browser: bool
+) -> None:
     """Run a Nutramate UI agent."""
     os.chdir(APP_DIR)
 
@@ -282,9 +283,9 @@ def main(ctx: click.Context, *, production: bool, host: str, port: int) -> None:
 
     if production:
         os.environ["PRODUCTION"] = "1"
-        click.secho("Running in production mode", fg="green")
+        click.secho(f"Running in production mode at http://{host}:{port}", fg="green")
     else:
-        click.secho("Running in development mode", fg="yellow")
+        click.secho(f"Running in development mode at http://{host}:{port}", fg="yellow")
 
     sys.path.extend([str(ROOT_DIR), str(APP_DIR)])
 
@@ -295,7 +296,7 @@ def main(ctx: click.Context, *, production: bool, host: str, port: int) -> None:
 
     with contextlib.suppress(KeyboardInterrupt):
         if production:
-            _run_production(host=host, port=port)
+            _run_production(host=host, port=port, open_browser=open_browser)
         else:
             ctx.invoke(
                 solara.__main__.run,

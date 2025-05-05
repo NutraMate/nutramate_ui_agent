@@ -1,0 +1,6 @@
+services:
+  web:
+    container_name: nutramate_ui_agent
+    build: .
+    ports:
+      - "8765:8765"
