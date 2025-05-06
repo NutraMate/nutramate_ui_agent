@@ -1,29 +1,27 @@
 """Main entry point of the application."""
 
-import contextlib
 import logging
 import logging.config
 import os
 import sys
+import time
 import traceback
-from http import HTTPStatus
 from pathlib import Path
+from threading import Thread
 from types import TracebackType
 from typing import ClassVar, TypedDict, override
 
 import click
-import solara.__main__
 import solara.server.app
 import solara.server.settings
 from colorama import Back, Fore, Style, init
 from dotenv import load_dotenv
-from fastapi import FastAPI, Response
-from fastapi.responses import RedirectResponse
+from uvicorn import Config, Server
 
+from nutramate_ui_agent import app
 from nutramate_ui_agent.utils.constants import (
     APP_DIR,
     LOGS_DIR,
-    NOT_FOUND_URL,
     ROOT_DIR,
 )
 
@@ -160,6 +158,12 @@ FILE_HANDLERS: dict[str, FileHandler] = {
     for level in LEVELS
 }
 
+HANDLERS = [
+    "console",
+    "error_console",
+    *FILE_HANDLERS.keys(),
+]
+
 
 LOGGING_CONFIG = {
     "version": 1,
@@ -188,34 +192,40 @@ LOGGING_CONFIG = {
             *FILE_HANDLERS.keys(),
         ],
     },
+    "loggers": {
+        "uvicorn": {"level": "INFO"},
+    },
 }
 
 
-def _create_app() -> FastAPI:
-    import solara.server.fastapi
+@click.command()
+@click.option("--host", "-h", default="localhost", help="Host to run the server on")
+@click.option("--port", "-p", default=8765, help="Port to run the server on")
+@click.option("--open-browser", is_flag=True, help="Open the browser automatically")
+def main(
+    *,
+    host: str,
+    port: int,
+    open_browser: bool,
+) -> None:
+    """Run a Nutramate UI agent."""
+    os.chdir(APP_DIR)
 
-    solara_app = solara.server.fastapi.app
+    if not load_dotenv():
+        raise RuntimeError("Failed to load environment variables")
 
-    app = FastAPI()
-    app.mount("/", solara_app)
+    LOGS_DIR.mkdir(exist_ok=True)
+    logging.config.dictConfig(LOGGING_CONFIG)
 
-    @solara_app.exception_handler(HTTPStatus.NOT_FOUND)
-    async def _(*_: object) -> Response:
-        return RedirectResponse(url=NOT_FOUND_URL)
+    sys.path.extend([str(ROOT_DIR), str(APP_DIR)])
 
-    return app
+    solara.server.settings.theme.show_banner = False
+    solara.server.settings.telemetry.mixpanel_enable = False
 
+    solara.server.app.apps["__default__"] = solara.server.app.AppScript(APP_SCRIPT_NAME)
 
-def _run_production(*, host: str, port: int, open_browser: bool) -> None:
-    import time
-    from threading import Thread
-
-    import uvicorn
-
-    app = _create_app()
-
-    server = uvicorn.Server(
-        uvicorn.Config(
+    server = Server(
+        Config(
             app=app,
             log_config=LOGGING_CONFIG,
             host=host,
@@ -251,6 +261,8 @@ def _run_production(*, host: str, port: int, open_browser: bool) -> None:
 
     try:
         server.run()
+    except KeyboardInterrupt:
+        pass
     except Exception:  # noqa: BLE001
         server_failed = True
         click.secho("Failed to start the application", err=True, fg="red")
@@ -261,50 +273,6 @@ def _run_production(*, host: str, port: int, open_browser: bool) -> None:
         click.secho("Failed to open the browser", err=True, fg="red")
         click.secho(traceback.format_exception(browser_error), err=True, fg="red")
         sys.exit(1)
-
-
-@click.command()
-@click.option("--production", is_flag=True, help="Run in production mode")
-@click.option("--host", "-h", default="localhost", help="Host to run the server on")
-@click.option("--port", "-p", default=8765, help="Port to run the server on")
-@click.option("--open-browser", is_flag=True, help="Open the browser")
-@click.pass_context
-def main(
-    ctx: click.Context, *, production: bool, host: str, port: int, open_browser: bool
-) -> None:
-    """Run a Nutramate UI agent."""
-    os.chdir(APP_DIR)
-
-    if not load_dotenv():
-        raise RuntimeError("Failed to load environment variables")
-
-    LOGS_DIR.mkdir(exist_ok=True)
-    logging.config.dictConfig(LOGGING_CONFIG)
-
-    if production:
-        os.environ["PRODUCTION"] = "1"
-        click.secho(f"Running in production mode at http://{host}:{port}", fg="green")
-    else:
-        click.secho(f"Running in development mode at http://{host}:{port}", fg="yellow")
-
-    sys.path.extend([str(ROOT_DIR), str(APP_DIR)])
-
-    solara.server.settings.theme.show_banner = False
-    solara.server.settings.telemetry.mixpanel_enable = False
-
-    solara.server.app.apps["__default__"] = solara.server.app.AppScript(APP_SCRIPT_NAME)
-
-    with contextlib.suppress(KeyboardInterrupt):
-        if production:
-            _run_production(host=host, port=port, open_browser=open_browser)
-        else:
-            ctx.invoke(
-                solara.__main__.run,
-                app=APP_SCRIPT_NAME,
-                port=port,
-                log_config=LOGGING_CONFIG,
-                auto_restart=True,
-            )
 
 
 if __name__ == "__main__":

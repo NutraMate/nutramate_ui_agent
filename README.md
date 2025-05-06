@@ -32,7 +32,7 @@ source venv/bin/activate
 Install the dependencies
 
 ```bash
-pip install .[dev]
+pip install ".[dev]"
 ```
 
 Following command installs the git hook scripts that runs before every commit.

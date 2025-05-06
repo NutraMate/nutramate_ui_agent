@@ -23,6 +23,7 @@ dependencies = [
     "pytwain~=2.3.0; os_name == 'nt'",
     "yarl~=1.20.0",
     "httpx~=0.28.1",
+    "gunicorn~=23.0.0",
 ]
 requires-python = ">= 3.12"
 authors = [
@@ -45,6 +46,7 @@ dev = [
     "pyright[nodejs]~=1.1.400",
     "vermin~=1.6.0",
     "build~=1.2.2.post1",
+    "uvicorn[standard]~=0.34.2",
 ]
 
 [project.urls]

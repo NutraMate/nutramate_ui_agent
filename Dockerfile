@@ -11,4 +11,4 @@ COPY .env .
 
 RUN pip install .
 
-CMD ["python", "-m", "nutramate_ui_agent", "--production", "--host", "0.0.0.0"]
+CMD ["python", "-m", "nutramate_ui_agent", "--host", "0.0.0.0"]

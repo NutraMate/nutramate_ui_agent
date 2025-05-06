@@ -43,7 +43,7 @@ if errorlevel 1 (
 
 REM Run the application
 cd %APPDATA_FOLDER%
-python -m %APP_NAME% --production --open-browser
+python -m %APP_NAME% --open-browser
 if errorlevel 1 (
     echo Error: Failed to run the Application. Please contact support for assistance.
     pause
