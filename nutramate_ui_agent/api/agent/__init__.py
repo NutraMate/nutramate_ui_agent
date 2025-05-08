@@ -19,6 +19,7 @@ from pydantic import BaseModel
 
 from nutramate_ui_agent.api.agent.file_system import FileSystem
 from nutramate_ui_agent.api.exceptions import CommandError
+from nutramate_ui_agent.api.session import client_id
 
 T = TypeVar("T")
 
@@ -122,6 +123,18 @@ class AgentHub:
 
         return cls._instance
 
+    async def get(self, agent_id: str) -> Agent:
+        """Get an agent from the hub.
+
+        :param agent_id: The id of the agent to get.
+        :raises ValueError: If the agent is not registered with the hub.
+        """
+        async with self._lock:
+            if agent_id not in self._agents:
+                raise ValueError(f"Agent '{agent_id}' is not registered.")
+
+            return self._agents[agent_id]
+
     async def add(self, agent_id: str, websocket: WebSocket) -> None:
         """Add an agent to the hub.
 
@@ -152,3 +165,10 @@ class AgentHub:
 
             del self._agents[agent_id]
             self.logger.info("Agent '%s' unregistered.", agent_id)
+
+
+async def get_agent() -> Agent:
+    """Get the agent associated with the current client id."""
+    hub = await AgentHub.get_instance()
+
+    return await hub.get(client_id.value)
