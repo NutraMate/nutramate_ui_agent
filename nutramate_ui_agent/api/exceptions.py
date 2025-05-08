@@ -27,3 +27,7 @@ class RefreshTokenExpiredError(UnauthorizedError):
 
 class InvalidCredentialsError(UnauthorizedError):
     """Thrown when the username or password is invalid."""
+
+
+class CommandError(Exception):
+    """Command error."""
