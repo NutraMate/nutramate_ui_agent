@@ -1,5 +1,7 @@
 """Nutramate UI Agent."""
 
+# pyright: reportImportCycles=none
+
 from fastapi import APIRouter, FastAPI, WebSocket, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse, Response

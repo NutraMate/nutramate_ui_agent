@@ -5,7 +5,6 @@
 import asyncio
 import logging
 from typing import (
-    TYPE_CHECKING,
     ClassVar,
     Literal,
     Self,
@@ -17,16 +16,13 @@ from typing import (
 from fastapi import WebSocket
 from pydantic import BaseModel
 
-from nutramate_ui_agent.api.agent.file_system import FileSystem
+from nutramate_ui_agent.api.agent.command import Command
 from nutramate_ui_agent.api.exceptions import CommandError
 from nutramate_ui_agent.api.session import client_id
 
 T = TypeVar("T")
 
 __all__ = ["AgentHub"]
-
-if TYPE_CHECKING:
-    from nutramate_ui_agent.api.agent.command import Command
 
 
 MessageType = Literal["response", "error"]
@@ -57,19 +53,13 @@ class Agent:
         super().__init__()
         self._id = id
         self._websocket = websocket
-        self._file_system = FileSystem(self)
 
     @property
     def id(self) -> str:
         """Get the id of the agent."""
         return self._id
 
-    @property
-    def file_system(self) -> FileSystem:
-        """Get the file system of the agent."""
-        return self._file_system
-
-    async def execute(self, command: "Command[T]") -> T:
+    async def execute(self, command: Command[T]) -> T:
         """Execute a command on the agent.
 
         :param command: The command to send to the agent.

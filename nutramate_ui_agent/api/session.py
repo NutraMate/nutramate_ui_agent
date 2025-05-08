@@ -18,6 +18,7 @@ client_id = solara.reactive("")
 def _Session(*, key: str, value: str, on_value: Callable[[str], None]) -> None:
     pass
 
+
 @component
 def Session(key: str, value: str, on_change: Callable[[str], None]) -> None:
     """Store a value in the session storage.

@@ -4,20 +4,14 @@ import functools
 import inspect
 from collections.abc import Awaitable, Callable
 from typing import (
-    TYPE_CHECKING,
     Generic,
     Literal,
-    Protocol,
     TypedDict,
     TypeVar,
     override,
 )
 
-if TYPE_CHECKING:
-    from nutramate_ui_agent.api.agent import Agent
-
-
-__all__ = ["Command", "CommandGroup", "command"]
+__all__ = ["Command", "command"]
 
 T = TypeVar("T")
 
@@ -63,20 +57,13 @@ class Command(Generic[T]):
         }
 
 
-class CommandGroup(Protocol):
-    """A group of commands."""
-
-    @property
-    def agent(self) -> "Agent":
-        """The agent to send the command to."""
-        ...
-
-
 def command(func: Callable[..., Awaitable[T]]) -> Callable[..., Awaitable[T]]:
     """Decorate a function as a command."""
+    from nutramate_ui_agent.api.agent import get_agent
 
     @functools.wraps(func)
-    async def wrapper(self: CommandGroup, *args: object, **kwargs: object) -> T:
-        return await self.agent.execute(Command(func, *args, **kwargs))
+    async def wrapper(*args: object, **kwargs: object) -> T:
+        agent = await get_agent()
+        return await agent.execute(Command(func, *args, **kwargs))
 
     return wrapper
