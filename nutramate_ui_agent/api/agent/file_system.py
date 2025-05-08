@@ -20,6 +20,18 @@ __all__ = [
 
 
 @command
+async def _root_dir() -> str: ...
+
+
+async def root_dir() -> Path:
+    """Get the root directory of the file system.
+
+    :returns: The root directory of the file system.
+    """
+    return Path(await _root_dir())
+
+
+@command
 async def _read_text(path: str) -> str: ...
 
 
