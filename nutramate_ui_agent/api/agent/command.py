@@ -59,10 +59,7 @@ class Command(Generic[T]):
         return {
             "type": "command",
             "command": self._func.__name__.lstrip("_"),
-            "arguments": {
-                k: v for k, v in bound.arguments.items()
-                if k != "self"
-            },
+            "arguments": {k: v for k, v in bound.arguments.items() if k != "self"},
         }
 
 
@@ -79,9 +76,7 @@ def command(func: Callable[..., Awaitable[T]]) -> Callable[..., Awaitable[T]]:
     """Decorate a function as a command."""
 
     @functools.wraps(func)
-    async def wrapper(
-        self: CommandGroup, *args: object, **kwargs: object
-    ) -> T:
+    async def wrapper(self: CommandGroup, *args: object, **kwargs: object) -> T:
         return await self.agent.execute(Command(func, *args, **kwargs))
 
     return wrapper

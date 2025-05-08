@@ -10,6 +10,7 @@ from reacton import ipyvuetify as rv
 from nutramate_ui_agent import components
 from nutramate_ui_agent.api import email_
 from nutramate_ui_agent.api.auth import Token
+from nutramate_ui_agent.api.session import ClientIDProvider
 from nutramate_ui_agent.utils import listeners
 from nutramate_ui_agent.utils.alert import AlertProvider, alert
 from nutramate_ui_agent.utils.constants import SIGN_IN_URL
@@ -193,7 +194,7 @@ def Layout(children: list[components.Component]) -> None:
 
     solara.lab.theme.themes.light.primary = Color.primary
 
-    components = [AlertProvider()]
+    components = [ClientIDProvider(), AlertProvider()]
 
     if router.path not in HEADER_EXCLUDE_PATHS:
         components.append(Header())

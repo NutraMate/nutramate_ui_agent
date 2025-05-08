@@ -28,8 +28,7 @@ class FileSystem(CommandGroup):
         return self._agent
 
     @command
-    async def _read_text(self, path: str) -> str:
-        ...
+    async def _read_text(self, path: str) -> str: ...
 
     async def read_text(self, path: Path) -> str:
         """Read the contents of a text file.
@@ -40,8 +39,7 @@ class FileSystem(CommandGroup):
         return await self._read_text(str(path))
 
     @command
-    async def _read_bytes(self, path: str) -> str:
-       ...
+    async def _read_bytes(self, path: str) -> str: ...
 
     async def read_bytes(self, path: Path) -> bytes:
         """Read the contents of a binary file.
@@ -52,8 +50,7 @@ class FileSystem(CommandGroup):
         return base64.b64decode(await self._read_bytes(str(path)))
 
     @command
-    async def _write_text(self, path: str, text: str) -> None:
-        ...
+    async def _write_text(self, path: str, text: str) -> None: ...
 
     async def write_text(self, path: Path, text: str) -> None:
         """Write text to a file.
@@ -64,8 +61,7 @@ class FileSystem(CommandGroup):
         await self._write_text(str(path), text)
 
     @command
-    async def _write_bytes(self, path: str, data: str) -> None:
-        ...
+    async def _write_bytes(self, path: str, data: str) -> None: ...
 
     async def write_bytes(self, path: Path, data: bytes) -> None:
         """Write binary data to a file.
@@ -76,8 +72,7 @@ class FileSystem(CommandGroup):
         await self._write_bytes(str(path), base64.b64encode(data).decode())
 
     @command
-    async def _exists(self, path: str) -> bool:
-        ...
+    async def _exists(self, path: str) -> bool: ...
 
     async def exists(self, path: Path) -> bool:
         """Check if the given path exists.
@@ -88,8 +83,7 @@ class FileSystem(CommandGroup):
         return await self._exists(str(path))
 
     @command
-    async def _is_file(self, path: str) -> bool:
-        ...
+    async def _is_file(self, path: str) -> bool: ...
 
     async def is_file(self, path: Path) -> bool:
         """Check if the given path is a file.
@@ -108,8 +102,7 @@ class FileSystem(CommandGroup):
         return not await self.is_file(path)
 
     @command
-    async def _listdir(self, path: str) -> list[str]:
-        ...
+    async def _listdir(self, path: str) -> list[str]: ...
 
     async def listdir(self, path: Path) -> list[Path]:
         """Return a list of files and directories in the given path.
@@ -120,8 +113,7 @@ class FileSystem(CommandGroup):
         return [Path(p) for p in await self._listdir(str(path))]
 
     @command
-    async def _mkdir(self, path: str, *, exists_ok: bool) -> None:
-        ...
+    async def _mkdir(self, path: str, *, exists_ok: bool) -> None: ...
 
     async def mkdir(self, path: Path, *, exists_ok: bool = False) -> None:
         """Create a directory at the given path.
@@ -133,8 +125,7 @@ class FileSystem(CommandGroup):
         await self._mkdir(str(path), exists_ok=exists_ok)
 
     @command
-    async def _remove(self, path: str, *, missing_ok: bool) -> None:
-        ...
+    async def _remove(self, path: str, *, missing_ok: bool) -> None: ...
 
     async def remove(self, path: Path, *, missing_ok: bool = False) -> None:
         """Remove the file or directory at the given path. If the path is a directory,

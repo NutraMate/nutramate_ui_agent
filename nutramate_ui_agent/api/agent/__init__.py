@@ -47,6 +47,7 @@ class AgentResponse(BaseModel):
     result: object
     error: AgentError | None = None
 
+
 class Agent:
     """An agent to send messages via a websocket."""
 
@@ -135,9 +136,7 @@ class AgentHub:
             self._agents[agent_id] = Agent(agent_id, websocket)
             self.logger.info("Agent '%s' registered.", agent_id)
 
-    async def remove(
-        self, agent_id: str, *, close_connection: bool = True
-    ) -> None:
+    async def remove(self, agent_id: str, *, close_connection: bool = True) -> None:
         """Remove an agent from the hub.
 
         :param agent_id: The id of the agent to remove.

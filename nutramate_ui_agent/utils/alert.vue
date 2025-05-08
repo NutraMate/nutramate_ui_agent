@@ -76,9 +76,6 @@ export default {
         };
     },
   },
-  mounted() {
-    console.log(this.alerts);
-  }
 };
 </script>
 

@@ -54,6 +54,7 @@ def page(
                 )
 
         @solara.component
+        @functools.wraps(func)
         def wrapper(*args: str, **kwargs: str) -> T:
             router = solara.use_router()
 
@@ -86,6 +87,7 @@ def component(
         raise ValueError("For Page component, use `page` decorator instead")
 
     @solara.component
+    @functools.wraps(func)
     def wrapper(*args: P.args, **kwargs: P.kwargs) -> T:
         router = solara.use_router()
 
