@@ -11,6 +11,8 @@ from typing import (
     override,
 )
 
+from nutramate_ui_agent.api.session import client_id
+
 __all__ = ["Command", "command"]
 
 T = TypeVar("T")
@@ -59,11 +61,14 @@ class Command(Generic[T]):
 
 def command(func: Callable[..., Awaitable[T]]) -> Callable[..., Awaitable[T]]:
     """Decorate a function as a command."""
-    from nutramate_ui_agent.api.agent import get_agent
 
     @functools.wraps(func)
     async def wrapper(*args: object, **kwargs: object) -> T:
-        agent = await get_agent()
+        from nutramate_ui_agent.api.agent import AgentHub
+
+        hub = await AgentHub.get_instance()
+
+        agent = await hub.get(client_id.value)
         return await agent.execute(Command(func, *args, **kwargs))
 
     return wrapper

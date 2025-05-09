@@ -18,7 +18,6 @@ from pydantic import BaseModel
 
 from nutramate_ui_agent.api.agent.command import Command
 from nutramate_ui_agent.api.exceptions import CommandError
-from nutramate_ui_agent.api.session import client_id
 
 T = TypeVar("T")
 
@@ -155,10 +154,3 @@ class AgentHub:
 
             del self._agents[agent_id]
             self.logger.info("Agent '%s' unregistered.", agent_id)
-
-
-async def get_agent() -> Agent:
-    """Get the agent associated with the current client id."""
-    hub = await AgentHub.get_instance()
-
-    return await hub.get(client_id.value)
