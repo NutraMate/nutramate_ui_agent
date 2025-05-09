@@ -1,5 +1,15 @@
 """Exceptions for the API."""
 
+__all__ = [
+    "InvalidCredentialsError",
+    "KrollError",
+    "PrescriptionError",
+    "RateLimitError",
+    "RefreshTokenExpiredError",
+    "TokenNotFoundError",
+    "UnauthorizedError",
+]
+
 
 class PrescriptionError(Exception):
     """Prescription error."""
@@ -27,7 +37,3 @@ class RefreshTokenExpiredError(UnauthorizedError):
 
 class InvalidCredentialsError(UnauthorizedError):
     """Thrown when the username or password is invalid."""
-
-
-class CommandError(Exception):
-    """Command error."""

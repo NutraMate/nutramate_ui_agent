@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse, Response
 from solara.server.fastapi import app as solara_app
 
-from nutramate_ui_agent.api.agent import AgentHub
+from nutramate_ui_agent.api.rpc import ClientHub
 from nutramate_ui_agent.utils.constants import NOT_FOUND_URL
 
 __all__ = ["app"]
@@ -28,7 +28,7 @@ router = APIRouter()
 async def ws(websocket: WebSocket, client_id: str) -> None:
     await websocket.accept()
 
-    hub = await AgentHub.get_instance()
+    hub = await ClientHub.get_instance()
 
     try:
         await hub.add(client_id, websocket)

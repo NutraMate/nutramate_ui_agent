@@ -4,7 +4,7 @@ import base64
 
 from solara import Path
 
-from nutramate_ui_agent.api.agent.command import command
+from nutramate_ui_agent.api.rpc.command import command
 
 __all__ = [
     "exists",

@@ -10,6 +10,7 @@ from typing import (
     TypeVar,
     override,
 )
+from uuid import uuid4
 
 from nutramate_ui_agent.api.session import client_id
 
@@ -21,9 +22,10 @@ T = TypeVar("T")
 class CommandJson(TypedDict):
     """JSON-serialized command."""
 
-    type: Literal["command"]
-    command: str
-    arguments: dict[str, object]
+    jsonrpc: Literal["2.0"]
+    method: str
+    params: dict[str, object]
+    id: str | int | None
 
 
 class Command(Generic[T]):
@@ -40,9 +42,15 @@ class Command(Generic[T]):
         :param kwargs: Keyword arguments to pass to the command.
         """
         super().__init__()
+        self._id = str(uuid4())
         self._func = func
         self._args = args
         self._kwargs = kwargs
+
+    @property
+    def id(self) -> str:
+        """Get the command ID."""
+        return self._id
 
     def to_json(self) -> CommandJson:
         """Serialize this command into a JSON-serializable object.
@@ -53,9 +61,10 @@ class Command(Generic[T]):
         bound = sig.bind(*self._args, **self._kwargs)
 
         return {
-            "type": "command",
-            "command": self._func.__name__.lstrip("_"),
-            "arguments": {k: v for k, v in bound.arguments.items() if k != "self"},
+            "jsonrpc": "2.0",
+            "method": self._func.__name__.lstrip("_"),
+            "params": {k: v for k, v in bound.arguments.items() if k != "self"},
+            "id": self.id,
         }
 
 
@@ -64,11 +73,11 @@ def command(func: Callable[..., Awaitable[T]]) -> Callable[..., Awaitable[T]]:
 
     @functools.wraps(func)
     async def wrapper(*args: object, **kwargs: object) -> T:
-        from nutramate_ui_agent.api.agent import AgentHub
+        from nutramate_ui_agent.api.rpc import ClientHub
 
-        hub = await AgentHub.get_instance()
+        hub = await ClientHub.get_instance()
 
-        agent = await hub.get(client_id.value)
-        return await agent.execute(Command(func, *args, **kwargs))
+        client = await hub.get(client_id.value)
+        return await client.execute(Command(func, *args, **kwargs))
 
     return wrapper
