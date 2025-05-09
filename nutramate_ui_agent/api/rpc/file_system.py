@@ -1,6 +1,7 @@
 """File system API."""
 
 import base64
+from datetime import datetime
 
 from solara import Path
 
@@ -132,17 +133,18 @@ async def listdir(path: Path) -> list[Path]:
 
 
 @command
-async def _mkdir(path: str, *, exists_ok: bool) -> None: ...
+async def _mkdir(path: str, *, parents: bool, exist_ok: bool) -> None: ...
 
 
-async def mkdir(path: Path, *, exists_ok: bool = False) -> None:
+async def mkdir(path: Path, *, parents: bool = True, exist_ok: bool = False) -> None:
     """Create a directory at the given path.
 
     :param path: The path to the directory to create.
-    :param exists_ok: If True, do not raise an error if the directory already
+    :param parents: If True, create parent directories if they do not exist.
+    :param exist_ok: If True, do not raise an error if the directory already
     exists.
     """
-    await _mkdir(str(path), exists_ok=exists_ok)
+    await _mkdir(str(path), parents=parents, exist_ok=exist_ok)
 
 
 @command
@@ -158,3 +160,70 @@ async def remove(path: Path, *, missing_ok: bool = False) -> None:
     does not exist.
     """
     await _remove(str(path), missing_ok=missing_ok)
+
+
+@command
+async def _time_updated(path: str) -> str: ...
+
+
+async def time_updated(path: Path) -> datetime:
+    """Get the last modified time of the file at the given path.
+
+    :param path: The path to the file to get the last modified time of.
+    :returns: The last modified time of the file at the given path.
+    """
+    return datetime.fromisoformat(await _time_updated(str(path)))
+
+
+@command
+async def _time_created(path: str) -> str: ...
+
+
+async def time_created(path: Path) -> datetime:
+    """Get the creation time of the file at the given path.
+
+    :param path: The path to the file to get the creation time of.
+    :returns: The creation time of the file at the given path.
+    """
+    return datetime.fromisoformat(await _time_created(str(path)))
+
+
+@command
+async def _is_empty(path: str) -> bool: ...
+
+
+async def is_empty(path: Path) -> bool:
+    """Check if the given path is empty.
+
+    :param path: The path to check.
+    :returns: True if the path is empty, False otherwise.
+    """
+    return await _is_empty(str(path))
+
+
+@command
+async def _copy(src: str, dst: str, *, exist_ok: bool) -> None: ...
+
+
+async def copy(src: Path, dst: Path, *, exist_ok: bool = False) -> None:
+    """Copy the file or directory at the source path to the destination path.
+
+    :param src: The source path to copy from.
+    :param dst: The destination path to copy to.
+    :param exist_ok: If True, do not raise an error if the destination file or
+    directory already exists.
+    """
+    await _copy(str(src), str(dst), exist_ok=exist_ok)
+
+
+@command
+async def _size(path: str) -> int: ...
+
+
+async def size(path: Path) -> int:
+    """Get the size of the file or directory at the given path.
+
+    :param path: The path to the file or directory to get the size of.
+    :returns: The size of the file or directory at the given path.
+    """
+    return await _size(str(path))

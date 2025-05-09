@@ -33,6 +33,7 @@ T = TypeVar("T")
 
 __all__ = ["ClientHub"]
 
+
 class ErrorCode(IntEnum):
     PARSE_ERROR = -32700
     INVALID_REQUEST = -32600
@@ -128,9 +129,7 @@ class Client:
             raise ServerError
 
         raise RPCError(
-            f"Error from client '{self._id}':\n"
-            f"{error.message}\n"
-            f"{error.data.traceback}"
+            f"Error from client '{self._id}':\n{error.message}\n{error.data.traceback}"
         )
 
     async def close(self) -> None:

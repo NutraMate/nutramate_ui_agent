@@ -12,8 +12,6 @@ from typing import (
 )
 from uuid import uuid4
 
-from nutramate_ui_agent.api.session import client_id
-
 __all__ = ["Command", "command"]
 
 T = TypeVar("T")
@@ -74,10 +72,11 @@ def command(func: Callable[..., Awaitable[T]]) -> Callable[..., Awaitable[T]]:
     @functools.wraps(func)
     async def wrapper(*args: object, **kwargs: object) -> T:
         from nutramate_ui_agent.api.rpc import ClientHub
+        from nutramate_ui_agent.api.session import get_client_id
 
         hub = await ClientHub.get_instance()
 
-        client = await hub.get(client_id.value)
+        client = await hub.get(get_client_id())
         return await client.execute(Command(func, *args, **kwargs))
 
     return wrapper

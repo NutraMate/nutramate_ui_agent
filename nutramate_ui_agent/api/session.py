@@ -8,10 +8,9 @@ from nutramate_ui_agent.components import component
 
 __all__ = [
     "Session",
-    "client_id",
 ]
 
-client_id = solara.reactive("")
+_client_id = solara.reactive("")
 
 
 @solara.component_vue("session.vue")
@@ -32,4 +31,12 @@ def Session(key: str, value: str, on_change: Callable[[str], None]) -> None:
 
 @component
 def ClientIDProvider() -> None:
-    _Session(key="client_id", value=client_id.value, on_value=client_id.set)
+    _Session(key="client_id", value=_client_id.value, on_value=_client_id.set)
+
+
+def get_client_id() -> str:
+    """Get the current client id stored in the session storage.
+
+    :return: The current client id
+    """
+    return _client_id.value
