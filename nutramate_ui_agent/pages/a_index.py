@@ -64,7 +64,7 @@ def Page() -> None:  # noqa: C901, PLR0915
 
     work_name_error = solara.use_reactive("")
 
-    solara.use_effect(lambda: works.set(list(storage.load_all())), [])
+    # solara.use_effect(lambda: works.set(list(storage.load_all())), [])
 
     def handle_overlay(func: Callable[P, T]) -> Callable[P, T]:
         def wrapper(*args: P.args, **kwargs: P.kwargs) -> T:
