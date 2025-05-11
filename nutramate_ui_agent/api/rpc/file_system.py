@@ -210,7 +210,7 @@ async def copy(src: Path, dst: Path, *, exist_ok: bool = False) -> None:
 
     :param src: The source path to copy from.
     :param dst: The destination path to copy to.
-    :param exist_ok: If True, do not raise an error if the destination file or
+    :param exist_ok: If True, overwrite it if the destination file or
     directory already exists.
     """
     await _copy(str(src), str(dst), exist_ok=exist_ok)
@@ -221,7 +221,7 @@ async def _size(path: str) -> int: ...
 
 
 async def size(path: Path) -> int:
-    """Get the size of the file or directory at the given path.
+    """Get the size of the file or directory at the given path in bytes.
 
     :param path: The path to the file or directory to get the size of.
     :returns: The size of the file or directory at the given path.
