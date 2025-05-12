@@ -19,6 +19,7 @@ from pydantic import (
 from nutramate_ui_agent.api import storage
 from nutramate_ui_agent.api.auth import get_client
 from nutramate_ui_agent.api.exceptions import PrescriptionError
+from nutramate_ui_agent.api.rpc.file_system import write_bytes, write_text
 from nutramate_ui_agent.utils import is_testing
 from nutramate_ui_agent.utils.constants import APP_DIR
 from nutramate_ui_agent.utils.file import File
@@ -341,17 +342,17 @@ def _get_extraction_path(name: str, *, data_name: str) -> Path:
 
 
 def _save(file: File, response_json: object, sample: bytes, work_name: str) -> None:
-    path = storage.get_data_file_path(work_name, data_name=file.name)
-    path.write_bytes(file.data)
-    logger.info("Saved %s to %s", file.name, path)
+    write_bytes(storage.get_data_file_path(work_name, data_name=file.name), file.data)
 
-    path = storage.get_sample_path(work_name, data_name=file.name)
-    path.write_bytes(sample)
-    logger.info("Saved sample to %s", path)
+    write_bytes(
+        storage.get_sample_path(work_name, data_name=file.name),
+        sample,
+    )
 
-    path = _get_extraction_path(work_name, data_name=file.name)
-    path.write_text(json.dumps(response_json, indent=4))
-    logger.info("Saved extraction to %s", path)
+    write_text(
+        _get_extraction_path(work_name, data_name=file.name),
+        json.dumps(response_json, indent=4),
+    )
 
 
 def _get_new_file(work_name: str, file: File) -> File:

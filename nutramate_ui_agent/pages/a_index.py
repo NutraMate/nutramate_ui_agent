@@ -64,7 +64,7 @@ def Page() -> None:  # noqa: C901, PLR0915
 
     work_name_error = solara.use_reactive("")
 
-    # solara.use_effect(lambda: works.set(list(storage.load_all())), [])
+    solara.use_effect(lambda: works.set(storage.load_all()), [])
 
     def handle_overlay(func: Callable[P, T]) -> Callable[P, T]:
         def wrapper(*args: P.args, **kwargs: P.kwargs) -> T:
@@ -136,10 +136,11 @@ def Page() -> None:  # noqa: C901, PLR0915
                     solara.Text("Updated At:", style={"font-weight": "bold"})
                     rv.Html(
                         tag="time",
-                        attributes={"datetime": work.updated_at.isoformat()},
+                        attributes={"datetime": work.updated_at().isoformat()},
                         children=[
-                            work.updated_at.strftime(
-                                f"%a, %b {to_ordinal(work.updated_at.day)}, %Y, %I:%M%p"
+                            work.updated_at().strftime(
+                                f"%a, %b {to_ordinal(work.updated_at().day)}, %Y, "
+                                "%I:%M%p"
                             ).replace(" 0", " ")
                         ],
                     ).meta(ref="updated_at")
@@ -192,7 +193,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                 case 1:
                     return len(work)
                 case _:
-                    return work.updated_at
+                    return work.updated_at()
 
         works.value = sorted(
             works.value,

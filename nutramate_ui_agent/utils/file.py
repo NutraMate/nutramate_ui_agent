@@ -5,6 +5,7 @@ from typing import Self, override
 
 from pydantic import BaseModel, PrivateAttr
 
+from nutramate_ui_agent.api.rpc.file_system import read_bytes
 from nutramate_ui_agent.utils.interfaces import Replaceable
 
 __all__ = ["File"]
@@ -32,7 +33,7 @@ class File(BaseModel, Replaceable):
     @property
     def data(self) -> bytes:
         """Get the data of the file."""
-        return self._data if isinstance(self._data, bytes) else self._data.read_bytes()
+        return self._data if isinstance(self._data, bytes) else read_bytes(self._data)
 
     @override
     def replace(self, **changes: object) -> Self:

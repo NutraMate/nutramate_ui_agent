@@ -798,9 +798,9 @@ def PrescriptionSelector() -> None:  # noqa: C901, PLR0912
                 on_click=lambda: _navigate(max(0, data_index.value - 1)),
             )
 
-        if field_data.value.is_sent_successfully:
+        if field_data.value.is_sent_successfully():
             bg_color = "#90EE90"  # light green
-        elif field_data.value.is_sent_unsuccessfully:
+        elif field_data.value.is_sent_unsuccessfully():
             bg_color = "#F08080"  # light coral
         elif field_data.value.is_seen:
             bg_color = "white"
@@ -822,9 +822,9 @@ def PrescriptionSelector() -> None:  # noqa: C901, PLR0912
             ]
 
             for i, d in enumerate(data_list):
-                if d.is_sent_successfully:
+                if d.is_sent_successfully():
                     values[i] = f"🟢 {values[i]}"
-                elif d.is_sent_unsuccessfully:
+                elif d.is_sent_unsuccessfully():
                     values[i] = f"🔴 {values[i]}"
                 elif d.is_seen:
                     values[i] = f"⚪️ {values[i]}"
@@ -1331,7 +1331,7 @@ def Controller() -> None:  # noqa: C901, PLR0915
     @_handle_overlay
     def submit_not_sent() -> None:
         for i, data in enumerate(work.value):
-            if data.is_sent:
+            if data.is_sent():
                 continue
 
             try:
@@ -1346,7 +1346,7 @@ def Controller() -> None:  # noqa: C901, PLR0915
     @_handle_overlay
     def submit_failed() -> None:
         for i, data in enumerate(work.value):
-            if not data.is_sent_unsuccessfully:
+            if not data.is_sent_unsuccessfully():
                 continue
 
             try:
@@ -1423,12 +1423,12 @@ def Controller() -> None:  # noqa: C901, PLR0915
             submit_all_disabled_reason: str | None = None
             submit_not_sent_disabled_reason: str | None = (
                 None
-                if any(not d.is_sent for d in work.value)
+                if any(not d.is_sent() for d in work.value)
                 else "There are no prescriptions that are not processed"
             )
             submit_failed_disabled_reason: str | None = (
                 None
-                if any(d.is_sent_unsuccessfully for d in work.value)
+                if any(d.is_sent_unsuccessfully() for d in work.value)
                 else "There are no prescriptions that are failed to send to Kroll"
             )
 
@@ -1442,12 +1442,12 @@ def Controller() -> None:  # noqa: C901, PLR0915
                         data, medicines
                     )
 
-                if submit_not_sent_disabled_reason is None and not d.is_sent:
+                if submit_not_sent_disabled_reason is None and not d.is_sent():
                     submit_not_sent_disabled_reason = get_submit_disabled_reason(
                         data, medicines
                     )
 
-                if submit_failed_disabled_reason is None and d.is_sent_unsuccessfully:
+                if submit_failed_disabled_reason is None and d.is_sent_unsuccessfully():
                     submit_failed_disabled_reason = get_submit_disabled_reason(
                         data, medicines
                     )

@@ -23,7 +23,7 @@ def Session(key: str, value: str, on_change: Callable[[str], None]) -> None:
     """Store a value in the session storage.
 
     :param key: The key to store the value at
-    :param value: The value to store
+    :param value: The initial value to store if there is no existing value
     :param on_change: A callback to call when the value changes
     """
     _Session(key=key, value=value, on_value=on_change)
@@ -39,4 +39,7 @@ def get_client_id() -> str:
 
     :return: The current client id
     """
+    if _client_id.value == "":
+        raise RuntimeError("No client id found in the session storage.")
+
     return _client_id.value

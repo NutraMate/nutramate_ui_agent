@@ -2,7 +2,7 @@
 
 import json
 import logging
-from collections.abc import AsyncIterable, Iterable, Iterator, MutableSequence
+from collections.abc import Iterable, Iterator, MutableSequence
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import (
@@ -61,31 +61,31 @@ __all__ = [
 ]
 
 
-async def get_scanned_storage_path() -> Path:
+def get_scanned_storage_path() -> Path:
     """Get the path to the scanned storage directory."""
-    path = await root_dir() / "scanned_storage"
-    await mkdir(path, exist_ok=True)
+    path = root_dir() / "scanned_storage"
+    mkdir(path, exist_ok=True)
     return path
 
 
-async def get_inbound_storage_path() -> Path:
+def get_inbound_storage_path() -> Path:
     """Get the path to the inbound storage directory."""
-    path = await root_dir() / "inbound_storage"
-    await mkdir(path, exist_ok=True)
+    path = root_dir() / "inbound_storage"
+    mkdir(path, exist_ok=True)
     return path
 
 
-async def get_storage_path() -> Path:
+def get_storage_path() -> Path:
     """Get the path to the storage directory."""
-    path = await root_dir() / "storage"
-    await mkdir(path, exist_ok=True)
+    path = root_dir() / "storage"
+    mkdir(path, exist_ok=True)
     return path
 
 
-async def get_archive_path() -> Path:
+def get_archive_path() -> Path:
     """Get the path to the archive directory."""
-    path = await root_dir() / "archive"
-    await mkdir(path, exist_ok=True)
+    path = root_dir() / "archive"
+    mkdir(path, exist_ok=True)
     return path
 
 
@@ -287,9 +287,9 @@ class Data(RequiredMixin, BaseModel, Replaceable):
     }
 
     @computed_field(alias="Image-Path")
-    async def image_path(self) -> str:
+    def image_path(self) -> str:
         """Get the image path."""
-        return str(await self.path() / self.corrected_prescription_file.name)
+        return str(self.path() / self.corrected_prescription_file.name)
 
     @field_serializer("prescription_date")
     def _serialize_date(self, value: datetime, _: SerializationInfo) -> str:
@@ -303,7 +303,7 @@ class Data(RequiredMixin, BaseModel, Replaceable):
             or self.prescription_file.name
         )
 
-    async def path(self) -> Path:
+    def path(self) -> Path:
         """Get the path of the data."""
         if self.name is None:
             raise TypeError("Cannot get the path when the name is not set")
@@ -311,41 +311,41 @@ class Data(RequiredMixin, BaseModel, Replaceable):
         if self.work_name is None:
             raise TypeError("Cannot get the path when the work name is not set")
 
-        return await _get_path(self.work_name) / self.name
+        return _get_path(self.work_name) / self.name
 
-    async def updated_at(self) -> datetime:
+    def updated_at(self) -> datetime:
         """Get the updated at of the data."""
-        path = await self.path() / _PRESCRIPTION_FILE_NAME
-        return await time_updated(path)
+        path = self.path() / _PRESCRIPTION_FILE_NAME
+        return time_updated(path)
 
-    async def exists(self) -> bool:
+    def exists(self) -> bool:
         """Check if the data exists in the storage."""
         if self.name is None or self.work_name is None:
             return False
 
-        return await exists(await self.path())
+        return exists(self.path())
 
-    async def is_sent(self) -> bool:
+    def is_sent(self) -> bool:
         """Check if the data is sent to Kroll. Returns True even if it failed.
         To check if it was successfully sent, use `is_sent_successfully`.
         """
-        if not await self.exists():
+        if not self.exists():
             return False
 
-        return await exists(await self.path() / _AUTOMATION_PROGRESS_FILE_NAME)
+        return exists(self.path() / _AUTOMATION_PROGRESS_FILE_NAME)
 
-    async def is_sent_successfully(self) -> bool:
+    def is_sent_successfully(self) -> bool:
         """Check if sending data was successful."""
-        if not await self.is_sent():
+        if not self.is_sent():
             return False
 
-        path = await self.path() / _AUTOMATION_PROGRESS_FILE_NAME
+        path = self.path() / _AUTOMATION_PROGRESS_FILE_NAME
 
-        return cast("bool", yaml.safe_load(await read_text(path))["sent_successfully"])
+        return cast("bool", yaml.safe_load(read_text(path))["sent_successfully"])
 
-    async def is_sent_unsuccessfully(self) -> bool:
+    def is_sent_unsuccessfully(self) -> bool:
         """Check if sending data was unsuccessful."""
-        return await self.is_sent() and not await self.is_sent_successfully()
+        return self.is_sent() and not self.is_sent_successfully()
 
     @override
     def required_fields(self) -> list[str]:
@@ -388,24 +388,24 @@ class Data(RequiredMixin, BaseModel, Replaceable):
         """
         return get_args(AdjudicationDecision)
 
-    async def save(self) -> None:
+    def save(self) -> None:
         """Save data to work."""
-        path = await self.path()
-        await mkdir(path)
+        path = self.path()
+        mkdir(path)
 
-        await write_text(
+        write_text(
             path / _AUTOMATION_PROGRESS_FILE_NAME,
             self.model_dump_json(by_alias=True, indent=4),
         )
 
         if self.prescription_file.size > 0:
-            await write_bytes(
+            write_bytes(
                 path / self.prescription_file.name,
                 self.prescription_file.data,
             )
 
         if self.corrected_prescription_file.size > 0:
-            await write_bytes(
+            write_bytes(
                 path / self.corrected_prescription_file.name,
                 self.corrected_prescription_file.data,
             )
@@ -414,10 +414,10 @@ class Data(RequiredMixin, BaseModel, Replaceable):
             "Data '%s' saved to client '%s': %s", self.title, get_client_id(), path
         )
 
-    async def delete(self) -> None:
+    def delete(self) -> None:
         """Delete data from work."""
-        path = await self.path()
-        await remove(path)
+        path = self.path()
+        remove(path)
 
         logger.info(
             "Data '%s' deleted for client '%s': %s", self.title, get_client_id(), path
@@ -438,12 +438,12 @@ class Work(Replaceable, MutableSequence[Data]):
         self._name = name
         self._data = list(data)
 
-    async def path(self) -> Path:
+    def path(self) -> Path:
         """Get the path of the work."""
         if len(self._name.strip()) == 0:
             raise ValueError("Name is not set")
 
-        return await _get_path(self._name)
+        return _get_path(self._name)
 
     @property
     def data(self) -> Iterable[Data]:
@@ -458,12 +458,12 @@ class Work(Replaceable, MutableSequence[Data]):
 
         return self._name
 
-    async def updated_at(self) -> datetime:
+    def updated_at(self) -> datetime:
         """Get the updated at of the work."""
-        path = await self.path()
-        latest = await time_updated(path)
+        path = self.path()
+        latest = time_updated(path)
         for d in self.data:
-            latest = max(latest, await time_updated(await d.path()))
+            latest = max(latest, time_updated(d.path()))
 
         return latest
 
@@ -475,26 +475,26 @@ class Work(Replaceable, MutableSequence[Data]):
         """
         self._data.append(value)
 
-    async def save(self) -> None:
+    def save(self) -> None:
         """Save the work to storage."""
         if len(self) == 0:
             return
 
         for d in self.data:
-            await d.save()
+            d.save()
 
         logger.info(
             "Work '%s' saved for client '%s': %s",
             self.name,
             get_client_id(),
-            await self.path(),
+            self.path(),
         )
 
-    async def clear_data(self) -> None:
+    def clear_data(self) -> None:
         """Clear all prescriptions from this work."""
-        path = await self.path()
-        await remove(path)
-        await mkdir(path)
+        path = self.path()
+        remove(path)
+        mkdir(path)
 
         self._data = []
 
@@ -505,21 +505,21 @@ class Work(Replaceable, MutableSequence[Data]):
             path,
         )
 
-    async def delete(self) -> None:
+    def delete(self) -> None:
         """Remove the work from storage."""
-        path = await self.path()
-        await remove(path)
+        path = self.path()
+        remove(path)
 
         logger.info(
             "Work '%s' removed for client '%s': %s", self.name, get_client_id(), path
         )
 
-    async def archive(self) -> None:
+    def archive(self) -> None:
         """Archive the work in the separate archive directory."""
-        src_path = await self.path()
-        dst_path = await get_archive_path() / self.name
+        src_path = self.path()
+        dst_path = get_archive_path() / self.name
 
-        await copy(src_path, dst_path, exist_ok=True)
+        copy(src_path, dst_path, exist_ok=True)
 
         logger.info(
             "Work '%s' archived for client '%s': %s",
@@ -608,56 +608,56 @@ class Work(Replaceable, MutableSequence[Data]):
         return iter(self._data)
 
 
-async def _get_path(name: str) -> Path:
+def _get_path(name: str) -> Path:
     if len(name.strip()) == 0:
         raise ValueError("Work name cannot be empty")
 
-    return await get_storage_path() / name
+    return get_storage_path() / name
 
 
-async def get_data_path(name: str, *, data_name: str) -> Path:
+def get_data_path(name: str, *, data_name: str) -> Path:
     """Get the path of a data.
 
     :param name: Name of the work
     :param data_name: Name of the data
     :returns: Path
     """
-    path = await _get_path(name) / data_name
-    await mkdir(path, exist_ok=True)
+    path = _get_path(name) / data_name
+    mkdir(path, exist_ok=True)
     return path
 
 
-async def has_data(name: str, *, data_name: str) -> bool:
+def has_data(name: str, *, data_name: str) -> bool:
     """Check if a data exists.
 
     :param name: Name of the work
     :param data_name: Name of the data
     :returns: Whether the data exists
     """
-    return await exists(await get_data_path(name, data_name=data_name))
+    return exists(get_data_path(name, data_name=data_name))
 
 
-async def get_sample_path(name: str, *, data_name: str) -> Path:
+def get_sample_path(name: str, *, data_name: str) -> Path:
     """Get the path of the sample file.
 
     :param name: Name of the work
     :param data_name: Name of the data
     :returns: Path
     """
-    return await get_data_path(name, data_name=data_name) / _SAMPLE_FILE_NAME
+    return get_data_path(name, data_name=data_name) / _SAMPLE_FILE_NAME
 
 
-async def get_data_file_path(name: str, *, data_name: str) -> Path:
+def get_data_file_path(name: str, *, data_name: str) -> Path:
     """Get the path of a data file.
 
     :param name: Name of the work
     :param data_name: Name of the data
     :returns: Path
     """
-    return await get_data_path(name, data_name=data_name) / data_name
+    return get_data_path(name, data_name=data_name) / data_name
 
 
-async def get_automation_progress_file_path(name: str, *, data_name: str) -> Path:
+def get_automation_progress_file_path(name: str, *, data_name: str) -> Path:
     """Get the path of the automation progress file.
 
     :param name: Name of the work
@@ -665,27 +665,27 @@ async def get_automation_progress_file_path(name: str, *, data_name: str) -> Pat
     :returns: Path
     """
     return (
-        await get_data_path(name, data_name=data_name) / _AUTOMATION_PROGRESS_FILE_NAME
+        get_data_path(name, data_name=data_name) / _AUTOMATION_PROGRESS_FILE_NAME
     )
 
 
-async def has(name: str) -> bool:
+def has(name: str) -> bool:
     """Check if a work exists.
 
     :param name: Name of the work
     :returns: Whether the work exists
     """
-    return await exists(await _get_path(name))
+    return exists(_get_path(name))
 
 
-async def _get_empty_data(name: str, *, image_path: Path) -> Data:
-    data = image2pdf(await read_bytes(image_path))
+def _get_empty_data(name: str, *, image_path: Path) -> Data:
+    data = image2pdf(read_bytes(image_path))
     return Data(
         name=image_path.name,
         work_name=name,
         prescription_file=File(
             name=image_path.name,
-            size=await size(image_path),
+            size=size(image_path),
             type_=image_path.suffix,
             data=data,
         ),
@@ -695,33 +695,33 @@ async def _get_empty_data(name: str, *, image_path: Path) -> Data:
     )
 
 
-async def load(name: str) -> Work:
+def load(name: str) -> Work:
     """Load a work from storage.
 
     :param name: Name of the work
     :returns: Work
     :raises ValueError: If the work with the given name does not exist
     """
-    path = await _get_path(name)
-    if not await has(name):
+    path = _get_path(name)
+    if not has(name):
         raise ValueError(f"Work '{name}' does not exist for client '{get_client_id()}'")
 
     data: list[Data] = []
     for d in sorted(
-        await listdir(path),
+        listdir(path),
         key=(
             lambda d: d.stat().st_birthtime
             if platform.get() == platform.OperatingSystem.WINDOWS
             else d.name
         ),
     ):
-        if await is_empty(d) or await is_file(d):
+        if is_empty(d) or is_file(d):
             continue
 
         prescription_path = d / _PRESCRIPTION_FILE_NAME
         sample_path = d / _SAMPLE_FILE_NAME
 
-        if not await exists(prescription_path) or not await exists(sample_path):
+        if not exists(prescription_path) or not exists(sample_path):
             logger.info(
                 "Found corrupted data '%s' from work '%s' for client '%s': %s",
                 d.name,
@@ -730,9 +730,9 @@ async def load(name: str) -> Work:
                 d,
             )
 
-            data_file_path = await get_data_file_path(name, data_name=d.name)
-            if await exists(data_file_path):
-                await (await _get_empty_data(name, image_path=data_file_path)).save()
+            data_file_path = get_data_file_path(name, data_name=d.name)
+            if exists(data_file_path):
+                _get_empty_data(name, image_path=data_file_path).save()
                 logger.info(
                     "Saved empty data '%s' to work '%s' for client '%s': %s",
                     d.name,
@@ -741,7 +741,7 @@ async def load(name: str) -> Work:
                     d,
                 )
             else:
-                await remove(d)
+                remove(d)
                 logger.info(
                     "Removed corrupted data '%s' from work '%s' for client '%s': %s",
                     d.name,
@@ -783,20 +783,23 @@ async def load(name: str) -> Work:
     )
 
 
-async def load_all() -> AsyncIterable[Work]:
+def load_all() -> list[Work]:
     """Load all works from storage."""
-    for work_dir in await listdir(await get_storage_path()):
-        if await is_file(work_dir):
+    works: list[Work] = []
+    for work_dir in listdir(get_storage_path()):
+        if is_file(work_dir):
             continue
 
         try:
-            yield await load(work_dir.name)
+            works.append(load(work_dir.name))
         except Exception:
             logger.exception("Failed to load work: %s", work_dir.name)
             continue
 
+    return works
 
-async def create(name: str) -> Work:
+
+def create(name: str) -> Work:
     """Create a new work.
 
     :param name: Name of the work
@@ -804,14 +807,14 @@ async def create(name: str) -> Work:
     :raises ValueError: If the work with the given name already exists
     :raises ValueError: If the work name is empty
     """
-    if await has(name):
+    if has(name):
         raise ValueError(f"Work '{name}' already exists for client '{get_client_id()}'")
 
     if len(name.strip()) == 0:
         raise ValueError("Work name cannot be empty")
 
-    path = await _get_path(name)
-    await mkdir(path, exist_ok=True)
+    path = _get_path(name)
+    mkdir(path, exist_ok=True)
 
     logger.info("Work '%s' created for client '%s': %s", name, get_client_id(), path)
 
@@ -821,13 +824,13 @@ async def create(name: str) -> Work:
     )
 
 
-async def clear() -> None:
+def clear() -> None:
     """Clear all works from storage."""
-    async for work in load_all():
-        await work.delete()
+    for work in load_all():
+        work.delete()
 
 
-async def create_mock_data(work_name: str, data_len: int) -> list[Data]:
+def create_mock_data(work_name: str, data_len: int) -> list[Data]:
     """Create mock data for a work.
 
     :param data_len: The length of the data to create.
@@ -842,7 +845,7 @@ async def create_mock_data(work_name: str, data_len: int) -> list[Data]:
                 name=str(i), data=b"invalid", size=5, type_="application/pdf"
             ),
             corrected_prescription_file=File(
-                name=(await get_sample_path(work_name, data_name=str(i))).name,
+                name=get_sample_path(work_name, data_name=str(i)).name,
                 data=b"invalid",
                 size=5,
                 type_="application/pdf",

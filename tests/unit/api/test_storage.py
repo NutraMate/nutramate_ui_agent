@@ -18,7 +18,6 @@ from nutramate_ui_agent.api.storage import (
     Patient,
     Work,
     _get_path,
-    _is_empty,
     get_archive_path,
     get_data_path,
     get_inbound_storage_path,
@@ -273,8 +272,8 @@ class TestData:
         d = Data(name=name, work_name=work_name)
         assert not d.is_sent
 
-        d.path.mkdir(parents=True, exist_ok=True)
-        (d.path / _AUTOMATION_PROGRESS_FILE_NAME).touch()
+        d.path().mkdir(parents=True, exist_ok=True)
+        (d.path() / _AUTOMATION_PROGRESS_FILE_NAME).touch()
         assert d.is_sent
 
         with patch.object(
@@ -316,20 +315,20 @@ class TestData:
         path.mkdir(parents=True, exist_ok=True)
         (path / _PRESCRIPTION_FILE_NAME).write_text("{}")
 
-        assert d.exists
-        assert not d.is_sent
-        assert not d.is_sent_successfully
-        assert not d.is_sent_unsuccessfully
+        assert d.exists()
+        assert not d.is_sent()
+        assert not d.is_sent_successfully()
+        assert not d.is_sent_unsuccessfully()
 
         (path / _AUTOMATION_PROGRESS_FILE_NAME).write_text("doc_status: true")
 
-        assert d.exists
-        assert d.is_sent
-        assert d.is_sent_successfully
-        assert not d.is_sent_unsuccessfully
+        assert d.exists()
+        assert d.is_sent()
+        assert d.is_sent_successfully()
+        assert not d.is_sent_unsuccessfully()
 
         assert isinstance(d.title, str)
-        assert isinstance(d.updated_at, datetime)
+        assert isinstance(d.updated_at(), datetime)
 
     def test_save_delete(
         self, sample_patient: Patient, sample_doctor: Doctor, sample_medicine: Medicine
@@ -350,11 +349,11 @@ class TestData:
         )
 
         d.save()
-        assert (d.path / "a.pdf").exists()
-        assert (d.path / "b.pdf").exists()
+        assert (d.path() / "a.pdf").exists()
+        assert (d.path() / "b.pdf").exists()
 
         d.delete()
-        assert not d.path.exists()
+        assert not d.path().exists()
 
     def test_required_fields(
         self, sample_doctor: Doctor, sample_patient: Patient, sample_medicine: Medicine
@@ -613,9 +612,9 @@ class TestWork:
 
         assert len(work) == 1
 
-        work.path.mkdir(parents=True, exist_ok=True)
-        data.path.mkdir(parents=True, exist_ok=True)
-        (data.path / _PRESCRIPTION_FILE_NAME).write_text("{}")
+        work.path().mkdir(parents=True, exist_ok=True)
+        data.path().mkdir(parents=True, exist_ok=True)
+        (data.path() / _PRESCRIPTION_FILE_NAME).write_text("{}")
 
         assert work.name == work_name
         work.append(data)
@@ -693,8 +692,8 @@ class TestWork:
             },  # pyright: ignore[reportArgumentType]
         )
         work = Work(name="w1", data=[data])
-        work.path.mkdir(parents=True, exist_ok=True)
-        data.path.mkdir(parents=True, exist_ok=True)
+        work.path().mkdir(parents=True, exist_ok=True)
+        data.path().mkdir(parents=True, exist_ok=True)
 
         work.archive()
 
@@ -877,17 +876,6 @@ class TestWork:
         assert names == expected
 
 
-def test_is_empty(sample_work: Work, sample_data_list: list[Data]) -> None:
-    """Test that _is_empty correctly checks if a work has no data."""
-    assert _is_empty(sample_work.path)
-
-    sample_work.path.mkdir(parents=True)
-    assert _is_empty(sample_work.path)
-
-    sample_data_list[0].path.mkdir(parents=True)
-    assert not _is_empty(sample_work.path)
-
-
 def test_get_path(sample_work: Work) -> None:
     """Test that _get_path correctly gets the path of a work.
 
@@ -908,7 +896,7 @@ def test_get_data_path(sample_work: Work, sample_data_list: list[Data]) -> None:
     """
     assert (
         get_data_path(sample_work.name, data_name=str(sample_data_list[0].name))
-        == sample_data_list[0].path
+        == sample_data_list[0].path()
     )
 
 
@@ -918,7 +906,7 @@ def test_load(sample_work: Work) -> None:
     This test verifies that load returns a Work instance with the correct
     name and data attributes.
     """
-    sample_work.path.mkdir(parents=True)
+    sample_work.path().mkdir(parents=True)
 
     loaded_work = load(sample_work.name)
     assert loaded_work.name == sample_work.name

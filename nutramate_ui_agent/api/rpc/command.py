@@ -1,8 +1,10 @@
 """Command module."""
 
+# pyright: reportImportCycles=none
+
 import functools
 import inspect
-from collections.abc import Awaitable, Callable
+from collections.abc import Callable
 from typing import (
     Generic,
     Literal,
@@ -11,6 +13,8 @@ from typing import (
     override,
 )
 from uuid import uuid4
+
+from nutramate_ui_agent.utils.decorators import sync
 
 __all__ = ["Command", "command"]
 
@@ -31,7 +35,7 @@ class Command(Generic[T]):
 
     @override
     def __init__(
-        self, func: Callable[..., Awaitable[T]], *args: object, **kwargs: object
+        self, func: Callable[..., T], *args: object, **kwargs: object
     ) -> None:
         """Initialize a Command object.
 
@@ -66,10 +70,11 @@ class Command(Generic[T]):
         }
 
 
-def command(func: Callable[..., Awaitable[T]]) -> Callable[..., Awaitable[T]]:
+def command(func: Callable[..., T]) -> Callable[..., T]:
     """Decorate a function as a command."""
 
     @functools.wraps(func)
+    @sync
     async def wrapper(*args: object, **kwargs: object) -> T:
         from nutramate_ui_agent.api.rpc import ClientHub
         from nutramate_ui_agent.api.session import get_client_id

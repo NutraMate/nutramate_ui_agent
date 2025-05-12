@@ -1,15 +1,18 @@
 """Decorators."""
 
+import asyncio
+import functools
 import logging
-from collections.abc import Callable
-from typing import ParamSpec, TypeVar, cast
+from collections.abc import Callable, Coroutine
+from threading import Thread
+from typing import Any, ParamSpec, TypeVar, cast
 
 from solara.routing import Router
 
 from nutramate_ui_agent.api.exceptions import UnauthorizedError
 from nutramate_ui_agent.utils.constants import ERROR_URL, SIGN_IN_URL
 
-__all__ = ["handle_error"]
+__all__ = ["handle_error", "sync"]
 
 T = TypeVar("T")
 P = ParamSpec("P")
@@ -42,3 +45,39 @@ def handle_error(*, router: Router) -> Callable[[Callable[P, T]], Callable[P, T]
         return wrapper
 
     return decorator
+
+
+def sync(func: Callable[P, Coroutine[Any, Any, T]]) -> Callable[P, T]:
+    """Make an async function synchronous by running it in a separate thread.
+
+    The returned function has the same signature as the original function, but
+    it blocks until the async function returns.
+
+    :param func: The async function to make synchronous
+    :return: The synchronous version of the function
+    """
+
+    @functools.wraps(func)
+    def wrapper(*a: P.args, **k: P.kwargs) -> T:
+        result = cast("T", None)
+        exception: Exception | None = None
+
+        def target() -> None:
+            nonlocal result
+            nonlocal exception
+
+            try:
+                result = asyncio.run(func(*a, **k))
+            except Exception as e:  # noqa: BLE001
+                exception = e
+
+        thread = Thread(target=target, name=f"Thread_{func.__name__}", daemon=True)
+        thread.start()
+        thread.join()
+
+        if exception is not None:
+            raise exception
+
+        return result
+
+    return wrapper
