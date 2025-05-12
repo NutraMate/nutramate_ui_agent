@@ -2,8 +2,8 @@
 
 import solara
 
-from nutramate_ui_agent import components
 from nutramate_ui_agent.utils import flatten_style
+from nutramate_ui_agent.utils.decorators import component
 from nutramate_ui_agent.utils.themes import Color
 
 __all__ = [
@@ -11,7 +11,7 @@ __all__ = [
 ]
 
 
-@components.component
+@component
 def Error(status_code: int, message: str) -> None:
     """Error component."""
     with solara.Column(

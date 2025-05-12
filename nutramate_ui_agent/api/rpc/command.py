@@ -77,7 +77,7 @@ def command(func: Callable[..., T]) -> Callable[..., T]:
     @sync
     async def wrapper(*args: object, **kwargs: object) -> T:
         from nutramate_ui_agent.api.rpc import ClientHub
-        from nutramate_ui_agent.api.session import get_client_id
+        from nutramate_ui_agent.scripts.init import get_client_id
 
         hub = await ClientHub.get_instance()
 

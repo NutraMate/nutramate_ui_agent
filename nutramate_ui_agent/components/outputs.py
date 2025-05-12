@@ -8,9 +8,10 @@ from typing import Literal, cast
 import solara
 from reacton import ipyvuetify as rv
 
-from nutramate_ui_agent.components import Component, component
+from nutramate_ui_agent.components import Component
 from nutramate_ui_agent.utils import flatten_style
 from nutramate_ui_agent.utils.constants import IMAGES_DIR
+from nutramate_ui_agent.utils.decorators import component
 from nutramate_ui_agent.utils.themes import Color, Style
 
 __all__ = [

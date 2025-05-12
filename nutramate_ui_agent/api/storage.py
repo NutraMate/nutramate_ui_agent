@@ -43,7 +43,7 @@ from nutramate_ui_agent.api.rpc.file_system import (
     write_bytes,
     write_text,
 )
-from nutramate_ui_agent.api.session import get_client_id
+from nutramate_ui_agent.scripts.init import get_client_id
 from nutramate_ui_agent.utils import platform
 from nutramate_ui_agent.utils.file import File
 from nutramate_ui_agent.utils.image import image2pdf

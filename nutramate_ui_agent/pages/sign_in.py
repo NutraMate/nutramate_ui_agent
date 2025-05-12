@@ -10,7 +10,7 @@ from nutramate_ui_agent import components
 from nutramate_ui_agent.api.auth import Token
 from nutramate_ui_agent.api.exceptions import InvalidCredentialsError
 from nutramate_ui_agent.utils.alert import alert
-from nutramate_ui_agent.utils.decorators import handle_error
+from nutramate_ui_agent.utils.decorators import handle_error, page
 from nutramate_ui_agent.utils.themes import Color
 
 logger = logging.getLogger(__name__)
@@ -19,7 +19,7 @@ P = ParamSpec("P")
 T = TypeVar("T")
 
 
-@components.page(is_login_required=False)
+@page(is_login_required=False)
 def Page() -> None:
     """Sign in page component."""
     router = solara.use_router()

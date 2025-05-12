@@ -8,8 +8,8 @@ import solara
 from reacton import ipyvuetify as rv
 from reacton.core import Element
 
-from nutramate_ui_agent import components
 from nutramate_ui_agent.utils import flatten_style
+from nutramate_ui_agent.utils.decorators import component
 from nutramate_ui_agent.utils.file import File
 from nutramate_ui_agent.utils.themes import Color, Style
 
@@ -32,7 +32,7 @@ __all__ = [
 T = TypeVar("T")
 
 
-@components.component
+@component
 def _TextField(
     label: str | None,
     *,
@@ -56,7 +56,7 @@ def _TextField(
     )
 
 
-@components.component
+@component
 def Label(
     label: str,
     *,
@@ -90,7 +90,7 @@ def Label(
     )
 
 
-@components.component
+@component
 def _InputText(
     label: str | None,
     *,
@@ -122,7 +122,7 @@ def _InputText(
         )
 
 
-@components.component
+@component
 def InputText(
     label: str | None,
     *,
@@ -159,7 +159,7 @@ def InputText(
     )
 
 
-@components.component
+@component
 def RequiredInputText(
     label: str | None,
     *,
@@ -200,7 +200,7 @@ def RequiredInputText(
     )
 
 
-@components.component
+@component
 def InputInt(
     label: str | None,
     *,
@@ -244,7 +244,7 @@ def InputInt(
     )
 
 
-@components.component
+@component
 def Checkbox(
     label: str,
     *,
@@ -300,7 +300,7 @@ def _FileDrop(
     pass
 
 
-@components.component
+@component
 def FileDrop(
     *,
     file_types: Iterable[str],
@@ -348,7 +348,7 @@ def _FileUpload(
     pass
 
 
-@components.component
+@component
 def FileUpload(
     *,
     file_types: Iterable[str],
@@ -407,7 +407,7 @@ def _Menu(
     pass
 
 
-@components.component
+@component
 def Menu(
     activator: Element[None],
     *,
@@ -458,7 +458,7 @@ def Menu(
     )
 
 
-@components.component
+@component
 def _Select(
     label: str | None,
     *,
@@ -524,7 +524,7 @@ def _Select(
     )
 
 
-@components.component
+@component
 def Select(
     label: str | None,
     *,
@@ -580,7 +580,7 @@ def Select(
         )
 
 
-@components.component
+@component
 def _Combobox(
     label: str | None,
     *,
@@ -620,7 +620,7 @@ def _Combobox(
     rv.use_event(combobox, "input", lambda *args: on_value(cast("str", args[2])))  # pyright: ignore[reportUnknownLambdaType]
 
 
-@components.component
+@component
 def Combobox(
     label: str | None,
     *,
@@ -673,7 +673,7 @@ def Combobox(
         )
 
 
-@components.component
+@component
 def RadioGroup(
     *,
     values: Sequence[str],

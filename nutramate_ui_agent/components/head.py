@@ -2,7 +2,8 @@
 
 import solara
 
-from nutramate_ui_agent.components import Component, component
+from nutramate_ui_agent.components import Component
+from nutramate_ui_agent.utils.decorators import component
 
 __all__ = [
     "Head",

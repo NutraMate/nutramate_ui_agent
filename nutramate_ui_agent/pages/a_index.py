@@ -27,7 +27,7 @@ from nutramate_ui_agent.utils import (
 )
 from nutramate_ui_agent.utils.alert import alert
 from nutramate_ui_agent.utils.constants import SIGN_IN_URL
-from nutramate_ui_agent.utils.decorators import handle_error
+from nutramate_ui_agent.utils.decorators import component, handle_error, page
 from nutramate_ui_agent.utils.file import File
 from nutramate_ui_agent.utils.themes import Color
 
@@ -45,7 +45,7 @@ sort_by = solara.reactive(0)
 is_descending = solara.reactive(value=False)
 
 
-@components.page()
+@page()
 def Page() -> None:  # noqa: C901, PLR0915
     """Page to manage all prescriptions."""
     headers = ["Name", "Number of Documents", "Updated At"]
@@ -79,7 +79,7 @@ def Page() -> None:  # noqa: C901, PLR0915
 
         return wrapper
 
-    @components.component
+    @component
     def WorkCard(index: int, work: storage.Work) -> None:
         is_delete_confirmation_open = solara.use_reactive(value=False)
 
@@ -183,7 +183,7 @@ def Page() -> None:  # noqa: C901, PLR0915
             ),  # pyright: ignore[reportArgumentType]
         ).meta(ref="delete_confirmation_dialog")
 
-    @components.component
+    @component
     def WorkContainer() -> None:
         @handle_error(router=router)
         def key(work: storage.Work) -> str | int | datetime:

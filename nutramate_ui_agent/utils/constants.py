@@ -22,6 +22,7 @@ LOGS_DIR: Final[Path] = ROOT_DIR / "logs"
 PUBLIC_DIR: Final[Path] = APP_DIR / "public"
 IMAGES_DIR: Final[Path] = PUBLIC_DIR / "images"
 
+INIT_URL: Final[str] = "/init"
 ERROR_URL: Final[str] = "/error"
 NOT_FOUND_URL: Final[str] = "/not-found"
 SIGN_IN_URL: Final[str] = "/sign-in"

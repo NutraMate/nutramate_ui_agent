@@ -10,11 +10,11 @@ from reacton import ipyvuetify as rv
 from nutramate_ui_agent import components
 from nutramate_ui_agent.api import email_
 from nutramate_ui_agent.api.auth import Token
-from nutramate_ui_agent.api.session import ClientIDProvider
+from nutramate_ui_agent.scripts.init import Init
 from nutramate_ui_agent.utils import listeners
 from nutramate_ui_agent.utils.alert import AlertProvider, alert
-from nutramate_ui_agent.utils.constants import SIGN_IN_URL
-from nutramate_ui_agent.utils.decorators import handle_error
+from nutramate_ui_agent.utils.constants import INIT_URL, SIGN_IN_URL
+from nutramate_ui_agent.utils.decorators import component, handle_error
 from nutramate_ui_agent.utils.themes import Color
 
 if not load_dotenv():
@@ -23,10 +23,10 @@ if not load_dotenv():
 logger = logging.getLogger(__name__)
 
 
-HEADER_EXCLUDE_PATHS = {"/sign-in"}
+HEADER_EXCLUDE_PATHS = {INIT_URL, SIGN_IN_URL}
 
 
-@components.component
+@component
 def Header() -> None:
     """Header of the page."""
     router = solara.use_router()
@@ -186,7 +186,7 @@ def Header() -> None:
         )
 
 
-@components.component
+@component
 def Layout(children: list[components.Component]) -> None:
     """Layout for the pages."""
     router = solara.use_router()
@@ -194,7 +194,7 @@ def Layout(children: list[components.Component]) -> None:
 
     solara.lab.theme.themes.light.primary = Color.primary
 
-    components = [ClientIDProvider(), AlertProvider()]
+    components = [Init(), AlertProvider()]
 
     if router.path not in HEADER_EXCLUDE_PATHS:
         components.append(Header())

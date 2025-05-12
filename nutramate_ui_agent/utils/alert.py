@@ -5,7 +5,7 @@ from typing import Literal, TypedDict
 
 import solara
 
-from nutramate_ui_agent.components import component
+from nutramate_ui_agent.utils.decorators import component
 
 __all__ = ["AlertProvider", "alert"]
 

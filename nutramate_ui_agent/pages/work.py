@@ -26,7 +26,7 @@ from nutramate_ui_agent.utils import (
 )
 from nutramate_ui_agent.utils.alert import alert
 from nutramate_ui_agent.utils.constants import NOT_FOUND_URL, SIGN_IN_URL
-from nutramate_ui_agent.utils.decorators import handle_error
+from nutramate_ui_agent.utils.decorators import component, handle_error, page
 from nutramate_ui_agent.utils.file import File
 from nutramate_ui_agent.utils.themes import Color, Style
 
@@ -207,7 +207,7 @@ def _handle_overlay(func: Callable[P, T]) -> Callable[P, T]:
     return wrapper
 
 
-@components.component
+@component
 def Patient() -> None:
     color = "lightyellow"
 
@@ -244,7 +244,7 @@ def Patient() -> None:
         )
 
 
-@components.component
+@component
 def Doctor() -> None:
     color = "pink"
 
@@ -279,7 +279,7 @@ def Doctor() -> None:
         # )
 
 
-@components.component
+@component
 def Medicines() -> None:  # noqa: C901, PLR0915
     router = solara.use_router()
 
@@ -763,7 +763,7 @@ def Medicines() -> None:  # noqa: C901, PLR0915
                     )
 
 
-@components.component
+@component
 def PrescriptionSelector() -> None:  # noqa: C901, PLR0912
     if not field_data.value.are_required_filled():
         tooltip = (
@@ -853,7 +853,7 @@ def PrescriptionSelector() -> None:  # noqa: C901, PLR0912
             )
 
 
-@components.component
+@component
 def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
     router = solara.use_router()
 
@@ -1300,7 +1300,7 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
                             ).meta(ref="viewer_delete_all_button")
 
 
-@components.component
+@component
 def Controller() -> None:  # noqa: C901, PLR0915
     router = solara.use_router()
 
@@ -1525,7 +1525,7 @@ def Controller() -> None:  # noqa: C901, PLR0915
                         ).meta(ref="controller_submit_all_button")
 
 
-@components.page()
+@page()
 def Page(work_name: str) -> None:
     """Work page."""
     router = solara.use_router()
