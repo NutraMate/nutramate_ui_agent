@@ -34,9 +34,7 @@ class Command(Generic[T]):
     """A JSON-serializable command."""
 
     @override
-    def __init__(
-        self, func: Callable[..., T], *args: object, **kwargs: object
-    ) -> None:
+    def __init__(self, func: Callable[..., T], *args: object, **kwargs: object) -> None:
         """Initialize a Command object.
 
         :param func: The function that provides the command interface.

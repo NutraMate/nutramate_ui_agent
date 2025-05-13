@@ -22,6 +22,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.loop = asyncio.get_running_loop()
     yield
 
+
 app = FastAPI(lifespan=lifespan)
 
 app.add_middleware(

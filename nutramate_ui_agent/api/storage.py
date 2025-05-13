@@ -664,9 +664,7 @@ def get_automation_progress_file_path(name: str, *, data_name: str) -> Path:
     :param data_name: Name of the data
     :returns: Path
     """
-    return (
-        get_data_path(name, data_name=data_name) / _AUTOMATION_PROGRESS_FILE_NAME
-    )
+    return get_data_path(name, data_name=data_name) / _AUTOMATION_PROGRESS_FILE_NAME
 
 
 def has(name: str) -> bool:

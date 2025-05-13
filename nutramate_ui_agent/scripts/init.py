@@ -3,10 +3,12 @@
 # pyright: reportImportCycles=none
 
 from collections.abc import Callable
-from typing import cast
+from typing import TypedDict, cast
 
 import solara
+from fastapi import status
 
+from nutramate_ui_agent.utils.constants import ERROR_URL
 from nutramate_ui_agent.utils.decorators import component, handle_error
 
 _is_initialized = solara.reactive(value=False)
@@ -21,11 +23,18 @@ def is_initialized() -> bool:
     return _is_initialized.value
 
 
+class Error(TypedDict):
+    """Error type."""
+
+    status: int
+    message: str
+
+
 @solara.component_vue("init.vue")
 def _Init(
     *,
     event_set_client_id: Callable[[str], None],
-    event_on_error: Callable[[str], None]
+    event_on_error: Callable[[Error], None],
 ) -> None:
     pass
 
@@ -48,8 +57,17 @@ def Init() -> None:
         _is_initialized.value = True
 
     @handle_error(router=router)
-    def on_error(error: str) -> None:
-        raise RuntimeError(error)
+    def on_error(error: Error) -> None:
+        match error["status"]:
+            case status.HTTP_503_SERVICE_UNAVAILABLE:
+                message = (
+                    "Desktop client is not available. "
+                    "Please run the desktop client and try again."
+                )
+            case _:
+                message = error["message"]
+
+        router.push(ERROR_URL + f"?status={error['status']}&message={message}")
 
     _Init(event_set_client_id=set_client_id, event_on_error=on_error)
 

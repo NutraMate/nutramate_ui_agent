@@ -138,10 +138,12 @@ def Page() -> None:  # noqa: C901, PLR0915
                         tag="time",
                         attributes={"datetime": work.updated_at().isoformat()},
                         children=[
-                            work.updated_at().strftime(
+                            work.updated_at()
+                            .strftime(
                                 f"%a, %b {to_ordinal(work.updated_at().day)}, %Y, "
                                 "%I:%M%p"
-                            ).replace(" 0", " ")
+                            )
+                            .replace(" 0", " ")
                         ],
                     ).meta(ref="updated_at")
 

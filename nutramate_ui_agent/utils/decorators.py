@@ -48,7 +48,7 @@ def page(
 
             router = solara.use_router()
 
-            if router.path != INIT_URL and not is_initialized():
+            if router.path not in (INIT_URL, ERROR_URL) and not is_initialized():
                 router.push(INIT_URL)
                 return cast("_T", None)
 
