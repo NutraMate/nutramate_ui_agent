@@ -9,8 +9,9 @@ import solara
 from nutramate_ui_agent import components
 from nutramate_ui_agent.api.auth import Token
 from nutramate_ui_agent.api.exceptions import InvalidCredentialsError
+from nutramate_ui_agent.hooks import use_handle_error
 from nutramate_ui_agent.utils.alert import alert
-from nutramate_ui_agent.utils.decorators import handle_error, page
+from nutramate_ui_agent.utils.decorators import page
 from nutramate_ui_agent.utils.themes import Color
 
 logger = logging.getLogger(__name__)
@@ -40,7 +41,7 @@ def Page() -> None:
 
         return wrapper
 
-    @handle_error(router=router)
+    @use_handle_error
     @handle_loading
     def login() -> None:
         try:

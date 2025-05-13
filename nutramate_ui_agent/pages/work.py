@@ -19,6 +19,7 @@ from nutramate_ui_agent.api.exceptions import (
 )
 from nutramate_ui_agent.api.prescription import Prescription
 from nutramate_ui_agent.api.scanner import PaperJammedError, ScannerNotFoundError
+from nutramate_ui_agent.hooks import use_handle_error
 from nutramate_ui_agent.utils import (
     get_random_string,
     listeners,
@@ -26,7 +27,7 @@ from nutramate_ui_agent.utils import (
 )
 from nutramate_ui_agent.utils.alert import alert
 from nutramate_ui_agent.utils.constants import NOT_FOUND_URL, SIGN_IN_URL
-from nutramate_ui_agent.utils.decorators import component, handle_error, page
+from nutramate_ui_agent.utils.decorators import component, page
 from nutramate_ui_agent.utils.file import File
 from nutramate_ui_agent.utils.themes import Color, Style
 
@@ -281,8 +282,6 @@ def Doctor() -> None:
 
 @component
 def Medicines() -> None:  # noqa: C901, PLR0915
-    router = solara.use_router()
-
     color = "lightgreen"
     row_style = {
         "background-color": "transparent",
@@ -290,7 +289,7 @@ def Medicines() -> None:  # noqa: C901, PLR0915
     }
     font_style = {"font-size": "1.5rem"}
 
-    @handle_error(router=router)
+    @use_handle_error
     def get_item() -> storage.Medicine:
         medicines = list(_get_medicines())
 
@@ -302,15 +301,15 @@ def Medicines() -> None:  # noqa: C901, PLR0915
             else medicines[medicine_index.value]
         )
 
-    @handle_error(router=router)
+    @use_handle_error
     def is_medicine_disabled() -> bool:
         return is_disabled.value or not any(_get_medicines())
 
-    @handle_error(router=router)
+    @use_handle_error
     def can_navigate_medicine() -> bool:
         return not is_medicine_disabled() and get_item().are_required_filled()
 
-    @handle_error(router=router)
+    @use_handle_error
     def get_total_quantity() -> int:
         if not any(_get_medicines()):
             return 0
@@ -318,7 +317,7 @@ def Medicines() -> None:  # noqa: C901, PLR0915
         medicine = get_item()
         return medicine.quantity * (medicine.refills + 1)
 
-    @handle_error(router=router)
+    @use_handle_error
     def update_item(**changes: object) -> None:
         new_medicines = field_medicines.value.copy()
 
@@ -334,7 +333,7 @@ def Medicines() -> None:  # noqa: C901, PLR0915
         field_medicines.value = new_medicines
         field_data.value = field_data.value.replace(medicines=[*field_medicines.value])
 
-    @handle_error(router=router)
+    @use_handle_error
     def get_navigation_disabled_reason(*, is_previous: bool) -> str | None:
         if can_navigate_medicine():
             return None
@@ -350,7 +349,7 @@ def Medicines() -> None:  # noqa: C901, PLR0915
             + f" before moving to the {'previous' if is_previous else 'next'} medicine"
         )
 
-    @handle_error(router=router)
+    @use_handle_error
     def on_previous() -> None:
         if not any(_get_medicines()) or medicine_index.value <= 0:
             return
@@ -360,7 +359,7 @@ def Medicines() -> None:  # noqa: C901, PLR0915
         _save()
         update_item(is_seen=True)
 
-    @handle_error(router=router)
+    @use_handle_error
     def on_next() -> None:
         if (
             not any(_get_medicines())
@@ -671,7 +670,7 @@ def Medicines() -> None:  # noqa: C901, PLR0915
                         disabled=True,
                     )
 
-                @handle_error(router=router)
+                @use_handle_error
                 def on_special_case(*, is_special_case: bool) -> None:
                     if not is_special_case:
                         update_item(dispense_in_pack_size=False)
@@ -859,7 +858,7 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
 
     color = "lightblue"
 
-    @handle_error(router=router)
+    @use_handle_error
     def on_file(files_list: list[File]) -> None:
         start = time.time()
         files = set(files_list)
@@ -895,7 +894,7 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
             end - start,
         )
 
-    @handle_error(router=router)
+    @use_handle_error
     def extract(file: File, *, overwrite: bool = False) -> Prescription | None:
         start = time.time()
         try:
@@ -928,7 +927,7 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
 
         return None
 
-    @handle_error(router=router)
+    @use_handle_error
     @_handle_overlay
     def extract_files(
         files: Iterable[File],
@@ -962,7 +961,7 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
 
         return data
 
-    @handle_error(router=router)
+    @use_handle_error
     @_handle_overlay
     def scan() -> None:
         old_work = work.value
@@ -1041,7 +1040,7 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
 
         _navigate(len(old_work))
 
-    @handle_error(router=router)
+    @use_handle_error
     @_handle_overlay
     def re_extract() -> None:
         start = time.time()
@@ -1061,7 +1060,7 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
         end = time.time()
         logger.info("Re-extracted the prescription in %.6f seconds.", end - start)
 
-    @handle_error(router=router)
+    @use_handle_error
     def re_extract_all() -> None:
         start = time.time()
 
@@ -1085,7 +1084,7 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
         end = time.time()
         logger.info("Re-extracted all prescriptions in %.6f seconds.", end - start)
 
-    @handle_error(router=router)
+    @use_handle_error
     def delete() -> None:
         data = field_data.value
 
@@ -1111,7 +1110,7 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
 
         data.delete()
 
-    @handle_error(router=router)
+    @use_handle_error
     def delete_all() -> None:
         old_work = work.value
         _reset()
@@ -1154,7 +1153,7 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
             },
         ):
 
-            @handle_error(router=router)
+            @use_handle_error
             def on_more(files: list[File]) -> None:
                 start = time.time()
                 _save_all()
@@ -1302,12 +1301,10 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
 
 @component
 def Controller() -> None:  # noqa: C901, PLR0915
-    router = solara.use_router()
-
     color = "lightblue"
     row_style = {"background-color": "transparent", "align-items": "center"}
 
-    @handle_error(router=router)
+    @use_handle_error
     @_handle_overlay
     def submit() -> None:
         try:
@@ -1315,7 +1312,7 @@ def Controller() -> None:  # noqa: C901, PLR0915
         except Exception:
             logger.exception(msg="")
 
-    @handle_error(router=router)
+    @use_handle_error
     @_handle_overlay
     def submit_all() -> None:
         for i in range(len(work.value)):
@@ -1327,7 +1324,7 @@ def Controller() -> None:  # noqa: C901, PLR0915
                 if not continue_with_error.value:
                     break
 
-    @handle_error(router=router)
+    @use_handle_error
     @_handle_overlay
     def submit_not_sent() -> None:
         for i, data in enumerate(work.value):
@@ -1342,7 +1339,7 @@ def Controller() -> None:  # noqa: C901, PLR0915
                 if not continue_with_error.value:
                     break
 
-    @handle_error(router=router)
+    @use_handle_error
     @_handle_overlay
     def submit_failed() -> None:
         for i, data in enumerate(work.value):
@@ -1357,12 +1354,12 @@ def Controller() -> None:  # noqa: C901, PLR0915
                 if not continue_with_error.value:
                     break
 
-    @handle_error(router=router)
+    @use_handle_error
     def update(**changes: object) -> None:
         field_data.value = field_data.value.replace(**changes)
         work.value[data_index.value] = field_data.value
 
-    @handle_error(router=router)
+    @use_handle_error
     def get_submit_disabled_reason(
         data: storage.Data, medicines: Sequence[storage.Medicine]
     ) -> str | None:
@@ -1530,7 +1527,7 @@ def Page(work_name: str) -> None:
     """Work page."""
     router = solara.use_router()
 
-    @handle_error(router=router)
+    @use_handle_error
     @_handle_overlay
     def init() -> None:
         if not storage.has(work_name):

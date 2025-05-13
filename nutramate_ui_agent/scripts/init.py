@@ -8,8 +8,9 @@ from typing import TypedDict, cast
 import solara
 from fastapi import status
 
+from nutramate_ui_agent.hooks import use_handle_error
 from nutramate_ui_agent.utils.constants import ERROR_URL
-from nutramate_ui_agent.utils.decorators import component, handle_error
+from nutramate_ui_agent.utils.decorators import component
 
 __all__ = ["Init", "get_client_id", "is_initialized"]
 
@@ -58,7 +59,7 @@ def Init() -> None:
         _client_id.value = client_id
         _is_initialized.value = True
 
-    @handle_error(router=router)
+    @use_handle_error
     def on_error(error: Error) -> None:
         match error["status"]:
             case status.HTTP_503_SERVICE_UNAVAILABLE:

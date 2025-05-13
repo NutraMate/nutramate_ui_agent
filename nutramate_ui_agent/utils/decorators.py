@@ -2,19 +2,17 @@
 
 import asyncio
 import functools
-import logging
 from collections.abc import Callable, Coroutine
 from threading import Thread
 from typing import Any, ParamSpec, TypeVar, cast, get_type_hints
 
 import reacton
 import solara
-from solara.routing import Router
 
-from nutramate_ui_agent.api.exceptions import UnauthorizedError
-from nutramate_ui_agent.utils.constants import ERROR_URL, INIT_URL, SIGN_IN_URL
+from nutramate_ui_agent.hooks import use_handle_error
+from nutramate_ui_agent.utils.constants import ERROR_URL, INIT_URL
 
-__all__ = ["handle_error", "sync"]
+__all__ = ["component", "page", "sync"]
 
 _T = TypeVar("_T", bound=None)
 T = TypeVar("T")
@@ -52,7 +50,7 @@ def page(
                 router.push(INIT_URL)
                 return cast("_T", None)
 
-            @handle_error(router=router)
+            @use_handle_error
             @functools.wraps(func)
             def inner(*args: str, **kwargs: str) -> _T:
                 # ruff: noqa: ERA001 - Temporary disable auth system
@@ -83,9 +81,8 @@ def component(
     @solara.component
     @functools.wraps(func)
     def wrapper(*args: P.args, **kwargs: P.kwargs) -> _T:
-        router = solara.use_router()
 
-        @handle_error(router=router)
+        @use_handle_error
         @functools.wraps(func)
         def inner(*args: P.args, **kwargs: P.kwargs) -> _T:
             return func(*args, **kwargs)
@@ -93,35 +90,6 @@ def component(
         return inner(*args, **kwargs)
 
     return wrapper  # pyright: ignore[reportUnknownVariableType]
-
-
-def handle_error(*, router: Router) -> Callable[[Callable[P, T]], Callable[P, T]]:
-    """Decorate a function such that unhandled exceptions are caught and
-    routed to the error page.
-
-    :param router: Solara router
-    :return: Decorated function
-    """
-
-    def decorator(func: Callable[P, T]) -> Callable[P, T]:
-        def wrapper(*args: P.args, **kwargs: P.kwargs) -> T:
-            logger = logging.getLogger(func.__name__)
-
-            try:
-                return func(*args, **kwargs)
-            except UnauthorizedError as e:
-                logger.info("Redirecting to '%s': '%s'", SIGN_IN_URL, type(e))
-                router.push(SIGN_IN_URL)
-            except Exception:
-                logger.exception("Unhandled exception in '%s'", func.__name__)
-                router.push(ERROR_URL)
-
-            # Return value will be ignored because of the redirection
-            return cast("T", None)
-
-        return wrapper
-
-    return decorator
 
 
 def sync(func: Callable[P, Coroutine[Any, Any, T]]) -> Callable[P, T]:
