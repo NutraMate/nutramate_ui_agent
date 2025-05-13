@@ -11,6 +11,8 @@ from fastapi import status
 from nutramate_ui_agent.utils.constants import ERROR_URL
 from nutramate_ui_agent.utils.decorators import component, handle_error
 
+__all__ = ["Init", "get_client_id", "is_initialized"]
+
 _is_initialized = solara.reactive(value=False)
 _client_id = solara.reactive(value=cast("str | None", None))
 

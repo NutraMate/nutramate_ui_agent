@@ -19,4 +19,12 @@ def use_search_params() -> dict[str, str]:
     if search is None or search.strip() == "":
         return {}
 
-    return dict(param.split("=") for param in search.split("&"))
+    params: dict[str, str] = {}
+    for param in search.split("&"):
+        key, value = param.split("=", 1)
+        if value.strip() == "":
+            continue
+
+        params[key] = value
+
+    return params
