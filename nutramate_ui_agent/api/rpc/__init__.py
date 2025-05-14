@@ -3,24 +3,28 @@
 # pyright: reportImportCycles=none
 
 import asyncio
+import contextlib
 import logging
 from collections.abc import Iterable
+from datetime import timedelta
 from enum import IntEnum
 from typing import (
     ClassVar,
     Literal,
     NoReturn,
     Self,
+    TypedDict,
     TypeVar,
     cast,
     override,
 )
 
-from fastapi import WebSocket
+from fastapi import WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, model_validator
 
 from nutramate_ui_agent.api.rpc.command import Command
 from nutramate_ui_agent.api.rpc.exceptions import (
+    DisconnectedError,
     InternalError,
     InvalidParamsError,
     InvalidRequestError,
@@ -48,6 +52,12 @@ class ErrorCode(IntEnum):
     @classmethod
     def is_server_error(cls, code: int) -> bool:
         return cls.SERVER_ERROR_MIN <= code <= cls.SERVER_ERROR_MAX
+
+
+class Notification(TypedDict):
+    jsonrpc: Literal["2.0"]
+    method: str
+    params: dict[str, object]
 
 
 class ClientErrorData(BaseModel):
@@ -95,14 +105,21 @@ class Client:
 
     async def execute(self, command: Command[T]) -> T:
         """Execute a command on the client.
+        If the client is disconnected, close the connection.
 
         :param command: The command to send to the client.
         :raises CommandError: If the client encounters an error.
         :return: The result of the command.
         """
-        await self._websocket.send_json(command.to_json())
+        try:
+            await self._websocket.send_json(command.to_json())
+            json_data = await self._websocket.receive_json()
+        except (RuntimeError, WebSocketDisconnect) as e:
+            await self.close()
 
-        response = ClientResponse.model_validate(await self._websocket.receive_json())
+            raise DisconnectedError(f"Client '{self._id}' disconnected.") from e
+        else:
+            response = ClientResponse.model_validate(json_data)
 
         if response.error is not None:
             self._raise(response.error)
@@ -111,6 +128,18 @@ class Client:
             raise RPCError(f"Client '{self._id}' returned an invalid response.")
 
         return cast("T", response.result)
+
+    async def notify(self, notification: Notification) -> None:
+        """Send a notification to the client.
+        If the client is disconnected, close the connection.
+        :param notification: The notification to send to the client.
+        """
+        try:
+            await self._websocket.send_json(notification)
+        except (RuntimeError, WebSocketDisconnect) as e:
+            await self.close()
+
+            raise DisconnectedError(f"Client '{self._id}' disconnected.") from e
 
     def _raise(self, error: ClientError) -> NoReturn:
         match error.code:
@@ -135,9 +164,14 @@ class Client:
         )
 
     async def close(self) -> None:
-        """Close the connection to the client."""
+        """Close the connection to the client and remove it from the hub."""
         await self._websocket.close()
         self._close_event.set()
+
+        hub = await ClientHub.get_instance()
+
+        with contextlib.suppress(ValueError):
+            await hub.remove(self._id)
 
     async def wait_until_closed(self) -> None:
         """Wait until the client connection is closed.
@@ -163,7 +197,30 @@ class ClientHub:
         super().__init__()
         self.logger = logging.getLogger(__name__)
 
+        asyncio.get_running_loop().create_task(self._send_ping())
+
         self.logger.info("Client Hub initialized.")
+
+    async def _send_ping(self) -> None:
+        interval = timedelta(minutes=5)
+
+        ping: Notification = {
+            "jsonrpc": "2.0",
+            "method": "ping",
+            "params": {},
+        }
+
+        while True:
+            await asyncio.sleep(interval.total_seconds())
+
+            self.logger.info("Sending ping to %d clients...", len(self._clients))
+
+            async with self._lock:
+                # notify() can modify self._clients,
+                # so we need a copy of client references to iterate
+                for client in list(self._clients.values()):
+                    with contextlib.suppress(DisconnectedError):
+                        await client.notify(ping)
 
     @classmethod
     async def get_instance(cls) -> Self:
@@ -207,23 +264,18 @@ class ClientHub:
 
             return client
 
-    async def remove(self, client_id: str, *, close_client: bool = True) -> None:
+    async def remove(self, client_id: str) -> None:
         """Remove a client from the hub.
 
         :param client_id: The id of the client to remove.
-        :param close_client: Whether to close the client connection.
         :raises ValueError: If the client is not registered with the hub.
         """
         async with self._lock:
             if client_id not in self._clients:
                 raise ValueError(f"Client '{client_id}' is not registered.")
 
-            if close_client:
-                await self._clients[client_id].close()
-
             del self._clients[client_id]
             self.logger.info("Client '%s' unregistered.", client_id)
-
 
     async def client_ids(self) -> Iterable[str]:
         """Get the ids of all clients registered with the hub.

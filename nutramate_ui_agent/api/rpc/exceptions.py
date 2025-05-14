@@ -1,6 +1,7 @@
 """Exceptions for the RPC."""
 
 __all__ = [
+    "DisconnectedError",
     "InternalError",
     "InvalidParamsError",
     "InvalidRequestError",
@@ -13,6 +14,10 @@ __all__ = [
 
 class RPCError(Exception):
     """RPC error."""
+
+
+class DisconnectedError(RPCError):
+    """The client is disconnected."""
 
 
 class ParseError(RPCError):

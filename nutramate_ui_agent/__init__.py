@@ -2,10 +2,6 @@
 
 # pyright: reportImportCycles=none
 
-import asyncio
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
-
 from fastapi import APIRouter, FastAPI, WebSocket, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse, Response
@@ -17,13 +13,7 @@ from nutramate_ui_agent.utils.constants import NOT_FOUND_URL
 __all__ = ["app"]
 
 
-@asynccontextmanager
-async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    app.state.loop = asyncio.get_running_loop()
-    yield
-
-
-app = FastAPI(lifespan=lifespan)
+app = FastAPI()
 
 app.add_middleware(
     CORSMiddleware,
@@ -52,7 +42,7 @@ async def ws(websocket: WebSocket, client_id: str) -> None:
 
     await client.wait_until_closed()
 
-    await hub.remove(client_id, close_client=False)
+    await hub.remove(client_id)
 
 
 @router.get("/clients")
@@ -60,18 +50,6 @@ async def get_clients() -> list[str]:
     hub = await ClientHub.get_instance()
 
     return list(await hub.client_ids())
-
-
-@router.delete("/clients/{client_id}")
-async def delete_client(client_id: str) -> Response:
-    hub = await ClientHub.get_instance()
-
-    try:
-        await hub.remove(client_id)
-    except ValueError:
-        return Response(status_code=status.HTTP_404_NOT_FOUND)
-
-    return Response(status_code=status.HTTP_200_OK)
 
 
 @solara_app.exception_handler(status.HTTP_404_NOT_FOUND)

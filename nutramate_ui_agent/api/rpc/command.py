@@ -74,20 +74,15 @@ def command(func: Callable[..., T]) -> Callable[..., T]:
 
     The command is wrapped and can be executed synchronously
     depending on the testing environment. In a testing environment, the
-    function is wrapped with the implementation of the function.
+    actual function is executed directly.
     Otherwise, it is wrapped to execute the command via a client
     obtained from the ClientHub.
 
     :param func: The function to decorate as a command.
     :return: The decorated function.
     """
-
-    @functools.wraps(func)
-    def test_wrapper(*args: object, **kwargs: object) -> T:
-        return func(*args, **kwargs)
-
     if is_testing():
-        return test_wrapper
+        return func
 
     @functools.wraps(func)
     @sync
