@@ -53,8 +53,15 @@ async def ws(websocket: WebSocket, client_id: str) -> None:
 
     await client.wait_until_closed()
 
-    await hub.remove(client_id)
+    await hub.remove(client_id, close_client=False)
     remove_client_id()
+
+
+@router.get("/client-ids")
+async def client_ids() -> list[str]:
+    hub = await ClientHub.get_instance()
+
+    return list(await hub.client_ids())
 
 
 @solara_app.exception_handler(status.HTTP_404_NOT_FOUND)

@@ -207,15 +207,19 @@ class ClientHub:
 
             return client
 
-    async def remove(self, client_id: str) -> None:
+    async def remove(self, client_id: str, *, close_client: bool = True) -> None:
         """Remove a client from the hub.
 
         :param client_id: The id of the client to remove.
+        :param close_client: Whether to close the client connection.
         :raises ValueError: If the client is not registered with the hub.
         """
         async with self._lock:
             if client_id not in self._clients:
                 raise ValueError(f"Client '{client_id}' is not registered.")
+
+            if close_client:
+                await self._clients[client_id].close()
 
             del self._clients[client_id]
             self.logger.info("Client '%s' unregistered.", client_id)
@@ -224,7 +228,7 @@ class ClientHub:
     async def client_ids(self) -> Iterable[str]:
         """Get the ids of all clients registered with the hub.
 
-        :return: A list of the ids of all clients registered with the hub.
+        :return: The ids of all clients registered with the hub.
         """
         async with self._lock:
             return self._clients.keys()
