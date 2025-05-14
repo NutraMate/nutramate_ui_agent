@@ -14,6 +14,7 @@ from typing import (
 )
 from uuid import uuid4
 
+from nutramate_ui_agent.utils import is_testing
 from nutramate_ui_agent.utils.decorators import sync
 
 __all__ = ["Command", "command"]
@@ -69,7 +70,24 @@ class Command(Generic[T]):
 
 
 def command(func: Callable[..., T]) -> Callable[..., T]:
-    """Decorate a function as a command."""
+    """Decorate a function as a command that can be executed by a client.
+
+    The command is wrapped and can be executed synchronously
+    depending on the testing environment. In a testing environment, the
+    function is wrapped with the implementation of the function.
+    Otherwise, it is wrapped to execute the command via a client
+    obtained from the ClientHub.
+
+    :param func: The function to decorate as a command.
+    :return: The decorated function.
+    """
+
+    @functools.wraps(func)
+    def test_wrapper(*args: object, **kwargs: object) -> T:
+        return func(*args, **kwargs)
+
+    if is_testing():
+        return test_wrapper
 
     @functools.wraps(func)
     @sync
