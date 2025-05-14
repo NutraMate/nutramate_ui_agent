@@ -14,7 +14,6 @@ from nutramate_ui_agent.utils.decorators import component
 
 __all__ = ["Init", "get_client_id", "is_initialized"]
 
-_is_initialized = solara.reactive(value=False)
 _client_id = solara.reactive(value=cast("str | None", None))
 
 
@@ -23,7 +22,7 @@ def is_initialized() -> bool:
 
     :return: True if the system is initialized
     """
-    return _is_initialized.value
+    return _client_id.value is not None
 
 
 class Error(TypedDict):
@@ -52,12 +51,11 @@ def Init() -> None:
     """
     router = solara.use_router()
 
-    if _is_initialized.value:
+    if is_initialized():
         return
 
     def set_client_id(client_id: str) -> None:
         _client_id.value = client_id
-        _is_initialized.value = True
 
     @use_handle_error
     def on_error(error: Error) -> None:
@@ -76,11 +74,23 @@ def Init() -> None:
 
 
 def get_client_id() -> str:
-    """Get the current client id stored in the session storage.
+    """Get the current client id stored for the current kernel.
 
     :return: The current client id
+    :raise RuntimeError: If the current kernel does not have a client id
     """
     if _client_id.value is None:
         raise RuntimeError(f"No client id found for kernel '{solara.get_kernel_id()}'")
 
     return _client_id.value
+
+
+def remove_client_id() -> None:
+    """Remove the current client id stored for the current kernel.
+
+    :raise RuntimeError: If the current kernel does not have a client id
+    """
+    if _client_id.value is None:
+        raise RuntimeError(f"No client id found for kernel '{solara.get_kernel_id()}'")
+
+    _client_id.value = None

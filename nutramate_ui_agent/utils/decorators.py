@@ -81,7 +81,6 @@ def component(
     @solara.component
     @functools.wraps(func)
     def wrapper(*args: P.args, **kwargs: P.kwargs) -> _T:
-
         @use_handle_error
         @functools.wraps(func)
         def inner(*args: P.args, **kwargs: P.kwargs) -> _T:

@@ -4,6 +4,7 @@
 
 import asyncio
 import logging
+from collections.abc import Iterable
 from enum import IntEnum
 from typing import (
     ClassVar,
@@ -85,6 +86,7 @@ class Client:
         super().__init__()
         self._id = id
         self._websocket = websocket
+        self._close_event = asyncio.Event()
 
     @property
     def id(self) -> str:
@@ -126,19 +128,28 @@ class Client:
                 pass
 
         if ErrorCode.is_server_error(error.code):
-            raise ServerError
+            raise ServerError(error.message)
 
         raise RPCError(
             f"Error from client '{self._id}':\n{error.message}\n{error.data.traceback}"
         )
 
     async def close(self) -> None:
-        """Close the connection to the agent."""
+        """Close the connection to the client."""
         await self._websocket.close()
+        self._close_event.set()
+
+    async def wait_until_closed(self) -> None:
+        """Wait until the client connection is closed.
+
+        This method blocks until the close event is triggered,
+        indicating that the client has been disconnected.
+        """
+        await self._close_event.wait()
 
 
 class ClientHub:
-    """A hub for agents."""
+    """A hub for clients."""
 
     _instance = None
     _lock = asyncio.Lock()
@@ -170,7 +181,7 @@ class ClientHub:
         """Get a client from the hub.
 
         :param client_id: The id of the client to get.
-        :raises ValueError: If the agent is not registered with the hub.
+        :raises ValueError: If the client is not registered with the hub.
         """
         async with self._lock:
             if client_id not in self._clients:
@@ -178,33 +189,42 @@ class ClientHub:
 
             return self._clients[client_id]
 
-    async def add(self, client_id: str, websocket: WebSocket) -> None:
+    async def add(self, client_id: str, websocket: WebSocket) -> Client:
         """Add a client to the hub.
 
-        :param client_id: The id of the agent to add.
-        :param websocket: The websocket of the agent.
-        :raises ValueError: If the agent is already registered with the hub.
+        :param client_id: The id of the client to add.
+        :param websocket: The websocket of the client.
+        :return: The client that was added.
+        :raises ValueError: If the client is already registered with the hub.
         """
         async with self._lock:
             if client_id in self._clients:
                 raise ValueError(f"Client '{client_id}' is already registered.")
 
-            self._clients[client_id] = Client(client_id, websocket)
+            client = Client(client_id, websocket)
+            self._clients[client_id] = client
             self.logger.info("Client '%s' registered.", client_id)
 
-    async def remove(self, client_id: str, *, close_connection: bool = True) -> None:
-        """Remove an agent from the hub.
+            return client
 
-        :param client_id: The id of the agent to remove.
-        :param close_connection: Whether to close the connection to the agent.
-        :raises ValueError: If the agent is not registered with the hub.
+    async def remove(self, client_id: str) -> None:
+        """Remove a client from the hub.
+
+        :param client_id: The id of the client to remove.
+        :raises ValueError: If the client is not registered with the hub.
         """
         async with self._lock:
             if client_id not in self._clients:
                 raise ValueError(f"Client '{client_id}' is not registered.")
 
-            if close_connection:
-                await self._clients[client_id].close()
-
             del self._clients[client_id]
             self.logger.info("Client '%s' unregistered.", client_id)
+
+
+    async def client_ids(self) -> Iterable[str]:
+        """Get the ids of all clients registered with the hub.
+
+        :return: A list of the ids of all clients registered with the hub.
+        """
+        async with self._lock:
+            return self._clients.keys()

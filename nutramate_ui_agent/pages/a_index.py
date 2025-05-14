@@ -188,7 +188,6 @@ def Page() -> None:  # noqa: C901, PLR0915
 
     @component
     def WorkContainer() -> None:
-
         @use_handle_error
         def key(work: storage.Work) -> str | int | datetime:
             match sort_by.value:
