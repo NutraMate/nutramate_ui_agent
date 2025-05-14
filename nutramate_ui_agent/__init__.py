@@ -12,7 +12,6 @@ from fastapi.responses import RedirectResponse, Response
 from solara.server.fastapi import app as solara_app
 
 from nutramate_ui_agent.api.rpc import ClientHub
-from nutramate_ui_agent.scripts.init import remove_client_id
 from nutramate_ui_agent.utils.constants import NOT_FOUND_URL
 
 __all__ = ["app"]
@@ -54,7 +53,6 @@ async def ws(websocket: WebSocket, client_id: str) -> None:
     await client.wait_until_closed()
 
     await hub.remove(client_id, close_client=False)
-    remove_client_id()
 
 
 @router.get("/client-ids")
