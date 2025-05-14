@@ -35,7 +35,7 @@ app.add_middleware(
 router = APIRouter()
 
 
-@router.websocket("/ws")
+@router.websocket("/ws/{client_id}")
 async def ws(websocket: WebSocket, client_id: str) -> None:
     await websocket.accept()
 
@@ -55,11 +55,23 @@ async def ws(websocket: WebSocket, client_id: str) -> None:
     await hub.remove(client_id, close_client=False)
 
 
-@router.get("/client-ids")
-async def client_ids() -> list[str]:
+@router.get("/clients")
+async def get_clients() -> list[str]:
     hub = await ClientHub.get_instance()
 
     return list(await hub.client_ids())
+
+
+@router.delete("/clients/{client_id}")
+async def delete_client(client_id: str) -> Response:
+    hub = await ClientHub.get_instance()
+
+    try:
+        await hub.remove(client_id)
+    except ValueError:
+        return Response(status_code=status.HTTP_404_NOT_FOUND)
+
+    return Response(status_code=status.HTTP_200_OK)
 
 
 @solara_app.exception_handler(status.HTTP_404_NOT_FOUND)
