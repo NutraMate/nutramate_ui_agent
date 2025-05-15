@@ -27,9 +27,9 @@
       async update() {
         const response = await fetch("/api/httponly-cookie", { 
           method: "POST",
-            headers: {
-              "Content-Type": "application/json"
-            },
+          headers: {
+            "Content-Type": "application/json"
+          },
           body: JSON.stringify({
             key: this.key,
             value: this.value,
