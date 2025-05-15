@@ -2,7 +2,8 @@
 
 # pyright: reportImportCycles=none
 
-from datetime import UTC, datetime, timedelta
+from datetime import datetime
+from typing import Literal
 
 from fastapi import APIRouter, FastAPI, WebSocket, status
 from fastapi.middleware.cors import CORSMiddleware
@@ -54,11 +55,14 @@ async def get_clients() -> list[str]:
 
     return list(await hub.client_ids())
 
-
 class Cookie(BaseModel):
     key: str
     value: str
+    expires: datetime | None = None
+    secure: bool = False
+    samesite: Literal["lax", "strict", "none"] | None = "lax"
     secret: str
+
 
 
 @router.post("/httponly-cookie")
@@ -70,10 +74,10 @@ async def set_httponly_cookie(cookie: Cookie) -> Response:
     response.set_cookie(
         key=cookie.key,
         value=cookie.value,
-        expires=datetime.now(UTC) + timedelta(days=7),
+        expires=cookie.expires,
+        secure=cookie.secure,
         httponly=True,
-        secure=True,
-        samesite="strict",
+        samesite=cookie.samesite,
     )
     return response
 
