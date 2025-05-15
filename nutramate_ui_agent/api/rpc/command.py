@@ -81,12 +81,13 @@ def command(func: Callable[..., T]) -> Callable[..., T]:
     :param func: The function to decorate as a command.
     :return: The decorated function.
     """
-    if is_testing():
-        return func
 
     @functools.wraps(func)
     @sync
     async def wrapper(*args: object, **kwargs: object) -> T:
+        if is_testing():
+            return func(*args, **kwargs)
+
         from nutramate_ui_agent.api.rpc import ClientHub
         from nutramate_ui_agent.scripts.init import get_client_id
 

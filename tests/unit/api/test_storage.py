@@ -223,19 +223,19 @@ class TestData:
         name = "p1"
         work_name = "w1"
         d = Data(name=name, work_name=work_name)
-        assert d.path == get_storage_path() / work_name / name
+        assert d.path() == get_storage_path() / work_name / name
 
         d = Data(name=name, work_name=None)
         with pytest.raises(TypeError):
-            assert d.path
+            assert d.path()
 
         d = Data(name=None, work_name=work_name)
         with pytest.raises(TypeError):
-            assert d.path
+            assert d.path()
 
         d = Data(name=None, work_name=None)
         with pytest.raises(TypeError):
-            assert d.path
+            assert d.path()
 
     def test_exists(self) -> None:
         """Test that the exists property of a Data instance is correctly determined.
@@ -247,18 +247,18 @@ class TestData:
         work_name = "w1"
 
         d = Data(name=name, work_name=work_name)
-        d.path.mkdir(parents=True, exist_ok=True)
+        d.path().mkdir(parents=True, exist_ok=True)
 
-        assert d.exists
+        assert d.exists()
 
         d = Data(name=None, work_name=work_name)
-        assert not d.exists
+        assert not d.exists()
 
         d = Data(name=name, work_name=None)
-        assert not d.exists
+        assert not d.exists()
 
         d = Data(name=None, work_name=None)
-        assert not d.exists
+        assert not d.exists()
 
     def test_is_sent(self) -> None:
         """Test that the is_sent property of a Data instance is correctly determined.
@@ -270,16 +270,16 @@ class TestData:
         work_name = "w1"
 
         d = Data(name=name, work_name=work_name)
-        assert not d.is_sent
+        assert not d.is_sent()
 
         d.path().mkdir(parents=True, exist_ok=True)
         (d.path() / _AUTOMATION_PROGRESS_FILE_NAME).touch()
-        assert d.is_sent
+        assert d.is_sent()
 
         with patch.object(
-            Data, "exists", new_callable=PropertyMock, return_value=False
+            Data, "exists", return_value=False
         ):
-            assert not d.is_sent
+            assert not d.is_sent()
 
     def test_properties(
         self,
@@ -577,11 +577,11 @@ class TestWork:
         """Test that the path property of a Work instance is correctly calculated."""
         name = "w1"
         w = Work(name=name, data=[])
-        assert w.path == get_storage_path() / name
+        assert w.path() == get_storage_path() / name
 
         w = Work(name="", data=[])
         with pytest.raises(ValueError, match="not set"):
-            assert w.path
+            assert w.path()
 
     def test_operations(
         self, sample_patient: Patient, sample_doctor: Doctor, sample_medicine: Medicine
@@ -623,7 +623,7 @@ class TestWork:
         for d in work.data:
             assert d is data
 
-        assert isinstance(work.updated_at, datetime)
+        assert isinstance(work.updated_at(), datetime)
 
     def test_save(self) -> None:
         """Test that Work.save() works as expected."""
@@ -661,15 +661,15 @@ class TestWork:
         - The clear_data method clears all prescriptions from the work.
         - The delete method removes the work from storage.
         """
-        sample_work.path.mkdir(parents=True, exist_ok=True)
+        sample_work.path().mkdir(parents=True, exist_ok=True)
         for d in sample_data_list:
-            d.path.mkdir(parents=True, exist_ok=True)
+            d.path().mkdir(parents=True, exist_ok=True)
 
         sample_work.clear_data()
-        assert list(sample_work.path.iterdir()) == []
+        assert list(sample_work.path().iterdir()) == []
 
         sample_work.delete()
-        assert not sample_work.path.exists()
+        assert not sample_work.path().exists()
 
     def test_archive(
         self, sample_patient: Patient, sample_doctor: Doctor, sample_medicine: Medicine
@@ -697,7 +697,7 @@ class TestWork:
 
         work.archive()
 
-        assert work.path.exists()
+        assert work.path().exists()
 
         path = get_archive_path()
         assert (path / work_name).exists()
@@ -882,7 +882,7 @@ def test_get_path(sample_work: Work) -> None:
     This test verifies that _get_path returns the path of the specified work
     and raises a ValueError if the work name is empty.
     """
-    assert _get_path(sample_work.name) == sample_work.path
+    assert _get_path(sample_work.name) == sample_work.path()
 
     with pytest.raises(ValueError, match="empty"):
         _get_path("")

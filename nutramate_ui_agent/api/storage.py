@@ -43,7 +43,6 @@ from nutramate_ui_agent.api.rpc.file_system import (
     write_bytes,
     write_text,
 )
-from nutramate_ui_agent.scripts.init import get_client_id
 from nutramate_ui_agent.utils import platform
 from nutramate_ui_agent.utils.file import File
 from nutramate_ui_agent.utils.image import image2pdf
@@ -59,6 +58,8 @@ __all__ = [
     "get_inbound_storage_path",
     "get_storage_path",
 ]
+
+logger = logging.getLogger(__name__)
 
 
 def get_scanned_storage_path() -> Path:
@@ -94,9 +95,6 @@ _PRESCRIPTION_FILE_NAME = "prescription.json"
 _AUTOMATION_PROGRESS_FILE_NAME = "automation_flow_config.yml"
 
 _DEFAULT_DATE = datetime(year=1970, month=1, day=1, tzinfo=UTC)
-
-
-logger = logging.getLogger(__name__)
 
 
 class Doctor(RequiredMixin, BaseModel, Replaceable):
@@ -341,7 +339,7 @@ class Data(RequiredMixin, BaseModel, Replaceable):
 
         path = self.path() / _AUTOMATION_PROGRESS_FILE_NAME
 
-        return cast("bool", yaml.safe_load(read_text(path))["sent_successfully"])
+        return cast("bool", yaml.safe_load(read_text(path))["doc_status"])
 
     def is_sent_unsuccessfully(self) -> bool:
         """Check if sending data was unsuccessful."""
@@ -410,19 +408,10 @@ class Data(RequiredMixin, BaseModel, Replaceable):
                 self.corrected_prescription_file.data,
             )
 
-        logger.info(
-            "Data '%s' saved to client '%s': %s", self.title, get_client_id(), path
-        )
-
     def delete(self) -> None:
         """Delete data from work."""
         path = self.path()
         remove(path)
-
-        logger.info(
-            "Data '%s' deleted for client '%s': %s", self.title, get_client_id(), path
-        )
-
 
 class Work(Replaceable, MutableSequence[Data]):
     """Work data."""
@@ -483,13 +472,6 @@ class Work(Replaceable, MutableSequence[Data]):
         for d in self.data:
             d.save()
 
-        logger.info(
-            "Work '%s' saved for client '%s': %s",
-            self.name,
-            get_client_id(),
-            self.path(),
-        )
-
     def clear_data(self) -> None:
         """Clear all prescriptions from this work."""
         path = self.path()
@@ -498,21 +480,10 @@ class Work(Replaceable, MutableSequence[Data]):
 
         self._data = []
 
-        logger.info(
-            "Removed all prescriptions from work '%s' for client '%s': %s",
-            get_client_id(),
-            self.name,
-            path,
-        )
-
     def delete(self) -> None:
         """Remove the work from storage."""
         path = self.path()
         remove(path)
-
-        logger.info(
-            "Work '%s' removed for client '%s': %s", self.name, get_client_id(), path
-        )
 
     def archive(self) -> None:
         """Archive the work in the separate archive directory."""
@@ -520,13 +491,6 @@ class Work(Replaceable, MutableSequence[Data]):
         dst_path = get_archive_path() / self.name
 
         copy(src_path, dst_path, exist_ok=True)
-
-        logger.info(
-            "Work '%s' archived for client '%s': %s",
-            self.name,
-            get_client_id(),
-            dst_path,
-        )
 
     @override
     def replace(self, **changes: object) -> Self:
@@ -702,7 +666,7 @@ def load(name: str) -> Work:
     """
     path = _get_path(name)
     if not has(name):
-        raise ValueError(f"Work '{name}' does not exist for client '{get_client_id()}'")
+        raise ValueError(f"Work '{name}' does not exist")
 
     data: list[Data] = []
     for d in sorted(
@@ -720,33 +684,11 @@ def load(name: str) -> Work:
         sample_path = d / _SAMPLE_FILE_NAME
 
         if not exists(prescription_path) or not exists(sample_path):
-            logger.info(
-                "Found corrupted data '%s' from work '%s' for client '%s': %s",
-                d.name,
-                name,
-                get_client_id(),
-                d,
-            )
-
             data_file_path = get_data_file_path(name, data_name=d.name)
             if exists(data_file_path):
                 _get_empty_data(name, image_path=data_file_path).save()
-                logger.info(
-                    "Saved empty data '%s' to work '%s' for client '%s': %s",
-                    d.name,
-                    name,
-                    get_client_id(),
-                    d,
-                )
             else:
                 remove(d)
-                logger.info(
-                    "Removed corrupted data '%s' from work '%s' for client '%s': %s",
-                    d.name,
-                    name,
-                    get_client_id(),
-                    d,
-                )
                 continue
 
         try:
@@ -806,15 +748,13 @@ def create(name: str) -> Work:
     :raises ValueError: If the work name is empty
     """
     if has(name):
-        raise ValueError(f"Work '{name}' already exists for client '{get_client_id()}'")
+        raise ValueError(f"Work '{name}' already exists")
 
     if len(name.strip()) == 0:
         raise ValueError("Work name cannot be empty")
 
     path = _get_path(name)
     mkdir(path, exist_ok=True)
-
-    logger.info("Work '%s' created for client '%s': %s", name, get_client_id(), path)
 
     return Work(
         name,
