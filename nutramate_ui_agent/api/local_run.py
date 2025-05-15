@@ -1,5 +1,8 @@
 import os
 
+os.environ["LOCAL_RUN"] = "1"
+
+
 try:
     from .automation_engine.kroll_upload_prescription import KrollUploadPrescription
     from .automation_engine.load_inbound_data import CollectInboundData
