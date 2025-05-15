@@ -105,11 +105,11 @@ class Client:
 
     async def execute(self, command: Command[T]) -> T:
         """Execute a command on the client.
-        If the client is disconnected, close the connection.
 
-        :param command: The command to send to the client.
-        :raises CommandError: If the client encounters an error.
+        :param command: The command to execute on the client.
         :return: The result of the command.
+        :raises DisconnectedError: If the client is disconnected.
+        :raises RPCError: If the client returns an invalid response.
         """
         try:
             await self._websocket.send_json(command.to_json())
@@ -131,14 +131,12 @@ class Client:
 
     async def notify(self, notification: Notification) -> None:
         """Send a notification to the client.
-        If the client is disconnected, close the connection.
         :param notification: The notification to send to the client.
+        :raises DisconnectedError: If the client is disconnected.
         """
         try:
             await self._websocket.send_json(notification)
         except (RuntimeError, WebSocketDisconnect) as e:
-            await self.close()
-
             raise DisconnectedError(f"Client '{self._id}' disconnected.") from e
 
     def _raise(self, error: ClientError) -> NoReturn:
@@ -216,11 +214,11 @@ class ClientHub:
             self.logger.info("Sending ping to %d clients...", len(self._clients))
 
             async with self._lock:
-                # notify() can modify self._clients,
-                # so we need a copy of client references to iterate
                 for client in list(self._clients.values()):
-                    with contextlib.suppress(DisconnectedError):
+                    try:
                         await client.notify(ping)
+                    except DisconnectedError:
+                        await client.close()
 
     @classmethod
     async def get_instance(cls) -> Self:
