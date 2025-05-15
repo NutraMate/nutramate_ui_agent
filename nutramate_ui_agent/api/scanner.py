@@ -15,7 +15,7 @@ from typing import NoReturn, cast, override
 from PIL import Image
 
 from nutramate_ui_agent.utils import is_testing, platform
-from nutramate_ui_agent.utils.constants import APP_DIR
+from nutramate_ui_agent.utils.constants import IMAGES_DIR
 from nutramate_ui_agent.utils.platform import OperatingSystem, OSNotSupportedError
 
 __all__ = [
@@ -26,7 +26,7 @@ __all__ = [
     "scan",
 ]
 
-_MOCK_DOCUMENT_PATH = APP_DIR / "assets" / "logo.jpg"
+_MOCK_DOCUMENT_PATH = IMAGES_DIR / "blank.png"
 
 
 class ScannerError(Exception):

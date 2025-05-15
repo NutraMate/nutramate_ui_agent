@@ -5,7 +5,7 @@ from collections.abc import Iterable
 from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
-from unittest.mock import PropertyMock, patch
+from unittest.mock import patch
 
 import pytest
 
@@ -28,7 +28,7 @@ from nutramate_ui_agent.api.storage import (
 from nutramate_ui_agent.utils.file import File
 
 if TYPE_CHECKING:
-    from pydantic import ConfigDict
+    from pydantic import ConfigDict  # pragma: no cover
 
 NUM_DATA = 3
 
@@ -276,9 +276,7 @@ class TestData:
         (d.path() / _AUTOMATION_PROGRESS_FILE_NAME).touch()
         assert d.is_sent()
 
-        with patch.object(
-            Data, "exists", return_value=False
-        ):
+        with patch.object(Data, "exists", return_value=False):
             assert not d.is_sent()
 
     def test_properties(

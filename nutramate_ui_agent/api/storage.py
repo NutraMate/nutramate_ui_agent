@@ -44,6 +44,7 @@ from nutramate_ui_agent.api.rpc.file_system import (
     write_text,
 )
 from nutramate_ui_agent.utils import platform
+from nutramate_ui_agent.utils.constants import IMAGES_DIR
 from nutramate_ui_agent.utils.file import File
 from nutramate_ui_agent.utils.image import image2pdf
 from nutramate_ui_agent.utils.interfaces import Replaceable, RequiredMixin
@@ -389,7 +390,7 @@ class Data(RequiredMixin, BaseModel, Replaceable):
     def save(self) -> None:
         """Save data to work."""
         path = self.path()
-        mkdir(path)
+        mkdir(path, exist_ok=True)
 
         write_text(
             path / _AUTOMATION_PROGRESS_FILE_NAME,
@@ -412,6 +413,7 @@ class Data(RequiredMixin, BaseModel, Replaceable):
         """Delete data from work."""
         path = self.path()
         remove(path)
+
 
 class Work(Replaceable, MutableSequence[Data]):
     """Work data."""
@@ -695,7 +697,7 @@ def load(name: str) -> Work:
             data.append(
                 Data(
                     **json.loads(
-                        prescription_path.read_text(),
+                        read_text(prescription_path),
                     ),
                     prescription_file=File(
                         name=d.name,
@@ -775,16 +777,18 @@ def create_mock_data(work_name: str, data_len: int) -> list[Data]:
 
     :returns: The created mock data
     """
+    pdf_path = IMAGES_DIR / "blank.pdf"
+
     return [
         Data(
             name=str(i),
             work_name=work_name,
             prescription_file=File(
-                name=str(i), data=b"invalid", size=5, type_="application/pdf"
+                name=str(i), data=pdf_path, size=5, type_="application/pdf"
             ),
             corrected_prescription_file=File(
                 name=get_sample_path(work_name, data_name=str(i)).name,
-                data=b"invalid",
+                data=pdf_path,
                 size=5,
                 type_="application/pdf",
             ),

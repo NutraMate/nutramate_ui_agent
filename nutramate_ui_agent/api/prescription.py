@@ -21,7 +21,7 @@ from nutramate_ui_agent.api.auth import get_client
 from nutramate_ui_agent.api.exceptions import PrescriptionError
 from nutramate_ui_agent.api.rpc.file_system import write_bytes, write_text
 from nutramate_ui_agent.utils import is_testing
-from nutramate_ui_agent.utils.constants import APP_DIR
+from nutramate_ui_agent.utils.constants import IMAGES_DIR
 from nutramate_ui_agent.utils.file import File
 from nutramate_ui_agent.utils.image import image2pdf
 
@@ -35,7 +35,7 @@ __all__ = [
 
 URL = BASE_URL / "rxs_extractor" / "upload-prescription"
 
-_MOCK_SAMPLE_PATH = APP_DIR / "assets" / "blank.pdf"
+_MOCK_SAMPLE_PATH = IMAGES_DIR / "blank.pdf"
 
 _DEFAULT_DATE = datetime(year=1970, month=1, day=1, tzinfo=UTC)
 _EXTRACTION_TIMEOUT = timedelta(minutes=1)

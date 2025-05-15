@@ -10,6 +10,7 @@ import reacton
 import solara
 
 from nutramate_ui_agent.hooks import use_handle_error
+from nutramate_ui_agent.utils import is_testing
 from nutramate_ui_agent.utils.constants import ERROR_URL, INIT_URL
 
 __all__ = ["component", "page", "sync"]
@@ -46,7 +47,11 @@ def page(
 
             router = solara.use_router()
 
-            if router.path not in (INIT_URL, ERROR_URL) and not is_initialized():
+            if (
+                router.path not in (INIT_URL, ERROR_URL)
+                and not is_initialized()
+                and not is_testing()
+            ):
                 router.push(INIT_URL)
                 return cast("_T", None)
 
