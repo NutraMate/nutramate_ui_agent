@@ -393,7 +393,7 @@ class Data(RequiredMixin, BaseModel, Replaceable):
         mkdir(path, exist_ok=True)
 
         write_text(
-            path / _AUTOMATION_PROGRESS_FILE_NAME,
+            path / _PRESCRIPTION_FILE_NAME,
             self.model_dump_json(by_alias=True, indent=4),
         )
 
