@@ -27,4 +27,6 @@ ERROR_URL: Final[str] = "/error"
 NOT_FOUND_URL: Final[str] = "/not-found"
 SIGN_IN_URL: Final[str] = "/sign-in"
 
+SECRET_KEY: Final[str] = os.environ["SECRET_KEY"]
+
 IS_PRODUCTION: Final[bool] = bool(os.getenv("PRODUCTION"))

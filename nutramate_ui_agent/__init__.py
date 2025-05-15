@@ -2,13 +2,16 @@
 
 # pyright: reportImportCycles=none
 
+from datetime import UTC, datetime, timedelta
+
 from fastapi import APIRouter, FastAPI, WebSocket, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse, Response
+from pydantic import BaseModel
 from solara.server.fastapi import app as solara_app
 
 from nutramate_ui_agent.api.rpc import ClientHub
-from nutramate_ui_agent.utils.constants import NOT_FOUND_URL
+from nutramate_ui_agent.utils.constants import NOT_FOUND_URL, SECRET_KEY
 
 __all__ = ["app"]
 
@@ -50,6 +53,29 @@ async def get_clients() -> list[str]:
     hub = await ClientHub.get_instance()
 
     return list(await hub.client_ids())
+
+
+class Cookie(BaseModel):
+    key: str
+    value: str
+    secret: str
+
+
+@router.post("/httponly-cookie")
+async def set_httponly_cookie(cookie: Cookie) -> Response:
+    if cookie.secret != SECRET_KEY:
+        return Response(status_code=status.HTTP_403_FORBIDDEN)
+
+    response = Response(status_code=status.HTTP_201_CREATED)
+    response.set_cookie(
+        key=cookie.key,
+        value=cookie.value,
+        expires=datetime.now(UTC) + timedelta(days=7),
+        httponly=True,
+        secure=True,
+        samesite="strict",
+    )
+    return response
 
 
 @solara_app.exception_handler(status.HTTP_404_NOT_FOUND)
