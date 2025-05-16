@@ -1,4 +1,4 @@
-"""Agent API."""
+"""Remote Procedure Call API."""
 
 import asyncio
 import contextlib

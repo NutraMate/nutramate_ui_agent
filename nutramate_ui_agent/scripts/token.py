@@ -27,18 +27,12 @@ def TokenProvider() -> None:
 
     cookies = solara.lab.cookies.value
     if cookies is not None:
-        access_token.value = cookies.get("access_token")
-        refresh_token.value = cookies.get("refresh_token")
+        access_token.value = access_token.value or cookies.get("access_token")
+        refresh_token.value = access_token.value or cookies.get("refresh_token")
 
     HttpOnlyCookie(
-        key="access_token",
-        value=access_token.value,
-        expires=expires,
-        secure=True
+        key="access_token", value=access_token.value, expires=expires, secure=True
     )
     HttpOnlyCookie(
-        key="refresh_token",
-        value=refresh_token.value,
-        expires=expires,
-        secure=True
+        key="refresh_token", value=refresh_token.value, expires=expires, secure=True
     )
