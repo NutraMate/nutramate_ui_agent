@@ -20,6 +20,10 @@ EMAIL_ADDRESS = os.environ["EMAIL_ADDRESS"]
 EMAIL_PASSWORD = os.environ["EMAIL_PASSWORD"]
 
 
+def _is_testing() -> bool:
+    return is_testing()
+
+
 def send(body: str) -> None:
     """Send an email to Nutramate AI.
 
@@ -31,7 +35,7 @@ def send(body: str) -> None:
     msg["To"] = EMAIL_ADDRESS
     msg.set_content(body)
 
-    if is_testing():
+    if _is_testing():  # pragma: no cover
         logger.info("Simulating sending email: %s", msg.get_content())
         return
 

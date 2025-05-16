@@ -1,12 +1,11 @@
 """Authentication API."""
 
-import json
-import logging
 from collections.abc import Generator
 from http import HTTPStatus
-from typing import Self, cast, override
+from typing import cast, override
 
 import httpx
+import solara
 from httpx import Request, Response
 
 from nutramate_ui_agent.api import BASE_URL
@@ -15,153 +14,110 @@ from nutramate_ui_agent.api.exceptions import (
     RefreshTokenExpiredError,
     TokenNotFoundError,
 )
-from nutramate_ui_agent.utils.constants import ROOT_DIR
+from nutramate_ui_agent.scripts.token import access_token, refresh_token
+from nutramate_ui_agent.utils import is_testing
 
 URL = BASE_URL / "token"
 REFRESH_URL = URL / "refresh"
 
-TOKEN_PATH = ROOT_DIR / "token.json"
 
-logger = logging.getLogger(__name__)
+_username = solara.reactive(value=cast("str | None", None))
+_password = solara.reactive(value=cast("str | None", None))
 
 
-class Token:
-    """Token model."""
+def _is_testing() -> bool:
+    """Check if the client is in testing mode.
 
-    _instance: Self | None = None
+    :return: True if the client is in testing mode, False otherwise
+    """
+    return is_testing()
 
-    _access: str | None = None
-    _refresh: str | None = None
 
-    _username: str | None = None
-    _password: str | None = None
+def is_logged_in() -> bool:
+    """Check if the client is logged in.
 
-    @override
-    def __new__(cls) -> Self:
-        if cls._instance is None:
-            cls._instance = super().__new__(cls)
+    :return: True if the client is logged in, False otherwise
+    """
+    return access_token.value is not None and refresh_token.value is not None
 
-            if TOKEN_PATH.exists():
-                cls._instance.load()
 
-        return cls._instance
+def login(*, username: str, password: str) -> None:
+    """Login to the API and return the token.
 
-    @property
-    def is_logged_in(self) -> bool:
-        """Check if the client is logged in.
-
-        :return: True if the client is logged in, False otherwise
-        """
-        return self._access is not None and self._refresh is not None
-
-    def login(self, *, username: str, password: str) -> None:
-        """Login to the API and return the token.
-
-        :param username: Username
-        :param password: Password
-        :raises InvalidCredentialsError: If the username or password is invalid
-        """
-        logger.info("Logging in as '%s'", username)
-        response = httpx.post(
-            str(URL),
-            json={"username": username, "password": password},
-        )
-
-        if response.status_code == HTTPStatus.UNAUTHORIZED:
+    :param username: Username
+    :param password: Password
+    :raises InvalidCredentialsError: If the username or password is invalid
+    """
+    if _is_testing():  # pragma: no cover
+        if username == "invalid":
             raise InvalidCredentialsError
 
-        response.raise_for_status()
+        access_token.value = "test-access-token"
+        refresh_token.value = "test-refresh-token"
+        return
 
-        response_json = response.json()
+    response = httpx.post(
+        str(URL),
+        json={"username": username, "password": password},
+    )
 
-        self._access = response_json["access"]
-        self._refresh = response_json["refresh"]
+    if response.status_code == HTTPStatus.UNAUTHORIZED:
+        raise InvalidCredentialsError
 
-        self._username = username
-        self._password = password
+    response.raise_for_status()
 
-        self._save()
+    response_json = response.json()
 
-    def logout(self) -> None:
-        """Logout and delete the saved token."""
-        logger.info("Logging out")
-        self._access = None
-        self._refresh = None
+    access_token.value = response_json["access"]
+    refresh_token.value = response_json["refresh"]
 
-        self._username = None
-        self._password = None
+    _username.value = username
+    _password.value = password
 
-        TOKEN_PATH.unlink(missing_ok=True)
 
-    def load(self) -> None:
-        """Load token from the file system.
+def logout() -> None:
+    """Logout and delete the saved token."""
+    access_token.value = None
+    refresh_token.value = None
 
-        :raises TokenNotFoundError: If the token file is not found
-        """
-        if not TOKEN_PATH.exists():
-            raise TokenNotFoundError
+    _username.value = None
+    _password.value = None
 
-        token_json: dict[str, str] = json.loads(TOKEN_PATH.read_text())
 
-        self._access = token_json["access"]
-        self._refresh = token_json["refresh"]
+def refresh() -> None:
+    """Refresh the access token using the refresh token.
+    If the refresh token is expired,
+    try logging in again with the previously entered username and password.
 
-    def _save(self) -> None:
-        if not self.is_logged_in:
-            raise RuntimeError("Cannot save token when the client is not logged in")
+    :raises RefreshTokenExpiredError: If the refresh token is expired
+    and no username or password is available
+    """
+    if not is_logged_in():
+        raise RuntimeError("Cannot refresh token when the client is not logged in")
 
-        logger.info("Saving token to %s", TOKEN_PATH)
-        TOKEN_PATH.write_text(
-            json.dumps({"access": self._access, "refresh": self._refresh})
-        )
+    if _is_testing():  # pragma: no cover
+        access_token.value = "test-access-token"
+        return
 
-    def refresh(self) -> None:
-        """Refresh the access token using the refresh token.
-        If the refresh token is expired,
-        try logging in again with the previously entered username and password.
+    response = httpx.post(
+        str(REFRESH_URL),
+        json={"refresh": refresh_token.value},
+    )
 
-        :raises RefreshTokenExpiredError: If the refresh token is expired
-        and no username or password is available
-        """
-        if not self.is_logged_in:
-            raise RuntimeError("Cannot refresh token when the client is not logged in")
+    if response.status_code == HTTPStatus.UNAUTHORIZED:
+        if _username.value is None or _password.value is None:
+            raise RefreshTokenExpiredError
 
-        logger.info("Refreshing access token")
+        try:
+            login(username=_username.value, password=_password.value)
+        except InvalidCredentialsError as e:
+            raise RefreshTokenExpiredError from e
 
-        response = httpx.post(
-            str(REFRESH_URL),
-            json={"refresh": self._refresh},
-        )
+        return
 
-        if response.status_code == HTTPStatus.UNAUTHORIZED:
-            if self._username is None or self._password is None:
-                raise RefreshTokenExpiredError
+    response.raise_for_status()
 
-            logger.info("Re-creating tokens using username and password on memory")
-
-            try:
-                self.login(username=self._username, password=self._password)
-            except InvalidCredentialsError as e:
-                raise RefreshTokenExpiredError from e
-
-            return
-
-        response.raise_for_status()
-
-        self._access = response.json()["access"]
-
-        self._save()
-
-    @override
-    def __str__(self) -> str:
-        if not self.is_logged_in:
-            raise RuntimeError("Cannot cast to str when the client is not logged in")
-
-        return cast("str", self._access)
-
-    @override
-    def __repr__(self) -> str:
-        return f"Token(access={self._access}, refresh={self._refresh})"
+    access_token.value = response.json()["access"]
 
 
 class Auth(httpx.Auth):
@@ -169,12 +125,8 @@ class Auth(httpx.Auth):
 
     @override
     def __init__(self) -> None:
-        """Initialize the Auth class and load the token from the file system.
-
-        :raises TokenNotFoundError: If the token file is not found
-        """
+        """Initialize the Auth class and load the token from the file system."""
         super().__init__()
-        self._token = Token()
 
     @override
     def auth_flow(self, request: Request) -> Generator[Request, Response]:
@@ -182,14 +134,17 @@ class Auth(httpx.Auth):
         response = yield request
 
         if response.status_code == HTTPStatus.UNAUTHORIZED:
-            self._token.refresh()
+            refresh()
 
             self._set_headers(request)
 
             yield request
 
     def _set_headers(self, request: Request) -> None:
-        request.headers["Authorization"] = f"Bearer {self._token!s}"
+        if access_token.value is None:
+            raise TokenNotFoundError
+
+        request.headers["Authorization"] = f"Bearer {access_token.value}"
 
 
 def get_client() -> httpx.Client:
@@ -198,5 +153,4 @@ def get_client() -> httpx.Client:
     :return: An authenticated httpx client.
     :raises InvalidCredentialsError: If the client could not be authenticated
     """
-    # return httpx.Client(auth=Auth())  # noqa: ERA001 - Temporary disable auth system
-    return httpx.Client()
+    return httpx.Client(auth=Auth())

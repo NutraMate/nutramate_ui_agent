@@ -1,6 +1,6 @@
 """Set an HTTP-only cookie."""
 
-from datetime import UTC, datetime, timedelta
+from datetime import datetime
 from typing import Literal
 
 import solara
@@ -8,16 +8,20 @@ import solara
 from nutramate_ui_agent.utils.constants import SECRET_KEY
 from nutramate_ui_agent.utils.decorators import component
 
+__all__ = [
+    "HttpOnlyCookie",
+]
+
 
 @solara.component_vue("httponly_cookie.vue")
 def _HttpOnlyCookie(  # noqa: PLR0913
     *,
     key: str,
-    value: str,
+    value: str | None,
     expires: str | None,
     secure: bool,
     samesite: str | None,
-    secret: str
+    secret: str,
 ) -> None:
     pass
 
@@ -25,11 +29,11 @@ def _HttpOnlyCookie(  # noqa: PLR0913
 @component
 def HttpOnlyCookie(
     key: str,
-    value: str,
+    value: str | None,
     *,
     expires: datetime | None = None,
     secure: bool = False,
-    samesite: Literal["lax", "strict", "none"] | None = None
+    samesite: Literal["lax", "strict", "none"] | None = None,
 ) -> None:
     """Set an HTTP-only cookie.
 
@@ -37,7 +41,7 @@ def HttpOnlyCookie(
     is not accessible from the javascript on the browser client.
 
     :param key: The key of the cookie.
-    :param value: The value of the cookie.
+    :param value: The value of the cookie or None if the cookie should be deleted.
     :param expires: The date and time when the cookie should expire. If `None`, the
         cookie will not expire.
     :param secure: If `True`, the cookie will be set with the `Secure` flag.
@@ -49,21 +53,5 @@ def HttpOnlyCookie(
         expires=None if expires is None else expires.isoformat(),
         secure=secure,
         samesite=samesite,
-        secret=SECRET_KEY
+        secret=SECRET_KEY,
     )
-
-
-@component
-def TokenCookie(access: str, refresh: str) -> None:
-    """Set HTTP-only cookies for the access and refresh tokens.
-
-    This component is used to set the access and refresh tokens as HTTP-only cookies.
-    The cookies are set with the `Secure` flag and will expire in 7 days.
-
-    :param access: The access token.
-    :param refresh: The refresh token.
-    """
-    expires = datetime.now(UTC) + timedelta(days=7)
-
-    HttpOnlyCookie(key="access", value=access, expires=expires, secure=True)
-    HttpOnlyCookie(key="refresh", value=refresh, expires=expires, secure=True)

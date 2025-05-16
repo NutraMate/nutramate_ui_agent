@@ -1,7 +1,5 @@
 """Agent API."""
 
-# pyright: reportImportCycles=none
-
 import asyncio
 import contextlib
 import logging

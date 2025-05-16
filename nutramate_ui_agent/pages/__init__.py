@@ -8,9 +8,9 @@ from dotenv import load_dotenv
 from reacton import ipyvuetify as rv
 
 from nutramate_ui_agent import components
-from nutramate_ui_agent.api import email_
-from nutramate_ui_agent.api.auth import Token
+from nutramate_ui_agent.api import auth, email_
 from nutramate_ui_agent.hooks import use_handle_error
+from nutramate_ui_agent.scripts.token import TokenProvider
 from nutramate_ui_agent.utils import listeners
 from nutramate_ui_agent.utils.alert import AlertProvider, alert
 from nutramate_ui_agent.utils.constants import (
@@ -65,7 +65,7 @@ def Header() -> None:
 
     @use_handle_error
     def logout() -> None:
-        Token().logout()
+        auth.logout()
         router.push(SIGN_IN_URL)
 
     with components.Head():
@@ -199,7 +199,7 @@ def Layout(children: list[components.Component]) -> None:
 
     solara.lab.theme.themes.light.primary = Color.primary
 
-    components = [AlertProvider()]
+    components = [TokenProvider(), AlertProvider()]
 
     if router.path not in HEADER_EXCLUDE_PATHS:
         components.append(Header())

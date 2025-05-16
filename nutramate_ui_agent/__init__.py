@@ -1,7 +1,5 @@
 """Nutramate UI Agent."""
 
-# pyright: reportImportCycles=none
-
 from datetime import datetime
 from typing import Literal
 
@@ -55,14 +53,14 @@ async def get_clients() -> list[str]:
 
     return list(await hub.client_ids())
 
+
 class Cookie(BaseModel):
     key: str
-    value: str
+    value: str | None
     expires: datetime | None = None
     secure: bool = False
     samesite: Literal["lax", "strict", "none"] | None = "lax"
     secret: str
-
 
 
 @router.post("/httponly-cookie")
@@ -71,14 +69,24 @@ async def set_httponly_cookie(cookie: Cookie) -> Response:
         return Response(status_code=status.HTTP_403_FORBIDDEN)
 
     response = Response(status_code=status.HTTP_201_CREATED)
-    response.set_cookie(
-        key=cookie.key,
-        value=cookie.value,
-        expires=cookie.expires,
-        secure=cookie.secure,
-        httponly=True,
-        samesite=cookie.samesite,
-    )
+
+    if cookie.value is None:
+        response.delete_cookie(
+            key=cookie.key,
+            secure=cookie.secure,
+            httponly=True,
+            samesite=cookie.samesite,
+        )
+    else:
+        response.set_cookie(
+            key=cookie.key,
+            value=cookie.value,
+            expires=cookie.expires,
+            secure=cookie.secure,
+            httponly=True,
+            samesite=cookie.samesite,
+        )
+
     return response
 
 

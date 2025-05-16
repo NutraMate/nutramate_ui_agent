@@ -1,7 +1,5 @@
 """API module."""
 
-# pyright: reportImportCycles=none
-
 import logging
 from http import HTTPStatus
 from typing import Final

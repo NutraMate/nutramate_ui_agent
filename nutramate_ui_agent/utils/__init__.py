@@ -47,9 +47,8 @@ def get_random_string(length: int) -> str:
 
 
 def is_testing() -> bool:
-    """Check if the application is running in a testing environment.
+    """Check if the code is running in a pytest test.
 
-    :return: True if the application is running in a testing environment,
-    False otherwise
+    :return: True if running in a pytest test, False otherwise
     """
     return "PYTEST_CURRENT_TEST" in os.environ

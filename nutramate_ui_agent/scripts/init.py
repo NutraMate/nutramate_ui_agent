@@ -1,7 +1,5 @@
 """Script to initialize the system."""
 
-# pyright: reportImportCycles=none
-
 from collections.abc import Callable
 from typing import TypedDict, cast
 

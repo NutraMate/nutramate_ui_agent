@@ -18,13 +18,17 @@ __all__ = [
 logger = logging.getLogger(__name__)
 
 
+def _is_testing() -> bool:
+    return is_testing()
+
+
 def collect_inbound_data() -> storage.Work:
     """Collect inbound data from Kroll.
 
     :return: A newly created work containing the inbound data
     :raise: KrollError if collecting inbound data fails
     """
-    if is_testing():
+    if _is_testing():  # pragma: no cover
         work = storage.create(
             f"Mock_Collected_{datetime.now().astimezone().strftime('%Y%m%d%H%M%S')}"
         )
@@ -57,7 +61,7 @@ def send(data: storage.Data) -> None:
     :param data: Data to send
     :raise: KrollError if sending data fails
     """
-    if is_testing():
+    if _is_testing():
         logger.info("Simulating sending data to Kroll: %s", str(data))
         time.sleep(1)
         return

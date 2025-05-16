@@ -44,6 +44,10 @@ _EXTRACTION_TIMEOUT = timedelta(minutes=1)
 logger = logging.getLogger(__name__)
 
 
+def _is_testing() -> bool:
+    return is_testing()
+
+
 class Doctor(BaseModel):
     """Doctor data."""
 
@@ -406,7 +410,7 @@ def extract(file: File, *, work_name: str, overwrite: bool = False) -> Prescript
 
     sample_path = storage.get_sample_path(work_name, data_name=file.name)
 
-    if is_testing():
+    if _is_testing():  # pragma: no cover
         time.sleep(1)
 
         shutil.copyfile(_MOCK_SAMPLE_PATH, sample_path)

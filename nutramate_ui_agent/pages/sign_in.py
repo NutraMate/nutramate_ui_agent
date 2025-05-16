@@ -7,7 +7,7 @@ from typing import ParamSpec, TypeVar
 import solara
 
 from nutramate_ui_agent import components
-from nutramate_ui_agent.api.auth import Token
+from nutramate_ui_agent.api import auth
 from nutramate_ui_agent.api.exceptions import InvalidCredentialsError
 from nutramate_ui_agent.hooks import use_handle_error
 from nutramate_ui_agent.utils.alert import alert
@@ -45,7 +45,7 @@ def Page() -> None:
     @handle_loading
     def login() -> None:
         try:
-            Token().login(username=username.value, password=password.value)
+            auth.login(username=username.value, password=password.value)
         except InvalidCredentialsError:
             alert.error(
                 "User Name or Password is incorrect. "

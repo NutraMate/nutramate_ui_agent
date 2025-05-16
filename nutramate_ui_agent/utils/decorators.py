@@ -11,7 +11,11 @@ import solara
 
 from nutramate_ui_agent.hooks import use_handle_error
 from nutramate_ui_agent.utils import is_testing
-from nutramate_ui_agent.utils.constants import ERROR_URL, INIT_URL
+from nutramate_ui_agent.utils.constants import (
+    ERROR_URL,
+    INIT_URL,
+    SIGN_IN_URL,
+)
 
 __all__ = ["component", "page", "sync"]
 
@@ -20,9 +24,13 @@ T = TypeVar("T")
 P = ParamSpec("P")
 
 
+def _is_testing() -> bool:
+    return is_testing()
+
+
 def page(
     *,
-    is_login_required: bool = True,  # noqa: ARG001
+    is_login_required: bool = True,
 ) -> Callable[[Callable[..., _T]], Callable[..., reacton.core.Element[_T]]]:
     """Decorate a function as a Solara page component with additional features.
 
@@ -43,29 +51,25 @@ def page(
         @solara.component
         @functools.wraps(func)
         def wrapper(*args: str, **kwargs: str) -> _T:
-            from nutramate_ui_agent.scripts.init import is_initialized
-
             router = solara.use_router()
-
-            if (
-                router.path not in (INIT_URL, ERROR_URL)
-                and not is_initialized()
-                and not is_testing()
-            ):
-                router.push(INIT_URL)
-                return cast("_T", None)
 
             @use_handle_error
             @functools.wraps(func)
             def inner(*args: str, **kwargs: str) -> _T:
-                # ruff: noqa: ERA001 - Temporary disable auth system
+                from nutramate_ui_agent.api.auth import is_logged_in
+                from nutramate_ui_agent.scripts.init import is_initialized
 
-                # if is_login_required and not Token().is_logged_in:
-                #     logger = logging.getLogger(func.__name__)
+                if (
+                    router.path not in (INIT_URL, ERROR_URL)
+                    and not is_initialized()
+                    and not _is_testing()
+                ):
+                    router.push(INIT_URL)
+                    return cast("_T", None)
 
-                #     logger.info("Redirecting to '%s'", SIGN_IN_URL)
-                #     router.push(SIGN_IN_URL)
-                #     return cast("T", None)
+                if is_login_required and not is_logged_in():
+                    router.push(SIGN_IN_URL)
+                    return cast("_T", None)
 
                 return func(*args, **kwargs)
 

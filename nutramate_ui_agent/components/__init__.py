@@ -1,7 +1,5 @@
 """Components for the application."""
 
-# pyright: reportImportCycles=none
-
 import solara
 
 __all__ = [

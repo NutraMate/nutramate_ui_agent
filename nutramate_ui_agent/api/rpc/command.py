@@ -1,7 +1,5 @@
 """Command module."""
 
-# pyright: reportImportCycles=none
-
 import functools
 import inspect
 from collections.abc import Callable
@@ -20,6 +18,10 @@ from nutramate_ui_agent.utils.decorators import sync
 __all__ = ["Command", "command"]
 
 T = TypeVar("T")
+
+
+def _is_testing() -> bool:
+    return is_testing()
 
 
 class CommandJson(TypedDict):
@@ -85,7 +87,7 @@ def command(func: Callable[..., T]) -> Callable[..., T]:
     @functools.wraps(func)
     @sync
     async def wrapper(*args: object, **kwargs: object) -> T:
-        if is_testing():
+        if _is_testing():
             return func(*args, **kwargs)
 
         from nutramate_ui_agent.api.rpc import ClientHub

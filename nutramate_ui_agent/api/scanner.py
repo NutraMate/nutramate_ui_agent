@@ -29,6 +29,10 @@ __all__ = [
 _MOCK_DOCUMENT_PATH = IMAGES_DIR / "blank.png"
 
 
+def _is_testing() -> bool:
+    return is_testing()
+
+
 class ScannerError(Exception):
     """Base class for scanner exceptions."""
 
@@ -289,7 +293,7 @@ def scan() -> Iterable[Document]:
     :returns: An iterable of scanned documents
     :raises ScannerNotFoundError: If no compatible scanner is found
     """
-    if is_testing():
+    if _is_testing():
         num_documents = secrets.randbelow(5) + 1
         for _ in range(num_documents):
             time.sleep(1)

@@ -7,7 +7,7 @@ import pytest
 import solara
 from reacton.core import _RenderContext
 
-from nutramate_ui_agent.api.auth import Token
+from nutramate_ui_agent.api.auth import login
 from nutramate_ui_agent.api.exceptions import InvalidCredentialsError
 from nutramate_ui_agent.pages.sign_in import Page
 from nutramate_ui_agent.utils.alert import alert
@@ -89,7 +89,7 @@ def test_disable_components_while_signing_in(rc: _RenderContext) -> None:
             "Password text field should be disabled while signing in"
         )
 
-    with patch(get_patch_target(Token.login), side_effect=mock_login):
+    with patch(get_patch_target(login), side_effect=mock_login):
         sign_in_button.click()
 
 
@@ -101,7 +101,7 @@ def test_invalid_credentials(rc: _RenderContext) -> None:
         raise InvalidCredentialsError
 
     with (
-        patch(get_patch_target(Token.login), side_effect=mock_login),
+        patch(get_patch_target(login), side_effect=mock_login),
         patch.object(alert, "error") as mock_alert,
     ):
         sign_in_button.click()
@@ -117,7 +117,7 @@ def test_unknown_error_when_signing_in(rc: _RenderContext) -> None:
         raise Exception  # noqa: TRY002
 
     with (
-        patch(get_patch_target(Token.login), side_effect=mock_login),
+        patch(get_patch_target(login), side_effect=mock_login),
         patch.object(alert, "error") as mock_alert,
     ):
         sign_in_button.click()
