@@ -1,10 +1,10 @@
 """API module."""
 
 import logging
-from http import HTTPStatus
 from typing import Final
 
 import httpx
+from fastapi import status
 from httpx import Response
 from yarl import URL
 
@@ -35,7 +35,10 @@ def is_available(url: URL = BASE_URL) -> bool:
     except httpx.TimeoutException:
         return False
 
-    if response.status_code != HTTPStatus.OK:
+    if response.status_code == status.HTTP_401_UNAUTHORIZED:
+        raise UnauthorizedError
+
+    if response.status_code != status.HTTP_200_OK:
         raise ValueError(response.status_code)
 
     return True
@@ -48,11 +51,11 @@ def raise_for_status(response: Response) -> None:
     :raises UnauthorizedError: If the user is not authorized.
     :raises RuntimeError: If the status code is not OK or CREATED.
     """
-    if response.status_code == HTTPStatus.TOO_MANY_REQUESTS:
+    if response.status_code == status.HTTP_429_TOO_MANY_REQUESTS:
         raise RateLimitError
 
-    if response.status_code == HTTPStatus.UNAUTHORIZED:
+    if response.status_code == status.HTTP_401_UNAUTHORIZED:
         raise UnauthorizedError
 
-    if response.status_code not in (HTTPStatus.OK, HTTPStatus.CREATED):
+    if response.status_code not in (status.HTTP_200_OK, status.HTTP_201_CREATED):
         raise RuntimeError(response.text)

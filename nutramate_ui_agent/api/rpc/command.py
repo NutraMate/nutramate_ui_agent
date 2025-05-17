@@ -21,7 +21,8 @@ T = TypeVar("T")
 
 
 def _is_testing() -> bool:
-    return is_testing()
+    # return is_testing()
+    return True
 
 
 class CommandJson(TypedDict):

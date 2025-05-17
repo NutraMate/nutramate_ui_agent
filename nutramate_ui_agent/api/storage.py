@@ -151,6 +151,9 @@ class Patient(RequiredMixin, BaseModel, Replaceable):
         if value == "":
             return _DEFAULT_DATE
 
+        if isinstance(value, datetime):
+            return value
+
         if not isinstance(value, str):
             raise TypeError(f"date_of_birth must be a string, got {type(value)}")
 
@@ -581,15 +584,18 @@ def _get_path(name: str) -> Path:
     return get_storage_path() / name
 
 
-def get_data_path(name: str, *, data_name: str) -> Path:
+def get_data_path(name: str, *, data_name: str, create: bool = True) -> Path:
     """Get the path of a data.
 
     :param name: Name of the work
     :param data_name: Name of the data
+    :param create: Whether to create the directory if it does not exist
     :returns: Path
     """
     path = _get_path(name) / data_name
-    mkdir(path, exist_ok=True)
+    if create:
+        mkdir(path, exist_ok=True)
+
     return path
 
 
@@ -600,7 +606,7 @@ def has_data(name: str, *, data_name: str) -> bool:
     :param data_name: Name of the data
     :returns: Whether the data exists
     """
-    return exists(get_data_path(name, data_name=data_name))
+    return exists(get_data_path(name, data_name=data_name, create=False))
 
 
 def get_sample_path(name: str, *, data_name: str) -> Path:

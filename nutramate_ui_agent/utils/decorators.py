@@ -59,13 +59,13 @@ def page(
                 from nutramate_ui_agent.api.auth import is_logged_in
                 from nutramate_ui_agent.scripts.init import is_initialized
 
-                if (
-                    router.path not in (INIT_URL, ERROR_URL)
-                    and not is_initialized()
-                    and not _is_testing()
-                ):
-                    router.push(INIT_URL)
-                    return cast("_T", None)
+                # if (
+                #     router.path not in (INIT_URL, ERROR_URL)
+                #     and not is_initialized()
+                #     and not _is_testing()
+                # ):
+                #     router.push(INIT_URL)
+                #     return cast("_T", None)
 
                 if is_login_required and not is_logged_in() and not is_testing():
                     router.push(SIGN_IN_URL)
