@@ -2,18 +2,19 @@
 
 import asyncio
 import functools
+import logging
 from collections.abc import Callable, Coroutine
 from threading import Thread
 from typing import Any, ParamSpec, TypeVar, cast, get_type_hints
 
 import reacton
 import solara
+from solara.routing import Router
 
-from nutramate_ui_agent.hooks import use_handle_error
+from nutramate_ui_agent.api.exceptions import UnauthorizedError
 from nutramate_ui_agent.utils import is_testing
 from nutramate_ui_agent.utils.constants import (
     ERROR_URL,
-    INIT_URL,
     SIGN_IN_URL,
 )
 
@@ -26,6 +27,34 @@ P = ParamSpec("P")
 
 def _is_testing() -> bool:
     return is_testing()
+
+
+def handle_error(router: Router) -> Callable[[Callable[P, T]], Callable[P, T]]:
+    """Decorate a function such that unhandled exceptions are caught and
+    routed to the error page.
+
+    :param router: Solara router
+    :return: Decorated function
+    """
+
+    def decorator(func: Callable[P, T]) -> Callable[P, T]:
+        def wrapper(*args: P.args, **kwargs: P.kwargs) -> T:
+            logger = logging.getLogger(func.__name__)
+
+            try:
+                return func(*args, **kwargs)
+            except UnauthorizedError:
+                router.push(SIGN_IN_URL)
+            except Exception:
+                logger.exception("Unhandled exception in '%s'", func.__name__)
+                router.push(ERROR_URL)
+
+            # Return value will be ignored because of the redirection
+            return cast("T", None)
+
+        return wrapper
+
+    return decorator
 
 
 def page(
@@ -53,11 +82,9 @@ def page(
         def wrapper(*args: str, **kwargs: str) -> _T:
             router = solara.use_router()
 
-            @use_handle_error
+            @handle_error(router)
             @functools.wraps(func)
             def inner(*args: str, **kwargs: str) -> _T:
-                from nutramate_ui_agent.api.auth import is_logged_in
-                from nutramate_ui_agent.scripts.init import is_initialized
 
                 # if (
                 #     router.path not in (INIT_URL, ERROR_URL)
@@ -67,9 +94,9 @@ def page(
                 #     router.push(INIT_URL)
                 #     return cast("_T", None)
 
-                if is_login_required and not is_logged_in() and not is_testing():
-                    router.push(SIGN_IN_URL)
-                    return cast("_T", None)
+                # if is_login_required and not is_logged_in() and not is_testing():
+                #     router.push(SIGN_IN_URL)
+                #     return cast("_T", None)
 
                 return func(*args, **kwargs)
 
@@ -90,7 +117,9 @@ def component(
     @solara.component
     @functools.wraps(func)
     def wrapper(*args: P.args, **kwargs: P.kwargs) -> _T:
-        @use_handle_error
+        router = solara.use_router()
+
+        @handle_error(router)
         @functools.wraps(func)
         def inner(*args: P.args, **kwargs: P.kwargs) -> _T:
             return func(*args, **kwargs)

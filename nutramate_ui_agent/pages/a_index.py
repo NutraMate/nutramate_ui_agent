@@ -21,14 +21,13 @@ from nutramate_ui_agent.api.scanner import (
     PaperJammedError,
     ScannerNotFoundError,
 )
-from nutramate_ui_agent.hooks import use_handle_error
 from nutramate_ui_agent.utils import (
     get_random_string,
     to_ordinal,
 )
 from nutramate_ui_agent.utils.alert import alert
 from nutramate_ui_agent.utils.constants import SIGN_IN_URL
-from nutramate_ui_agent.utils.decorators import component, page
+from nutramate_ui_agent.utils.decorators import component, handle_error, page
 from nutramate_ui_agent.utils.file import File
 from nutramate_ui_agent.utils.themes import Color
 
@@ -80,11 +79,14 @@ def Page() -> None:  # noqa: C901, PLR0915
 
         return wrapper
 
+    def _handle_error(func: Callable[P, T]) -> Callable[P, T]:
+        return handle_error(router)(func)
+
     @component
     def WorkCard(index: int, work: storage.Work) -> None:
         is_delete_confirmation_open = solara.use_reactive(value=False)
 
-        @use_handle_error
+        @_handle_error
         def delete() -> None:
             is_loading.value = True
             try:
@@ -103,7 +105,7 @@ def Page() -> None:  # noqa: C901, PLR0915
             alert.success(f"Work '{work.name}' deleted.")
             is_loading.value = False
 
-        @use_handle_error
+        @_handle_error
         def on_delete() -> None:
             if len(work) == 0:
                 delete()
@@ -111,7 +113,7 @@ def Page() -> None:  # noqa: C901, PLR0915
 
             is_delete_confirmation_open.value = True
 
-        @use_handle_error
+        @_handle_error
         def archive() -> None:
             is_loading.value = True
             try:
@@ -188,7 +190,7 @@ def Page() -> None:  # noqa: C901, PLR0915
 
     @component
     def WorkContainer() -> None:
-        @use_handle_error
+        @_handle_error
         def key(work: storage.Work) -> str | int | datetime:
             match sort_by.value:
                 case 0:
@@ -211,7 +213,7 @@ def Page() -> None:  # noqa: C901, PLR0915
 
                 WorkCard(i, work)
 
-    @use_handle_error
+    @_handle_error
     def create() -> None:
         is_loading.value = True
         work_name.value = work_name.value.strip()
@@ -242,7 +244,7 @@ def Page() -> None:  # noqa: C901, PLR0915
         work_name.value = ""
         is_loading.value = False
 
-    @use_handle_error
+    @_handle_error
     @handle_overlay
     def collect() -> None:
         try:
@@ -263,7 +265,7 @@ def Page() -> None:  # noqa: C901, PLR0915
         )
         router.push(f"/work/{work.name}")
 
-    @use_handle_error
+    @_handle_error
     @handle_overlay
     def scan() -> None:  # noqa: C901
         work = storage.create(

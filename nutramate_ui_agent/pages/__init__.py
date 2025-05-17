@@ -1,6 +1,8 @@
 """Layout for the pages."""
 
 import logging
+from collections.abc import Callable
+from typing import ParamSpec, TypeVar
 
 import solara
 import solara.lab
@@ -9,7 +11,6 @@ from reacton import ipyvuetify as rv
 
 from nutramate_ui_agent import components
 from nutramate_ui_agent.api import auth, email_
-from nutramate_ui_agent.hooks import use_handle_error
 from nutramate_ui_agent.scripts.token import TokenProvider
 from nutramate_ui_agent.utils import listeners
 from nutramate_ui_agent.utils.alert import AlertProvider, alert
@@ -19,11 +20,14 @@ from nutramate_ui_agent.utils.constants import (
     NOT_FOUND_URL,
     SIGN_IN_URL,
 )
-from nutramate_ui_agent.utils.decorators import component
+from nutramate_ui_agent.utils.decorators import component, handle_error
 from nutramate_ui_agent.utils.themes import Color
 
 if not load_dotenv():
     raise RuntimeError("Failed to load environment variables")
+
+P = ParamSpec("P")
+T = TypeVar("T")
 
 logger = logging.getLogger(__name__)
 
@@ -47,7 +51,10 @@ def Header() -> None:
         lambda: is_button_disabled.set(not feedback.value.strip()), [feedback.value]
     )
 
-    @use_handle_error
+    def _handle_error(func: Callable[P, T]) -> Callable[P, T]:
+        return handle_error(router)(func)
+
+    @_handle_error
     def send_feedback() -> None:
         is_loading.value = True
         is_button_disabled.value = True
@@ -63,7 +70,7 @@ def Header() -> None:
             is_loading.value = False
             is_button_disabled.value = False
 
-    @use_handle_error
+    @_handle_error
     def logout() -> None:
         auth.logout()
         router.push(SIGN_IN_URL)
