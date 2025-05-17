@@ -1,5 +1,7 @@
 """Command module."""
 
+import asyncio
+from datetime import timedelta
 import functools
 import inspect
 from collections.abc import Callable
@@ -71,31 +73,39 @@ class Command(Generic[T]):
         }
 
 
-def command(func: Callable[..., T]) -> Callable[..., T]:
+def command(
+    timeout: timedelta | None = None,
+) -> Callable[[Callable[..., T]], Callable[..., T]]:
     """Decorate a function as a command that can be executed by a client.
-
     The command is wrapped and can be executed synchronously
     depending on the testing environment. In a testing environment, the
     actual function is executed directly.
     Otherwise, it is wrapped to execute the command via a client
     obtained from the ClientHub.
 
-    :param func: The function to decorate as a command.
-    :return: The decorated function.
+    :param timeout: The timeout for the command execution.
+    If not provided, it will time out after 5 seconds.
+    :return: The decorator function.
     """
+    if timeout is None:
+        timeout = timedelta(seconds=5)
 
-    @functools.wraps(func)
-    @sync
-    async def wrapper(*args: object, **kwargs: object) -> T:
-        if _is_testing():
-            return func(*args, **kwargs)
+    def decorator(func: Callable[..., T]) -> Callable[..., T]:
+        @functools.wraps(func)
+        @sync
+        async def wrapper(*args: object, **kwargs: object) -> T:
+            if _is_testing():
+                return func(*args, **kwargs)
+            from nutramate_ui_agent.api.rpc import ClientHub
+            from nutramate_ui_agent.scripts.init import get_client_id
 
-        from nutramate_ui_agent.api.rpc import ClientHub
-        from nutramate_ui_agent.scripts.init import get_client_id
+            hub = await ClientHub.get_instance()
+            client = await hub.get(get_client_id())
+            return await asyncio.wait_for(
+                client.execute(Command(func, *args, **kwargs)),
+                timeout=timeout.total_seconds(),
+            )
 
-        hub = await ClientHub.get_instance()
+        return wrapper
 
-        client = await hub.get(get_client_id())
-        return await client.execute(Command(func, *args, **kwargs))
-
-    return wrapper
+    return decorator

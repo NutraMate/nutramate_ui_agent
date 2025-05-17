@@ -22,7 +22,7 @@ __all__ = [
 ]
 
 
-@command
+@command()
 def _root_dir() -> str:
     return str(ROOT_DIR)
 
@@ -35,7 +35,7 @@ def root_dir() -> Path:
     return Path(_root_dir())
 
 
-@command
+@command()
 def _read_text(path: str) -> str:
     return Path(path).read_text()
 
@@ -49,7 +49,7 @@ def read_text(path: Path) -> str:
     return _read_text(str(path))
 
 
-@command
+@command()
 def _read_bytes(path: str) -> str:
     return base64.b64encode(Path(path).read_bytes()).decode()
 
@@ -63,7 +63,7 @@ def read_bytes(path: Path) -> bytes:
     return base64.b64decode(_read_bytes(str(path)))
 
 
-@command
+@command()
 def _write_text(path: str, text: str) -> None:
     Path(path).write_text(text)
 
@@ -77,7 +77,7 @@ def write_text(path: Path, text: str) -> None:
     _write_text(str(path), text)
 
 
-@command
+@command()
 def _write_bytes(path: str, data: str) -> None:
     Path(path).write_bytes(base64.b64decode(data))
 
@@ -91,7 +91,7 @@ def write_bytes(path: Path, data: bytes) -> None:
     _write_bytes(str(path), base64.b64encode(data).decode())
 
 
-@command
+@command()
 def _exists(path: str) -> bool:
     return Path(path).exists()
 
@@ -105,7 +105,7 @@ def exists(path: Path) -> bool:
     return _exists(str(path))
 
 
-@command
+@command()
 def _is_file(path: str) -> bool:
     return Path(path).is_file()
 
@@ -128,7 +128,7 @@ def is_dir(path: Path) -> bool:
     return not is_file(path)
 
 
-@command
+@command()
 def _listdir(path: str) -> list[str]:
     return [str(p) for p in Path(path).iterdir()]
 
@@ -142,7 +142,7 @@ def listdir(path: Path) -> list[Path]:
     return [Path(p) for p in _listdir(str(path))]
 
 
-@command
+@command()
 def _mkdir(path: str, *, parents: bool, exist_ok: bool) -> None:
     Path(path).mkdir(parents=parents, exist_ok=exist_ok)
 
@@ -158,7 +158,7 @@ def mkdir(path: Path, *, parents: bool = True, exist_ok: bool = False) -> None:
     _mkdir(str(path), parents=parents, exist_ok=exist_ok)
 
 
-@command
+@command()
 def _remove(path: str, *, missing_ok: bool) -> None:
     path_obj = Path(path)
     if path_obj.is_dir():
@@ -179,7 +179,7 @@ def remove(path: Path, *, missing_ok: bool = False) -> None:
     _remove(str(path), missing_ok=missing_ok)
 
 
-@command
+@command()
 def _time_updated(path: str) -> str:
     return datetime.fromtimestamp(Path(path).stat().st_mtime).astimezone().isoformat()
 
@@ -193,7 +193,7 @@ def time_updated(path: Path) -> datetime:
     return datetime.fromisoformat(_time_updated(str(path)))
 
 
-@command
+@command()
 def _time_created(path: str) -> str:
     return (
         datetime.fromtimestamp(Path(path).stat().st_birthtime).astimezone().isoformat()
@@ -209,7 +209,7 @@ def time_created(path: Path) -> datetime:
     return datetime.fromisoformat(_time_created(str(path)))
 
 
-@command
+@command()
 def _is_empty(path: str) -> bool:
     return not Path(path).glob("*")
 
@@ -223,7 +223,7 @@ def is_empty(path: Path) -> bool:
     return _is_empty(str(path))
 
 
-@command
+@command()
 def _copy(src: str, dst: str, *, exist_ok: bool) -> None:
     shutil.copytree(src, dst, dirs_exist_ok=exist_ok)
 
@@ -239,7 +239,7 @@ def copy(src: Path, dst: Path, *, exist_ok: bool = False) -> None:
     _copy(str(src), str(dst), exist_ok=exist_ok)
 
 
-@command
+@command()
 def _size(path: str) -> int:
     return Path(path).stat().st_size
 

@@ -112,7 +112,7 @@ class Client:
         try:
             await self._websocket.send_json(command.to_json())
             json_data = await self._websocket.receive_json()
-        except (RuntimeError, WebSocketDisconnect) as e:
+        except WebSocketDisconnect as e:
             await self.close()
 
             raise DisconnectedError(f"Client '{self._id}' disconnected.") from e
@@ -134,7 +134,7 @@ class Client:
         """
         try:
             await self._websocket.send_json(notification)
-        except (RuntimeError, WebSocketDisconnect) as e:
+        except WebSocketDisconnect as e:
             raise DisconnectedError(f"Client '{self._id}' disconnected.") from e
 
     def _raise(self, error: ClientError) -> NoReturn:
