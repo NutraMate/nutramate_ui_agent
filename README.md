@@ -44,7 +44,7 @@ pre-commit install
 Run the application
 
 ```bash
-python -m nutramate_ui_agent
+python -m nutramate_ui_agent -l
 ```
 
 Visit [http://localhost:8765](http://localhost:8765)

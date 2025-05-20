@@ -218,7 +218,13 @@ def main(
     if not load_dotenv():
         raise RuntimeError("Failed to load environment variables")
 
-    os.environ["IS_LOCAL"] = str(local)
+    if local:
+        os.environ["IS_LOCAL"] = str(True)
+
+        click.secho(
+            "Running in local mode. The remote RPC client will not be used.",
+            fg="yellow"
+        )
 
     LOGS_DIR.mkdir(exist_ok=True)
     logging.config.dictConfig(LOGGING_CONFIG)
