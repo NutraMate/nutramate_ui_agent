@@ -14,7 +14,7 @@ from typing import (
 )
 from uuid import uuid4
 
-from nutramate_ui_agent.utils import is_testing
+from nutramate_ui_agent.utils import is_testing, is_local
 from nutramate_ui_agent.utils.decorators import sync
 
 __all__ = ["Command", "command"]
@@ -23,7 +23,7 @@ T = TypeVar("T")
 
 
 def _is_testing() -> bool:
-    return is_testing()
+    return is_testing() or is_local()
 
 
 class CommandJson(TypedDict):

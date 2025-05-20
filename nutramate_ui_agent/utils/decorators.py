@@ -12,7 +12,7 @@ import solara
 from solara.routing import Router
 
 from nutramate_ui_agent.api.exceptions import UnauthorizedError
-from nutramate_ui_agent.utils import is_testing
+from nutramate_ui_agent.utils import is_local, is_testing
 from nutramate_ui_agent.utils.constants import (
     ERROR_URL,
     INIT_URL,
@@ -92,6 +92,7 @@ def page(
                     router.path not in (INIT_URL, ERROR_URL)
                     and not is_initialized()
                     and not _is_testing()
+                    and not is_local()
                 ):
                     router.push(INIT_URL)
                     return cast("_T", None)

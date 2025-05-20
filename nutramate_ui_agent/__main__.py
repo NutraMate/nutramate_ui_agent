@@ -202,17 +202,23 @@ LOGGING_CONFIG = {
 @click.option("--host", "-h", default="localhost", help="Host to run the server on")
 @click.option("--port", "-p", default=8765, help="Port to run the server on")
 @click.option("--open-browser", is_flag=True, help="Open the browser automatically")
+@click.option(
+    "--local", "-l", is_flag=True, help="Run without requiring the remote RPC client"
+)
 def main(
     *,
     host: str,
     port: int,
     open_browser: bool,
+    local: bool,
 ) -> None:
     """Run a Nutramate UI agent."""
     os.chdir(APP_DIR)
 
     if not load_dotenv():
         raise RuntimeError("Failed to load environment variables")
+
+    os.environ["IS_LOCAL"] = str(local)
 
     LOGS_DIR.mkdir(exist_ok=True)
     logging.config.dictConfig(LOGGING_CONFIG)

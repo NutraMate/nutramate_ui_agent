@@ -52,3 +52,11 @@ def is_testing() -> bool:
     :return: True if running in a pytest test, False otherwise
     """
     return "PYTEST_CURRENT_TEST" in os.environ
+
+
+def is_local() -> bool:
+    """Check if the code is running locally.
+
+    :return: True if running locally, False otherwise
+    """
+    return "IS_LOCAL" in os.environ
