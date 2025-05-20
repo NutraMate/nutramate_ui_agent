@@ -1,10 +1,10 @@
 """Command module."""
 
 import asyncio
-from datetime import timedelta
 import functools
 import inspect
 from collections.abc import Callable
+from datetime import timedelta
 from typing import (
     Generic,
     Literal,
@@ -14,6 +14,7 @@ from typing import (
 )
 from uuid import uuid4
 
+from nutramate_ui_agent.utils import is_testing
 from nutramate_ui_agent.utils.decorators import sync
 
 __all__ = ["Command", "command"]
@@ -22,8 +23,7 @@ T = TypeVar("T")
 
 
 def _is_testing() -> bool:
-    # return is_testing()
-    return True
+    return is_testing()
 
 
 class CommandJson(TypedDict):

@@ -11,10 +11,13 @@ import reacton
 import solara
 from solara.routing import Router
 
+from nutramate_ui_agent.api.auth import is_logged_in
 from nutramate_ui_agent.api.exceptions import UnauthorizedError
+from nutramate_ui_agent.scripts.init import is_initialized
 from nutramate_ui_agent.utils import is_testing
 from nutramate_ui_agent.utils.constants import (
     ERROR_URL,
+    INIT_URL,
     SIGN_IN_URL,
 )
 
@@ -85,18 +88,17 @@ def page(
             @handle_error(router)
             @functools.wraps(func)
             def inner(*args: str, **kwargs: str) -> _T:
+                if (
+                    router.path not in (INIT_URL, ERROR_URL)
+                    and not is_initialized()
+                    and not _is_testing()
+                ):
+                    router.push(INIT_URL)
+                    return cast("_T", None)
 
-                # if (
-                #     router.path not in (INIT_URL, ERROR_URL)
-                #     and not is_initialized()
-                #     and not _is_testing()
-                # ):
-                #     router.push(INIT_URL)
-                #     return cast("_T", None)
-
-                # if is_login_required and not is_logged_in() and not is_testing():
-                #     router.push(SIGN_IN_URL)
-                #     return cast("_T", None)
+                if is_login_required and not is_logged_in() and not is_testing():
+                    router.push(SIGN_IN_URL)
+                    return cast("_T", None)
 
                 return func(*args, **kwargs)
 

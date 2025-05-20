@@ -20,6 +20,7 @@ from nutramate_ui_agent.api import storage
 from nutramate_ui_agent.api.auth import get_client
 from nutramate_ui_agent.api.exceptions import PrescriptionError
 from nutramate_ui_agent.api.rpc.file_system import write_bytes, write_text
+from nutramate_ui_agent.utils import is_testing
 from nutramate_ui_agent.utils.constants import IMAGES_DIR
 from nutramate_ui_agent.utils.file import File
 from nutramate_ui_agent.utils.image import image2pdf
@@ -44,8 +45,7 @@ logger = logging.getLogger(__name__)
 
 
 def _is_testing() -> bool:
-    # return is_testing()
-    return True
+    return is_testing()
 
 
 class Doctor(BaseModel):
