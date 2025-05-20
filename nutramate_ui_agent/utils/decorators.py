@@ -99,7 +99,6 @@ def page(
 
                 from nutramate_ui_agent.api.auth import is_logged_in
 
-
                 if is_login_required and not is_logged_in() and not is_testing():
                     router.push(SIGN_IN_URL)
                     return cast("_T", None)

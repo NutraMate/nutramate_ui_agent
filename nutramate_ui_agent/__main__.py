@@ -205,7 +205,7 @@ LOGGING_CONFIG = {
 @click.option(
     "--local", "-l", is_flag=True, help="Run without requiring the remote RPC client"
 )
-def main(
+def main(  # noqa: C901
     *,
     host: str,
     port: int,
@@ -223,7 +223,7 @@ def main(
 
         click.secho(
             "Running in local mode. The remote RPC client will not be used.",
-            fg="yellow"
+            fg="yellow",
         )
 
     LOGS_DIR.mkdir(exist_ok=True)
