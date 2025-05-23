@@ -25,7 +25,7 @@ from nutramate_ui_agent.utils.constants import (
     ROOT_DIR,
 )
 
-APP_SCRIPT_NAME = "pages"
+APP_SCRIPT_NAME = "routes.py"
 
 init(autoreset=True)
 
