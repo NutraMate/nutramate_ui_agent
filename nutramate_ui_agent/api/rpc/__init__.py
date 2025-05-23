@@ -96,6 +96,8 @@ class Client:
         self._websocket = websocket
         self._close_event = asyncio.Event()
 
+        self._prev_response_id: str | int | None = "_init"
+
     @property
     def id(self) -> str:
         """Get the id of the client."""
@@ -111,19 +113,28 @@ class Client:
         """
         try:
             await self._websocket.send_json(command.to_json())
-            json_data = await self._websocket.receive_json()
+
+            while True:
+                json_data = await self._websocket.receive_json()
+                response = ClientResponse.model_validate(json_data)
+
+                # we need to figure out why receive_json() returns a
+                # duplicated response in the first place
+                if response.id != self._prev_response_id:
+                    self._prev_response_id = response.id
+                    break
         except WebSocketDisconnect as e:
             await self.close()
 
             raise DisconnectedError(f"Client '{self._id}' disconnected.") from e
-        else:
-            response = ClientResponse.model_validate(json_data)
 
         if response.error is not None:
             self._raise(response.error)
 
         if response.id != command.id:
-            raise RPCError(f"Client '{self._id}' returned an invalid response.")
+            raise RPCError(
+                f"Client '{self._id}' returned a response with the wrong id."
+            )
 
         return cast("T", response.result)
 
