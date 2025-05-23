@@ -70,16 +70,21 @@ class ClientResponse(BaseModel):
     """A response from a client."""
 
     jsonrpc: Literal["2.0"]
-    result: object | None = None
+    result: object | None = "NOT_SET"
     error: ClientError | None = None
     id: str | int | None
 
-    @model_validator(mode="after")
-    def check_result_or_error(self) -> "ClientResponse":
-        if (self.result is None) == (self.error is None):
-            raise RPCError("Exactly one of 'result' or 'error' must be set.")
+    @model_validator(mode="before")
+    @classmethod
+    def check_result_or_error(cls, values: dict[str, object]) -> dict[str, object]:
+        """Check that exactly one of 'result' or 'error' is set."""
+        has_result = "result" in values
+        has_error = "error" in values
 
-        return self
+        if has_result == has_error:
+            raise RPCError("Exactly one of 'result' or 'error' must be present.")
+
+        return values
 
 
 class Client:
@@ -91,6 +96,7 @@ class Client:
         self._id = id
         self._websocket = websocket
         self._close_event = asyncio.Event()
+        self._logger = logging.getLogger(__name__)
 
         self._prev_response_id: str | int | None = "_init"
 
@@ -108,10 +114,17 @@ class Client:
         :raises RPCError: If the client returns an invalid response.
         """
         try:
-            await self._websocket.send_json(command.to_json())
+            command_json = command.to_json()
+            self._logger.info(
+                "Sending command to client '%s': %s", self._id, command_json
+            )
+            await self._websocket.send_json(command_json)
 
             while True:
                 json_data = await self._websocket.receive_json()
+                self._logger.info(
+                    "Received response from client '%s': %s", self._id, json_data
+                )
                 response = ClientResponse.model_validate(json_data)
 
                 # we need to figure out why receive_json() returns a
