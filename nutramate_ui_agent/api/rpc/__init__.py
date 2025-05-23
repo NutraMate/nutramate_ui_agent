@@ -58,16 +58,12 @@ class Notification(TypedDict):
     params: dict[str, object]
 
 
-class ClientErrorData(BaseModel):
-    traceback: str
-
-
 class ClientError(BaseModel):
     """An error from a client."""
 
     code: ErrorCode
     message: str
-    data: ClientErrorData
+    data: object | None = None
 
 
 class ClientResponse(BaseModel):
@@ -167,7 +163,7 @@ class Client:
             raise ServerError(error.message)
 
         raise RPCError(
-            f"Error from client '{self._id}':\n{error.message}\n{error.data.traceback}"
+            f"Error from client '{self._id}':\n{error.message}\n{error.data}"
         )
 
     async def close(self) -> None:
