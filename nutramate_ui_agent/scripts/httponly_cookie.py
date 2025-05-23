@@ -3,17 +3,15 @@
 from datetime import datetime
 from typing import Literal
 
-import solara
-
 from nutramate_ui_agent.utils.constants import SECRET_KEY
-from nutramate_ui_agent.utils.decorators import component
+from nutramate_ui_agent.utils.decorators import component, component_vue
 
 __all__ = [
     "HttpOnlyCookie",
 ]
 
 
-@solara.component_vue("httponly_cookie.vue")
+@component_vue("httponly_cookie.vue")
 def _HttpOnlyCookie(  # noqa: PLR0913
     *,
     key: str,

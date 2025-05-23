@@ -7,7 +7,7 @@ import solara
 from fastapi import status
 
 from nutramate_ui_agent.utils.constants import ERROR_URL
-from nutramate_ui_agent.utils.decorators import component, handle_error
+from nutramate_ui_agent.utils.decorators import component, component_vue, handle_error
 
 __all__ = ["Init", "get_client_id", "is_initialized"]
 
@@ -29,7 +29,7 @@ class Error(TypedDict):
     message: str
 
 
-@solara.component_vue("init.vue")
+@component_vue("init.vue")
 def _Init(
     *,
     event_set_client_id: Callable[[str], None],

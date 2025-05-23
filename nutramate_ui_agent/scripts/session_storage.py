@@ -2,16 +2,14 @@
 
 from collections.abc import Callable
 
-import solara
-
-from nutramate_ui_agent.utils.decorators import component
+from nutramate_ui_agent.utils.decorators import component, component_vue
 
 __all__ = [
     "Session",
 ]
 
 
-@solara.component_vue("session_storage.vue")
+@component_vue("session_storage.vue")
 def _Session(*, key: str, value: str, on_value: Callable[[str], None]) -> None:
     pass
 

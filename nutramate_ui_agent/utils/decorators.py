@@ -2,8 +2,10 @@
 
 import asyncio
 import functools
+import inspect
 import logging
 from collections.abc import Callable, Coroutine
+from pathlib import Path
 from threading import Thread
 from typing import Any, ParamSpec, TypeVar, cast, get_type_hints
 
@@ -132,6 +134,29 @@ def component(
         return inner(*args, **kwargs)
 
     return wrapper  # pyright: ignore[reportUnknownVariableType]
+
+
+def component_vue(
+    vue_path: str,
+) -> Callable[[Callable[P, None]], Callable[P, reacton.core.Element[None]]]:
+    """Decorate a function as a Solara component with an associated Vue component.
+
+    This is a variation of `solara.component_vue` that allows the Vue component to be
+    loaded relative to the path of the function being decorated.
+
+    :param vue_path: The path to the Vue component, relative to the path of the function
+    being decorated.
+
+    :return: A decorator that takes a function and returns a Solara component.
+    """
+
+    @functools.wraps(component_vue)
+    def wrapper(func: Callable[P, None]) -> Callable[P, reacton.core.Element[None]]:
+        file_path = inspect.getfile(func)
+
+        return solara.component_vue(str(Path(file_path).parent / vue_path))(func)  # pyright: ignore[reportUnknownVariableType]
+
+    return wrapper
 
 
 def sync(func: Callable[P, Coroutine[Any, Any, T]]) -> Callable[P, T]:

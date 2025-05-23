@@ -5,7 +5,7 @@ from typing import Literal, TypedDict
 
 import solara
 
-from nutramate_ui_agent.utils.decorators import component
+from nutramate_ui_agent.utils.decorators import component, component_vue
 
 __all__ = ["AlertProvider", "alert"]
 
@@ -67,7 +67,7 @@ class Alert:
 alert = Alert()
 
 
-@solara.component_vue("alert.vue")
+@component_vue("alert.vue")
 def _Alert(*, alerts: list[AlertState], event_on_close: Callable[[int], None]) -> None:
     pass
 

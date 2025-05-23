@@ -9,7 +9,7 @@ from reacton import ipyvuetify as rv
 from reacton.core import Element
 
 from nutramate_ui_agent.utils import flatten_style
-from nutramate_ui_agent.utils.decorators import component
+from nutramate_ui_agent.utils.decorators import component, component_vue
 from nutramate_ui_agent.utils.file import File
 from nutramate_ui_agent.utils.themes import Color, Style
 
@@ -290,7 +290,7 @@ class _File(TypedDict):
     data: str
 
 
-@solara.component_vue("file_drop.vue")
+@component_vue("file_drop.vue")
 def _FileDrop(
     *,
     accept: str,
@@ -335,7 +335,7 @@ def FileDrop(
     )
 
 
-@solara.component_vue("file_upload.vue")
+@component_vue("file_upload.vue")
 def _FileUpload(
     *,
     accept: str,
@@ -392,7 +392,7 @@ def FileUpload(
     )
 
 
-@solara.component_vue("menu.vue")
+@component_vue("menu.vue")
 def _Menu(
     *,
     activator: Element[None],

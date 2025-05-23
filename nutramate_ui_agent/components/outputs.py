@@ -11,7 +11,7 @@ from reacton import ipyvuetify as rv
 from nutramate_ui_agent.components import Component
 from nutramate_ui_agent.utils import flatten_style
 from nutramate_ui_agent.utils.constants import IMAGES_DIR
-from nutramate_ui_agent.utils.decorators import component
+from nutramate_ui_agent.utils.decorators import component, component_vue
 from nutramate_ui_agent.utils.themes import Color, Style
 
 __all__ = [
@@ -73,7 +73,7 @@ def Alert(text: str, type_: Literal["success", "info", "warning", "error"]) -> N
         )
 
 
-@solara.component_vue("pdf_viewer.vue")
+@component_vue("pdf_viewer.vue")
 def _PDFViewer(*, base64_data: str, style: str) -> None:
     pass
 
