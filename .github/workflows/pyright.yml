@@ -28,4 +28,4 @@ jobs:
       - name: Run pyright  
         uses: jakebailey/pyright-action@v2
         with:
-          version: 1.1.399
+          version: 1.1.400
