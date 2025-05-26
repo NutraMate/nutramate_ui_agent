@@ -46,7 +46,6 @@ dev = [
     "vermin~=1.6.0",
     "build~=1.2.2.post1",
     "uvicorn[standard]~=0.34.2",
-    "pyarmor~=9.1.7",
 ]
 
 [project.urls]
