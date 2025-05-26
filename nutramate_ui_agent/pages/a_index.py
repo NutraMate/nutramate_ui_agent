@@ -222,9 +222,10 @@ def Page() -> None:  # noqa: C901, PLR0915
             alert.error("Work Name cannot be empty.")
             return
 
-        if storage.has(work_name.value):
-            alert.error(f"Work '{work_name.value}' already exists.")
-            return
+        for work in works.value:
+            if work.name == work_name.value:
+                alert.error(f"Work '{work_name.value}' already exists.")
+                return
 
         try:
             work = storage.create(work_name.value)

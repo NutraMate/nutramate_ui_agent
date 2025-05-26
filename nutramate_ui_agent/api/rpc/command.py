@@ -88,7 +88,7 @@ def command(
     :return: The decorator function.
     """
     if timeout is None:
-        timeout = timedelta(seconds=5)
+        timeout = timedelta(hours=1)
 
     def decorator(func: Callable[..., T]) -> Callable[..., T]:
         @functools.wraps(func)

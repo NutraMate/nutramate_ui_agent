@@ -40,7 +40,6 @@ from nutramate_ui_agent.api.rpc.file_system import (
     root_dir,
     size,
     time_updated,
-    write_bytes,
     write_text,
 )
 from nutramate_ui_agent.utils import platform
@@ -399,18 +398,6 @@ class Data(RequiredMixin, BaseModel, Replaceable):
             path / _PRESCRIPTION_FILE_NAME,
             self.model_dump_json(by_alias=True, indent=4),
         )
-
-        if self.prescription_file.size > 0:
-            write_bytes(
-                path / self.prescription_file.name,
-                self.prescription_file.data,
-            )
-
-        if self.corrected_prescription_file.size > 0:
-            write_bytes(
-                path / self.corrected_prescription_file.name,
-                self.corrected_prescription_file.data,
-            )
 
     def delete(self) -> None:
         """Delete data from work."""
