@@ -48,9 +48,10 @@ def encrypt(data: str | bytes | Path) -> bytes:
     elif isinstance(data, Path):
         data = data.read_bytes()
 
-    response = httpx.post(str(URL / "encrypt/"), files={
-        "file": (_get_file_name(), data, "application/octet-stream")
-    })
+    response = httpx.post(
+        str(URL / "encrypt/"),
+        files={"file": (_get_file_name(), data, "application/octet-stream")},
+    )
     response.raise_for_status()
     return response.content
 
@@ -73,9 +74,10 @@ def decrypt(data: bytes | Path) -> bytes:
     if isinstance(data, Path):
         data = data.read_bytes()
 
-    response = httpx.post(str(URL / "decrypt/"), files={
-        "file": (_get_file_name(), data, "application/octet-stream")
-    })
+    response = httpx.post(
+        str(URL / "decrypt/"),
+        files={"file": (_get_file_name(), data, "application/octet-stream")},
+    )
     response.raise_for_status()
 
     return response.content
@@ -104,4 +106,4 @@ def from_encrypted_path(path: Path) -> Path:
     if not path.name.endswith(SUFFIX):
         raise ValueError(f"Path {path} does not end with '{SUFFIX}'")
 
-    return path.with_name(path.name[:-len(SUFFIX)])
+    return path.with_name(path.name[: -len(SUFFIX)])
