@@ -5,7 +5,6 @@ import subprocess
 import time
 from datetime import datetime
 from pathlib import Path
-from typing import cast
 
 from nutramate_ui_agent.api import storage
 from nutramate_ui_agent.utils import is_testing
@@ -37,20 +36,28 @@ def collect_inbound_data() -> storage.Work:
         time.sleep(1)
         return work
 
-    from .automation_engine.load_inbound_data import CollectInboundData
+    path = Path(__file__).parent / "inbound_data_collector.exe"
+    if not path.exists() or not path.is_file():
+        raise FileNotFoundError(path)
 
-    result = cast(
-        "dict[str, str]",
-        CollectInboundData(
-            inbound_storage_folder=str(storage.get_inbound_storage_path()),
-            work_storage_folder=str(storage.get_storage_path()),
-        ).execute(),
-    )
+    try:
+        result = subprocess.run(  # noqa: S603
+            [
+                str(path),
+                "collect",
+                "--inbound-folder",
+                str(storage.get_inbound_storage_path()),
+                "--storage-folder",
+                str(storage.get_storage_path()),
+            ],
+            text=True,
+            check=True,
+            capture_output=True,
+        )
+    except subprocess.CalledProcessError as e:
+        raise KrollError(e.stderr) from e
 
-    if "error" in result:
-        raise KrollError(result["error"])
-
-    return storage.load(result["info"])
+    return storage.load(result.stdout.strip())
 
 
 def send(data: storage.Data) -> None:
