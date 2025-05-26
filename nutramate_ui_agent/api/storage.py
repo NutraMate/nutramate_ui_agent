@@ -33,7 +33,6 @@ from nutramate_ui_agent.api.crypto import (
     read_text,
     to_encrypted_file_name,
     to_encrypted_path,
-    write_bytes,
     write_text,
 )
 from nutramate_ui_agent.utils import is_testing, platform
@@ -399,18 +398,6 @@ class Data(RequiredMixin, BaseModel, Replaceable):
             self.path / _PRESCRIPTION_FILE_NAME,
             self.model_dump_json(by_alias=True, indent=4),
         )
-
-        if self.prescription_file.size > 0:
-            write_bytes(
-                self.path / self.prescription_file.name,
-                self.prescription_file.data,
-            )
-
-        if self.corrected_prescription_file.size > 0:
-            write_bytes(
-                self.path / self.corrected_prescription_file.name,
-                self.corrected_prescription_file.data,
-            )
 
         logger.info("Data %s saved: %s", self.title, self.path)
 

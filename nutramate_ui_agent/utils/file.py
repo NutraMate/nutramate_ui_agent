@@ -33,7 +33,11 @@ class File(BaseModel, Replaceable):
     @property
     def data(self) -> bytes:
         """Get the data of the file."""
-        return self._data if isinstance(self._data, bytes) else decrypt(self._data)
+        if isinstance(self._data, bytes):
+            return self._data
+
+        self._data = decrypt(self._data)
+        return self._data
 
     @override
     def replace(self, **changes: object) -> Self:

@@ -7,6 +7,7 @@ from uuid import uuid4
 import httpx
 
 from nutramate_ui_agent.api import BASE_URL
+from nutramate_ui_agent.utils import is_testing
 
 __all__ = [
     "decrypt",
@@ -25,6 +26,10 @@ URL = BASE_URL / "crypto"
 SUFFIX = ".enc"
 
 
+def _is_testing() -> bool:
+    return is_testing()
+
+
 def _get_file_name() -> str:
     return f"{uuid4().hex}.bin"
 
@@ -38,7 +43,7 @@ def to_encrypted_file_name(name: str) -> str:
     :param name: The file name to encrypt
     :return: The encrypted file name
     """
-    if name.endswith(SUFFIX):
+    if name.endswith(SUFFIX) or _is_testing():
         return name
 
     return name + SUFFIX
@@ -52,6 +57,9 @@ def from_encrypted_file_name(name: str) -> str:
     :param name: The file name with the encryption suffix.
     :return: The original file name with the suffix removed.
     """
+    if _is_testing():
+        return name
+
     return name.removesuffix(SUFFIX)
 
 
@@ -65,6 +73,9 @@ def to_encrypted_path(path: Path) -> Path:
     :param path: The original file path.
     :return: A new path with the encryption suffix added.
     """
+    if _is_testing():
+        return path
+
     return path.with_name(to_encrypted_file_name(path.name))
 
 
@@ -76,6 +87,9 @@ def from_encrypted_path(path: Path) -> Path:
     :param path: The path with the encryption suffix.
     :return: The original file path with the suffix removed.
     """
+    if _is_testing():
+        return path
+
     return path.with_name(from_encrypted_file_name(path.name))
 
 
@@ -104,6 +118,9 @@ def encrypt(data: str | bytes | Path) -> bytes:
     elif isinstance(data, Path):
         data = to_encrypted_path(data).read_bytes()
 
+    if _is_testing():
+        return data
+
     response = httpx.post(
         str(URL / "encrypt/"),
         files={"file": (_get_file_name(), data, "application/octet-stream")},
@@ -129,6 +146,9 @@ def decrypt(data: bytes | Path) -> bytes:
     """
     if isinstance(data, Path):
         data = to_encrypted_path(data).read_bytes()
+
+    if _is_testing():
+        return data
 
     response = httpx.post(
         str(URL / "decrypt/"),
