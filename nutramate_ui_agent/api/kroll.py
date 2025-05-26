@@ -1,8 +1,10 @@
 """Kroll API."""
 
 import logging
+import subprocess
 import time
 from datetime import datetime
+from pathlib import Path
 from typing import cast
 
 from nutramate_ui_agent.api import storage
@@ -62,21 +64,32 @@ def send(data: storage.Data) -> None:
         time.sleep(1)
         return
 
-    from .automation_engine.kroll_upload_prescription import KrollUploadPrescription
-
     if data.work_name is None:
         raise ValueError("Work name is required")
 
     if data.name is None:
         raise ValueError("Data name is required")
 
-    result = cast(
-        "dict[str, str]",
-        KrollUploadPrescription(
-            str(storage.get_data_path(data.work_name, data_name=data.name)),
-            data.start_over,
-        ).execute(),
-    )
+    path = Path(__file__).parent / "prescription_uploader.exe"
+    if not path.exists() or not path.is_file():
+        raise FileNotFoundError(path)
 
-    if "error" in result:
-        raise KrollError(result["error"])
+    args = [
+        str(path),
+        "upload",
+        "--folder",
+        str(storage.get_data_path(data.work_name, data_name=data.name)),
+    ]
+
+    if data.start_over:
+        args.append("--start-over")
+
+    try:
+        subprocess.run(  # noqa: S603
+            args,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+    except subprocess.CalledProcessError as e:
+        raise KrollError(e.stderr) from e
