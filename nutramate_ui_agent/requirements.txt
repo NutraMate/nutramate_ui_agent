@@ -1,9 +1,0 @@
-openpyxl
-numpy
-pandas
-pillow
-pyautogui
-pyyaml
-python-dotenv
-setuptools
-streamlit
