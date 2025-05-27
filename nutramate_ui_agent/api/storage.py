@@ -28,6 +28,13 @@ from pydantic import (
     model_validator,
 )
 
+from nutramate_ui_agent.api.crypto import (
+    read_bytes,
+    read_text,
+    to_encrypted_file_name,
+    to_encrypted_path,
+    write_text,
+)
 from nutramate_ui_agent.utils import is_testing, platform
 from nutramate_ui_agent.utils.constants import ROOT_DIR
 from nutramate_ui_agent.utils.file import File
@@ -136,6 +143,9 @@ class Patient(RequiredMixin, BaseModel, Replaceable):
     def _parse_date(cls, value: object) -> object:
         if value == "":
             return _DEFAULT_DATE
+
+        if isinstance(value, datetime):
+            return value
 
         if not isinstance(value, str):
             raise TypeError(f"date_of_birth must be a string, got {type(value)}")
@@ -297,13 +307,13 @@ class Data(RequiredMixin, BaseModel, Replaceable):
         if self.work_name is None:
             raise TypeError("Cannot get the path when the work name is not set")
 
-        return _get_path(self.work_name) / self.name
+        return to_encrypted_path(_get_path(self.work_name) / self.name)
 
     @property
     def updated_at(self) -> datetime:
         """Get the updated at of the data."""
         return datetime.fromtimestamp(
-            (self.path / _PRESCRIPTION_FILE_NAME).stat().st_mtime
+            to_encrypted_path(self.path / _PRESCRIPTION_FILE_NAME).stat().st_mtime
         ).astimezone()
 
     @property
@@ -312,7 +322,7 @@ class Data(RequiredMixin, BaseModel, Replaceable):
         if self.name is None or self.work_name is None:
             return False
 
-        return self.path.exists()
+        return to_encrypted_path(self.path).exists()
 
     @property
     def is_sent(self) -> bool:
@@ -384,19 +394,10 @@ class Data(RequiredMixin, BaseModel, Replaceable):
         """Save data to work."""
         self.path.mkdir(parents=True, exist_ok=True)
 
-        (self.path / _PRESCRIPTION_FILE_NAME).write_text(
+        write_text(
+            self.path / _PRESCRIPTION_FILE_NAME,
             self.model_dump_json(by_alias=True, indent=4),
         )
-
-        if self.prescription_file.size > 0:
-            (self.path / self.prescription_file.name).write_bytes(
-                self.prescription_file.data
-            )
-
-        if self.corrected_prescription_file.size > 0:
-            (self.path / self.corrected_prescription_file.name).write_bytes(
-                self.corrected_prescription_file.data
-            )
 
         logger.info("Data %s saved: %s", self.title, self.path)
 
@@ -582,15 +583,19 @@ def _get_path(name: str) -> Path:
     return get_storage_path() / name
 
 
-def get_data_path(name: str, *, data_name: str) -> Path:
+def get_data_path(name: str, *, data_name: str, create: bool = True) -> Path:
     """Get the path of a data.
 
     :param name: Name of the work
     :param data_name: Name of the data
+    :param create: Whether to create the path if it does not exist
     :returns: Path
     """
-    path = _get_path(name) / data_name
-    path.mkdir(parents=True, exist_ok=True)
+    path = to_encrypted_path(_get_path(name) / data_name)
+
+    if create:
+        path.mkdir(parents=True, exist_ok=True)
+
     return path
 
 
@@ -601,11 +606,13 @@ def has_data(name: str, *, data_name: str) -> bool:
     :param data_name: Name of the data
     :returns: Whether the data exists
     """
-    return get_data_path(name, data_name=data_name).exists()
+    return get_data_path(name, data_name=data_name, create=False).exists()
 
 
 def get_sample_path(name: str, *, data_name: str) -> Path:
-    return get_data_path(name, data_name=data_name) / _SAMPLE_FILE_NAME
+    return to_encrypted_path(
+        get_data_path(name, data_name=data_name) / _SAMPLE_FILE_NAME
+    )
 
 
 def get_data_file_path(name: str, *, data_name: str) -> Path:
@@ -615,7 +622,7 @@ def get_data_file_path(name: str, *, data_name: str) -> Path:
     :param data_name: Name of the data
     :returns: Path
     """
-    return get_data_path(name, data_name=data_name) / data_name
+    return to_encrypted_path(get_data_path(name, data_name=data_name) / data_name)
 
 
 def get_automation_progress_file_path(name: str, *, data_name: str) -> Path:
@@ -638,18 +645,21 @@ def has(name: str) -> bool:
 
 
 def _get_empty_data(name: str, *, image_path: Path) -> Data:
-    data = image2pdf(image_path.read_bytes())
+    data = image2pdf(read_bytes(image_path))
     return Data(
         name=image_path.name,
         work_name=name,
         prescription_file=File(
             name=image_path.name,
-            size=image_path.stat().st_size,
+            size=to_encrypted_path(image_path).stat().st_size,
             type_=image_path.suffix,
             data=data,
         ),
         corrected_prescription_file=File(
-            name=_SAMPLE_FILE_NAME, size=len(data), type_="application/pdf", data=data
+            name=to_encrypted_file_name(_SAMPLE_FILE_NAME),
+            size=len(data),
+            type_="application/pdf",
+            data=data,
         ),
     )
 
@@ -677,8 +687,8 @@ def load(name: str) -> Work:
         if _is_empty(d) or d.is_file():
             continue
 
-        prescription_path = d / _PRESCRIPTION_FILE_NAME
-        sample_path = d / _SAMPLE_FILE_NAME
+        prescription_path = to_encrypted_path(d / _PRESCRIPTION_FILE_NAME)
+        sample_path = to_encrypted_path(d / _SAMPLE_FILE_NAME)
 
         if not prescription_path.exists() or not sample_path.exists():
             logger.info("Found corrupted data '%s' from work '%s': %s", d.name, name, d)
@@ -698,16 +708,16 @@ def load(name: str) -> Work:
             data.append(
                 Data(
                     **json.loads(
-                        prescription_path.read_text(),
+                        read_text(prescription_path),
                     ),
                     prescription_file=File(
                         name=d.name,
-                        data=d / d.name,
-                        size=(d / d.name).stat().st_size,
+                        data=to_encrypted_path(d / d.name),
+                        size=to_encrypted_path(d / d.name).stat().st_size,
                         type_=d.suffix,
                     ),
                     corrected_prescription_file=File(
-                        name=_SAMPLE_FILE_NAME,
+                        name=to_encrypted_file_name(_SAMPLE_FILE_NAME),
                         data=sample_path,
                         size=sample_path.stat().st_size,
                         type_="application/pdf",
