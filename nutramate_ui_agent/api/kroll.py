@@ -1,9 +1,10 @@
 """Kroll API."""
 
 import logging
+import subprocess
 import time
 from datetime import datetime
-from typing import cast
+from pathlib import Path
 
 from nutramate_ui_agent.api import storage
 from nutramate_ui_agent.utils import is_testing
@@ -35,20 +36,28 @@ def collect_inbound_data() -> storage.Work:
         time.sleep(1)
         return work
 
-    from .automation_engine.load_inbound_data import CollectInboundData
+    path = Path(__file__).parent / "inbound_data_collector.exe"
+    if not path.exists() or not path.is_file():
+        raise FileNotFoundError(path)
 
-    result = cast(
-        "dict[str, str]",
-        CollectInboundData(
-            inbound_storage_folder=str(storage.get_inbound_storage_path()),
-            work_storage_folder=str(storage.get_storage_path()),
-        ).execute(),
-    )
+    try:
+        result = subprocess.run(  # noqa: S603
+            [
+                str(path),
+                "collect",
+                "--inbound-folder",
+                str(storage.get_inbound_storage_path()),
+                "--storage-folder",
+                str(storage.get_storage_path()),
+            ],
+            text=True,
+            check=True,
+            capture_output=True,
+        )
+    except subprocess.CalledProcessError as e:
+        raise KrollError(e.stderr) from e
 
-    if "error" in result:
-        raise KrollError(result["error"])
-
-    return storage.load(result["info"])
+    return storage.load(result.stdout.strip())
 
 
 def send(data: storage.Data) -> None:
@@ -62,21 +71,32 @@ def send(data: storage.Data) -> None:
         time.sleep(1)
         return
 
-    from .automation_engine.kroll_upload_prescription import KrollUploadPrescription
-
     if data.work_name is None:
         raise ValueError("Work name is required")
 
     if data.name is None:
         raise ValueError("Data name is required")
 
-    result = cast(
-        "dict[str, str]",
-        KrollUploadPrescription(
-            str(storage.get_data_path(data.work_name, data_name=data.name)),
-            data.start_over,
-        ).execute(),
-    )
+    path = Path(__file__).parent / "prescription_uploader.exe"
+    if not path.exists() or not path.is_file():
+        raise FileNotFoundError(path)
 
-    if "error" in result:
-        raise KrollError(result["error"])
+    args = [
+        str(path),
+        "upload",
+        "--folder",
+        str(storage.get_data_path(data.work_name, data_name=data.name)),
+    ]
+
+    if data.start_over:
+        args.append("--start-over")
+
+    try:
+        subprocess.run(  # noqa: S603
+            args,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+    except subprocess.CalledProcessError as e:
+        raise KrollError(e.stderr) from e
