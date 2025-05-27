@@ -681,7 +681,7 @@ def Medicines() -> None:  # noqa: C901, PLR0915
                 components.Checkbox(
                     label="Special Case",
                     value=get_item().is_special_case,
-                    disabled=True,
+                    disabled=is_medicine_disabled(),
                     on_value=lambda value: on_special_case(is_special_case=value),
                 ).meta(ref="medicine_special_case_checkbox")
 
