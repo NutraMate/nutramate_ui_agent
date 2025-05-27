@@ -141,7 +141,7 @@ class Client:
 
         try:
             await self._websocket.send_json(command_json)
-        except WebSocketDisconnect as e:
+        except (RuntimeError, WebSocketDisconnect) as e:
             await self.close()
 
             raise DisconnectedError(f"Client '{self._id}' disconnected.") from e
