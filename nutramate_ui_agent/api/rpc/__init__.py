@@ -71,7 +71,7 @@ class ClientResponse(BaseModel):
     """A response from a client."""
 
     jsonrpc: Literal["2.0"]
-    result: object | None = "NOT_SET"
+    result: object | None = None
     error: ClientError | None = None
     id: str | int | None
 
