@@ -3,6 +3,8 @@
 import asyncio
 import functools
 import inspect
+import logging
+import time
 from collections.abc import Callable
 from datetime import timedelta
 from typing import (
@@ -20,6 +22,8 @@ from nutramate_ui_agent.utils.decorators import sync
 __all__ = ["Command", "command"]
 
 T = TypeVar("T")
+
+logger = logging.getLogger(__name__)
 
 
 def _is_testing() -> bool:
@@ -100,11 +104,42 @@ def command(
             from nutramate_ui_agent.scripts.init import get_client_id
 
             hub = await ClientHub.get_instance()
-            client = await hub.get(get_client_id())
-            return await asyncio.wait_for(
-                client.execute(Command(func, *args, **kwargs)),
-                timeout=timeout.total_seconds(),
+            client_id = get_client_id()
+            client = await hub.get(client_id)
+
+            logger.info(
+                "Executing command for client '%s': %s(%s, %s)",
+                client_id,
+                func.__name__,
+                args,
+                kwargs,
             )
+            start = time.time()
+
+            try:
+                result = await asyncio.wait_for(
+                    client.execute(Command(func, *args, **kwargs)),
+                    timeout=timeout.total_seconds(),
+                )
+            except TimeoutError:
+                logger.exception(
+                    "Command '%s' timed out for client '%s'", func.__name__, client_id
+                )
+                raise
+            except Exception:
+                logger.exception(
+                    "Command '%s' failed for client '%s'", func.__name__, client_id
+                )
+                raise
+            else:
+                logger.info(
+                    "Command '%s' executed in %.2f seconds for client '%s'",
+                    func.__name__,
+                    time.time() - start,
+                    client_id,
+                )
+
+            return result
 
         return wrapper
 
