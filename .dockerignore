@@ -59,8 +59,8 @@ coverage.xml
 Thumbs.db
 
 # Environment variables
-.env
-.env.*
+# .env
+# .env.*
 
 # Docker-related
 Dockerfile.*
