@@ -3,6 +3,7 @@
 import asyncio
 import contextlib
 import logging
+import time
 from collections.abc import Iterable
 from datetime import timedelta
 from enum import IntEnum
@@ -99,11 +100,33 @@ class Client:
         self._logger = logging.getLogger(__name__)
 
         self._prev_response_id: str | int | None = "_init"
+        self._messages = asyncio.Queue[ClientResponse]()
+
+        asyncio.create_task(self._receive())  # noqa: RUF006
 
     @property
     def id(self) -> str:
         """Get the id of the client."""
         return self._id
+
+    async def _receive(self) -> None:
+        while not self._close_event.is_set():
+            try:
+                json_data = await self._websocket.receive_json()
+            except WebSocketDisconnect as e:
+                await self.close()
+
+                raise DisconnectedError(f"Client '{self._id}' disconnected.") from e
+
+            response = ClientResponse.model_validate(json_data)
+            if response.id == self._prev_response_id:
+                self._logger.warning(
+                    "Duplicated response from client '%s': %s", self._id, response
+                )
+                continue
+
+            self._prev_response_id = response.id
+            await self._messages.put(response)
 
     async def execute(self, command: Command[T]) -> T:
         """Execute a command on the client.
@@ -113,29 +136,24 @@ class Client:
         :raises DisconnectedError: If the client is disconnected.
         :raises RPCError: If the client returns an invalid response.
         """
+        command_json = command.to_json()
+        self._logger.info("Sending command to client '%s': %s", self._id, command_json)
+
         try:
-            command_json = command.to_json()
-            self._logger.info(
-                "Sending command to client '%s': %s", self._id, command_json
-            )
             await self._websocket.send_json(command_json)
-
-            while True:
-                json_data = await self._websocket.receive_json()
-                self._logger.info(
-                    "Received response from client '%s': %s", self._id, json_data
-                )
-                response = ClientResponse.model_validate(json_data)
-
-                # we need to figure out why receive_json() returns a
-                # duplicated response in the first place
-                if response.id != self._prev_response_id:
-                    self._prev_response_id = response.id
-                    break
         except WebSocketDisconnect as e:
             await self.close()
 
             raise DisconnectedError(f"Client '{self._id}' disconnected.") from e
+
+        start = time.time()
+        response = await self._messages.get()
+        self._logger.info(
+            "Received response from client '%s' after %.2f seconds: %s",
+            self._id,
+            time.time() - start,
+            response,
+        )
 
         if response.error is not None:
             self._raise(response.error)
