@@ -19,6 +19,14 @@ __all__ = [
 logger = logging.getLogger(__name__)
 
 
+def _get_executable() -> str:
+    path = Path(__file__).parent / "prescription_uploader.exe"
+    if not path.exists() or not path.is_file():
+        raise FileNotFoundError(path)
+
+    return str(path)
+
+
 def collect_inbound_data() -> storage.Work:
     """Collect inbound data from Kroll.
 
@@ -36,18 +44,14 @@ def collect_inbound_data() -> storage.Work:
         time.sleep(1)
         return work
 
-    path = Path(__file__).parent / "inbound_data_collector.exe"
-    if not path.exists() or not path.is_file():
-        raise FileNotFoundError(path)
-
     try:
         result = subprocess.run(  # noqa: S603
             [
-                str(path),
+                _get_executable(),
                 "collect",
-                "--inbound-folder",
+                "--inbound",
                 str(storage.get_inbound_storage_path()),
-                "--storage-folder",
+                "--work",
                 str(storage.get_storage_path()),
             ],
             text=True,
@@ -57,7 +61,7 @@ def collect_inbound_data() -> storage.Work:
     except subprocess.CalledProcessError as e:
         raise KrollError(e.stderr) from e
 
-    return storage.load(result.stdout.strip())
+    return storage.load(result.stdout.split("\n")[-1].strip())
 
 
 def send(data: storage.Data) -> None:
@@ -77,19 +81,15 @@ def send(data: storage.Data) -> None:
     if data.name is None:
         raise ValueError("Data name is required")
 
-    path = Path(__file__).parent / "prescription_uploader.exe"
-    if not path.exists() or not path.is_file():
-        raise FileNotFoundError(path)
-
     args = [
-        str(path),
+        _get_executable(),
         "upload",
         "--folder",
         str(storage.get_data_path(data.work_name, data_name=data.name)),
     ]
 
-    if data.start_over:
-        args.append("--start-over")
+    if not data.start_over:
+        args.append("--no-start-over")
 
     try:
         subprocess.run(  # noqa: S603
