@@ -8,15 +8,21 @@
     "start": "next start",
     "lint": "npx @biomejs/biome lint --error-on-warnings --write ./src",
     "format": "npx @biomejs/biome format --write ./src",
-    "prepare": "husky"
+    "prepare": "husky",
+    "postinstall": "flowbite-react patch"
   },
   "dependencies": {
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "lucide-react": "^0.511.0",
     "next": "15.3.2",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "tailwind-merge": "^3.3.0"
   },
   "devDependencies": {
     "@biomejs/biome": "1.9.4",
+    "@iconify/react": "^6.0.0",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/react": "^19",
@@ -24,6 +30,7 @@
     "husky": "^9.1.7",
     "lint-staged": "^16.1.0",
     "tailwindcss": "^4",
+    "tw-animate-css": "^1.3.0",
     "typescript": "^5"
   }
 }

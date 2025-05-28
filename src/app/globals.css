@@ -1,4 +1,20 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+
+@theme {
+  --color-primary-50: #e6f7f6;
+  --color-primary-100: #c0ece9;
+  --color-primary-200: #96e0db;
+  --color-primary-300: #6bd3cc;
+  --color-primary-400: #3fc1ba;
+  --color-primary-500: #077d76; /* Base */
+  --color-primary-600: #066a64;
+  --color-primary-700: #055752;
+  --color-primary-800: #044440;
+  --color-primary-900: #033531;
+}
+
+@import "tailwindcss";
 
 :root {
   --background: #ffffff;
