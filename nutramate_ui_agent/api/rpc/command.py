@@ -77,9 +77,7 @@ class Command(Generic[T]):
         }
 
 
-def command(
-    timeout: timedelta | None = None,
-) -> Callable[[Callable[..., T]], Callable[..., T]]:
+def command() -> Callable[[Callable[..., T]], Callable[..., T]]:
     """Decorate a function as a command that can be executed by a client.
     The command is wrapped and can be executed synchronously
     depending on the testing environment. In a testing environment, the
@@ -91,8 +89,6 @@ def command(
     If not provided, it will time out after 5 seconds.
     :return: The decorator function.
     """
-    if timeout is None:
-        timeout = timedelta(seconds=5)
 
     def decorator(func: Callable[..., T]) -> Callable[..., T]:
         @functools.wraps(func)
@@ -117,10 +113,7 @@ def command(
             start = time.time()
 
             try:
-                result = await asyncio.wait_for(
-                    client.execute(Command(func, *args, **kwargs)),
-                    timeout=timeout.total_seconds(),
-                )
+                result = await client.execute(Command(func, *args, **kwargs))
             except TimeoutError:
                 logger.exception(
                     "Command '%s' timed out for client '%s'", func.__name__, client_id

@@ -199,3 +199,11 @@ scanned_storage/
 **/token.json
 
 # End of https://www.toptal.com/developers/gitignore/api/python
+
+node_modules
+.next
+.husky
+next-env.d.ts
+src
+public
+.flowbite-react
