@@ -31,7 +31,7 @@ export default function Navbar({ children }: NavbarProps) {
         <SidebarFooter />
       </Sidebar>
 
-      <div className="w-full">
+      <div className="w-full px-5">
         <nav className="flex items-center">
           <div className="w-1/3">
             <Icon
@@ -51,7 +51,6 @@ export default function Navbar({ children }: NavbarProps) {
             </h3>
           </div>
         </nav>
-
         {children}
       </div>
     </>
