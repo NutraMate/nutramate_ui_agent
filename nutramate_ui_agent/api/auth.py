@@ -198,5 +198,4 @@ def get_client() -> httpx.Client:
     :return: An authenticated httpx client.
     :raises InvalidCredentialsError: If the client could not be authenticated
     """
-    # return httpx.Client(auth=Auth())  # noqa: ERA001 - Temporary disable auth system
-    return httpx.Client()
+    return httpx.Client(auth=Auth())

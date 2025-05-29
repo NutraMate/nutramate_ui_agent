@@ -12,7 +12,7 @@ from nutramate_ui_agent.api import email_
 from nutramate_ui_agent.api.auth import Token
 from nutramate_ui_agent.utils import listeners
 from nutramate_ui_agent.utils.alert import AlertProvider, alert
-from nutramate_ui_agent.utils.constants import SIGN_IN_URL
+from nutramate_ui_agent.utils.constants import ERROR_URL, NOT_FOUND_URL, SIGN_IN_URL
 from nutramate_ui_agent.utils.decorators import handle_error
 from nutramate_ui_agent.utils.themes import Color
 
@@ -22,7 +22,7 @@ if not load_dotenv():
 logger = logging.getLogger(__name__)
 
 
-HEADER_EXCLUDE_PATHS = {"/sign-in"}
+HEADER_EXCLUDE_PATHS = {SIGN_IN_URL, ERROR_URL, NOT_FOUND_URL}
 
 
 @components.component
