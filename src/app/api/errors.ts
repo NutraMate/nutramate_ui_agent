@@ -10,6 +10,11 @@ export class APIError extends Error {
 }
 
 /**
+ * Thrown when the API is not temporarily available.
+ */
+export class NotAvailableError extends APIError {}
+
+/**
  * Thrown when extracting a prescription from an image failed.
  */
 export class PrescriptionError extends APIError {}

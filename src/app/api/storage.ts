@@ -13,9 +13,8 @@ import {
   writeText,
 } from "./rpc/file-system";
 import { img2pdf } from "@/utils/image";
-import { isRecord } from "@/utils";
 import { sort } from "@/utils";
-import { extract as extractPrescription } from "./prescription";
+import { extractPrescription } from "./extractor";
 
 const PRESCRIPTION_PDF_FILE_NAME = "sample.pdf";
 
@@ -619,10 +618,6 @@ export class Data extends BaseModel<DataSchemaType> {
     }
 
     const json = await extractPrescription(buffer);
-
-    if (!isRecord(json)) {
-      throw new Error("Failed to extract data from image.");
-    }
 
     const pdf =
       typeof json.PDF === "string"
