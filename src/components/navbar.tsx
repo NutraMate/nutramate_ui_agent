@@ -2,51 +2,39 @@
 
 import { Logo } from "@/images";
 import Link from "next/link";
-import {
-  Sidebar,
-  SidebarHeader,
-  SidebarContent,
-  SidebarGroup,
-  SidebarFooter,
-  SidebarTrigger,
-  useSidebar,
-} from "@/components/ui/sidebar";
-import { Icon } from "@iconify/react";
+import { useSidebar } from "@/components/ui/sidebar";
+import { Menu, X } from "lucide-react";
+import Sidebar from "@/components/sidebar";
 
 interface NavbarProps {
   children: React.ReactNode;
 }
 
 export default function Navbar({ children }: NavbarProps) {
-  const { toggleSidebar } = useSidebar();
+  const { toggleSidebar, open } = useSidebar();
+
+  const Icon = open ? X : Menu;
 
   return (
     <>
-      <Sidebar>
-        <SidebarHeader />
-        <SidebarContent>
-          <SidebarGroup />
-          <SidebarGroup />
-        </SidebarContent>
-        <SidebarFooter />
-      </Sidebar>
+      <Sidebar />
 
       <div className="w-full px-5">
         <nav className="flex items-center">
           <div className="w-1/3">
             <Icon
-              icon="material-symbols:menu-rounded"
+              className="cursor-pointer hover:scale-110"
+              size={32}
               onClick={toggleSidebar}
-              width={32}
             />
           </div>
 
           <Link href="/" className="flex w-1/3 justify-center">
-            <Logo className="max-w-xs" />
+            <Logo className="max-w-xs transition duration-200 ease-in-out hover:scale-105" />
           </Link>
 
           <div className="flex w-1/3 justify-end">
-            <h3 className="text-right font-bold">
+            <h3 className="text-right font-bold text-primary dark:text-primary-400">
               Empowering pharmacies with AI
             </h3>
           </div>
