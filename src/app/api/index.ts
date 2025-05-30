@@ -16,7 +16,10 @@ export const BASE_URL = new URL(process.env.BASE_URL);
 export async function isAvailable(url = BASE_URL) {
   let response: Response;
   try {
-    response = await fetch(url, { method: "HEAD" });
+    response = await fetch(url, {
+      method: "HEAD",
+      signal: AbortSignal.timeout(1000),
+    });
   } catch {
     return false;
   }

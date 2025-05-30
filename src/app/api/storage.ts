@@ -1,4 +1,4 @@
-import { join } from "node:path";
+import { basename, extname, join, parse } from "node:path";
 import { z } from "zod";
 import {
   exists,
@@ -8,9 +8,16 @@ import {
   readText,
   remove,
   rootDir,
-  size,
+  timeCreated,
+  writeBytes,
   writeText,
 } from "./rpc/file-system";
+import { img2pdf } from "@/utils/image";
+import { isRecord } from "@/utils";
+import { sort } from "@/utils";
+import { extract as extractPrescription } from "./prescription";
+
+const PRESCRIPTION_PDF_FILE_NAME = "sample.pdf";
 
 const DEFAULT_DATE = new Date(2000, 0, 1);
 
@@ -79,7 +86,7 @@ abstract class BaseModel<S> extends Replaceable<S> {
    *
    * @returns The JSON representation of the model instance.
    */
-  public abstract toJson(): Readonly<S>;
+  public abstract toJson(): Promise<Readonly<S>>;
 }
 
 const DoctorSchema = z.object({
@@ -111,24 +118,12 @@ export class Doctor extends BaseModel<DoctorSchemaType> {
     return this.obj.Title;
   }
 
-  set title(value: string) {
-    this.obj.Title = value;
-  }
-
   get firstName() {
     return this.obj["First-Name"];
   }
 
-  set firstName(value: string) {
-    this.obj["First-Name"] = value;
-  }
-
   get lastName() {
     return this.obj["Last-Name"];
-  }
-
-  set lastName(value: string) {
-    this.obj["Last-Name"] = value;
   }
 
   get fullName() {
@@ -139,35 +134,19 @@ export class Doctor extends BaseModel<DoctorSchemaType> {
     return this.obj.Suffix;
   }
 
-  set suffix(value: string) {
-    this.obj.Suffix = value;
-  }
-
   get phone() {
     return this.obj.Phone;
-  }
-
-  set phone(value: string) {
-    this.obj.Phone = value;
   }
 
   get fax() {
     return this.obj.Fax;
   }
 
-  set fax(value: string) {
-    this.obj.Fax = value;
-  }
-
   get address() {
     return this.obj.Address;
   }
 
-  set address(value: string) {
-    this.obj.Address = value;
-  }
-
-  public toJson() {
+  public async toJson() {
     return this.obj;
   }
 }
@@ -204,16 +183,8 @@ export class Patient extends BaseModel<PatientSchemaType> {
     return this.obj["First-Name"];
   }
 
-  set firstName(value: string) {
-    this.obj["First-Name"] = value;
-  }
-
   get lastName() {
     return this.obj["Last-Name"];
-  }
-
-  set lastName(value: string) {
-    this.obj["Last-Name"] = value;
   }
 
   get fullName() {
@@ -224,43 +195,23 @@ export class Patient extends BaseModel<PatientSchemaType> {
     return this.obj.Phone;
   }
 
-  set phone(value: string) {
-    this.obj.Phone = value;
-  }
-
   get gender() {
     return this.obj.Gender;
-  }
-
-  set gender(value: string) {
-    this.obj.Gender = value;
   }
 
   get dateOfBirth() {
     return this.obj.DOB;
   }
 
-  set dateOfBirth(value: Date) {
-    this.obj.DOB = value;
-  }
-
   get phn() {
     return this.obj.PHN;
-  }
-
-  set phn(value: string) {
-    this.obj.PHN = value;
   }
 
   get address() {
     return this.obj.Address;
   }
 
-  set address(value: string) {
-    this.obj.Address = value;
-  }
-
-  public toJson() {
+  public async toJson() {
     return this.obj;
   }
 }
@@ -303,8 +254,6 @@ const MedicineSchema = z.preprocess(
 type MedicineSchemaType = z.infer<typeof MedicineSchema>;
 
 export class Medicine extends BaseModel<MedicineSchemaType> {
-  private _isDeleted: boolean;
-
   /**
    * Initializes a new instance of the `Medicine` class.
    *
@@ -313,61 +262,20 @@ export class Medicine extends BaseModel<MedicineSchemaType> {
    *
    * @throws {ZodError} Throws if the input obj does not match the `MedicineSchema`.
    */
-
   constructor(obj: MedicineSchemaType) {
     super(obj, MedicineSchema);
-
-    this._isDeleted = false;
-  }
-
-  /**
-   * Whether the medicine is marked as deleted.
-   *
-   * This property is used to keep track of whether the medicine is deleted in the UI,
-   * but the data is not actually deleted from the database.
-   *
-   * Changing the value of this property does not affect the actual data in the database.
-   */
-  get isDeleted() {
-    return this._isDeleted;
-  }
-
-  /**
-   * Sets whether the medicine is marked as deleted.
-   *
-   * This property is used to keep track of whether the medicine is deleted in the UI,
-   * but the data is not actually deleted from the database.
-   *
-   * Changing the value of this property does not affect the actual data in the database.
-   *
-   * @param value - Whether the medicine should be marked as deleted.
-   */
-  set isDeleted(value: boolean) {
-    this._isDeleted = value;
   }
 
   get brandName() {
     return this.obj.BrandName;
   }
 
-  set brandName(value: string) {
-    this.obj.BrandName = value;
-  }
-
   get genericName() {
     return this.obj.GenericName;
   }
 
-  set genericName(value: string) {
-    this.obj.GenericName = value;
-  }
-
   get nameType() {
     return this.obj.NameType;
-  }
-
-  set nameType(value: z.infer<typeof MedicineNameType>) {
-    this.obj.NameType = value;
   }
 
   get name() {
@@ -378,168 +286,117 @@ export class Medicine extends BaseModel<MedicineSchemaType> {
     return this.obj.SubstitutionAllowed;
   }
 
-  set isSubstitutionAllowed(value: boolean) {
-    this.obj.SubstitutionAllowed = value;
-  }
-
   get din() {
     return this.obj.DIN;
-  }
-
-  set din(value: string) {
-    this.obj.DIN = value;
   }
 
   get packSize() {
     return this.obj.PackSize;
   }
 
-  set packSize(value: string) {
-    this.obj.PackSize = value;
-  }
-
   get strength() {
     return this.obj.Strength;
   }
-
-  set strength(value: string) {
-    this.obj.Strength = value;
-  }
-
   get form() {
     return this.obj.Form;
-  }
-
-  set form(value: string) {
-    this.obj.Form = value;
   }
 
   get quantity() {
     return this.obj.Quantity;
   }
 
-  set quantity(value: number) {
-    this.obj.Quantity = value;
-  }
-
   get refills() {
     return this.obj.Refills;
-  }
-
-  set refills(value: number) {
-    this.obj.Refills = value;
   }
 
   get days() {
     return this.obj.Days;
   }
 
-  set days(value: number) {
-    this.obj.Days = value;
-  }
-
   get route() {
     return this.obj.Route;
-  }
-
-  set route(value: string) {
-    this.obj.Route = value;
   }
 
   get isSpecialCase() {
     return this.obj.Special_Case;
   }
 
-  set isSpecialCase(value: boolean) {
-    this.obj.Special_Case = value;
-  }
-
   get additionalAction() {
     return this.obj.Additional_Action;
-  }
-
-  set additionalAction(value: string) {
-    this.obj.Additional_Action = value;
   }
 
   get dispInPackSize() {
     return this.obj.Disp_In_Pack_Size;
   }
 
-  set dispInPackSize(value: boolean) {
-    this.obj.Disp_In_Pack_Size = value;
-  }
-
   get status() {
     return this.obj["Rx-Status"];
-  }
-
-  set status(value: z.infer<typeof MedicineStatus>) {
-    this.obj["Rx-Status"] = value;
   }
 
   get isSeen() {
     return this.obj.isSeen;
   }
 
-  set isSeen(value: boolean) {
-    this.obj.isSeen = value;
-  }
-
-  public toJson() {
+  public async toJson() {
     return { ...this.obj, Name: this.name };
   }
 }
 
-interface _File {
-  path: Promise<string> | string;
-  data: Data;
-}
-
-class File extends Replaceable<_File> {
-  private _path: Promise<string> | string;
+class BinaryFile {
+  private _path: Promise<string>;
+  private _data: Data;
   private _content: Buffer | null;
 
-  private _name: string;
-  private _type: string;
+  private _name: Promise<string>;
+  private _ext: Promise<string>;
 
-  constructor(obj: _File) {
-    super(obj);
-
-    this._path = this.obj.path;
+  /**
+   * Constructs a new BinaryFile object.
+   * @param path - The path of the file. This should be a promise that resolves to the path.
+   * @param data - The Data object that owns this BinaryFile.
+   */
+  constructor(path: Promise<string>, data: Data) {
+    this._path = path;
+    this._data = data;
     this._content = null;
 
-    this._name = this.name;
-    this._type = this.name.split(".").pop() ?? "";
-  }
-
-  create(obj: _File) {
-    return this.constructor(obj);
+    this._name = path.then((path) => basename(path));
+    this._ext = path.then((path) => extname(path));
   }
 
   /**
-   * The name of the file.
+   * The name of the binary file.
    *
-   * @returns The name of the file.
+   * @returns The name of the binary file.
    */
-  get name() {
+  public async name() {
     return this._name;
   }
 
+  /**
+   * The path of the binary file.
+   *
+   * @returns The path of the binary file as a promise that resolves to a string.
+   */
   public async path() {
     return this._path;
   }
 
   /**
-   * Returns the content of the file as a Buffer.
+   * The Data object associated with the binary file.
    *
-   * If the content is a Buffer, it is returned directly.
-   * If the content is a string, it is assumed to be a path to a file and the
-   * content of the file is read and returned as a Buffer.
-   *
-   * @returns The content of the file as a Buffer.
+   * @returns The Data object associated with the binary file.
    */
-  async content(): Promise<Buffer> {
+  get data() {
+    return this._data;
+  }
+
+  /**
+   * Returns the content of the binary file as a Buffer.
+   *
+   * @returns The content of the binary file as a Buffer.
+   */
+  public async content(): Promise<Buffer> {
     if (this._content == null) {
       this._content = await readBytes(await this._path);
     }
@@ -548,12 +405,19 @@ class File extends Replaceable<_File> {
   }
 
   /**
-   * The type of the file.
+   * The file extension of the binary file.
    *
-   * @returns The type of the file.
+   * @returns The file extension of the binary file as a promise that resolves to a string.
    */
-  get type() {
-    return this._type;
+  public async ext() {
+    return this._ext;
+  }
+
+  /**
+   * Saves the content of the binary file to the file system.
+   */
+  public async save() {
+    await writeBytes(await this.path(), await this.content());
   }
 }
 
@@ -581,14 +445,14 @@ type DataSchemaType = z.infer<typeof DataSchema>;
 
 export class Data extends BaseModel<DataSchemaType> {
   private _name: string;
-  private work: Work;
+  private _work: Work;
 
   private _doctor: Doctor;
   private _patient: Patient;
   private _medicines: Medicine[];
 
-  private _originalPrescription: File;
-  private _prescription: File;
+  private _originalPrescription: BinaryFile;
+  private _prescription: BinaryFile;
 
   private _isSeen: boolean;
 
@@ -596,13 +460,13 @@ export class Data extends BaseModel<DataSchemaType> {
    * Initializes a new instance of the `Data` class.
    *
    * @param name - The name of the data.
-   * @param obj - The input obj to be parsed into the schema.
    * @param work - The work associated with the data.
+   * @param obj - The input obj to be parsed into the schema.
    *
    * @throws {ZodError} Throws if the input data does not match the `DataSchema`.
    * @throws {Error} Throws if the name is empty.
    */
-  constructor(name: string, obj: unknown, work: Work) {
+  constructor(name: string, work: Work, obj: unknown) {
     super(obj, DataSchema);
 
     if (name.trim() === "") {
@@ -610,7 +474,7 @@ export class Data extends BaseModel<DataSchemaType> {
     }
 
     this._name = name;
-    this.work = work;
+    this._work = work;
 
     this._doctor = new Doctor(this.obj["Doctor-Details"]);
     this._patient = new Patient(this.obj["Patient-Details"]);
@@ -618,20 +482,24 @@ export class Data extends BaseModel<DataSchemaType> {
       (medicine) => new Medicine(medicine),
     );
 
-    this._originalPrescription = new File({
-      path: this.path().then((path) => join(path, this.name)),
-      data: this,
-    });
-    this._prescription = new File({
-      path: this.path().then((path) => join(path, "sample.pdf")),
-      data: this,
-    });
+    this._originalPrescription = new BinaryFile(
+      this.path().then((path) => join(path, this.name)),
+      this,
+    );
+    this._prescription = new BinaryFile(
+      this.path().then((path) => join(path, PRESCRIPTION_PDF_FILE_NAME)),
+      this,
+    );
 
     this._isSeen = false;
   }
 
   public async path() {
-    return join(await this.work.path(), this.name);
+    return join(await this._work.path(), this.name);
+  }
+
+  get work() {
+    return this._work;
   }
 
   get name() {
@@ -654,40 +522,20 @@ export class Data extends BaseModel<DataSchemaType> {
     return this.obj["Prescription-Date"];
   }
 
-  set prescriptionDate(value: Date) {
-    this.obj["Prescription-Date"] = value;
-  }
-
   get startDate() {
     return this.obj["Start-Date"];
-  }
-
-  set startDate(value: Date) {
-    this.obj["Start-Date"] = value;
   }
 
   get endDate() {
     return this.obj["End-Date"];
   }
 
-  set endDate(value: Date) {
-    this.obj["End-Date"] = value;
-  }
-
   get adjudicationDecision() {
     return this.obj["Adjudication-Decision"];
   }
 
-  set adjudicationDecision(value: z.infer<typeof AdjudicationDecision>) {
-    this.obj["Adjudication-Decision"] = value;
-  }
-
   get isSeen() {
     return this._isSeen;
-  }
-
-  set isSeen(value: boolean) {
-    this._isSeen = value;
   }
 
   get originalPrescription() {
@@ -706,35 +554,95 @@ export class Data extends BaseModel<DataSchemaType> {
     return join(await this.path(), "automation_flow_config.yml");
   }
 
-  public toJson() {
-    return { ...this.obj, "Image-Path": this.prescription.path };
+  /**
+   * Re-extracts the data from the original prescription image.
+   *
+   * @returns A promise that resolves to a new `Data` instance containing the re-extracted data.
+   */
+  public async reExtract() {
+    return Data.extract(
+      await this._originalPrescription.content(),
+      this.name,
+      this._work,
+      true,
+    );
   }
 
   /**
    * Saves the data to the file system.
    *
-   * @remarks
-   * The data is saved to a file with the same name as the data instance.
-   * The file is saved in the same directory as the work associated with the data.
+   * @returns A promise that resolves to this `Data` instance for chaining.
    */
   public async save() {
-    await writeText(await this.path(), JSON.stringify(this.toJson(), null, 2));
+    await writeText(
+      await this.path(),
+      JSON.stringify(await this.toJson(), null, 2),
+    );
+
+    return this;
   }
 
   /**
-   * Checks if a data file exists within a specified work.
+   * Checks if a data exists in the database
    * @param name - The name of the data file to check.
-   * @param work - The name of the work containing the data file.
-   * @returns A promise that resolves to true if the data file exists, false otherwise.
+   * @param work - The name of the work containing the data
+   * @returns A promise that resolves to true if the data exists, false otherwise.
    */
   public static async has(name: string, work: string) {
-    return exists(join(await Work.getStoragePath(), work, name));
+    return exists(join(await getStoragePath(), work, name));
+  }
+
+  /**
+   * Extracts data from a prescription image buffer and creates a new `Data` instance.
+   *
+   * If a file with the given name already exists in the specified work directory,
+   * a numeric suffix is appended to the name to ensure uniqueness.
+   *
+   * @param buffer - The image buffer from which to extract prescription data.
+   * @param name - The desired name for the data file.
+   * @param work - The work context in which this data belongs.
+   * @param overwrite - Whether to overwrite an existing file with the same name. Defaults to false.
+   * @returns A promise that resolves to a `Data` instance containing the extracted data.
+   */
+  public static async extract(
+    buffer: Buffer,
+    name: string,
+    work: Work,
+    overwrite = false,
+  ) {
+    let newName = name;
+    let suffix = 1;
+    while (!overwrite && (await Data.has(name, work.name))) {
+      const path = parse(name);
+      newName = `${path.name}_${suffix}${path.ext}`;
+      suffix++;
+    }
+
+    const json = await extractPrescription(buffer);
+
+    if (!isRecord(json)) {
+      throw new Error("Failed to extract data from image.");
+    }
+
+    const pdf =
+      typeof json.PDF === "string"
+        ? Buffer.from(json.PDF, "base64")
+        : await img2pdf(buffer);
+
+    await writeBytes(join(await getStoragePath(), work.name, newName), pdf);
+
+    return new Data(newName, work, json);
+  }
+
+  public async toJson() {
+    return { ...this.obj, "Image-Path": await this.prescription.path() };
   }
 }
 
-export class Work {
-  private static storagePath: string | null = null;
+const NullSchema = z.null();
+type NullSchemaType = z.infer<typeof NullSchema>;
 
+export class Work extends BaseModel<NullSchemaType> {
   private _name: string;
   private _data: Data[];
 
@@ -744,21 +652,9 @@ export class Work {
    * @param name - The name of the work.
    */
   constructor(name: string) {
-    this._name = name;
+    super(null, NullSchema);
     this._data = [];
-  }
-
-  /**
-   * Retrieves the storage path for the work.
-   *
-   * @returns A promise that resolves to the storage path.
-   *          Caches the path for subsequent calls.
-   */
-  public static async getStoragePath() {
-    if (Work.storagePath === null) {
-      Work.storagePath = await getStoragePath();
-    }
-    return Work.storagePath;
+    this._name = name;
   }
 
   /**
@@ -774,14 +670,9 @@ export class Work {
    * Gets the list of data for the work.
    *
    * @returns The list of data for the work.
-   * @readonly
    */
-  get data(): Readonly<Data[]> {
+  get data(): Readonly<Iterable<Data>> {
     return this._data;
-  }
-
-  set data(data: Data[]) {
-    this._data = data;
   }
 
   /**
@@ -790,31 +681,21 @@ export class Work {
    * @returns A promise that resolves to the path of the work.
    */
   public async path() {
-    return join(await Work.getStoragePath(), this.name);
+    return join(await getStoragePath(), this.name);
   }
 
   /**
    * Saves the work and its associated data to the file system.
    *
-   * @remarks
-   * Ensures that the work directory is created and then iterates over the associated
-   * data items, calling their save method to persist each one.
+   * @returns A promise that resolves to this instance of the `Work` class for chaining.
    */
   public async save() {
     await mkdir(await this.path(), true, true);
     for (const data of this.data) {
       await data.save();
     }
-  }
 
-  /**
-   * Deletes the work and its associated data from the file system.
-   *
-   * @remarks
-   * Removes the work directory and all of its contents.
-   */
-  public async delete() {
-    await remove(await this.path());
+    return this;
   }
 
   /**
@@ -823,7 +704,7 @@ export class Work {
    * @returns A promise that resolves to true if the work exists, false otherwise.
    */
   public static async has(name: string): Promise<boolean> {
-    return exists(join(await Work.getStoragePath(), name));
+    return exists(join(await getStoragePath(), name));
   }
 
   /**
@@ -834,25 +715,37 @@ export class Work {
    */
   public static async load(name: string): Promise<Work> {
     const work = new Work(name);
-    const path = join(await Work.getStoragePath(), name);
-    const dataArray = [];
+    const path = join(await getStoragePath(), name);
+    const dataContainer: Data[] = [];
 
-    // TODO: sort listDir by time created
+    for (const dataDir of await sort(await listDir(path), async (dir) =>
+      (await timeCreated(dir)).getTime(),
+    )) {
+      const dataName = basename(dataDir);
 
-    for (const dataDir of await listDir(path)) {
-      const dataName = dataDir.split("/").pop();
-      if (dataName === undefined) {
-        throw new Error("Invalid data directory.");
+      let json: object;
+      try {
+        json = JSON.parse(await readText(join(dataDir, "prescription.json")));
+      } catch {
+        json = {};
       }
-      const data = new Data(
-        dataName,
-        JSON.parse(await readText(join(path, dataDir))),
-        work,
-      );
-      dataArray.push(data);
+
+      if (!(await exists(join(dataDir, PRESCRIPTION_PDF_FILE_NAME)))) {
+        if (!(await exists(join(dataDir, dataName)))) {
+          await remove(dataDir);
+          continue;
+        }
+
+        const imageBuffer = await readBytes(join(dataDir, dataName));
+        const pdfBuffer = await img2pdf(imageBuffer);
+        await writeBytes(join(dataDir, PRESCRIPTION_PDF_FILE_NAME), pdfBuffer);
+      }
+
+      const data = new Data(dataName, work, json);
+      dataContainer.push(data);
     }
 
-    work.data = dataArray;
+    work._data = dataContainer;
 
     return work;
   }
@@ -868,32 +761,38 @@ export class Work {
     await mkdir(await work.path(), true, true);
     return work;
   }
+
+  /**
+   * Throws an error because a work cannot be converted to JSON.
+   *
+   * @throws {Error} Throws if called
+   */
+  public async toJson(): Promise<NullSchemaType> {
+    throw new Error("Work cannot be converted to JSON.");
+  }
 }
 
 /**
  * Loads all works from the storage.
  *
- * @returns A promise that resolves to an array of all loaded works.
+ * @returns A promise that resolves to an iterable of loaded works.
  */
-export async function load(): Promise<Work[]> {
-  const workArray = [];
+export async function load(): Promise<Iterable<Work>> {
+  const workContainer = [];
   for (const workDir of await listDir(await getStoragePath())) {
-    const workName = workDir.split("/").pop();
-    if (workName === undefined) {
-      throw new Error("Invalid work directory.");
-    }
-
-    workArray.push(await Work.load(workName));
+    const workName = basename(workDir);
+    workContainer.push(await Work.load(workName));
   }
-  return workArray;
+  return workContainer;
 }
 
-/**
- * Retrieves the storage path for the application.
- *
- * @returns The absolute path to the storage directory, which is located
- *          in the current working directory.
- */
-export async function getStoragePath() {
-  return join(await rootDir(), "storage");
-}
+const getStoragePath = (() => {
+  let path: string | null = null;
+
+  return async () => {
+    if (path === null) {
+      path = join(await rootDir(), "storage");
+    }
+    return path;
+  };
+})();

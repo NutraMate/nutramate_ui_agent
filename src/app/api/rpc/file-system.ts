@@ -88,8 +88,8 @@ export async function isDir(path: string): Promise<boolean> {
 }
 
 /**
- * Lists the files and directories in a directory.
- * @param path - The path of the directory to list.
+ * Lists the path to files and directories in a directory.
+ * @param path - The path of the files and directory to list.
  * @returns An array of file and directory paths.
  */
 export async function listDir(path: string): Promise<string[]> {
