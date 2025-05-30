@@ -1,0 +1,39 @@
+import { APIError, RateLimitError, UnauthorizedError } from "@/app/api/errors";
+
+export enum HTTP_STATUS {
+  OK = 200,
+  CREATED = 201,
+  UNAUTHORIZED = 401,
+  TOO_MANY_REQUESTS = 429,
+}
+
+if (!process.env.BASE_URL) {
+  throw new Error("Missing BASE_URL environment variable.");
+}
+
+export const BASE_URL = new URL(process.env.BASE_URL);
+
+export async function isAvailable(url = BASE_URL) {
+  let response: Response;
+  try {
+    response = await fetch(url, { method: "HEAD" });
+  } catch {
+    return false;
+  }
+
+  return response.ok;
+}
+
+export function raiseForStatus(response: Response) {
+  if (response.status === HTTP_STATUS.TOO_MANY_REQUESTS) {
+    throw new RateLimitError("Rate limit exceeded.");
+  }
+
+  if (response.status === HTTP_STATUS.UNAUTHORIZED) {
+    throw new UnauthorizedError("Unauthorized.");
+  }
+
+  if (![HTTP_STATUS.OK, HTTP_STATUS.CREATED].includes(response.status)) {
+    throw new APIError(`${response.status} ${response.statusText}`);
+  }
+}
