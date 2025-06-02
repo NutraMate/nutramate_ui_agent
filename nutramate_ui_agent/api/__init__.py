@@ -12,12 +12,10 @@ from yarl import URL
 
 from nutramate_ui_agent.api.exceptions import RateLimitError, UnauthorizedError
 
-__all__ = ["BASE_URL", "USE_LLM", "is_available", "raise_for_status"]
+__all__ = ["BASE_URL", "is_available", "raise_for_status"]
 
 
 BASE_URL = URL("http://34.239.174.192")
-
-USE_LLM: Final[bool] = True
 
 logger = logging.getLogger(__name__)
 

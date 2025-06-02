@@ -25,7 +25,7 @@ from nutramate_ui_agent.utils.constants import APP_DIR
 from nutramate_ui_agent.utils.file import File
 from nutramate_ui_agent.utils.image import image2pdf
 
-from . import BASE_URL, USE_LLM, is_available, raise_for_status
+from . import BASE_URL, is_available, raise_for_status
 
 __all__ = [
     "Prescription",
@@ -437,9 +437,6 @@ def extract(file: File, *, work_name: str, overwrite: bool = False) -> Prescript
 
     response = get_client().post(
         str(URL),
-        data={
-            "use_llm": USE_LLM,
-        },
         files={
             "prescription_file": (
                 file.name,
