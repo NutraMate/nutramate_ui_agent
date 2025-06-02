@@ -15,3 +15,15 @@ export function Logo({ className }: ImageProps) {
     />
   );
 }
+
+export function LogoIcon({ className }: ImageProps) {
+  return (
+    <Image
+      src="/logo-icon.webp"
+      alt="NutraMate Logo Icon"
+      width={100}
+      height={100}
+      className={className}
+    />
+  );
+}
