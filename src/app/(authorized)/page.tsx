@@ -1,103 +1,113 @@
-import Image from "next/image";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { ExternalLink, Archive, Trash2 } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectTrigger,
+  SelectValue,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+} from "@/components/ui/select";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 
-export default function Home() {
+interface WorkItemProps {
+  name: string;
+  numDocuments: number;
+  lastUpdatedAt: string;
+}
+
+function WorkItem({ name, numDocuments, lastUpdatedAt }: WorkItemProps) {
   return (
-    <div className="grid min-h-screen grid-rows-[20px_1fr_20px] items-center justify-items-center gap-16 p-8 pb-20 font-[family-name:var(--font-geist-sans)] sm:p-20">
-      <main className="row-start-2 flex flex-col items-center gap-[32px] sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="list-inside list-decimal text-center font-[family-name:var(--font-geist-mono)] text-sm/6 sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="rounded bg-black/[.05] px-1 py-0.5 font-[family-name:var(--font-geist-mono)] font-semibold dark:bg-white/[.06]">
-              src/app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-2xl">{name}</CardTitle>
+        <CardAction>
+          <Button className="cursor-pointer bg-primary">
+            <ExternalLink />
+            Open
+          </Button>
+        </CardAction>
+      </CardHeader>
+      <CardContent className="flex flex-col space-y-3">
+        <p>
+          <span className="font-bold">Number of Documents: </span>
+          {numDocuments}
+        </p>
+        <p>
+          <span className="font-bold">Last Updated At: </span>
+          {lastUpdatedAt}
+        </p>
+      </CardContent>
+      <CardFooter className="flex justify-end gap-3">
+        <Button variant="outline" className="cursor-pointer">
+          <Archive />
+          Archive
+        </Button>
+        <Button variant="destructive" className="cursor-pointer">
+          <Trash2 />
+          Delete
+        </Button>
+      </CardFooter>
+    </Card>
+  );
+}
 
-        <div className="flex flex-col items-center gap-4 sm:flex-row">
-          <a
-            className="flex h-10 items-center justify-center gap-2 rounded-full border border-transparent border-solid bg-foreground px-4 font-medium text-background text-sm transition-colors hover:bg-[#383838] sm:h-12 sm:w-auto sm:px-5 sm:text-base dark:hover:bg-[#ccc]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="flex h-10 w-full items-center justify-center rounded-full border border-black/[.08] border-solid px-4 font-medium text-sm transition-colors hover:border-transparent hover:bg-[#f2f2f2] sm:h-12 sm:w-auto sm:px-5 sm:text-base md:w-[158px] dark:border-white/[.145] dark:hover:bg-[#1a1a1a]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
+export default function Page() {
+  const workItems = Array.from({ length: 20 }, (_, index) => ({
+    name: `Work ${index + 1}`,
+    numDocuments: 10,
+    lastUpdatedAt: "2021-01-01",
+  }));
+
+  return (
+    <div className="flex h-full flex-col">
+      <div className="shrink-0 bg-background py-4">
+        <div className="flex space-x-4">
+          <Input placeholder="Search" />
+          <Select>
+            <SelectTrigger className="w-[180px]">
+              <SelectValue placeholder="Sort By" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                <SelectItem value="1">Name</SelectItem>
+                <SelectItem value="2">Number of Documents</SelectItem>
+                <SelectItem value="3">Time Updated</SelectItem>
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+          <div className="flex items-center space-x-2">
+            <Switch id="descending" />
+            <Label htmlFor="descending">Descending</Label>
+          </div>
         </div>
-      </main>
-      <footer className="row-start-3 flex flex-wrap items-center justify-center gap-[24px]">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
+      </div>
+
+      <div className="flex-grow overflow-y-auto rounded-md border bg-muted p-4">
+        <div className="grid grid-cols-4 gap-4">
+          {workItems.map((workItem) => (
+            <WorkItem key={workItem.name} {...workItem} />
+          ))}
+        </div>
+      </div>
+
+      <div className="shrink-0 bg-background py-4">
+        <div className="flex justify-end space-x-4">
+          <Button variant="outline">Scan Prescriptions</Button>
+          <Button variant="outline">Load Inbound Prescriptions</Button>
+          <Button>Add Work</Button>
+        </div>
+      </div>
     </div>
   );
 }

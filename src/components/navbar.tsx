@@ -20,8 +20,8 @@ export default function Navbar({ children }: NavbarProps) {
     <>
       <Sidebar />
 
-      <div className="w-full px-5">
-        <nav className="flex items-center">
+      <div className="flex h-[calc(100vh-64px)] w-full flex-col bg-background px-5">
+        <nav className="sticky top-0 flex h-[64px] items-center bg-background">
           <div className="w-1/3">
             <Icon
               className="cursor-pointer hover:scale-110"

@@ -18,7 +18,7 @@ import { useTheme } from "next-themes";
 import { useMemo, useState, useEffect } from "react";
 
 export default function Sidebar() {
-  const [ isMounted, setIsMounted ] = useState(false);
+  const [isMounted, setIsMounted] = useState(false);
   const { theme, setTheme } = useTheme();
 
   const ThemeIcon = useMemo(() => {
@@ -44,7 +44,7 @@ export default function Sidebar() {
   return (
     <ShadcnSidebar collapsible="icon">
       <SidebarHeader>
-          <LogoIcon />
+        <LogoIcon />
       </SidebarHeader>
       <SidebarContent>
         <SidebarGroup>
