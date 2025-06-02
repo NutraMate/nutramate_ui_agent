@@ -22,7 +22,7 @@ export default function Navbar({ children }: NavbarProps) {
 
       <div className="w-full px-5">
         <nav className="flex items-center">
-          <div className="w-1/3" title="Toggle sidebar">
+          <div className="w-1/3">
             <Icon
               className="cursor-pointer hover:scale-110"
               size={32}
