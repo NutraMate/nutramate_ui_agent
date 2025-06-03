@@ -1,3 +1,5 @@
+"use client";
+
 import {
   Card,
   CardAction,
@@ -17,6 +19,9 @@ import {
   FolderPlus,
   FileText,
   Clock,
+  EllipsisVertical,
+  FolderPen,
+  ArrowUp,
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import {
@@ -31,6 +36,13 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Progress } from "@/components/ui/progress";
 import { formatDistanceToNow } from "date-fns";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { useEffect, useRef, useState } from "react";
 
 interface WorkItemProps {
   name: string;
@@ -49,11 +61,32 @@ function WorkItem({
     <Card>
       <CardHeader>
         <CardTitle className="text-2xl">{name}</CardTitle>
-        <CardAction>
+        <CardAction className="flex items-center gap-x-2">
           <Button className="cursor-pointer bg-primary">
             <ExternalLink />
             Open
           </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon" className="cursor-pointer">
+                <EllipsisVertical />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent>
+              <DropdownMenuItem className="cursor-pointer">
+                <FolderPen className="text-inherit" />
+                Rename
+              </DropdownMenuItem>
+              <DropdownMenuItem className="cursor-pointer">
+                <Archive className="text-inherit" />
+                Archive
+              </DropdownMenuItem>
+              <DropdownMenuItem className="cursor-pointer text-destructive">
+                <Trash2 className="text-inherit" />
+                Delete
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </CardAction>
       </CardHeader>
       <CardContent className="flex flex-col gap-y-3">
@@ -70,22 +103,14 @@ function WorkItem({
           </p>
         </div>
       </CardContent>
-      <CardFooter className="flex gap-x-3">
-        <div className="w-full gap-y-1">
+      <CardFooter>
+        <div className="w-full space-y-1.5">
           <div className="flex justify-between text-muted-foreground text-sm">
             <Label>Completed</Label>
             <span>{progress}%</span>
           </div>
           <Progress value={progress} className="w-full" />
         </div>
-        <Button variant="outline" className="cursor-pointer">
-          <Archive />
-          Archive
-        </Button>
-        <Button variant="destructive" className="cursor-pointer">
-          <Trash2 />
-          Delete
-        </Button>
       </CardFooter>
     </Card>
   );
@@ -142,16 +167,56 @@ export default function Page() {
     );
   }
 
-  return (
-    <div className="flex h-full flex-col">
-      <SearchToolBar />
-      <div className="flex-grow overflow-y-auto rounded-md border bg-sidebar p-4">
+  function WorkItemContainer() {
+    const ref = useRef<HTMLDivElement>(null);
+    const [showScrollTop, setShowScrollTop] = useState(false);
+
+    useEffect(() => {
+      if (!ref.current) {
+        return;
+      }
+
+      function listener() {
+        setShowScrollTop(ref.current !== null && ref.current.scrollTop > 0);
+      }
+
+      ref.current.addEventListener("scroll", listener);
+
+      return () => {
+        ref.current?.removeEventListener("scroll", listener);
+      };
+    }, []);
+
+    return (
+      <div
+        ref={ref}
+        className="flex-grow overflow-y-auto rounded-md border bg-sidebar p-4"
+      >
         <div className="grid grid-cols-4 gap-4">
           {workItems.map((workItem) => (
             <WorkItem key={workItem.name} {...workItem} />
           ))}
         </div>
+
+        {showScrollTop && (
+          <Button
+            onClick={() =>
+              ref.current?.scrollTo({ top: 0, behavior: "smooth" })
+            }
+            size="icon"
+            className="-translate-x-1/2 sticky bottom-0 left-1/2 cursor-pointer rounded-full shadow-md"
+          >
+            <ArrowUp />
+          </Button>
+        )}
       </div>
+    );
+  }
+
+  return (
+    <div className="flex h-full flex-col">
+      <SearchToolBar />
+      <WorkItemContainer />
 
       <div className="shrink-0 bg-background py-4">
         <div className="flex justify-end gap-x-4">
