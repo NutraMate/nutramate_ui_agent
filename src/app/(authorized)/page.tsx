@@ -56,13 +56,13 @@ function WorkItem({
           </Button>
         </CardAction>
       </CardHeader>
-      <CardContent className="flex flex-col space-y-3">
-        <div className="flex space-x-1">
+      <CardContent className="flex flex-col gap-y-3">
+        <div className="flex gap-x-1">
           <FileText className="mr-2" />
           <p className="font-bold">{numDocuments}</p>
           <p>Documents</p>
         </div>
-        <div className="flex space-x-1">
+        <div className="flex gap-x-1">
           <Clock className="mr-2" />
           <p>Updated</p>
           <p className="font-bold">
@@ -70,8 +70,8 @@ function WorkItem({
           </p>
         </div>
       </CardContent>
-      <CardFooter className="flex space-x-3">
-        <div className="w-full space-y-1">
+      <CardFooter className="flex gap-x-3">
+        <div className="w-full gap-y-1">
           <div className="flex justify-between text-muted-foreground text-sm">
             <Label>Completed</Label>
             <span>{progress}%</span>
@@ -99,43 +99,39 @@ export default function Page() {
     progress: 50,
   }));
 
-  return (
-    <div className="flex h-full flex-col">
+  function SearchToolBar() {
+    return (
       <div className="shrink-0 bg-background py-4">
-        <div className="flex space-x-7">
-          <div className="relative w-full">
+        <div className="flex w-full items-center gap-4">
+          <div className="relative min-w-0 flex-1">
             <span className="absolute inset-y-0 left-0 flex items-center pl-3">
               <Search className="h-4 w-4 text-muted-foreground" />
             </span>
-            <Input type="search" placeholder="Search..." className="pl-10" />
+            <Input
+              type="search"
+              placeholder="Search..."
+              className="w-full pl-10"
+            />
           </div>
-          <div className="flex w-[180px] space-x-2">
-            <Label className="text-muted-foreground">
-              <span className="text-nowrap">Sort By</span>
-            </Label>
-            <Select value="0">
+
+          <div className="flex items-center gap-2 whitespace-nowrap">
+            <Label className="text-muted-foreground">Sort By</Label>
+            <Select defaultValue="0">
               <SelectTrigger className="cursor-pointer">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 <SelectGroup>
-                  <SelectItem value="0" className="cursor-pointer">
-                    Name
-                  </SelectItem>
-                  <SelectItem value="1" className="cursor-pointer">
-                    Number of Documents
-                  </SelectItem>
-                  <SelectItem value="2" className="cursor-pointer">
-                    Time Updated
-                  </SelectItem>
-                  <SelectItem value="3" className="cursor-pointer">
-                    Progress
-                  </SelectItem>
+                  <SelectItem value="0">Name</SelectItem>
+                  <SelectItem value="1">Number of Documents</SelectItem>
+                  <SelectItem value="2">Time Updated</SelectItem>
+                  <SelectItem value="3">Progress</SelectItem>
                 </SelectGroup>
               </SelectContent>
             </Select>
           </div>
-          <div className="flex items-center space-x-2">
+
+          <div className="flex items-center gap-x-2 whitespace-nowrap">
             <Label htmlFor="descending" className="text-muted-foreground">
               Descending
             </Label>
@@ -143,7 +139,12 @@ export default function Page() {
           </div>
         </div>
       </div>
+    );
+  }
 
+  return (
+    <div className="flex h-full flex-col">
+      <SearchToolBar />
       <div className="flex-grow overflow-y-auto rounded-md border bg-sidebar p-4">
         <div className="grid grid-cols-4 gap-4">
           {workItems.map((workItem) => (
@@ -153,7 +154,7 @@ export default function Page() {
       </div>
 
       <div className="shrink-0 bg-background py-4">
-        <div className="flex justify-end space-x-4">
+        <div className="flex justify-end gap-x-4">
           <Button variant="outline" className="cursor-pointer">
             <Printer />
             <span>Scan Prescriptions</span>
