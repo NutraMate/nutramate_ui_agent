@@ -23,7 +23,7 @@ import {
   FolderPen,
   ArrowUp,
 } from "lucide-react";
-import { Input } from "@/components/ui/input";
+import Input from "@/components/input";
 import {
   Select,
   SelectTrigger,
@@ -43,6 +43,11 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useEffect, useRef, useState } from "react";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 
 interface WorkItemProps {
   name: string;
@@ -228,10 +233,26 @@ export default function Page() {
             <FolderUp />
             <span>Load Inbound Prescriptions</span>
           </Button>
-          <Button className="cursor-pointer">
-            <FolderPlus />
-            <span>Add Work</span>
-          </Button>
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button className="cursor-pointer">
+                <FolderPlus />
+                <span>Add Work</span>
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent asChild>
+              <Card className="w-full">
+                <CardTitle>Add Work</CardTitle>
+                <CardContent className="p-0">
+                  <Input placeholder="Work Name" required />
+                </CardContent>
+                <CardFooter className="flex justify-end gap-x-2 p-0">
+                  <Button variant="outline">Cancel</Button>
+                  <Button>Add</Button>
+                </CardFooter>
+              </Card>
+            </PopoverContent>
+          </Popover>
         </div>
       </div>
     </div>
