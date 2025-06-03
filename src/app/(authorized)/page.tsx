@@ -7,7 +7,17 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ExternalLink, Archive, Trash2 } from "lucide-react";
+import {
+  ExternalLink,
+  Archive,
+  Trash2,
+  Search,
+  Printer,
+  FolderUp,
+  FolderPlus,
+  FileText,
+  Clock,
+} from "lucide-react";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -19,14 +29,21 @@ import {
 } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { Progress } from "@/components/ui/progress";
 
 interface WorkItemProps {
   name: string;
   numDocuments: number;
   lastUpdatedAt: string;
+  progress: number;
 }
 
-function WorkItem({ name, numDocuments, lastUpdatedAt }: WorkItemProps) {
+function WorkItem({
+  name,
+  numDocuments,
+  lastUpdatedAt,
+  progress,
+}: WorkItemProps) {
   return (
     <Card>
       <CardHeader>
@@ -39,16 +56,25 @@ function WorkItem({ name, numDocuments, lastUpdatedAt }: WorkItemProps) {
         </CardAction>
       </CardHeader>
       <CardContent className="flex flex-col space-y-3">
-        <p>
-          <span className="font-bold">Number of Documents: </span>
-          {numDocuments}
-        </p>
-        <p>
-          <span className="font-bold">Last Updated At: </span>
-          {lastUpdatedAt}
-        </p>
+        <div className="flex space-x-1">
+          <FileText />
+          <span className="font-bold">{numDocuments}</span>
+          <span>Documents</span>
+        </div>
+        <div className="flex space-x-1">
+          <Clock />
+          <span>Updated</span>
+          <span className="font-bold">{lastUpdatedAt}</span>
+        </div>
       </CardContent>
-      <CardFooter className="flex justify-end gap-3">
+      <CardFooter className="flex space-x-3">
+        <div className="w-full space-y-1">
+          <div className="flex justify-between text-muted-foreground text-sm">
+            <Label>Completed</Label>
+            <span>{progress}%</span>
+          </div>
+          <Progress value={progress} className="w-full" />
+        </div>
         <Button variant="outline" className="cursor-pointer">
           <Archive />
           Archive
@@ -66,34 +92,56 @@ export default function Page() {
   const workItems = Array.from({ length: 20 }, (_, index) => ({
     name: `Work ${index + 1}`,
     numDocuments: 10,
-    lastUpdatedAt: "2021-01-01",
+    lastUpdatedAt: "1 day ago",
+    progress: 50,
   }));
 
   return (
     <div className="flex h-full flex-col">
       <div className="shrink-0 bg-background py-4">
-        <div className="flex space-x-4">
-          <Input placeholder="Search" />
-          <Select>
-            <SelectTrigger className="w-[180px]">
-              <SelectValue placeholder="Sort By" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                <SelectItem value="1">Name</SelectItem>
-                <SelectItem value="2">Number of Documents</SelectItem>
-                <SelectItem value="3">Time Updated</SelectItem>
-              </SelectGroup>
-            </SelectContent>
-          </Select>
+        <div className="flex space-x-7">
+          <div className="relative w-full">
+            <span className="absolute inset-y-0 left-0 flex items-center pl-3">
+              <Search className="h-4 w-4 text-muted-foreground" />
+            </span>
+            <Input type="search" placeholder="Search..." className="pl-10" />
+          </div>
+          <div className="flex w-[180px] space-x-2">
+            <Label className="text-muted-foreground">
+              <span className="text-nowrap">Sort By</span>
+            </Label>
+            <Select value="0">
+              <SelectTrigger className="cursor-pointer">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  <SelectItem value="0" className="cursor-pointer">
+                    Name
+                  </SelectItem>
+                  <SelectItem value="1" className="cursor-pointer">
+                    Number of Documents
+                  </SelectItem>
+                  <SelectItem value="2" className="cursor-pointer">
+                    Time Updated
+                  </SelectItem>
+                  <SelectItem value="3" className="cursor-pointer">
+                    Progress
+                  </SelectItem>
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+          </div>
           <div className="flex items-center space-x-2">
-            <Switch id="descending" />
-            <Label htmlFor="descending">Descending</Label>
+            <Label htmlFor="descending" className="text-muted-foreground">
+              Descending
+            </Label>
+            <Switch id="descending" className="cursor-pointer" />
           </div>
         </div>
       </div>
 
-      <div className="flex-grow overflow-y-auto rounded-md border bg-muted p-4">
+      <div className="flex-grow overflow-y-auto rounded-md border bg-sidebar p-4">
         <div className="grid grid-cols-4 gap-4">
           {workItems.map((workItem) => (
             <WorkItem key={workItem.name} {...workItem} />
@@ -103,9 +151,18 @@ export default function Page() {
 
       <div className="shrink-0 bg-background py-4">
         <div className="flex justify-end space-x-4">
-          <Button variant="outline">Scan Prescriptions</Button>
-          <Button variant="outline">Load Inbound Prescriptions</Button>
-          <Button>Add Work</Button>
+          <Button variant="outline" className="cursor-pointer">
+            <Printer />
+            <span>Scan Prescriptions</span>
+          </Button>
+          <Button variant="outline" className="cursor-pointer">
+            <FolderUp />
+            <span>Load Inbound Prescriptions</span>
+          </Button>
+          <Button className="cursor-pointer">
+            <FolderPlus />
+            <span>Add Work</span>
+          </Button>
         </div>
       </div>
     </div>

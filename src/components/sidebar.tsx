@@ -35,7 +35,7 @@ export default function Sidebar() {
 
   useEffect(() => {
     setIsMounted(true);
-  }, [setIsMounted]);
+  }, []);
 
   if (!isMounted) {
     return null;
