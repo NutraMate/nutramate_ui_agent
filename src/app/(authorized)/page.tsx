@@ -30,11 +30,12 @@ import {
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Progress } from "@/components/ui/progress";
+import { formatDistanceToNow } from "date-fns";
 
 interface WorkItemProps {
   name: string;
   numDocuments: number;
-  lastUpdatedAt: string;
+  lastUpdatedAt: Date;
   progress: number;
 }
 
@@ -57,14 +58,16 @@ function WorkItem({
       </CardHeader>
       <CardContent className="flex flex-col space-y-3">
         <div className="flex space-x-1">
-          <FileText />
-          <span className="font-bold">{numDocuments}</span>
-          <span>Documents</span>
+          <FileText className="mr-2" />
+          <p className="font-bold">{numDocuments}</p>
+          <p>Documents</p>
         </div>
         <div className="flex space-x-1">
-          <Clock />
-          <span>Updated</span>
-          <span className="font-bold">{lastUpdatedAt}</span>
+          <Clock className="mr-2" />
+          <p>Updated</p>
+          <p className="font-bold">
+            {formatDistanceToNow(lastUpdatedAt, { addSuffix: true })}
+          </p>
         </div>
       </CardContent>
       <CardFooter className="flex space-x-3">
@@ -92,7 +95,7 @@ export default function Page() {
   const workItems = Array.from({ length: 20 }, (_, index) => ({
     name: `Work ${index + 1}`,
     numDocuments: 10,
-    lastUpdatedAt: "1 day ago",
+    lastUpdatedAt: new Date(),
     progress: 50,
   }));
 
