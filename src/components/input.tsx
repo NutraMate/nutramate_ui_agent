@@ -32,6 +32,10 @@ export default function Input({
   }
 
   useEffect(() => {
+    setErrorText(error);
+  }, [error]);
+
+  useEffect(() => {
     if (errorText) {
       setPrevErrorText(errorText);
     }

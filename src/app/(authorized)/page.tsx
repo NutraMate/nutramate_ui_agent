@@ -35,21 +35,21 @@ import {
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Progress } from "@/components/ui/progress";
-import { formatDistanceToNow } from "date-fns";
+import { formatDistanceToNow, set } from "date-fns";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
 
-import { load as loadWorks, type Work } from "@/lib/api/storage";
+import { load as loadWorks, Work } from "@/lib/api/storage";
 import { Skeleton } from "@/components/ui/skeleton";
 
 interface WorkItemProps {
@@ -166,13 +166,13 @@ function WorkItem({ item }: WorkItemProps) {
 }
 
 export default function Page() {
-  const [works, setWorks] = useState<Work[]>([]);
-  const [isLoadingWorks, startTransition] = useTransition();
+  const [works, setWorks] = useState<Map<string, Work>>(new Map());
 
   useEffect(() => {
-    startTransition(async () => {
-      setWorks(Array.from(await loadWorks()));
-    });
+    (async () => {
+      const works = await loadWorks();
+      setWorks(new Map(Array.from(works).map((w) => [w.name, w])));
+    })();
   }, []);
 
   function SearchToolBar() {
@@ -244,7 +244,7 @@ export default function Page() {
         className="flex-grow overflow-y-auto rounded-md border bg-sidebar p-4"
       >
         <div className="grid grid-cols-4 gap-4">
-          {works.map((work) => (
+          {Array.from(works.values()).map((work) => (
             <WorkItem key={work.name} item={work} />
           ))}
         </div>
@@ -260,6 +260,50 @@ export default function Page() {
             <ArrowUp />
           </Button>
         )}
+      </div>
+    );
+  }
+
+  function WorkItemAdder() {
+    const [workName, setWorkName] = useState("");
+    const [error, setError] = useState("");
+
+    return (
+      <div className="flex flex-col gap-y-4">
+        <h3 className="font-semibold text-lg">Add Work</h3>
+        <Input
+          placeholder="Work Name"
+          required
+          error={error}
+          onChange={(e) => {
+            const value = e.target.value;
+            setWorkName(value);
+
+            if (works.has(value)) {
+              setError(`Work '${value}' already exists.`);
+              return;
+            }
+
+            setError("");
+          }}
+        />
+        <Button
+          className="w-full cursor-pointer"
+          disabled={workName === "" || error !== ""}
+          onClick={async () => {
+            let work: Work;
+            try {
+              work = await Work.create(workName);
+            } catch (e) {
+              console.error(e);
+              return;
+            }
+            works.set(workName, work);
+            setWorks(new Map(works));
+          }}
+        >
+          Add
+        </Button>
       </div>
     );
   }
@@ -286,16 +330,8 @@ export default function Page() {
                 <span>Add Work</span>
               </Button>
             </PopoverTrigger>
-            <PopoverContent asChild>
-              <Card className="w-full">
-                <CardTitle>Add Work</CardTitle>
-                <CardContent className="p-0">
-                  <Input placeholder="Work Name" required />
-                </CardContent>
-                <CardFooter className="flex justify-end gap-x-2 p-0">
-                  <Button className="cursor-pointer">Add</Button>
-                </CardFooter>
-              </Card>
+            <PopoverContent>
+              <WorkItemAdder />
             </PopoverContent>
           </Popover>
         </div>
