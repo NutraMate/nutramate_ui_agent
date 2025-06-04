@@ -10,12 +10,29 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarHeader,
+  useSidebar,
 } from "@/components/ui/sidebar";
 import { LogoIcon } from "@/images";
 
-import { Moon, Sun, Send } from "lucide-react";
+import { Moon, Sun, Send, Menu, X } from "lucide-react";
 import { useTheme } from "next-themes";
 import { useMemo, useState, useEffect } from "react";
+
+export function SidebarTrigger() {
+  const { toggleSidebar, open } = useSidebar();
+
+  const Icon = useMemo(() => (open ? X : Menu), [open]);
+
+  return (
+    <div className="w-1/3">
+      <Icon
+        className="cursor-pointer hover:scale-110"
+        size={32}
+        onClick={toggleSidebar}
+      />
+    </div>
+  );
+}
 
 export default function Sidebar() {
   const [isMounted, setIsMounted] = useState(false);
