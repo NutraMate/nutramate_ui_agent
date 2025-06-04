@@ -1,3 +1,5 @@
+"use server";
+
 import {
   readFile,
   writeFile,
@@ -93,6 +95,9 @@ export async function isDir(path: string): Promise<boolean> {
  * @returns An array of file and directory paths.
  */
 export async function listDir(path: string): Promise<string[]> {
+  if (!(await exists(path))) {
+    return [];
+  }
   return (await readdir(path)).map((name) => join(path, name));
 }
 

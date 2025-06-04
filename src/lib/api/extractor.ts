@@ -1,3 +1,5 @@
+"use server";
+
 import { isRecord } from "@/utils";
 import { BASE_URL, isAvailable, raiseForStatus } from ".";
 import { NotAvailableError } from "./errors";

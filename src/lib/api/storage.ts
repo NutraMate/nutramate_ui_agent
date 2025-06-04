@@ -1,6 +1,9 @@
-import { basename, extname, join, parse } from "node:path";
+"use client";
+
+import { join, extname, parse, normalize } from "node:path";
 import { z } from "zod";
 import {
+  copy,
   exists,
   listDir,
   mkdir,
@@ -9,16 +12,35 @@ import {
   remove,
   rootDir,
   timeCreated,
+  timeUpdated,
   writeBytes,
   writeText,
-} from "./rpc/file-system";
+} from "@/app/actions/rpc/file-system";
 import { img2pdf } from "@/utils/image";
 import { sort } from "@/utils";
 import { extractPrescription } from "./extractor";
+import yaml from "yaml";
 
 const PRESCRIPTION_PDF_FILE_NAME = "sample.pdf";
 
 const DEFAULT_DATE = new Date(2000, 0, 1);
+
+/**
+ * Returns the last part of the path.
+ *
+ * @param path - The path to return the last part of.
+ * @returns The last part of the path.
+ *
+ * @example
+ * basename("/foo/bar") // "bar"
+ * basename("/foo/bar.txt") // "bar.txt"
+ * basename("/foo/bar/baz") // "baz"
+ */
+function basename(path: string): string {
+  const normalized = path.replace(/\\/g, "/");
+  const parts = normalized.split("/");
+  return parts[parts.length - 1];
+}
 
 function removeEmptyFields(arg: unknown): unknown {
   if (typeof arg !== "object" || arg === null || Array.isArray(arg)) {
@@ -546,6 +568,48 @@ export class Data extends BaseModel<DataSchemaType> {
   }
 
   /**
+   * Gets the last modified time of the data.
+   * @returns A promise that resolves to the last modified time as a Date object.
+   */
+  public async updatedAt() {
+    return await timeUpdated(await this.path());
+  }
+
+  /**
+   * Check if the data is sent to Kroll
+   * @returns A promise that resolves to true if the data is sent to Kroll
+   */
+  public async isSent() {
+    return await exists(
+      join(await this.path(), await this.automationProgressPath()),
+    );
+  }
+
+  /**
+   * Checks if the data has been sent successfully to Kroll.
+   *
+   * @returns A promise that resolves to true if the data is sent successfully, false otherwise.
+   */
+
+  public async isSentSuccessfully(): Promise<boolean> {
+    if (!(await this.isSent())) {
+      return false;
+    }
+
+    return yaml.parse(await readText(await this.automationProgressPath()))
+      .doc_status;
+  }
+
+  /**
+   * Checks if the data is sent to Kroll but the automation was unsuccessful.
+   *
+   * @returns A promise that resolves to true if the data is sent to Kroll but the automation was unsuccessful, false otherwise.
+   */
+  public async isSentUnsuccessfully(): Promise<boolean> {
+    return (await this.isSent()) && !(await this.isSentSuccessfully());
+  }
+
+  /**
    * Gets the path of the automation progress file.
    * @returns A promise that resolves to the path of the automation progress file.
    */
@@ -680,6 +744,23 @@ export class Work extends BaseModel<NullSchemaType> {
   }
 
   /**
+   * Retrieves the most recent update time from all associated data.
+   *
+   * Iterates through the list of data associated with this work to find
+   * the latest updated time.
+   *
+   * @returns A promise that resolves to the latest update time as a Date object.
+   */
+
+  public async updatedAt() {
+    let latest = (await timeCreated(await this.path())).getTime();
+    for (const data of this._data) {
+      latest = Math.max(latest, (await data.updatedAt()).getTime());
+    }
+    return new Date(latest);
+  }
+
+  /**
    * Saves the work and its associated data to the file system.
    *
    * @returns A promise that resolves to this instance of the `Work` class for chaining.
@@ -691,6 +772,17 @@ export class Work extends BaseModel<NullSchemaType> {
     }
 
     return this;
+  }
+
+  public async delete() {
+    await remove(await this.path());
+  }
+
+  public async archive() {
+    copy(
+      await this.path(),
+      normalize(join(await getStoragePath(), "..", "archive", this.name)),
+    );
   }
 
   /**
@@ -787,6 +879,7 @@ const getStoragePath = (() => {
   return async () => {
     if (path === null) {
       path = join(await rootDir(), "storage");
+      await mkdir(path, true, true);
     }
     return path;
   };

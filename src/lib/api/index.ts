@@ -1,4 +1,4 @@
-import { APIError, RateLimitError, UnauthorizedError } from "@/app/api/errors";
+import { APIError, RateLimitError, UnauthorizedError } from "@/lib/api/errors";
 
 export enum HTTP_STATUS {
   OK = 200,
@@ -13,7 +13,9 @@ if (!process.env.BASE_URL) {
 
 export const BASE_URL = new URL(process.env.BASE_URL);
 
-export async function isAvailable(url = BASE_URL) {
+export async function isAvailable(url: string | URL = BASE_URL) {
+  "use server";
+
   let response: Response;
   try {
     response = await fetch(url, {
