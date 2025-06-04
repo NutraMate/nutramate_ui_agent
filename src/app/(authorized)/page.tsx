@@ -51,6 +51,7 @@ import {
 
 import { load as loadWorks, Work } from "@/lib/api/storage";
 import { Skeleton } from "@/components/ui/skeleton";
+import { toast } from "sonner";
 
 interface WorkItemProps {
   item: Work;
@@ -296,10 +297,14 @@ export default function Page() {
               work = await Work.create(workName);
             } catch (e) {
               console.error(e);
+              toast.error(
+                `Failed to create work '${workName}'. Please try again later.`,
+              );
               return;
             }
             works.set(workName, work);
             setWorks(new Map(works));
+            toast.success(`Work '${workName}' created successfully.`);
           }}
         >
           Add
@@ -315,7 +320,11 @@ export default function Page() {
 
       <div className="shrink-0 bg-background py-4">
         <div className="flex justify-end gap-x-4">
-          <Button variant="outline" className="cursor-pointer">
+          <Button
+            variant="outline"
+            className="cursor-pointer"
+            onClick={() => toast.error("This feature is not implemented yet")}
+          >
             <Printer />
             <span>Scan Prescriptions</span>
           </Button>
