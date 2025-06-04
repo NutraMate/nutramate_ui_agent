@@ -52,15 +52,15 @@ import {
 interface WorkItemProps {
   name: string;
   numDocuments: number;
+  numCompletedDocuments: number;
   lastUpdatedAt: Date;
-  progress: number;
 }
 
 function WorkItem({
   name,
   numDocuments,
+  numCompletedDocuments,
   lastUpdatedAt,
-  progress,
 }: WorkItemProps) {
   return (
     <Card>
@@ -110,11 +110,16 @@ function WorkItem({
       </CardContent>
       <CardFooter>
         <div className="w-full space-y-1.5">
-          <div className="flex justify-between text-muted-foreground text-sm">
-            <Label>Completed</Label>
-            <span>{progress}%</span>
+          <div className="flex justify-between text-sm">
+            <Label className="text-muted-foreground">Completed</Label>
+            <span>
+              {numCompletedDocuments}/{numDocuments}
+            </span>
           </div>
-          <Progress value={progress} className="w-full" />
+          <Progress
+            value={(numCompletedDocuments / numDocuments) * 100}
+            className="w-full"
+          />
         </div>
       </CardFooter>
     </Card>
@@ -125,8 +130,8 @@ export default function Page() {
   const workItems = Array.from({ length: 20 }, (_, index) => ({
     name: `Work ${index + 1}`,
     numDocuments: 10,
+    numCompletedDocuments: Math.min(index, 10),
     lastUpdatedAt: new Date(),
-    progress: 50,
   }));
 
   function SearchToolBar() {
@@ -247,8 +252,7 @@ export default function Page() {
                   <Input placeholder="Work Name" required />
                 </CardContent>
                 <CardFooter className="flex justify-end gap-x-2 p-0">
-                  <Button variant="outline">Cancel</Button>
-                  <Button>Add</Button>
+                  <Button className="cursor-pointer">Add</Button>
                 </CardFooter>
               </Card>
             </PopoverContent>
