@@ -12,7 +12,9 @@ export default function Navbar({ className }: NavbarProps) {
     <nav
       className={cn("sticky top-0 flex items-center bg-background", className)}
     >
-      <SidebarTrigger />
+      <div className="w-1/3">
+        <SidebarTrigger />
+      </div>
 
       <Link href="/" className="flex w-1/3 justify-center">
         <Logo className="max-w-xs transition duration-200 ease-in-out hover:scale-105" />

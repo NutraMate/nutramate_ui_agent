@@ -17,6 +17,7 @@ import { LogoIcon } from "@/images";
 import { Moon, Sun, Send, Menu, X } from "lucide-react";
 import { useTheme } from "next-themes";
 import { useMemo, useState, useEffect } from "react";
+import { Button } from "@/components/ui/button";
 
 export function SidebarTrigger() {
   const { toggleSidebar, open } = useSidebar();
@@ -24,13 +25,13 @@ export function SidebarTrigger() {
   const Icon = useMemo(() => (open ? X : Menu), [open]);
 
   return (
-    <div className="w-1/3">
-      <Icon
-        className="cursor-pointer hover:scale-110"
-        size={32}
-        onClick={toggleSidebar}
-      />
-    </div>
+    <Button
+      variant="ghost"
+      className="cursor-pointer has-[>svg]:p-0"
+      onClick={toggleSidebar}
+    >
+      <Icon className="size-8" />
+    </Button>
   );
 }
 
