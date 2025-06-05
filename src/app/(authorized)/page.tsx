@@ -50,14 +50,18 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 
-import { load as loadWorks, Work } from "@/lib/api/storage";
+import {
+  load as loadWorks,
+  type PrescriptionMetadata,
+  Work,
+} from "@/lib/api/storage";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 
 interface WorkItemProps {
-  item: Work;
+  item: Work<PrescriptionMetadata>;
 }
 
 function WorkItem({ item }: WorkItemProps) {
@@ -71,15 +75,15 @@ function WorkItem({ item }: WorkItemProps) {
     (async () => {
       setWorkStats({
         lastUpdatedAt: await item.updatedAt(),
-        numDocuments: Array.from(item.data).length,
+        numDocuments: Array.from(item.prescriptions).length,
         numCompletedDocuments: (
           await Promise.all(
-            Array.from(item.data).map((d) => d.isSentSuccessfully()),
+            Array.from(item.prescriptions).map((d) => d.isSentSuccessfully()),
           )
         ).filter(Boolean).length,
       });
     })();
-  }, [item.data, item.updatedAt]);
+  }, [item.prescriptions, item.updatedAt]);
 
   return (
     <Card>
@@ -170,7 +174,9 @@ function WorkItem({ item }: WorkItemProps) {
 }
 
 export default function Page() {
-  const [works, setWorks] = useState<Map<string, Work>>(new Map());
+  const [works, setWorks] = useState<Map<string, Work<PrescriptionMetadata>>>(
+    new Map(),
+  );
 
   useEffect(() => {
     (async () => {
