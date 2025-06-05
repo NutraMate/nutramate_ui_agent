@@ -1,8 +1,8 @@
 import Image from "next/image";
 
-type ImageProps = React.ComponentProps<typeof Image>;
+type ImageProps = Omit<React.ComponentProps<typeof Image>, "src" | "alt">;
 
-export function Logo({ src, alt, ...props }: ImageProps) {
+export function Logo(props: ImageProps) {
   return (
     <Image
       src="/logo.webp"
@@ -14,7 +14,7 @@ export function Logo({ src, alt, ...props }: ImageProps) {
   );
 }
 
-export function LogoIcon({ src, alt, ...props }: ImageProps) {
+export function LogoIcon(props: ImageProps) {
   return (
     <Image
       src="/logo-icon.webp"
