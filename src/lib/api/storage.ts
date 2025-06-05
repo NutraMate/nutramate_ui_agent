@@ -63,9 +63,9 @@ abstract class Replaceable<T> {
   protected abstract create(obj: T): this;
 
   /**
-   * Creates a new instance of the model with the changes applied to the original data.
+   * Creates a new instance of the model with the changes applied to the original prescription.
    *
-   * @param changes - The changes to apply to the original data.
+   * @param changes - The changes to apply to the original prescription.
    * @returns A new instance of the model with the changes applied.
    */
   public replace(changes: Partial<T>): this {
@@ -359,7 +359,7 @@ export class Medicine extends BaseModel<MedicineSchemaType> {
 
 class BinaryFile {
   private _path: Promise<string>;
-  private _data: Prescription;
+  private _prescription: Prescription;
   private _content: Buffer | null;
 
   private _name: Promise<string>;
@@ -368,11 +368,11 @@ class BinaryFile {
   /**
    * Constructs a new BinaryFile object.
    * @param path - The path of the file. This should be a promise that resolves to the path.
-   * @param data - The Data object that owns this BinaryFile.
+   * @param prescription - The Prescription object that owns this BinaryFile.
    */
-  constructor(path: Promise<string>, data: Prescription) {
+  constructor(path: Promise<string>, prescription: Prescription) {
     this._path = path;
-    this._data = data;
+    this._prescription = prescription;
     this._content = null;
 
     this._name = path.then((path) => basename(path));
@@ -398,12 +398,12 @@ class BinaryFile {
   }
 
   /**
-   * The Data object associated with the binary file.
+   * The Prescription object associated with the binary file.
    *
-   * @returns The Data object associated with the binary file.
+   * @returns The Prescription object associated with the binary file.
    */
-  get data() {
-    return this._data;
+  get prescription() {
+    return this._prescription;
   }
 
   /**
@@ -458,85 +458,10 @@ const PrescriptionSchema = z.object({
 
 type PrescriptionSchemaType = z.infer<typeof PrescriptionSchema>;
 
-export class PrescriptionMetadata extends BaseModel<PrescriptionSchemaType> {
-  protected _name: string;
-  protected _work: Work;
+export class Prescription extends BaseModel<PrescriptionSchemaType> {
+  private _name: string;
+  private _work: Work;
 
-  constructor(name: string, work: Work, obj?: unknown) {
-    super(obj || {}, PrescriptionSchema);
-    this._name = name;
-    this._work = work;
-  }
-
-  get name() {
-    return this._name;
-  }
-
-  get work() {
-    return this._work;
-  }
-
-  /**
-   * Gets the path of the prescription.
-   *
-   * @returns A promise that resolves to the path of the prescription.
-   */
-  public async path() {
-    return join(await this._work.path(), this.name);
-  }
-
-  /**
-   * Gets the last modified time of the prescription.
-   * @returns A promise that resolves to the last modified time as a Date object.
-   */
-  public async updatedAt() {
-    return await timeUpdated(await this.path());
-  }
-
-  /**
-   * Check if the prescription is sent to Kroll
-   * @returns A promise that resolves to true if the prescription is sent to Kroll
-   */
-  public async isSent() {
-    return await exists(
-      join(await this.path(), await this.automationProgressPath()),
-    );
-  }
-
-  /**
-   * Checks if the prescription has been sent successfully to Kroll.
-   *
-   * @returns A promise that resolves to true if the prescription is sent successfully, false otherwise.
-   */
-
-  public async isSentSuccessfully(): Promise<boolean> {
-    if (!(await this.isSent())) {
-      return false;
-    }
-
-    return yaml.parse(await readText(await this.automationProgressPath()))
-      .doc_status;
-  }
-
-  /**
-   * Checks if the prescription is sent to Kroll but the automation was unsuccessful.
-   *
-   * @returns A promise that resolves to true if the prescription is sent to Kroll but the automation was unsuccessful, false otherwise.
-   */
-  public async isSentUnsuccessfully(): Promise<boolean> {
-    return (await this.isSent()) && !(await this.isSentSuccessfully());
-  }
-
-  /**
-   * Gets the path of the automation progress file.
-   * @returns A promise that resolves to the path of the automation progress file.
-   */
-  public async automationProgressPath() {
-    return join(await this.path(), "automation_flow_config.yml");
-  }
-}
-
-export class Prescription extends PrescriptionMetadata {
   private _doctor: Doctor;
   private _patient: Patient;
   private _medicines: Medicine[];
@@ -557,7 +482,7 @@ export class Prescription extends PrescriptionMetadata {
    * @throws {Error} Throws if the name is empty.
    */
   constructor(name: string, work: Work, obj: unknown) {
-    super(name, work, obj);
+    super(obj, PrescriptionSchema);
 
     if (name.trim() === "") {
       throw new Error("Name cannot be empty.");
@@ -622,6 +547,56 @@ export class Prescription extends PrescriptionMetadata {
 
   get prescription() {
     return this._prescription;
+  }
+
+  /**
+   * Gets the last modified time of the prescription.
+   * @returns A promise that resolves to the last modified time as a Date object.
+   */
+  public async updatedAt() {
+    return await timeUpdated(await this.path());
+  }
+
+  /**
+   * Check if the prescription is sent to Kroll
+   * @returns A promise that resolves to true if the prescription is sent to Kroll
+   */
+  public async isSent() {
+    return await exists(
+      join(await this.path(), await this.automationProgressPath()),
+    );
+  }
+
+  /**
+   * Checks if the prescription has been sent successfully to Kroll.
+   *
+   * @returns A promise that resolves to true if the prescription is sent successfully, false otherwise.
+   */
+
+  public async isSentSuccessfully(): Promise<boolean> {
+    if (!(await this.isSent())) {
+      return false;
+    }
+
+    return yaml.parse(await readText(await this.automationProgressPath()))
+      .doc_status;
+  }
+
+  /**
+   * Checks if the prescription is sent to Kroll but the automation was unsuccessful.
+   *
+   * @returns A promise that resolves to true if the prescription is sent to Kroll but the automation was unsuccessful, false otherwise.
+   */
+  public async isSentUnsuccessfully(): Promise<boolean> {
+    return (await this.isSent()) && !(await this.isSentSuccessfully());
+  }
+
+  /**
+   * Gets the path of the automation progress file.
+   * @returns A promise that resolves to the path of the automation progress file.
+   */
+  public async automationProgressPath() {
+    return join(await this.path(), "automation_flow_config.yml");
   }
 
   /**
@@ -705,9 +680,9 @@ export class Prescription extends PrescriptionMetadata {
   }
 }
 
-export class Work<T extends PrescriptionMetadata = Prescription> {
+export class Work {
   private _name: string;
-  private _prescriptions: T[];
+  private _prescriptions: Prescription[];
 
   /**
    * Initializes a new instance of the `Work` class.
@@ -733,7 +708,7 @@ export class Work<T extends PrescriptionMetadata = Prescription> {
    *
    * @returns The list of prescription for the work.
    */
-  get prescriptions(): Readonly<Iterable<T>> {
+  get prescriptions(): Readonly<Iterable<Prescription>> {
     return this._prescriptions;
   }
 
@@ -747,9 +722,9 @@ export class Work<T extends PrescriptionMetadata = Prescription> {
   }
 
   /**
-   * Retrieves the most recent update time from all associated prescriptions.
+   * Retrieves the most recent update time from all associated prescription.
    *
-   * Iterates through the list of prescriptions associated with this work to find
+   * Iterates through the list of prescription associated with this work to find
    * the latest updated time.
    *
    * @returns A promise that resolves to the latest update time as a Date object.
@@ -757,10 +732,24 @@ export class Work<T extends PrescriptionMetadata = Prescription> {
 
   public async updatedAt() {
     let latest = (await timeCreated(await this.path())).getTime();
-    for (const data of this._prescriptions) {
-      latest = Math.max(latest, (await data.updatedAt()).getTime());
+    for (const prescription of this._prescriptions) {
+      latest = Math.max(latest, (await prescription.updatedAt()).getTime());
     }
     return new Date(latest);
+  }
+
+  /**
+   * Saves the work and its associated prescription to the file system.
+   *
+   * @returns A promise that resolves to this instance of the `Work` class for chaining.
+   */
+  public async save() {
+    await mkdir(await this.path(), true, true);
+    for (const prescription of this.prescriptions) {
+      await prescription.save();
+    }
+
+    return this;
   }
 
   public async delete() {
@@ -787,6 +776,7 @@ export class Work<T extends PrescriptionMetadata = Prescription> {
    * Loads a work from the storage.
    * @param name - The name of the work to load.
    * @returns A promise that resolves to the loaded work.
+   * @throws {Error} If the prescription directory is invalid.
    */
   public static async load(name: string): Promise<Work> {
     const work = new Work(name);
@@ -800,9 +790,7 @@ export class Work<T extends PrescriptionMetadata = Prescription> {
 
       let json: object;
       try {
-        json = JSON.parse(
-          await readText(join(prescriptionDir, "prescription.json")),
-        );
+        json = JSON.parse(await readText(join(prescriptionDir, "prescription.json")));
       } catch {
         json = {};
       }
@@ -813,14 +801,9 @@ export class Work<T extends PrescriptionMetadata = Prescription> {
           continue;
         }
 
-        const imageBuffer = await readBytes(
-          join(prescriptionDir, prescriptionName),
-        );
+        const imageBuffer = await readBytes(join(prescriptionDir, prescriptionName));
         const pdfBuffer = await img2pdf(imageBuffer);
-        await writeBytes(
-          join(prescriptionDir, PRESCRIPTION_PDF_FILE_NAME),
-          pdfBuffer,
-        );
+        await writeBytes(join(prescriptionDir, PRESCRIPTION_PDF_FILE_NAME), pdfBuffer);
       }
 
       const prescription = new Prescription(prescriptionName, work, json);
