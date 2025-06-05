@@ -71,15 +71,15 @@ function WorkItem({ item }: WorkItemProps) {
     (async () => {
       setWorkStats({
         lastUpdatedAt: await item.updatedAt(),
-        numDocuments: Array.from(item.data).length,
+        numDocuments: Array.from(item.prescriptions).length,
         numCompletedDocuments: (
           await Promise.all(
-            Array.from(item.data).map((d) => d.isSentSuccessfully()),
+            Array.from(item.prescriptions).map((d) => d.isSentSuccessfully()),
           )
         ).filter(Boolean).length,
       });
     })();
-  }, [item.data, item.updatedAt]);
+  }, [item.prescriptions, item.updatedAt]);
 
   return (
     <Card>

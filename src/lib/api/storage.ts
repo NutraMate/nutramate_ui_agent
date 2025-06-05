@@ -63,9 +63,9 @@ abstract class Replaceable<T> {
   protected abstract create(obj: T): this;
 
   /**
-   * Creates a new instance of the model with the changes applied to the original data.
+   * Creates a new instance of the model with the changes applied to the original prescription.
    *
-   * @param changes - The changes to apply to the original data.
+   * @param changes - The changes to apply to the original prescription.
    * @returns A new instance of the model with the changes applied.
    */
   public replace(changes: Partial<T>): this {
@@ -107,7 +107,9 @@ abstract class BaseModel<S> extends Replaceable<S> {
    *
    * @returns The JSON representation of the model instance.
    */
-  public abstract toJson(): Promise<Readonly<S>>;
+  public async toJson(): Promise<Readonly<S>> {
+    return this.obj;
+  }
 }
 
 const DoctorSchema = z.object({
@@ -230,10 +232,6 @@ export class Patient extends BaseModel<PatientSchemaType> {
 
   get address() {
     return this.obj.Address;
-  }
-
-  public async toJson() {
-    return this.obj;
   }
 }
 
@@ -365,7 +363,7 @@ export class Medicine extends BaseModel<MedicineSchemaType> {
 
 class BinaryFile {
   private _path: Promise<string>;
-  private _data: Data;
+  private _prescription: Prescription;
   private _content: Buffer | null;
 
   private _name: Promise<string>;
@@ -374,11 +372,11 @@ class BinaryFile {
   /**
    * Constructs a new BinaryFile object.
    * @param path - The path of the file. This should be a promise that resolves to the path.
-   * @param data - The Data object that owns this BinaryFile.
+   * @param prescription - The Prescription object that owns this BinaryFile.
    */
-  constructor(path: Promise<string>, data: Data) {
+  constructor(path: Promise<string>, prescription: Prescription) {
     this._path = path;
-    this._data = data;
+    this._prescription = prescription;
     this._content = null;
 
     this._name = path.then((path) => basename(path));
@@ -404,12 +402,12 @@ class BinaryFile {
   }
 
   /**
-   * The Data object associated with the binary file.
+   * The Prescription object associated with the binary file.
    *
-   * @returns The Data object associated with the binary file.
+   * @returns The Prescription object associated with the binary file.
    */
-  get data() {
-    return this._data;
+  get prescription() {
+    return this._prescription;
   }
 
   /**
@@ -449,7 +447,7 @@ export const AdjudicationDecision = z.union([
   z.literal("Finalize Work Order"),
 ]);
 
-const DataSchema = z.object({
+const PrescriptionSchema = z.object({
   "Doctor-Details": DoctorSchema.default({}),
   "Patient-Details": PatientSchema.default({}),
   "Medicine-Details": z.array(MedicineSchema).default([]),
@@ -462,9 +460,9 @@ const DataSchema = z.object({
   startOver: z.boolean().default(true),
 });
 
-type DataSchemaType = z.infer<typeof DataSchema>;
+type PrescriptionSchemaType = z.infer<typeof PrescriptionSchema>;
 
-export class Data extends BaseModel<DataSchemaType> {
+export class Prescription extends BaseModel<PrescriptionSchemaType> {
   private _name: string;
   private _work: Work;
 
@@ -478,17 +476,17 @@ export class Data extends BaseModel<DataSchemaType> {
   private _isSeen: boolean;
 
   /**
-   * Initializes a new instance of the `Data` class.
+   * Initializes a new instance of the `Prescription` class.
    *
-   * @param name - The name of the data.
-   * @param work - The work associated with the data.
+   * @param name - The name of the prescription.
+   * @param work - The work associated with the prescription.
    * @param obj - The input obj to be parsed into the schema.
    *
-   * @throws {ZodError} Throws if the input data does not match the `DataSchema`.
+   * @throws {ZodError} Throws if the input data does not match the `PrescriptionSchema`.
    * @throws {Error} Throws if the name is empty.
    */
   constructor(name: string, work: Work, obj: unknown) {
-    super(obj, DataSchema);
+    super(obj, PrescriptionSchema);
 
     if (name.trim() === "") {
       throw new Error("Name cannot be empty.");
@@ -568,7 +566,7 @@ export class Data extends BaseModel<DataSchemaType> {
   }
 
   /**
-   * Gets the last modified time of the data.
+   * Gets the last modified time of the prescription.
    * @returns A promise that resolves to the last modified time as a Date object.
    */
   public async updatedAt() {
@@ -576,8 +574,8 @@ export class Data extends BaseModel<DataSchemaType> {
   }
 
   /**
-   * Check if the data is sent to Kroll
-   * @returns A promise that resolves to true if the data is sent to Kroll
+   * Check if the prescription is sent to Kroll
+   * @returns A promise that resolves to true if the prescription is sent to Kroll
    */
   public async isSent() {
     return await exists(
@@ -586,9 +584,9 @@ export class Data extends BaseModel<DataSchemaType> {
   }
 
   /**
-   * Checks if the data has been sent successfully to Kroll.
+   * Checks if the prescription has been sent successfully to Kroll.
    *
-   * @returns A promise that resolves to true if the data is sent successfully, false otherwise.
+   * @returns A promise that resolves to true if the prescription is sent successfully, false otherwise.
    */
 
   public async isSentSuccessfully(): Promise<boolean> {
@@ -601,9 +599,9 @@ export class Data extends BaseModel<DataSchemaType> {
   }
 
   /**
-   * Checks if the data is sent to Kroll but the automation was unsuccessful.
+   * Checks if the prescription is sent to Kroll but the automation was unsuccessful.
    *
-   * @returns A promise that resolves to true if the data is sent to Kroll but the automation was unsuccessful, false otherwise.
+   * @returns A promise that resolves to true if the prescription is sent to Kroll but the automation was unsuccessful, false otherwise.
    */
   public async isSentUnsuccessfully(): Promise<boolean> {
     return (await this.isSent()) && !(await this.isSentSuccessfully());
@@ -618,12 +616,12 @@ export class Data extends BaseModel<DataSchemaType> {
   }
 
   /**
-   * Re-extracts the data from the original prescription image.
+   * Re-extracts the prescription from the original prescription image.
    *
-   * @returns A promise that resolves to a new `Data` instance containing the re-extracted data.
+   * @returns A promise that resolves to a new `Prescription` instance containing the re-extracted prescription.
    */
   public async reExtract() {
-    return Data.extract(
+    return Prescription.extract(
       await this._originalPrescription.content(),
       this.name,
       this._work,
@@ -632,9 +630,9 @@ export class Data extends BaseModel<DataSchemaType> {
   }
 
   /**
-   * Saves the data to the file system.
+   * Saves the prescription to the file system.
    *
-   * @returns A promise that resolves to this `Data` instance for chaining.
+   * @returns A promise that resolves to this `Prescription` instance for chaining.
    */
   public async save() {
     await writeText(
@@ -646,26 +644,26 @@ export class Data extends BaseModel<DataSchemaType> {
   }
 
   /**
-   * Checks if a data exists in the database
-   * @param name - The name of the data file to check.
-   * @param work - The name of the work containing the data
-   * @returns A promise that resolves to true if the data exists, false otherwise.
+   * Checks if a prescription exists in the database
+   * @param name - The name of the prescription file to check.
+   * @param work - The name of the work containing the prescription
+   * @returns A promise that resolves to true if the prescription exists, false otherwise.
    */
   public static async has(name: string, work: string) {
     return exists(join(await getStoragePath(), work, name));
   }
 
   /**
-   * Extracts data from a prescription image buffer and creates a new `Data` instance.
+   * Extracts prescription from a prescription image buffer and creates a new `Prescription` instance.
    *
    * If a file with the given name already exists in the specified work directory,
    * a numeric suffix is appended to the name to ensure uniqueness.
    *
-   * @param buffer - The image buffer from which to extract prescription data.
-   * @param name - The desired name for the data file.
-   * @param work - The work context in which this data belongs.
+   * @param buffer - The image buffer from which to extract prescription prescription.
+   * @param name - The desired name for the prescription file.
+   * @param work - The work context in which this prescription belongs.
    * @param overwrite - Whether to overwrite an existing file with the same name. Defaults to false.
-   * @returns A promise that resolves to a `Data` instance containing the extracted data.
+   * @returns A promise that resolves to a `Prescription` instance containing the extracted prescription.
    */
   public static async extract(
     buffer: Buffer,
@@ -675,7 +673,7 @@ export class Data extends BaseModel<DataSchemaType> {
   ) {
     let newName = name;
     let suffix = 1;
-    while (!overwrite && (await Data.has(name, work.name))) {
+    while (!overwrite && (await Prescription.has(name, work.name))) {
       const path = parse(name);
       newName = `${path.name}_${suffix}${path.ext}`;
       suffix++;
@@ -690,7 +688,7 @@ export class Data extends BaseModel<DataSchemaType> {
 
     await writeBytes(join(await getStoragePath(), work.name, newName), pdf);
 
-    return new Data(newName, work, json);
+    return new Prescription(newName, work, json);
   }
 
   public async toJson() {
@@ -698,12 +696,9 @@ export class Data extends BaseModel<DataSchemaType> {
   }
 }
 
-const NullSchema = z.null();
-type NullSchemaType = z.infer<typeof NullSchema>;
-
-export class Work extends BaseModel<NullSchemaType> {
+export class Work {
   private _name: string;
-  private _data: Data[];
+  private _prescriptions: Prescription[];
 
   /**
    * Initializes a new instance of the `Work` class.
@@ -711,8 +706,7 @@ export class Work extends BaseModel<NullSchemaType> {
    * @param name - The name of the work.
    */
   constructor(name: string) {
-    super(null, NullSchema);
-    this._data = [];
+    this._prescriptions = [];
     this._name = name;
   }
 
@@ -726,12 +720,12 @@ export class Work extends BaseModel<NullSchemaType> {
   }
 
   /**
-   * Gets the list of data for the work.
+   * Gets the list of prescription for the work.
    *
-   * @returns The list of data for the work.
+   * @returns The list of prescription for the work.
    */
-  get data(): Readonly<Iterable<Data>> {
-    return this._data;
+  get prescriptions(): Readonly<Iterable<Prescription>> {
+    return this._prescriptions;
   }
 
   /**
@@ -744,9 +738,9 @@ export class Work extends BaseModel<NullSchemaType> {
   }
 
   /**
-   * Retrieves the most recent update time from all associated data.
+   * Retrieves the most recent update time from all associated prescription.
    *
-   * Iterates through the list of data associated with this work to find
+   * Iterates through the list of prescription associated with this work to find
    * the latest updated time.
    *
    * @returns A promise that resolves to the latest update time as a Date object.
@@ -754,21 +748,21 @@ export class Work extends BaseModel<NullSchemaType> {
 
   public async updatedAt() {
     let latest = (await timeCreated(await this.path())).getTime();
-    for (const data of this._data) {
-      latest = Math.max(latest, (await data.updatedAt()).getTime());
+    for (const prescription of this._prescriptions) {
+      latest = Math.max(latest, (await prescription.updatedAt()).getTime());
     }
     return new Date(latest);
   }
 
   /**
-   * Saves the work and its associated data to the file system.
+   * Saves the work and its associated prescription to the file system.
    *
    * @returns A promise that resolves to this instance of the `Work` class for chaining.
    */
   public async save() {
     await mkdir(await this.path(), true, true);
-    for (const data of this.data) {
-      await data.save();
+    for (const prescription of this.prescriptions) {
+      await prescription.save();
     }
 
     return this;
@@ -798,41 +792,41 @@ export class Work extends BaseModel<NullSchemaType> {
    * Loads a work from the storage.
    * @param name - The name of the work to load.
    * @returns A promise that resolves to the loaded work.
-   * @throws {Error} If the data directory is invalid.
+   * @throws {Error} If the prescription directory is invalid.
    */
   public static async load(name: string): Promise<Work> {
     const work = new Work(name);
     const path = join(await getStoragePath(), name);
-    const dataContainer: Data[] = [];
+    const prescriptions: Prescription[] = [];
 
-    for (const dataDir of await sort(await listDir(path), async (dir) =>
+    for (const prescriptionDir of await sort(await listDir(path), async (dir) =>
       (await timeCreated(dir)).getTime(),
     )) {
-      const dataName = basename(dataDir);
+      const prescriptionName = basename(prescriptionDir);
 
       let json: object;
       try {
-        json = JSON.parse(await readText(join(dataDir, "prescription.json")));
+        json = JSON.parse(await readText(join(prescriptionDir, "prescription.json")));
       } catch {
         json = {};
       }
 
-      if (!(await exists(join(dataDir, PRESCRIPTION_PDF_FILE_NAME)))) {
-        if (!(await exists(join(dataDir, dataName)))) {
-          await remove(dataDir);
+      if (!(await exists(join(prescriptionDir, PRESCRIPTION_PDF_FILE_NAME)))) {
+        if (!(await exists(join(prescriptionDir, prescriptionName)))) {
+          await remove(prescriptionDir);
           continue;
         }
 
-        const imageBuffer = await readBytes(join(dataDir, dataName));
+        const imageBuffer = await readBytes(join(prescriptionDir, prescriptionName));
         const pdfBuffer = await img2pdf(imageBuffer);
-        await writeBytes(join(dataDir, PRESCRIPTION_PDF_FILE_NAME), pdfBuffer);
+        await writeBytes(join(prescriptionDir, PRESCRIPTION_PDF_FILE_NAME), pdfBuffer);
       }
 
-      const data = new Data(dataName, work, json);
-      dataContainer.push(data);
+      const prescription = new Prescription(prescriptionName, work, json);
+      prescriptions.push(prescription);
     }
 
-    work._data = dataContainer;
+    work._prescriptions = prescriptions;
 
     return work;
   }
@@ -847,15 +841,6 @@ export class Work extends BaseModel<NullSchemaType> {
     const work = new Work(name);
     await mkdir(await work.path(), true, true);
     return work;
-  }
-
-  /**
-   * Throws an error because a work cannot be converted to JSON.
-   *
-   * @throws {Error} Throws if called
-   */
-  public async toJson(): Promise<NullSchemaType> {
-    throw new Error("Work cannot be converted to JSON.");
   }
 }
 
