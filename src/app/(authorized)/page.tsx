@@ -22,8 +22,9 @@ import {
   EllipsisVertical,
   FolderPen,
   ArrowUp,
+  Loader2,
 } from "lucide-react";
-import Input from "@/components/input";
+import ErrorInput from "@/components/error-input";
 import {
   Select,
   SelectTrigger,
@@ -42,7 +43,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import {
   Popover,
   PopoverContent,
@@ -52,6 +53,7 @@ import {
 import { load as loadWorks, Work } from "@/lib/api/storage";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
+import { Input } from "@/components/ui/input";
 
 interface WorkItemProps {
   item: Work;
@@ -268,48 +270,79 @@ export default function Page() {
   function WorkItemAdder() {
     const [workName, setWorkName] = useState("");
     const [error, setError] = useState("");
+    const [isPending, startTransition] = useTransition();
+    const disableSubmit = useMemo(() => {
+      return isPending || workName === "" || error !== "";
+    }, [isPending, workName, error]);
+
+    async function onSubmit() {
+      startTransition(async () => {
+        let work: Work;
+        try {
+          work = await Work.create(workName);
+        } catch (e) {
+          console.error(e);
+          toast.error(
+            `Something went wrong while creating work '${workName}'. Please try again later.`,
+          );
+          return;
+        }
+        works.set(workName, work);
+        setWorks(new Map(works));
+        toast.success(`Work '${workName}' created successfully.`);
+      });
+    }
 
     return (
-      <div className="flex flex-col gap-y-4">
-        <h3 className="font-semibold text-lg">Add Work</h3>
-        <Input
-          placeholder="Work Name"
-          required
-          error={error}
-          onChange={(e) => {
-            const value = e.target.value;
-            setWorkName(value);
+      <Popover>
+        <PopoverTrigger asChild>
+          <Button className="cursor-pointer">
+            <FolderPlus />
+            <span>Add Work</span>
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent>
+          <div className="flex flex-col gap-y-4">
+            <ErrorInput
+              placeholder="Work Name"
+              required
+              error={error}
+              disabled={isPending}
+              onChange={(e) => {
+                const value = e.target.value;
+                setWorkName(value);
 
-            if (works.has(value)) {
-              setError(`Work '${value}' already exists.`);
-              return;
-            }
+                if (works.has(value)) {
+                  setError(`Work '${value}' already exists.`);
+                  return;
+                }
 
-            setError("");
-          }}
-        />
-        <Button
-          className="w-full cursor-pointer"
-          disabled={workName === "" || error !== ""}
-          onClick={async () => {
-            let work: Work;
-            try {
-              work = await Work.create(workName);
-            } catch (e) {
-              console.error(e);
-              toast.error(
-                `Failed to create work '${workName}'. Please try again later.`,
-              );
-              return;
-            }
-            works.set(workName, work);
-            setWorks(new Map(works));
-            toast.success(`Work '${workName}' created successfully.`);
-          }}
-        >
-          Add
-        </Button>
-      </div>
+                setError("");
+              }}
+              onKeyDown={(e) => {
+                if (disableSubmit || e.key !== "Enter") {
+                  return;
+                }
+                onSubmit();
+              }}
+            />
+            <Button
+              className="w-full cursor-pointer content-center"
+              disabled={disableSubmit}
+              onClick={onSubmit}
+            >
+              {isPending ? (
+                <div className="flex items-center">
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  <span>Creating...</span>
+                </div>
+              ) : (
+                <span>Add</span>
+              )}
+            </Button>
+          </div>
+        </PopoverContent>
+      </Popover>
     );
   }
 
@@ -332,17 +365,7 @@ export default function Page() {
             <FolderUp />
             <span>Load Inbound Prescriptions</span>
           </Button>
-          <Popover>
-            <PopoverTrigger asChild>
-              <Button className="cursor-pointer">
-                <FolderPlus />
-                <span>Add Work</span>
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent>
-              <WorkItemAdder />
-            </PopoverContent>
-          </Popover>
+          <WorkItemAdder />
         </div>
       </div>
     </div>

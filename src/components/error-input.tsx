@@ -1,16 +1,16 @@
 "use client";
 
-import { type ComponentProps, useState, useMemo, useEffect } from "react";
+import { type ComponentProps, useState, useEffect } from "react";
 import { Input as ShadcnInput } from "@/components/ui/input";
 import { AlertCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-interface InputProps extends ComponentProps<typeof ShadcnInput> {
+interface ErrorInput extends ComponentProps<typeof ShadcnInput> {
   error?: string;
   preserveErrorSpace?: boolean;
 }
 
-export default function Input({
+export default function ErrorInput({
   error,
   preserveErrorSpace,
   required,
@@ -18,7 +18,7 @@ export default function Input({
   onBlur,
   className,
   ...props
-}: InputProps) {
+}: ErrorInput) {
   const [errorText, setErrorText] = useState(error);
   const [prevErrorText, setPrevErrorText] = useState(error);
 
