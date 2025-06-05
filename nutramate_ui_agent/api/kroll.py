@@ -44,24 +44,30 @@ def collect_inbound_data() -> storage.Work:
         time.sleep(1)
         return work
 
-    try:
-        result = subprocess.run(  # noqa: S603
-            [
-                _get_executable(),
-                "collect",
-                "--inbound",
-                str(storage.get_inbound_storage_path()),
-                "--work",
-                str(storage.get_storage_path()),
-            ],
-            text=True,
-            check=True,
-            capture_output=True,
-        )
-    except subprocess.CalledProcessError as e:
-        raise KrollError(e.stderr) from e
+    encoding: str = "utf-8"
+    cp = subprocess.run(
+        [
+            _get_executable(),
+            "collect",
+            "--inbound",
+            str(storage.get_inbound_storage_path()),
+            "--work",
+            str(storage.get_storage_path()),
+        ],
+        # cwd=working_dir,
+        capture_output=True,  # sets stdout/stderr = PIPE for us
+        text=True,  # decode bytes -> str using *encoding*
+        encoding=encoding,
+    )
 
-    return storage.load(result.stdout.split("\n")[-1].strip())
+    lines = cp.stdout.splitlines()  # single pass / no strip-restrip dance
+    last_message = lines[-1]
+
+    if cp.returncode == 1:
+        e = str(last_message).split(":")[-1].strip()
+        raise KrollError(e)
+
+    return storage.load(last_message)
 
 
 def send(data: storage.Data) -> None:
@@ -91,12 +97,17 @@ def send(data: storage.Data) -> None:
     if not data.start_over:
         args.append("--no-start-over")
 
-    try:
-        subprocess.run(  # noqa: S603
-            args,
-            capture_output=True,
-            text=True,
-            check=True,
-        )
-    except subprocess.CalledProcessError as e:
-        raise KrollError(e.stderr) from e
+    encoding: str = "utf-8"
+    cp = subprocess.run(
+        args,
+        capture_output=True,
+        text=True,
+        encoding=encoding,
+    )
+
+    lines = cp.stdout.splitlines()  # single pass / no strip-restrip dance
+    last_message = lines[-1]
+
+    if cp.returncode == 1:
+        e = str(last_message).split(":")[-1].strip()
+        raise KrollError(e)
