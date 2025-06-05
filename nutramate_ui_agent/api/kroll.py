@@ -97,12 +97,17 @@ def send(data: storage.Data) -> None:
     if not data.start_over:
         args.append("--no-start-over")
 
-    try:
-        subprocess.run(  # noqa: S603
-            args,
-            capture_output=True,
-            text=True,
-            check=True,
-        )
-    except subprocess.CalledProcessError as e:
-        raise KrollError(e.stderr) from e
+    encoding: str = "utf-8"
+    cp = subprocess.run(
+        args,
+        capture_output=True,
+        text=True,
+        encoding=encoding,
+    )
+
+    lines = cp.stdout.splitlines()  # single pass / no strip-restrip dance
+    last_message = lines[-1]
+
+    if cp.returncode == 1:
+        e = str(last_message).split(":")[-1].strip()
+        raise KrollError(e)
