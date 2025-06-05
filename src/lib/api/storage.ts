@@ -57,10 +57,41 @@ function removeEmptyFields(arg: unknown): unknown {
   return obj;
 }
 
-abstract class Replaceable<T> {
-  protected constructor(protected obj: T) {}
+abstract class BaseModel<S> {
+  protected readonly _obj: S | null;
+  protected readonly schema: z.ZodTypeAny | null;
 
-  protected abstract create(obj: T): this;
+  /**
+   * Initializes a new instance of the `BaseModel` class.
+   *
+   * @param schema - The schema used to validate the input data
+   * @param obj - The input data to be parsed into the model schema.
+   *              This data should conform to the expected structure of `schema`.
+   *              If not provided, the constructor will set `obj` to `null`.
+   *
+   * @throws {ZodError} Throws if the input data does not match the `schema`.
+   */
+  protected constructor(schema: z.ZodTypeAny, obj?: unknown) {
+    this.schema = schema;
+
+    if (obj === undefined) {
+      this._obj = null;
+      return;
+    }
+
+    this._obj = schema.parse(obj);
+  }
+
+  protected get obj(): S {
+    if (this._obj === null) {
+      throw new Error("Cannot get the object when the schema is not provided.");
+    }
+    return this._obj;
+  }
+
+  private create(obj: Partial<S>): this {
+    return this.constructor(obj, this.schema);
+  }
 
   /**
    * Creates a new instance of the model with the changes applied to the original prescription.
@@ -68,8 +99,8 @@ abstract class Replaceable<T> {
    * @param changes - The changes to apply to the original prescription.
    * @returns A new instance of the model with the changes applied.
    */
-  public replace(changes: Partial<T>): this {
-    return this.create({ ...this.obj, ...changes });
+  public replace(changes: Partial<S>): this {
+    return this.constructor({ ...this.obj, ...changes });
   }
 
   /**
@@ -79,27 +110,6 @@ abstract class Replaceable<T> {
    */
   public copy(): this {
     return this.create(this.obj);
-  }
-}
-
-abstract class BaseModel<S> extends Replaceable<S> {
-  private readonly schema: z.ZodTypeAny;
-
-  /**
-   * Initializes a new instance of the `BaseModel` class.
-   *
-   * @param obj - The input data to be parsed into the model schema.
-   *                This data should conform to the expected structure of `schema`.
-   *
-   * @throws {ZodError} Throws if the input data does not match the `schema`.
-   */
-  protected constructor(obj: unknown, schema: z.ZodTypeAny) {
-    super(schema.parse(obj));
-    this.schema = schema;
-  }
-
-  protected create(obj: Partial<S>): this {
-    return this.constructor(obj, this.schema);
   }
 
   /**
@@ -134,7 +144,7 @@ export class Doctor extends BaseModel<DoctorSchemaType> {
    * @throws {ZodError} Throws if the input object does not match the `DoctorSchema`.
    */
   constructor(obj: DoctorSchemaType) {
-    super(obj, DoctorSchema);
+    super(DoctorSchema, obj);
   }
 
   get title() {
@@ -195,7 +205,7 @@ export class Patient extends BaseModel<PatientSchemaType> {
    * @throws {ZodError} Throws if the input obj does not match the `PatientSchema`.
    */
   constructor(obj: PatientSchemaType) {
-    super(obj, PatientSchema);
+    super(PatientSchema, obj);
   }
 
   get firstName() {
@@ -278,7 +288,7 @@ export class Medicine extends BaseModel<MedicineSchemaType> {
    * @throws {ZodError} Throws if the input obj does not match the `MedicineSchema`.
    */
   constructor(obj: MedicineSchemaType) {
-    super(obj, MedicineSchema);
+    super(MedicineSchema, obj);
   }
 
   get brandName() {
@@ -462,12 +472,12 @@ export class Prescription extends BaseModel<PrescriptionSchemaType> {
   private _name: string;
   private _work: Work;
 
-  private _doctor: Doctor;
-  private _patient: Patient;
-  private _medicines: Medicine[];
+  private _doctor: Doctor | null;
+  private _patient: Patient | null;
+  private _medicines: Medicine[] | null;
 
-  private _originalPrescription: BinaryFile;
-  private _prescription: BinaryFile;
+  private _originalPrescription: BinaryFile | null;
+  private _prescription: BinaryFile | null;
 
   private _isSeen: boolean;
 
@@ -476,13 +486,13 @@ export class Prescription extends BaseModel<PrescriptionSchemaType> {
    *
    * @param name - The name of the prescription.
    * @param work - The work associated with the prescription.
-   * @param obj - The input obj to be parsed into the schema.
+   * @param obj - The input obj to be parsed into the schema. If not given, this Prescription will become a partial prescription, which doesn't allow using data getters.
    *
    * @throws {ZodError} Throws if the input data does not match the `PrescriptionSchema`.
    * @throws {Error} Throws if the name is empty.
    */
-  constructor(name: string, work: Work, obj: unknown) {
-    super(obj, PrescriptionSchema);
+  constructor(name: string, work: Work, obj?: unknown) {
+    super(PrescriptionSchema, obj);
 
     if (name.trim() === "") {
       throw new Error("Name cannot be empty.");
@@ -491,20 +501,28 @@ export class Prescription extends BaseModel<PrescriptionSchemaType> {
     this._name = name;
     this._work = work;
 
-    this._doctor = new Doctor(this.obj["Doctor-Details"]);
-    this._patient = new Patient(this.obj["Patient-Details"]);
-    this._medicines = this.obj["Medicine-Details"].map(
-      (medicine) => new Medicine(medicine),
-    );
+    this._doctor = null;
+    this._patient = null;
+    this._medicines = null;
 
-    this._originalPrescription = new BinaryFile(
-      this.path().then((path) => join(path, this.name)),
-      this,
-    );
-    this._prescription = new BinaryFile(
-      this.path().then((path) => join(path, PRESCRIPTION_PDF_FILE_NAME)),
-      this,
-    );
+    this._originalPrescription = null;
+    this._prescription = null;
+
+    if (obj !== undefined) {
+      this._doctor = new Doctor(this.obj["Doctor-Details"]);
+      this._patient = new Patient(this.obj["Patient-Details"]);
+      this._medicines = this.obj["Medicine-Details"].map(
+        (medicine) => new Medicine(medicine),
+      );
+      this._originalPrescription = new BinaryFile(
+        this.path().then((path) => join(path, this.name)),
+        this,
+      );
+      this._prescription = new BinaryFile(
+        this.path().then((path) => join(path, PRESCRIPTION_PDF_FILE_NAME)),
+        this,
+      );
+    }
 
     this._isSeen = false;
   }
@@ -517,16 +535,25 @@ export class Prescription extends BaseModel<PrescriptionSchemaType> {
     return this._work;
   }
 
-  get doctor() {
+  get doctor(): Doctor {
+    if (this._doctor === null) {
+      throw new Error("Cannot call this method for a partial prescription.");
+    }
     return this._doctor;
   }
 
-  get patient() {
+  get patient(): Patient {
+    if (this._patient === null) {
+      throw new Error("Cannot call this method for a partial prescription.");
+    }
     return this._patient;
   }
 
-  get medicines() {
-    return this._medicines as Readonly<Medicine[]>;
+  get medicines(): Readonly<Medicine[]> {
+    if (this._medicines === null) {
+      throw new Error("Cannot call this method for a partial prescription.");
+    }
+    return this._medicines;
   }
 
   get prescriptionDate() {
@@ -549,11 +576,17 @@ export class Prescription extends BaseModel<PrescriptionSchemaType> {
     return this._isSeen;
   }
 
-  get originalPrescription() {
+  get originalPrescription(): BinaryFile {
+    if (this._originalPrescription === null) {
+      throw new Error("Cannot call this method for a partial prescription.");
+    }
     return this._originalPrescription;
   }
 
-  get prescription() {
+  get prescription(): BinaryFile {
+    if (this._prescription === null) {
+      throw new Error("Cannot call this method for a partial prescription.");
+    }
     return this._prescription;
   }
 
@@ -618,7 +651,7 @@ export class Prescription extends BaseModel<PrescriptionSchemaType> {
    */
   public async reExtract() {
     return Prescription.extract(
-      await this._originalPrescription.content(),
+      await this.originalPrescription.content(),
       this.name,
       this._work,
       true,
@@ -802,7 +835,9 @@ export class Work {
 
       let json: object;
       try {
-        json = JSON.parse(await readText(join(prescriptionDir, "prescription.json")));
+        json = JSON.parse(
+          await readText(join(prescriptionDir, "prescription.json")),
+        );
       } catch {
         json = {};
       }
@@ -813,12 +848,42 @@ export class Work {
           continue;
         }
 
-        const imageBuffer = await readBytes(join(prescriptionDir, prescriptionName));
+        const imageBuffer = await readBytes(
+          join(prescriptionDir, prescriptionName),
+        );
         const pdfBuffer = await img2pdf(imageBuffer);
-        await writeBytes(join(prescriptionDir, PRESCRIPTION_PDF_FILE_NAME), pdfBuffer);
+        await writeBytes(
+          join(prescriptionDir, PRESCRIPTION_PDF_FILE_NAME),
+          pdfBuffer,
+        );
       }
 
       const prescription = new Prescription(prescriptionName, work, json);
+      prescriptions.push(prescription);
+    }
+
+    work._prescriptions = prescriptions;
+
+    return work;
+  }
+
+  /**
+   * Load a work from the storage. Each partial prescription won't contain data and calling associated methods will throw an error.
+   * This method is useful to create a work to merely access its metadata.
+   * @param name - The name of the work
+   * @returns A promise that resolves to the loaded work
+   */
+  public static async loadWithPartialPrescriptions(
+    name: string,
+  ): Promise<Work> {
+    const work = new Work(name);
+    const path = join(await getStoragePath(), name);
+    const prescriptions: Prescription[] = [];
+
+    for (const prescriptionDir of await listDir(path)) {
+      const prescriptionName = basename(prescriptionDir);
+
+      const prescription = new Prescription(prescriptionName, work);
       prescriptions.push(prescription);
     }
 
@@ -845,11 +910,11 @@ export class Work {
  *
  * @returns A promise that resolves to an iterable of loaded works.
  */
-export async function load(): Promise<Iterable<Work>> {
+export async function loadWorks(): Promise<Iterable<Work>> {
   const workContainer = [];
   for (const workDir of await listDir(await getStoragePath())) {
     const workName = basename(workDir);
-    workContainer.push(await Work.load(workName));
+    workContainer.push(await Work.loadWithPartialPrescriptions(workName));
   }
   return workContainer;
 }

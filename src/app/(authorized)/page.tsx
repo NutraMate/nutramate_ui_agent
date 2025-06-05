@@ -50,18 +50,14 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 
-import {
-  load as loadWorks,
-  type PrescriptionMetadata,
-  Work,
-} from "@/lib/api/storage";
+import { loadWorks, Work } from "@/lib/api/storage";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 
 interface WorkItemProps {
-  item: Work<PrescriptionMetadata>;
+  item: Work;
 }
 
 function WorkItem({ item }: WorkItemProps) {
@@ -174,9 +170,7 @@ function WorkItem({ item }: WorkItemProps) {
 }
 
 export default function Page() {
-  const [works, setWorks] = useState<Map<string, Work<PrescriptionMetadata>>>(
-    new Map(),
-  );
+  const [works, setWorks] = useState<Map<string, Work>>(new Map());
 
   useEffect(() => {
     (async () => {
