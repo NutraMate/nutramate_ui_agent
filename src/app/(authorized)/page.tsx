@@ -54,6 +54,7 @@ import { load as loadWorks, Work } from "@/lib/api/storage";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
+import { ScrollArea } from "@/components/ui/scroll-area";
 
 interface WorkItemProps {
   item: Work;
@@ -242,7 +243,7 @@ export default function Page() {
     }, []);
 
     return (
-      <div
+      <ScrollArea
         ref={ref}
         className="flex-grow overflow-y-auto rounded-md border bg-sidebar p-4"
       >
@@ -263,7 +264,7 @@ export default function Page() {
             <ArrowUp />
           </Button>
         )}
-      </div>
+      </ScrollArea>
     );
   }
 
