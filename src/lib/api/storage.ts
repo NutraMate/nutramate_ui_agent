@@ -509,6 +509,14 @@ export class Prescription extends BaseModel<PrescriptionSchemaType> {
     this._isSeen = false;
   }
 
+  get name() {
+    return this._name;
+  }
+
+  get work() {
+    return this._work;
+  }
+
   get doctor() {
     return this._doctor;
   }
@@ -547,6 +555,10 @@ export class Prescription extends BaseModel<PrescriptionSchemaType> {
 
   get prescription() {
     return this._prescription;
+  }
+
+  public async path() {
+    return join(await this._work.path(), this.name);
   }
 
   /**
@@ -833,7 +845,7 @@ export class Work {
  *
  * @returns A promise that resolves to an iterable of loaded works.
  */
-export async function load(): Promise<Iterable<Work<PrescriptionMetadata>>> {
+export async function load(): Promise<Iterable<Work>> {
   const workContainer = [];
   for (const workDir of await listDir(await getStoragePath())) {
     const workName = basename(workDir);
