@@ -9,15 +9,11 @@ import {
   readText,
   remove,
   timeCreated,
-  timeUpdated,
+  timeUpdated as timeUpdatedAction,
   writeBytes,
   writeText,
 } from "@/app/actions/rpc/file-system";
-import {
-  getStoragePath as getStoragePathAction,
-  loadWorkNames,
-  type loadWorkPathsOptions,
-} from "@/app/actions/storage";
+import { getStoragePath as getStoragePathAction } from "@/app/actions/storage";
 import { img2pdf } from "@/utils/image";
 import { basename, sort } from "@/utils";
 import { extractPrescription } from "./extractor";
@@ -52,18 +48,11 @@ abstract class BaseModel<S> {
    * @param schema - The schema used to validate the input data
    * @param obj - The input data to be parsed into the model schema.
    *              This data should conform to the expected structure of `schema`.
-   *              If not provided, the constructor will set `obj` to `null`.
    *
    * @throws {ZodError} Throws if the input data does not match the `schema`.
    */
-  protected constructor(schema: z.ZodTypeAny, obj?: unknown) {
+  protected constructor(schema: z.ZodTypeAny, obj: unknown) {
     this.schema = schema;
-
-    if (obj === undefined) {
-      this._obj = null;
-      return;
-    }
-
     this._obj = schema.parse(obj);
   }
 
@@ -457,12 +446,12 @@ export class Prescription extends BaseModel<PrescriptionSchemaType> {
   private _name: string;
   private _work: Work;
 
-  private _doctor: Doctor | null;
-  private _patient: Patient | null;
-  private _medicines: Medicine[] | null;
+  private _doctor: Doctor;
+  private _patient: Patient;
+  private _medicines: Medicine[];
 
-  private _originalPrescription: BinaryFile | null;
-  private _prescription: BinaryFile | null;
+  private _originalPrescription: BinaryFile;
+  private _prescription: BinaryFile;
 
   private _isSeen: boolean;
 
@@ -471,12 +460,12 @@ export class Prescription extends BaseModel<PrescriptionSchemaType> {
    *
    * @param name - The name of the prescription.
    * @param work - The work associated with the prescription.
-   * @param obj - The input obj to be parsed into the schema. If not given, this Prescription will become a partial prescription, which doesn't allow using data getters.
+   * @param obj - The input obj to be parsed into the schema.
    *
    * @throws {ZodError} Throws if the input data does not match the `PrescriptionSchema`.
    * @throws {Error} Throws if the name is empty.
    */
-  constructor(name: string, work: Work, obj?: unknown) {
+  constructor(name: string, work: Work, obj: unknown) {
     super(PrescriptionSchema, obj);
 
     if (name.trim() === "") {
@@ -486,28 +475,19 @@ export class Prescription extends BaseModel<PrescriptionSchemaType> {
     this._name = name;
     this._work = work;
 
-    this._doctor = null;
-    this._patient = null;
-    this._medicines = null;
-
-    this._originalPrescription = null;
-    this._prescription = null;
-
-    if (obj !== undefined) {
-      this._doctor = new Doctor(this.obj["Doctor-Details"]);
-      this._patient = new Patient(this.obj["Patient-Details"]);
-      this._medicines = this.obj["Medicine-Details"].map(
-        (medicine) => new Medicine(medicine),
-      );
-      this._originalPrescription = new BinaryFile(
-        this.path().then((path) => join(path, this.name)),
-        this,
-      );
-      this._prescription = new BinaryFile(
-        this.path().then((path) => join(path, PRESCRIPTION_PDF_FILE_NAME)),
-        this,
-      );
-    }
+    this._doctor = new Doctor(this.obj["Doctor-Details"]);
+    this._patient = new Patient(this.obj["Patient-Details"]);
+    this._medicines = this.obj["Medicine-Details"].map(
+      (medicine) => new Medicine(medicine),
+    );
+    this._originalPrescription = new BinaryFile(
+      this.path().then((path) => join(path, this.name)),
+      this,
+    );
+    this._prescription = new BinaryFile(
+      this.path().then((path) => join(path, PRESCRIPTION_PDF_FILE_NAME)),
+      this,
+    );
 
     this._isSeen = false;
   }
@@ -521,23 +501,14 @@ export class Prescription extends BaseModel<PrescriptionSchemaType> {
   }
 
   get doctor(): Doctor {
-    if (this._doctor === null) {
-      throw new Error("Cannot call this method for a partial prescription.");
-    }
     return this._doctor;
   }
 
   get patient(): Patient {
-    if (this._patient === null) {
-      throw new Error("Cannot call this method for a partial prescription.");
-    }
     return this._patient;
   }
 
   get medicines(): Readonly<Medicine[]> {
-    if (this._medicines === null) {
-      throw new Error("Cannot call this method for a partial prescription.");
-    }
     return this._medicines;
   }
 
@@ -562,16 +533,10 @@ export class Prescription extends BaseModel<PrescriptionSchemaType> {
   }
 
   get originalPrescription(): BinaryFile {
-    if (this._originalPrescription === null) {
-      throw new Error("Cannot call this method for a partial prescription.");
-    }
     return this._originalPrescription;
   }
 
   get prescription(): BinaryFile {
-    if (this._prescription === null) {
-      throw new Error("Cannot call this method for a partial prescription.");
-    }
     return this._prescription;
   }
 
@@ -583,8 +548,8 @@ export class Prescription extends BaseModel<PrescriptionSchemaType> {
    * Gets the last modified time of the prescription.
    * @returns A promise that resolves to the last modified time as a Date object.
    */
-  public async updatedAt() {
-    return await timeUpdated(await this.path());
+  public async timeUpdated() {
+    return await timeUpdatedAction(await this.path());
   }
 
   /**
@@ -760,10 +725,10 @@ export class Work {
    * @returns A promise that resolves to the latest update time as a Date object.
    */
 
-  public async updatedAt() {
+  public async timeUpdated() {
     let latest = (await timeCreated(await this.path())).getTime();
     for (const prescription of this._prescriptions) {
-      latest = Math.max(latest, (await prescription.updatedAt()).getTime());
+      latest = Math.max(latest, (await prescription.timeUpdated()).getTime());
     }
     return new Date(latest);
   }
@@ -851,60 +816,6 @@ export class Work {
 
     return work;
   }
-
-  /**
-   * Load a work from the storage. Each partial prescription won't contain data and calling associated methods will throw an error.
-   * This method is useful to create a work to merely access its metadata.
-   * @param name - The name of the work
-   * @returns A promise that resolves to the loaded work
-   */
-  public static async loadWithPartialPrescriptions(
-    name: string,
-  ): Promise<Work> {
-    const work = new Work(name);
-    const path = join(await getStoragePath(), name);
-    const prescriptions: Prescription[] = [];
-
-    for (const prescriptionDir of await listDir(path)) {
-      const prescriptionName = basename(prescriptionDir);
-
-      const prescription = new Prescription(prescriptionName, work);
-      prescriptions.push(prescription);
-    }
-
-    work._prescriptions = prescriptions;
-
-    return work;
-  }
-
-  /**
-   * Creates a new work in the storage.
-   *
-   * @param name - The name of the work to create.
-   * @returns A promise that resolves to the created work.
-   */
-  public static async create(name: string) {
-    const work = new Work(name);
-    await mkdir(await work.path(), true, true);
-    return work;
-  }
-}
-
-type fetchWorkOptions = loadWorkPathsOptions;
-
-/**
- * Fetch all works from the storage.
- *
- * @returns A promise that resolves to an iterable of fetched works.
- */
-export async function fetchWorks(
-  options?: fetchWorkOptions,
-): Promise<Iterable<Work>> {
-  const workContainer = [];
-  for (const workName of await loadWorkNames(options)) {
-    workContainer.push(await Work.loadWithPartialPrescriptions(workName));
-  }
-  return workContainer;
 }
 
 let storagePath: string | null = null;

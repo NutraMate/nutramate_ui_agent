@@ -50,41 +50,26 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 
-import { fetchWorks, Work } from "@/lib/api/work";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Work } from "@/lib/api/work";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import {
+  createWork,
+  fetchWorkMetadata,
+  type WorkMetadata,
+} from "../actions/storage";
 
-interface WorkItemProps {
-  item: Work;
-}
-
-function WorkItem({ item }: WorkItemProps) {
-  const [workStats, setWorkStats] = useState<null | {
-    lastUpdatedAt: Date;
-    numDocuments: number;
-    numCompletedDocuments: number;
-  }>(null);
-
-  useEffect(() => {
-    (async () => {
-      setWorkStats({
-        lastUpdatedAt: await item.updatedAt(),
-        numDocuments: Array.from(item.prescriptions).length,
-        numCompletedDocuments: (
-          await Promise.all(
-            Array.from(item.prescriptions).map((d) => d.isSentSuccessfully()),
-          )
-        ).filter(Boolean).length,
-      });
-    })();
-  }, [item.prescriptions, item.updatedAt]);
-
+function WorkItem({
+  name,
+  numDocuments,
+  numCompletedDocuments,
+  timeUpdated,
+}: WorkMetadata) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-2xl">{item.name}</CardTitle>
+        <CardTitle className="text-2xl">{name}</CardTitle>
         <CardAction className="flex items-center gap-x-2">
           <Button className="cursor-pointer bg-primary">
             <ExternalLink />
@@ -116,53 +101,35 @@ function WorkItem({ item }: WorkItemProps) {
       <CardContent className="flex flex-col gap-y-3">
         <div className="flex items-center gap-x-3">
           <FileText />
-          {workStats ? (
-            <div className="flex gap-x-1">
-              <p className="font-bold">{workStats.numDocuments}</p>
-              <p>Documents</p>
-            </div>
-          ) : (
-            <Skeleton className="h-4 w-1/2" />
-          )}
+          <div className="flex gap-x-1">
+            <p className="font-bold">{numDocuments}</p>
+            <p>Documents</p>
+          </div>
         </div>
         <div className="flex items-center gap-x-3">
           <Clock />
-          {workStats ? (
-            <div className="flex w-full items-center gap-x-1">
-              <p>Updated</p>
-              <p className="font-bold">
-                {formatDistanceToNow(workStats.lastUpdatedAt, {
-                  addSuffix: true,
-                })}
-              </p>
-            </div>
-          ) : (
-            <Skeleton className="h-4 w-1/2" />
-          )}
+          <div className="flex w-full items-center gap-x-1">
+            <p>Updated</p>
+            <p className="font-bold">
+              {formatDistanceToNow(timeUpdated, {
+                addSuffix: true,
+              })}
+            </p>
+          </div>
         </div>
       </CardContent>
       <CardFooter>
         <div className="w-full space-y-1.5">
-          {workStats ? (
-            <div className="flex justify-between text-sm">
-              <Label className="text-muted-foreground">Completed</Label>
-              <p className="font-bold">
-                {workStats.numCompletedDocuments}/{workStats.numDocuments}
-              </p>
-            </div>
-          ) : (
-            <Skeleton className="h-4 w-full" />
-          )}
-          {workStats ? (
-            <Progress
-              value={
-                (workStats.numCompletedDocuments / workStats.numDocuments) * 100
-              }
-              className="w-full"
-            />
-          ) : (
-            <Skeleton className="h-4 w-full" />
-          )}
+          <div className="flex justify-between text-sm">
+            <Label className="text-muted-foreground">Completed</Label>
+            <p className="font-bold">
+              {numCompletedDocuments}/{numDocuments}
+            </p>
+          </div>
+          <Progress
+            value={(numCompletedDocuments / numDocuments) * 100}
+            className="w-full"
+          />
         </div>
       </CardFooter>
     </Card>
@@ -170,18 +137,16 @@ function WorkItem({ item }: WorkItemProps) {
 }
 
 export default function Page() {
-  const [works, setWorks] = useState<Map<string, Work>>(new Map());
+  const [works, setWorks] = useState<Map<string, WorkMetadata>>(new Map());
 
   const [searchTerm, setSearchTerm] = useState("");
-  const [sortBy, setSortBy] = useState<
-    "name" | "numDocuments" | "timeUpdated" | "numCompletedDocuments"
-  >("name");
+  const [sortBy, setSortBy] = useState<keyof WorkMetadata>("name");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
   const [isFetchingWorks, startFetchingWorks] = useTransition();
 
   useEffect(() => {
     startFetchingWorks(async () => {
-      const works = await fetchWorks({
+      const works = await fetchWorkMetadata({
         searchTerm,
         sortBy,
         sortOrder,
@@ -275,7 +240,7 @@ export default function Page() {
       >
         <div className="grid grid-cols-4 gap-4">
           {Array.from(works.values()).map((work) => (
-            <WorkItem key={work.name} item={work} />
+            <WorkItem key={work.name} {...work} />
           ))}
         </div>
 
@@ -304,9 +269,9 @@ export default function Page() {
 
     async function onSubmit() {
       startTransition(async () => {
-        let work: Work;
+        let work: WorkMetadata;
         try {
-          work = await Work.create(workName);
+          work = await createWork(workName);
         } catch (e) {
           console.error(e);
           toast.error(

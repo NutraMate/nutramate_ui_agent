@@ -5,10 +5,17 @@ import { join } from "node:path";
 import { basename } from "@/utils";
 import { Work } from "@/lib/api/work";
 
-export interface loadWorkPathsOptions {
+export interface fetchWorkMetadataOptions {
   searchTerm?: string;
   sortBy?: "name" | "numDocuments" | "numCompletedDocuments" | "timeUpdated";
   sortOrder?: "asc" | "desc";
+}
+
+export interface WorkMetadata {
+  name: string;
+  numDocuments: number;
+  numCompletedDocuments: number;
+  timeUpdated: Date;
 }
 
 /**
@@ -17,15 +24,14 @@ export interface loadWorkPathsOptions {
  * The returned work names can be filtered by a search term and sorted by
  * name, number of documents, number of completed documents, or time updated.
  *
- * @param options - The options to load the work names with.
  * @param searchTerm The search term to filter work names by.
  * @param sortBy The field to sort work names by. Defaults to "name".
  * @param sortOrder The order to sort work names in. Defaults to "asc".
  * @returns A promise that resolves to the list of work names.
  */
-export async function loadWorkNames(
-  options?: loadWorkPathsOptions,
-): Promise<string[]> {
+export async function fetchWorkMetadata(
+  options?: fetchWorkMetadataOptions,
+): Promise<WorkMetadata[]> {
   const { searchTerm, sortBy = "name", sortOrder = "asc" } = options || {};
 
   let workPaths = await listDir(await getStoragePath());
@@ -36,72 +42,76 @@ export async function loadWorkNames(
     );
   }
 
+  const workMetadataContainer: WorkMetadata[] = await Promise.all(
+    workPaths.map(async (path) => {
+      const name = basename(path);
+      const work = new Work(name);
+
+      return {
+        name,
+        numDocuments: Array.from(work.prescriptions).length,
+        numCompletedDocuments: (
+          await Promise.all(
+            Array.from(work.prescriptions).map(async (prescription) =>
+              prescription.isSentSuccessfully(),
+            ),
+          )
+        ).filter(Boolean).length,
+        timeUpdated: await work.timeUpdated(),
+      };
+    }),
+  );
+
   switch (sortBy) {
     case "name": {
-      workPaths.sort((a, b) => {
-        const aName = basename(a);
-        const bName = basename(b);
-        const comparison = aName.localeCompare(bName);
+      workMetadataContainer.sort((a, b) => {
+        const comparison = a.name.localeCompare(b.name);
         return sortOrder === "asc" ? comparison : -comparison;
       });
       break;
     }
     case "numDocuments": {
-      const workPathsWithCounts = await Promise.all(
-        workPaths.map(async (path) => ({
-          path,
-          count: (await listDir(path)).length,
-        })),
-      );
-
-      workPathsWithCounts.sort((a, b) => {
-        const comparison = a.count - b.count;
+      workMetadataContainer.sort((a, b) => {
+        const comparison = a.numDocuments - b.numDocuments;
         return sortOrder === "asc" ? comparison : -comparison;
       });
-
-      workPaths = workPathsWithCounts.map((item) => item.path);
       break;
     }
     case "numCompletedDocuments": {
-      const workPathsWithCounts = await Promise.all(
-        workPaths.map(async (path) => {
-          const work = await Work.loadWithPartialPrescriptions(basename(path));
-          const successful = await Promise.all(
-            Array.from(work.prescriptions).map((prescription) =>
-              prescription.isSentSuccessfully(),
-            ),
-          );
-          return { path, count: successful.filter(Boolean).length };
-        }),
-      );
-
-      workPathsWithCounts.sort((a, b) => {
-        const comparison = a.count - b.count;
+      workMetadataContainer.sort((a, b) => {
+        const comparison = a.numCompletedDocuments - b.numCompletedDocuments;
         return sortOrder === "asc" ? comparison : -comparison;
       });
-
-      workPaths = workPathsWithCounts.map(({ path }) => path);
       break;
     }
     case "timeUpdated": {
-      const workPathsWithTimes = await Promise.all(
-        workPaths.map(async (path) => {
-          const work = await Work.loadWithPartialPrescriptions(basename(path));
-          return { path, timeUpdated: await work.updatedAt() };
-        }),
-      );
-
-      workPathsWithTimes.sort((a, b) => {
-        const comparison = a.timeUpdated.getTime() - b.timeUpdated.getTime();
+      workMetadataContainer.sort((a, b) => {
+        const comparison = b.timeUpdated.getTime() - a.timeUpdated.getTime();
         return sortOrder === "asc" ? comparison : -comparison;
       });
-
-      workPaths = workPathsWithTimes.map(({ path }) => path);
       break;
     }
   }
 
-  return workPaths.map((path) => basename(path));
+  return workMetadataContainer;
+}
+
+/**
+ * Creates a new work in the storage.
+ *
+ * @param name - The name of the work to create.
+ * @returns A promise that resolves to the created work.
+ */
+export async function createWork(name: string): Promise<WorkMetadata> {
+  const work = new Work(name);
+  await mkdir(await work.path(), true, true);
+
+  return {
+    name,
+    numDocuments: 0,
+    numCompletedDocuments: 0,
+    timeUpdated: new Date(),
+  };
 }
 
 let storagePath: string | null = null;
