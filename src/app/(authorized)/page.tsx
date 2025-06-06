@@ -174,7 +174,7 @@ export default function Page() {
 
   const [searchTerm, setSearchTerm] = useState("");
   const [sortBy, setSortBy] = useState<
-    "name" | "numDocuments" | "numCompletedDocuments" | "timeUpdated"
+    "name" | "numDocuments" | "timeUpdated" | "numCompletedDocuments"
   >("name");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
 
