@@ -144,18 +144,25 @@ export default function Page() {
     numCompletedDocuments,
     timeUpdated,
   }: WorkMetadata) {
+    const [isPending, setIsPending] = useState(false);
+
     return (
       <Card>
         <CardHeader>
           <CardTitle className="text-2xl">{name}</CardTitle>
           <CardAction className="flex items-center gap-x-2">
-            <Button className="cursor-pointer bg-primary">
+            <Button className="cursor-pointer bg-primary" disabled={isPending}>
               <ExternalLink />
               Open
             </Button>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" className="cursor-pointer">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="cursor-pointer"
+                  disabled={isPending}
+                >
                   <EllipsisVertical />
                 </Button>
               </DropdownMenuTrigger>
@@ -166,13 +173,23 @@ export default function Page() {
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   className="cursor-pointer"
-                  onClick={() =>
-                    toast.promise(archiveWork(name), {
-                      loading: `Archiving work '${name}'...`,
-                      success: `Work '${name}' archived successfully.`,
-                      error: `Something went wrong while archiving work '${name}'. Please try again later.`,
-                    })
-                  }
+                  onClick={() => {
+                    toast.promise(
+                      async () => {
+                        setIsPending(true);
+                        try {
+                          await archiveWork(name);
+                        } finally {
+                          setIsPending(false);
+                        }
+                      },
+                      {
+                        loading: `Archiving work '${name}'...`,
+                        success: `Work '${name}' archived successfully.`,
+                        error: `Something went wrong while archiving work '${name}'. Please try again later.`,
+                      },
+                    );
+                  }}
                 >
                   <Archive className="text-inherit" />
                   Archive
@@ -182,9 +199,13 @@ export default function Page() {
                   onClick={() => {
                     toast.promise(
                       async () => {
-                        await deleteWork(name);
-                        works.delete(name);
-                        setWorks(new Map(works));
+                        try {
+                          await deleteWork(name);
+                          works.delete(name);
+                          setWorks(new Map(works));
+                        } finally {
+                          setIsPending(false);
+                        }
                       },
                       {
                         loading: `Deleting work '${name}'...`,

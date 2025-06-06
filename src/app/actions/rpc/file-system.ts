@@ -9,6 +9,7 @@ import {
   rm,
   cp,
   access,
+  rename as fsRename,
 } from "node:fs/promises";
 import { join } from "node:path";
 
@@ -186,4 +187,13 @@ export async function copy(
  */
 export async function size(path: string): Promise<number> {
   return (await stat(path)).size;
+}
+
+/**
+ * Renames a file or directory.
+ * @param src - The path of the file or directory to rename.
+ * @param dst - The new path of the file or directory.
+ */
+export async function rename(src: string, dst: string): Promise<void> {
+  await fsRename(src, dst);
 }
