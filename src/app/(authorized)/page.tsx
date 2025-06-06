@@ -162,7 +162,7 @@ export default function Page() {
       if (newName === name) {
         return "New name cannot be the same as the old name.";
       }
-      if (works.keys().some((n) => n === newName)) {
+      if (works.has(newName)) {
         return "A work with this name already exists.";
       }
       return "";
@@ -172,8 +172,9 @@ export default function Page() {
       return isPending || newName === "" || error !== "";
     }, [isPending, newName, error]);
 
-    function onSubmit() {
+    async function onSubmit() {
       setIsPending(true);
+
       const promise = renameWork(name, newName)
         .then(fetchWorks)
         .then(setWorks)
