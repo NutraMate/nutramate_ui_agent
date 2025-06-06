@@ -15,7 +15,7 @@ import {
 } from "@/app/actions/rpc/file-system";
 import {
   getStoragePath as getStoragePathAction,
-  loadWorkPaths,
+  loadWorkNames,
   type loadWorkPathsOptions,
 } from "@/app/actions/storage";
 import { img2pdf } from "@/utils/image";
@@ -890,19 +890,18 @@ export class Work {
   }
 }
 
-type loadWorkOptions = loadWorkPathsOptions;
+type fetchWorkOptions = loadWorkPathsOptions;
 
 /**
- * Loads all works from the storage.
+ * Fetch all works from the storage.
  *
- * @returns A promise that resolves to an iterable of loaded works.
+ * @returns A promise that resolves to an iterable of fetched works.
  */
-export async function loadWorks(
-  options?: loadWorkOptions,
+export async function fetchWorks(
+  options?: fetchWorkOptions,
 ): Promise<Iterable<Work>> {
   const workContainer = [];
-  for (const workDir of await loadWorkPaths(options)) {
-    const workName = basename(workDir);
+  for (const workName of await loadWorkNames(options)) {
     workContainer.push(await Work.loadWithPartialPrescriptions(workName));
   }
   return workContainer;

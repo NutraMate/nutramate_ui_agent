@@ -12,18 +12,18 @@ export interface loadWorkPathsOptions {
 }
 
 /**
- * Loads the paths of all works in the storage directory.
+ * Loads the names of all works in the storage directory.
  *
- * The returned work paths can be filtered by a search term and sorted by
+ * The returned work names can be filtered by a search term and sorted by
  * name, number of documents, number of completed documents, or time updated.
  *
- * @param {Object} [options] - The options to load the work paths with.
- * @param searchTerm The search term to filter work paths by.
- * @param sortBy The field to sort work paths by. Defaults to "name".
- * @param sortOrder The order to sort work paths in. Defaults to "asc".
- * @returns A promise that resolves to the list of work paths.
+ * @param options - The options to load the work names with.
+ * @param searchTerm The search term to filter work names by.
+ * @param sortBy The field to sort work names by. Defaults to "name".
+ * @param sortOrder The order to sort work names in. Defaults to "asc".
+ * @returns A promise that resolves to the list of work names.
  */
-export async function loadWorkPaths(
+export async function loadWorkNames(
   options?: loadWorkPathsOptions,
 ): Promise<string[]> {
   const { searchTerm, sortBy = "name", sortOrder = "asc" } = options || {};
@@ -101,7 +101,7 @@ export async function loadWorkPaths(
     }
   }
 
-  return workPaths;
+  return workPaths.map((path) => basename(path));
 }
 
 let storagePath: string | null = null;

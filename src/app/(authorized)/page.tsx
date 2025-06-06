@@ -50,7 +50,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 
-import { loadWorks, Work } from "@/lib/api/work";
+import { fetchWorks, Work } from "@/lib/api/work";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
@@ -177,16 +177,17 @@ export default function Page() {
     "name" | "numDocuments" | "timeUpdated" | "numCompletedDocuments"
   >("name");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
+  const [isFetchingWorks, startFetchingWorks] = useTransition();
 
   useEffect(() => {
-    (async () => {
-      const works = await loadWorks({
+    startFetchingWorks(async () => {
+      const works = await fetchWorks({
         searchTerm,
         sortBy,
         sortOrder,
       });
       setWorks(new Map(Array.from(works).map((w) => [w.name, w])));
-    })();
+    });
   }, [searchTerm, sortBy, sortOrder]);
 
   function SearchToolBar() {
