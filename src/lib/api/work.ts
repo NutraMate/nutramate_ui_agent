@@ -1,7 +1,6 @@
-import { join, extname, parse, normalize } from "node:path";
+import { join, extname, parse } from "node:path";
 import { z } from "zod";
 import {
-  copy,
   exists,
   listDir,
   mkdir,
@@ -726,7 +725,7 @@ export class Work {
    */
 
   public async timeUpdated() {
-    let latest = (await timeCreated(await this.path())).getTime();
+    let latest = (await timeUpdatedAction(await this.path())).getTime();
     for (const prescription of this._prescriptions) {
       latest = Math.max(latest, (await prescription.timeUpdated()).getTime());
     }
@@ -745,26 +744,6 @@ export class Work {
     }
 
     return this;
-  }
-
-  public async delete() {
-    await remove(await this.path());
-  }
-
-  public async archive() {
-    copy(
-      await this.path(),
-      normalize(join(await getStoragePath(), "..", "archive", this.name)),
-    );
-  }
-
-  /**
-   * Checks if a work exists.
-   * @param name - The name of the work to check.
-   * @returns A promise that resolves to true if the work exists, false otherwise.
-   */
-  public static async has(name: string): Promise<boolean> {
-    return exists(join(await getStoragePath(), name));
   }
 
   /**

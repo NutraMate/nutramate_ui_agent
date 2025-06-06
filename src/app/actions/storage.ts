@@ -1,7 +1,13 @@
 "use server";
 
-import { listDir, mkdir, rootDir } from "@/app/actions/rpc/file-system";
-import { join } from "node:path";
+import {
+  copy,
+  listDir,
+  mkdir,
+  remove,
+  rootDir,
+} from "@/app/actions/rpc/file-system";
+import { join, normalize } from "node:path";
 import { basename } from "@/utils";
 import { Work } from "@/lib/api/work";
 
@@ -112,6 +118,32 @@ export async function createWork(name: string): Promise<WorkMetadata> {
     numCompletedDocuments: 0,
     timeUpdated: new Date(),
   };
+}
+
+/**
+ * Archives a work by moving its directory to the "archive" directory.
+ *
+ * @param name - The name of the work to archive.
+ * @returns A promise that resolves to void when the work has been archived.
+ */
+export async function archiveWork(name: string): Promise<void> {
+  const work = new Work(name);
+  await copy(
+    await work.path(),
+    normalize(join(await getStoragePath(), "..", "archive", name)),
+  );
+}
+
+/**
+ * Deletes a work from the storage.
+ *
+ * @param name - The name of the work to delete.
+ * @returns A promise that resolves when the work has been successfully deleted.
+ */
+
+export async function deleteWork(name: string): Promise<void> {
+  const work = new Work(name);
+  await remove(await work.path());
 }
 
 let storagePath: string | null = null;

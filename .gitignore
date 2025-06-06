@@ -2,6 +2,7 @@
 
 # database
 storage
+archive
 
 # dependencies
 /node_modules
@@ -46,9 +47,6 @@ next-env.d.ts
 # IDE
 .idea
 .vscode
-
-# flowbite
-.flowbite-react
 
 # Python
 venv

@@ -50,91 +50,16 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 
-import { Work } from "@/lib/api/work";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
+  archiveWork,
   createWork,
+  deleteWork,
   fetchWorkMetadata,
   type WorkMetadata,
 } from "../actions/storage";
-
-function WorkItem({
-  name,
-  numDocuments,
-  numCompletedDocuments,
-  timeUpdated,
-}: WorkMetadata) {
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-2xl">{name}</CardTitle>
-        <CardAction className="flex items-center gap-x-2">
-          <Button className="cursor-pointer bg-primary">
-            <ExternalLink />
-            Open
-          </Button>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" className="cursor-pointer">
-                <EllipsisVertical />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent>
-              <DropdownMenuItem className="cursor-pointer">
-                <FolderPen className="text-inherit" />
-                Rename
-              </DropdownMenuItem>
-              <DropdownMenuItem className="cursor-pointer">
-                <Archive className="text-inherit" />
-                Archive
-              </DropdownMenuItem>
-              <DropdownMenuItem className="cursor-pointer text-destructive">
-                <Trash2 className="text-inherit" />
-                Delete
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </CardAction>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-y-3">
-        <div className="flex items-center gap-x-3">
-          <FileText />
-          <div className="flex gap-x-1">
-            <p className="font-bold">{numDocuments}</p>
-            <p>Documents</p>
-          </div>
-        </div>
-        <div className="flex items-center gap-x-3">
-          <Clock />
-          <div className="flex w-full items-center gap-x-1">
-            <p>Updated</p>
-            <p className="font-bold">
-              {formatDistanceToNow(timeUpdated, {
-                addSuffix: true,
-              })}
-            </p>
-          </div>
-        </div>
-      </CardContent>
-      <CardFooter>
-        <div className="w-full space-y-1.5">
-          <div className="flex justify-between text-sm">
-            <Label className="text-muted-foreground">Completed</Label>
-            <p className="font-bold">
-              {numCompletedDocuments}/{numDocuments}
-            </p>
-          </div>
-          <Progress
-            value={(numCompletedDocuments / numDocuments) * 100}
-            className="w-full"
-          />
-        </div>
-      </CardFooter>
-    </Card>
-  );
-}
 
 export default function Page() {
   const [works, setWorks] = useState<Map<string, WorkMetadata>>(new Map());
@@ -210,6 +135,107 @@ export default function Page() {
           </div>
         </div>
       </div>
+    );
+  }
+
+  function WorkItem({
+    name,
+    numDocuments,
+    numCompletedDocuments,
+    timeUpdated,
+  }: WorkMetadata) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-2xl">{name}</CardTitle>
+          <CardAction className="flex items-center gap-x-2">
+            <Button className="cursor-pointer bg-primary">
+              <ExternalLink />
+              Open
+            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" className="cursor-pointer">
+                  <EllipsisVertical />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent>
+                <DropdownMenuItem className="cursor-pointer">
+                  <FolderPen className="text-inherit" />
+                  Rename
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  className="cursor-pointer"
+                  onClick={() =>
+                    toast.promise(archiveWork(name), {
+                      loading: `Archiving work '${name}'...`,
+                      success: `Work '${name}' archived successfully.`,
+                      error: `Something went wrong while archiving work '${name}'. Please try again later.`,
+                    })
+                  }
+                >
+                  <Archive className="text-inherit" />
+                  Archive
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  className="cursor-pointer text-destructive"
+                  onClick={() => {
+                    toast.promise(
+                      async () => {
+                        await deleteWork(name);
+                        works.delete(name);
+                        setWorks(new Map(works));
+                      },
+                      {
+                        loading: `Deleting work '${name}'...`,
+                        success: `Work '${name}' deleted successfully.`,
+                        error: `Something went wrong while deleting work '${name}'. Please try again later.`,
+                      },
+                    );
+                  }}
+                >
+                  <Trash2 className="text-inherit" />
+                  Delete
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </CardAction>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-y-3">
+          <div className="flex items-center gap-x-3">
+            <FileText />
+            <div className="flex gap-x-1">
+              <p className="font-bold">{numDocuments}</p>
+              <p>Documents</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-x-3">
+            <Clock />
+            <div className="flex w-full items-center gap-x-1">
+              <p>Updated</p>
+              <p className="font-bold">
+                {formatDistanceToNow(timeUpdated, {
+                  addSuffix: true,
+                })}
+              </p>
+            </div>
+          </div>
+        </CardContent>
+        <CardFooter>
+          <div className="w-full space-y-1.5">
+            <div className="flex justify-between text-sm">
+              <Label className="text-muted-foreground">Completed</Label>
+              <p className="font-bold">
+                {numCompletedDocuments}/{numDocuments}
+              </p>
+            </div>
+            <Progress
+              value={(numCompletedDocuments / numDocuments) * 100}
+              className="w-full"
+            />
+          </div>
+        </CardFooter>
+      </Card>
     );
   }
 
