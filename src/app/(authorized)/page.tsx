@@ -69,6 +69,7 @@ import {
   AlertDialogFooter,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { cn } from "@/lib/utils";
 
 export default function Page() {
   const [works, setWorks] = useState<Map<string, WorkMetadata>>(new Map());
@@ -345,10 +346,24 @@ export default function Page() {
         ref={ref}
         className="flex-grow overflow-y-auto rounded-md border bg-sidebar p-4"
       >
-        <div className="grid grid-cols-4 gap-4">
-          {Array.from(works.values()).map((work) => (
-            <WorkItem key={work.name} {...work} />
-          ))}
+        <div
+          className={cn(
+            works.size === 0
+              ? "-translate-1/2 absolute top-1/2 left-1/2"
+              : "grid grid-cols-4 gap-4",
+          )}
+        >
+          {works.size === 0 ? (
+            <div className="flex flex-col items-center justify-center gap-y-2 text-center text-muted-foreground">
+              <FileText className="size-20" />
+              No works found. <br />
+              Create a new work to get started.
+            </div>
+          ) : (
+            Array.from(works.values()).map((work) => (
+              <WorkItem key={work.name} {...work} />
+            ))
+          )}
         </div>
 
         {showScrollTop && (
