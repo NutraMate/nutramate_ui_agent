@@ -50,7 +50,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 
-import { loadWorks, Work } from "@/lib/api/storage";
+import { loadWorks, Work } from "@/lib/api/work";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
@@ -172,12 +172,22 @@ function WorkItem({ item }: WorkItemProps) {
 export default function Page() {
   const [works, setWorks] = useState<Map<string, Work>>(new Map());
 
+  const [searchTerm, setSearchTerm] = useState("");
+  const [sortBy, setSortBy] = useState<
+    "name" | "numDocuments" | "numCompletedDocuments" | "timeUpdated"
+  >("name");
+  const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
+
   useEffect(() => {
     (async () => {
-      const works = await loadWorks();
+      const works = await loadWorks({
+        searchTerm,
+        sortBy,
+        sortOrder,
+      });
       setWorks(new Map(Array.from(works).map((w) => [w.name, w])));
     })();
-  }, []);
+  }, [searchTerm, sortBy, sortOrder]);
 
   function SearchToolBar() {
     return (
@@ -191,21 +201,30 @@ export default function Page() {
               type="search"
               placeholder="Search..."
               className="w-full pl-10"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
             />
           </div>
 
           <div className="flex items-center gap-2 whitespace-nowrap">
             <Label className="text-muted-foreground">Sort By</Label>
-            <Select defaultValue="0">
+            <Select
+              defaultValue="name"
+              onValueChange={(value) => setSortBy(value as typeof sortBy)}
+            >
               <SelectTrigger className="cursor-pointer">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 <SelectGroup>
-                  <SelectItem value="0">Name</SelectItem>
-                  <SelectItem value="1">Number of Documents</SelectItem>
-                  <SelectItem value="2">Time Updated</SelectItem>
-                  <SelectItem value="3">Progress</SelectItem>
+                  <SelectItem value="name">Name</SelectItem>
+                  <SelectItem value="timeUpdated">Time Updated</SelectItem>
+                  <SelectItem value="numDocuments">
+                    Number of Documents
+                  </SelectItem>
+                  <SelectItem value="numCompletedDocuments">
+                    Number of Completed Documents
+                  </SelectItem>
                 </SelectGroup>
               </SelectContent>
             </Select>
@@ -215,7 +234,13 @@ export default function Page() {
             <Label htmlFor="descending" className="text-muted-foreground">
               Descending
             </Label>
-            <Switch id="descending" className="cursor-pointer" />
+            <Switch
+              id="descending"
+              className="cursor-pointer"
+              onCheckedChange={(checked) =>
+                setSortOrder(checked ? "desc" : "asc")
+              }
+            />
           </div>
         </div>
       </div>

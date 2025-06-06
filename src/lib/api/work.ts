@@ -1,5 +1,3 @@
-"use client";
-
 import { join, extname, parse, normalize } from "node:path";
 import { z } from "zod";
 import {
@@ -10,37 +8,24 @@ import {
   readBytes,
   readText,
   remove,
-  rootDir,
   timeCreated,
   timeUpdated,
   writeBytes,
   writeText,
 } from "@/app/actions/rpc/file-system";
+import {
+  getStoragePath as getStoragePathAction,
+  loadWorkPaths,
+  type loadWorkPathsOptions,
+} from "@/app/actions/storage";
 import { img2pdf } from "@/utils/image";
-import { sort } from "@/utils";
+import { basename, sort } from "@/utils";
 import { extractPrescription } from "./extractor";
 import yaml from "yaml";
 
 const PRESCRIPTION_PDF_FILE_NAME = "sample.pdf";
 
 const DEFAULT_DATE = new Date(2000, 0, 1);
-
-/**
- * Returns the last part of the path.
- *
- * @param path - The path to return the last part of.
- * @returns The last part of the path.
- *
- * @example
- * basename("/foo/bar") // "bar"
- * basename("/foo/bar.txt") // "bar.txt"
- * basename("/foo/bar/baz") // "baz"
- */
-function basename(path: string): string {
-  const normalized = path.replace(/\\/g, "/");
-  const parts = normalized.split("/");
-  return parts[parts.length - 1];
-}
 
 function removeEmptyFields(arg: unknown): unknown {
   if (typeof arg !== "object" || arg === null || Array.isArray(arg)) {
@@ -905,28 +890,29 @@ export class Work {
   }
 }
 
+type loadWorkOptions = loadWorkPathsOptions;
+
 /**
  * Loads all works from the storage.
  *
  * @returns A promise that resolves to an iterable of loaded works.
  */
-export async function loadWorks(): Promise<Iterable<Work>> {
+export async function loadWorks(
+  options?: loadWorkOptions,
+): Promise<Iterable<Work>> {
   const workContainer = [];
-  for (const workDir of await listDir(await getStoragePath())) {
+  for (const workDir of await loadWorkPaths(options)) {
     const workName = basename(workDir);
     workContainer.push(await Work.loadWithPartialPrescriptions(workName));
   }
   return workContainer;
 }
 
-const getStoragePath = (() => {
-  let path: string | null = null;
+let storagePath: string | null = null;
 
-  return async () => {
-    if (path === null) {
-      path = join(await rootDir(), "storage");
-      await mkdir(path, true, true);
-    }
-    return path;
-  };
-})();
+async function getStoragePath(): Promise<string> {
+  if (storagePath === null) {
+    storagePath = await getStoragePathAction();
+  }
+  return storagePath;
+}
