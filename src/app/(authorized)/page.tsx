@@ -58,8 +58,17 @@ import {
   createWork,
   deleteWork,
   fetchWorkMetadata,
+  renameWork,
   type WorkMetadata,
 } from "../actions/storage";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogFooter,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 export default function Page() {
   const [works, setWorks] = useState<Map<string, WorkMetadata>>(new Map());
@@ -69,14 +78,15 @@ export default function Page() {
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
   const [isFetchingWorks, startFetchingWorks] = useTransition();
 
+  async function fetchWorks() {
+    const works = await fetchWorkMetadata({ searchTerm, sortBy, sortOrder });
+    return new Map(Array.from(works).map((w) => [w.name, w]));
+  }
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: We need to update works when the search tool bar changes
   useEffect(() => {
     startFetchingWorks(async () => {
-      const works = await fetchWorkMetadata({
-        searchTerm,
-        sortBy,
-        sortOrder,
-      });
-      setWorks(new Map(Array.from(works).map((w) => [w.name, w])));
+      setWorks(await fetchWorks());
     });
   }, [searchTerm, sortBy, sortOrder]);
 
@@ -144,51 +154,104 @@ export default function Page() {
     numCompletedDocuments,
     timeUpdated,
   }: WorkMetadata) {
+    const [isDialogOpen, setIsDialogOpen] = useState(false);
+    const [newName, setNewName] = useState("");
     const [isPending, setIsPending] = useState(false);
+
+    const error = useMemo(() => {
+      if (newName === name) {
+        return "New name cannot be the same as the old name.";
+      }
+      if (works.keys().some((n) => n === newName)) {
+        return "A work with this name already exists.";
+      }
+      return "";
+    }, [name, newName]);
+
+    const disableSubmit = useMemo(() => {
+      return isPending || newName === "" || error !== "";
+    }, [isPending, newName, error]);
+
+    function onSubmit() {
+      setIsPending(true);
+      const promise = renameWork(name, newName)
+        .then(fetchWorks)
+        .then(setWorks)
+        .finally(() => {
+          setIsPending(false);
+          setNewName("");
+          setIsDialogOpen(false);
+        });
+
+      toast.promise(promise, {
+        loading: `Renaming work from '${name}' to '${newName}'...`,
+        success: `Work '${name}' has been renamed to '${newName}' successfully.`,
+        error: `Something went wrong while renaming work from '${name}' to '${newName}'. Please try again later.`,
+      });
+    }
 
     return (
       <Card>
         <CardHeader>
+          <AlertDialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+            <AlertDialogTitle />
+            <AlertDialogContent>
+              <ErrorInput
+                placeholder="New Work Name"
+                required
+                error={error}
+                onChange={(e) => setNewName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (disableSubmit || e.key !== "Enter") {
+                    return;
+                  }
+                  onSubmit();
+                }}
+              />
+              <AlertDialogFooter>
+                <AlertDialogCancel onClick={() => setNewName("")}>
+                  Cancel
+                </AlertDialogCancel>
+                <AlertDialogAction disabled={disableSubmit} onClick={onSubmit}>
+                  Rename
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
           <CardTitle className="text-2xl">{name}</CardTitle>
           <CardAction className="flex items-center gap-x-2">
-            <Button className="cursor-pointer bg-primary" disabled={isPending}>
+            <Button className="bg-primary" disabled={isPending}>
               <ExternalLink />
               Open
             </Button>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="cursor-pointer"
-                  disabled={isPending}
-                >
+                <Button variant="ghost" size="icon" disabled={isPending}>
                   <EllipsisVertical />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent>
-                <DropdownMenuItem className="cursor-pointer">
+                <DropdownMenuItem
+                  className="cursor-pointer"
+                  onClick={() => setIsDialogOpen(true)}
+                >
                   <FolderPen className="text-inherit" />
                   Rename
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   className="cursor-pointer"
                   onClick={() => {
-                    toast.promise(
-                      async () => {
-                        setIsPending(true);
-                        try {
-                          await archiveWork(name);
-                        } finally {
-                          setIsPending(false);
-                        }
-                      },
-                      {
-                        loading: `Archiving work '${name}'...`,
-                        success: `Work '${name}' archived successfully.`,
-                        error: `Something went wrong while archiving work '${name}'. Please try again later.`,
-                      },
-                    );
+                    setIsPending(true);
+
+                    const promise = archiveWork(name).finally(() => {
+                      setIsPending(false);
+                    });
+
+                    toast.promise(promise, {
+                      loading: `Archiving work '${name}'...`,
+                      success: `Work '${name}' has been archived successfully.`,
+                      error: `Something went wrong while archiving work '${name}'. Please try again later.`,
+                    });
                   }}
                 >
                   <Archive className="text-inherit" />
@@ -197,22 +260,18 @@ export default function Page() {
                 <DropdownMenuItem
                   className="cursor-pointer text-destructive"
                   onClick={() => {
-                    toast.promise(
-                      async () => {
-                        try {
-                          await deleteWork(name);
-                          works.delete(name);
-                          setWorks(new Map(works));
-                        } finally {
-                          setIsPending(false);
-                        }
-                      },
-                      {
-                        loading: `Deleting work '${name}'...`,
-                        success: `Work '${name}' deleted successfully.`,
-                        error: `Something went wrong while deleting work '${name}'. Please try again later.`,
-                      },
-                    );
+                    const promise = deleteWork(name)
+                      .then(fetchWorks)
+                      .then(setWorks)
+                      .finally(() => {
+                        setIsPending(false);
+                      });
+
+                    toast.promise(promise, {
+                      loading: `Deleting work '${name}'...`,
+                      success: `Work '${name}' has been deleted successfully.`,
+                      error: `Something went wrong while deleting work '${name}'. Please try again later.`,
+                    });
                   }}
                 >
                   <Trash2 className="text-inherit" />
@@ -297,7 +356,7 @@ export default function Page() {
               ref.current?.scrollTo({ top: 0, behavior: "smooth" })
             }
             size="icon"
-            className="-translate-x-1/2 sticky bottom-0 left-1/2 cursor-pointer rounded-full shadow-md"
+            className="-translate-x-1/2 sticky bottom-0 left-1/2 rounded-full shadow-md"
           >
             <ArrowUp />
           </Button>
@@ -308,27 +367,32 @@ export default function Page() {
 
   function WorkItemAdder() {
     const [workName, setWorkName] = useState("");
-    const [error, setError] = useState("");
-    const [isPending, startTransition] = useTransition();
+    const [isPending, setIsPending] = useState(false);
+
+    const error = useMemo(() => {
+      if (works.has(workName)) {
+        return "Work name already exists.";
+      }
+      return "";
+    }, [workName]);
     const disableSubmit = useMemo(() => {
       return isPending || workName === "" || error !== "";
     }, [isPending, workName, error]);
 
     async function onSubmit() {
-      startTransition(async () => {
-        let work: WorkMetadata;
-        try {
-          work = await createWork(workName);
-        } catch (e) {
-          console.error(e);
-          toast.error(
-            `Something went wrong while creating work '${workName}'. Please try again later.`,
-          );
-          return;
-        }
-        works.set(workName, work);
-        setWorks(new Map(works));
-        toast.success(`Work '${workName}' created successfully.`);
+      setIsPending(true);
+      const promise = createWork(workName)
+        .then(fetchWorks)
+        .then(setWorks)
+        .finally(() => {
+          setIsPending(false);
+          setWorkName("");
+        });
+
+      toast.promise(promise, {
+        loading: `Creating work '${workName}'...`,
+        success: `Work '${workName}' has been created successfully.`,
+        error: `Something went wrong while creating work '${workName}'. Please try again later.`,
       });
     }
 
@@ -347,17 +411,7 @@ export default function Page() {
               required
               error={error}
               disabled={isPending}
-              onChange={(e) => {
-                const value = e.target.value;
-                setWorkName(value);
-
-                if (works.has(value)) {
-                  setError(`Work '${value}' already exists.`);
-                  return;
-                }
-
-                setError("");
-              }}
+              onChange={(e) => setWorkName(e.target.value)}
               onKeyDown={(e) => {
                 if (disableSubmit || e.key !== "Enter") {
                   return;
@@ -394,13 +448,12 @@ export default function Page() {
         <div className="flex justify-end gap-x-4">
           <Button
             variant="outline"
-            className="cursor-pointer"
             onClick={() => toast.error("This feature is not implemented yet")}
           >
             <Printer />
             <span>Scan Prescriptions</span>
           </Button>
-          <Button variant="outline" className="cursor-pointer">
+          <Button variant="outline">
             <FolderUp />
             <span>Load Inbound Prescriptions</span>
           </Button>

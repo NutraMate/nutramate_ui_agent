@@ -5,6 +5,7 @@ import {
   listDir,
   mkdir,
   remove,
+  rename,
   rootDir,
 } from "@/app/actions/rpc/file-system";
 import { join, normalize } from "node:path";
@@ -132,6 +133,12 @@ export async function archiveWork(name: string): Promise<void> {
     await work.path(),
     normalize(join(await getStoragePath(), "..", "archive", name)),
   );
+}
+
+export async function renameWork(name: string, newName: string): Promise<void> {
+  const work = new Work(name);
+  const newWork = new Work(newName);
+  await rename(await work.path(), await newWork.path());
 }
 
 /**
