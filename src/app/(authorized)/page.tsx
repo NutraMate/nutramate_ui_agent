@@ -209,7 +209,7 @@ export default function Page() {
           <div className="flex items-center gap-2 whitespace-nowrap">
             <Label className="text-muted-foreground">Sort By</Label>
             <Select
-              defaultValue="name"
+              value={sortBy}
               onValueChange={(value) => setSortBy(value as typeof sortBy)}
             >
               <SelectTrigger className="cursor-pointer">
