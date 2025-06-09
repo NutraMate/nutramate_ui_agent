@@ -80,12 +80,17 @@ export default function Page() {
   const [isFetchingWorks, startFetchingWorks] = useTransition();
 
   async function fetchWorks() {
+    // await new Promise((resolve) => setTimeout(resolve, 5000));
     const works = await fetchWorkMetadata({ searchTerm, sortBy, sortOrder });
     return new Map(Array.from(works).map((w) => [w.name, w]));
   }
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: We need to update works when the search tool bar changes
   useEffect(() => {
+    if (works.size === 0) {
+      return;
+    }
+
     startFetchingWorks(async () => {
       setWorks(await fetchWorks());
     });
@@ -341,16 +346,24 @@ export default function Page() {
       };
     }, []);
 
+    const pendingClassName =
+      "-translate-1/2 absolute top-1/2 left-1/2 flex flex-col items-center justify-center gap-y-2 text-center text-muted-foreground";
+
     return (
       <ScrollArea
         ref={ref}
         className="flex-grow overflow-y-auto rounded-md border bg-sidebar p-4"
       >
-        {works.size === 0 ? (
-          <div className="-translate-1/2 absolute top-1/2 left-1/2 flex flex-col items-center justify-center gap-y-2 text-center text-muted-foreground">
+        {works.size === 0 && !isFetchingWorks ? (
+          <div className={pendingClassName}>
             <FileText className="size-20" />
             No works found. <br />
             Create a new work to get started.
+          </div>
+        ) : isFetchingWorks ? (
+          <div className={cn(pendingClassName, "gap-y-0")}>
+            <Loader2 className="size-10 animate-spin" />
+            Loading works...
           </div>
         ) : (
           <div className="grid grid-cols-4 gap-4">
