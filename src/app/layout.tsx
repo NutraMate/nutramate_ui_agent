@@ -40,9 +40,9 @@ export default function RootLayout({
             disableTransitionOnChange
           >
             {children}
+            <Toaster position="top-right" richColors closeButton />
           </ThemeProvider>
         </SidebarProvider>
-        <Toaster position="top-right" richColors closeButton />
       </body>
     </html>
   );
