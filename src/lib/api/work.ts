@@ -11,7 +11,7 @@ import {
   timeUpdated as timeUpdatedAction,
   writeBytes,
   writeText,
-} from "@/app/actions/rpc/file-system";
+} from "@/app/actions/io/file-system";
 import { getStoragePath as getStoragePathAction } from "@/app/actions/storage";
 import { img2pdf } from "@/utils/image";
 import { basename, sort } from "@/utils";

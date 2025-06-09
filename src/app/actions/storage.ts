@@ -7,7 +7,7 @@ import {
   remove,
   rename,
   rootDir,
-} from "@/app/actions/rpc/file-system";
+} from "@/app/actions/io/file-system";
 import { join, normalize } from "node:path";
 import { basename } from "@/utils";
 import { Work } from "@/lib/api/work";

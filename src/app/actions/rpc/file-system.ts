@@ -1,24 +1,14 @@
 "use server";
 
-import {
-  readFile,
-  writeFile,
-  stat,
-  readdir,
-  mkdir as fsMkdir,
-  rm,
-  cp,
-  access,
-  rename as fsRename,
-} from "node:fs/promises";
-import { join } from "node:path";
+import { execute } from ".";
+import z from "zod";
 
 /**
  * Returns the root directory of the file system.
  * @returns The root directory.
  */
 export async function rootDir(): Promise<string> {
-  return process.cwd();
+  return await execute("root_dir", [], z.string());
 }
 
 /**
@@ -27,7 +17,7 @@ export async function rootDir(): Promise<string> {
  * @returns The content of the file.
  */
 export async function readText(path: string): Promise<string> {
-  return readFile(path, "utf-8");
+  return await execute("read_text", [path], z.string());
 }
 
 /**
@@ -35,9 +25,8 @@ export async function readText(path: string): Promise<string> {
  * @param path - The path of the file to read.
  * @returns The content of the file as a Buffer.
  */
-
 export async function readBytes(path: string): Promise<Buffer> {
-  return readFile(path);
+  return await execute("read_bytes", [path], z.instanceof(Buffer));
 }
 
 /**
@@ -46,7 +35,7 @@ export async function readBytes(path: string): Promise<Buffer> {
  * @param text - The text to write to the file.
  */
 export async function writeText(path: string, text: string): Promise<void> {
-  await writeFile(path, text);
+  await execute("write_text", [path, text], z.null());
 }
 
 /**
@@ -55,7 +44,7 @@ export async function writeText(path: string, text: string): Promise<void> {
  * @param bytes - The Buffer to write to the file.
  */
 export async function writeBytes(path: string, bytes: Buffer): Promise<void> {
-  await writeFile(path, bytes);
+  await execute("write_bytes", [path, bytes], z.null());
 }
 
 /**
@@ -64,12 +53,7 @@ export async function writeBytes(path: string, bytes: Buffer): Promise<void> {
  * @returns true if the file exists, false otherwise.
  */
 export async function exists(path: string): Promise<boolean> {
-  try {
-    await access(path);
-    return true;
-  } catch {
-    return false;
-  }
+  return await execute("exists", [path], z.boolean());
 }
 
 /**
@@ -78,7 +62,7 @@ export async function exists(path: string): Promise<boolean> {
  * @returns true if the path is a file, false otherwise.
  */
 export async function isFile(path: string): Promise<boolean> {
-  return (await stat(path)).isFile();
+  return await execute("is_file", [path], z.boolean());
 }
 
 /**
@@ -87,7 +71,7 @@ export async function isFile(path: string): Promise<boolean> {
  * @returns true if the path is a directory, false otherwise.
  */
 export async function isDir(path: string): Promise<boolean> {
-  return (await stat(path)).isDirectory();
+  return !(await isFile(path));
 }
 
 /**
@@ -96,10 +80,7 @@ export async function isDir(path: string): Promise<boolean> {
  * @returns An array of file and directory paths.
  */
 export async function listDir(path: string): Promise<string[]> {
-  if (!(await exists(path))) {
-    return [];
-  }
-  return (await readdir(path)).map((name) => join(path, name));
+  return await execute("listdir", [path], z.array(z.string()));
 }
 
 /**
@@ -113,15 +94,7 @@ export async function mkdir(
   parents = true,
   existOk = false,
 ): Promise<void> {
-  try {
-    await fsMkdir(path, { recursive: parents });
-  } catch (err: unknown) {
-    const error = err as NodeJS.ErrnoException;
-
-    if (!existOk || error.code !== "EEXIST") {
-      throw error;
-    }
-  }
+  await execute("mkdir", [path, parents, existOk], z.null());
 }
 
 /**
@@ -130,7 +103,7 @@ export async function mkdir(
  * @param missingOk - If true, do not throw an error if the file or directory does not exist. Defaults to false.
  */
 export async function remove(path: string, missingOk = false): Promise<void> {
-  await rm(path, { recursive: true, force: missingOk });
+  await execute("remove", [path, missingOk], z.null());
 }
 
 /**
@@ -139,7 +112,7 @@ export async function remove(path: string, missingOk = false): Promise<void> {
  * @returns A promise that resolves to the last modified time as a Date object.
  */
 export async function timeUpdated(path: string): Promise<Date> {
-  return (await stat(path)).mtime;
+  return await execute("time_updated", [path], z.coerce.date());
 }
 
 /**
@@ -148,7 +121,7 @@ export async function timeUpdated(path: string): Promise<Date> {
  * @returns A promise that resolves to the creation time as a Date object.
  */
 export async function timeCreated(path: string): Promise<Date> {
-  return (await stat(path)).birthtime;
+  return await execute("time_created", [path], z.coerce.date());
 }
 
 /**
@@ -158,12 +131,7 @@ export async function timeCreated(path: string): Promise<Date> {
  * @throws {Error} Throws if the path is not a directory.
  */
 export async function isEmpty(path: string): Promise<boolean> {
-  const stats = await stat(path);
-  if (stats.isFile()) {
-    throw new Error("Path is not a directory.");
-  }
-
-  return (await readdir(path)).length === 0;
+  return await execute("is_empty", [path], z.boolean());
 }
 
 /**
@@ -177,7 +145,7 @@ export async function copy(
   dst: string,
   existOk = false,
 ): Promise<void> {
-  await cp(src, dst, { recursive: true, force: true, errorOnExist: !existOk });
+  await execute("copy", [src, dst, existOk], z.null());
 }
 
 /**
@@ -186,7 +154,7 @@ export async function copy(
  * @returns A promise that resolves to the size of the file or directory in bytes.
  */
 export async function size(path: string): Promise<number> {
-  return (await stat(path)).size;
+  return await execute("size", [path], z.number());
 }
 
 /**
@@ -195,5 +163,5 @@ export async function size(path: string): Promise<number> {
  * @param dst - The new path of the file or directory.
  */
 export async function rename(src: string, dst: string): Promise<void> {
-  await fsRename(src, dst);
+  await execute("rename", [src, dst], z.null());
 }
