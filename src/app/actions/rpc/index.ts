@@ -1,3 +1,5 @@
+"use server";
+
 import { sio } from "@/server";
 import { cookies } from "next/headers";
 import type { z } from "zod";
@@ -114,7 +116,6 @@ export async function execute<T>(
  */
 
 export async function init(clientId: string) {
-  "use server";
   const cookieStore = await cookies();
 
   cookieStore.set({
@@ -124,4 +125,15 @@ export async function init(clientId: string) {
     secure: false,
     sameSite: "lax",
   });
+}
+
+/**
+ * Checks if the RPC system is initialized
+ *
+ * @returns A promise that resolves to true if the RPC system
+ * is initialized, false otherwise
+ */
+export async function isInitialized() {
+  const cookieStore = await cookies();
+  return cookieStore.has(CLIENT_ID_KEY);
 }
