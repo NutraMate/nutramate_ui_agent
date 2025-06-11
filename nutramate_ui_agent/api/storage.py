@@ -745,12 +745,17 @@ def load_all() -> Iterable[WorkMetadata]:
         if work_dir.is_file():
             continue
 
+        latest = work_dir.stat().st_mtime
+        count = 0
+        for d in work_dir.iterdir():
+            latest = max(latest, d.stat().st_mtime)
+            count += 1
+
         yield WorkMetadata(
             name=work_dir.name,
-            num_documents=sum(1 for p in work_dir.iterdir() if p.is_dir()),
-            updated_at=datetime.fromtimestamp(work_dir.stat().st_mtime).astimezone(),
+            num_documents=count,
+            updated_at=datetime.fromtimestamp(latest).astimezone(),
         )
-
 
 def create(name: str) -> WorkMetadata:
     """Create a new work.
