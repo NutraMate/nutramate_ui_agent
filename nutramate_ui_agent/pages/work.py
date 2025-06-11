@@ -1147,7 +1147,7 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
             PrescriptionSelector()
 
         components.PDFViewer(
-            field_data.value.corrected_prescription_file.data,
+            field_data.value.corrected_prescription_file,
             style={
                 "width": "100%",
                 "height": "100%",
