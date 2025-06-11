@@ -4,7 +4,6 @@
 
 import logging
 from http import HTTPStatus
-from typing import Final
 
 import httpx
 from httpx import Response

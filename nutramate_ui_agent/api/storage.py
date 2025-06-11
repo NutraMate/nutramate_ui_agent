@@ -390,8 +390,11 @@ class Data(RequiredMixin, BaseModel, Replaceable):
         """
         return get_args(AdjudicationDecision)
 
-    def save(self) -> None:
-        """Save data to work."""
+    def save(self) -> Self:
+        """Save data to work.
+
+        :return: This data instance for chaining
+        """
         self.path.mkdir(parents=True, exist_ok=True)
 
         write_text(
@@ -400,6 +403,8 @@ class Data(RequiredMixin, BaseModel, Replaceable):
         )
 
         logger.info("Data %s saved: %s", self.title, self.path)
+
+        return self
 
     def delete(self) -> None:
         """Delete data from work."""
@@ -459,15 +464,20 @@ class Work(Replaceable, MutableSequence[Data]):
         """
         self._data.append(value)
 
-    def save(self) -> None:
-        """Save the work to storage."""
+    def save(self) -> Self:
+        """Save the work to storage.
+
+        :return: This work instance for chaining
+        """
         if len(self) == 0:
-            return
+            return self
 
         for d in self.data:
             d.save()
 
         logger.info("Work %s saved: %s", self.name, self._path)
+
+        return self
 
     def clear_data(self) -> None:
         """Clear all prescriptions from this work."""

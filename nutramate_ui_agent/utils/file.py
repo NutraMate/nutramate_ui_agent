@@ -5,7 +5,7 @@ from typing import Self, override
 
 from pydantic import BaseModel, PrivateAttr
 
-from nutramate_ui_agent.api.crypto import decrypt
+from nutramate_ui_agent.api.crypto import read_bytes
 from nutramate_ui_agent.utils.interfaces import Replaceable
 
 __all__ = ["File"]
@@ -36,7 +36,7 @@ class File(BaseModel, Replaceable):
         if isinstance(self._data, bytes):
             return self._data
 
-        self._data = decrypt(self._data)
+        self._data = read_bytes(self._data)
         return self._data
 
     @override

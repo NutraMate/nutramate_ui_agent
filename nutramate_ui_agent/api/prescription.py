@@ -343,7 +343,6 @@ def _get_extraction_path(name: str, *, data_name: str) -> Path:
 
 def _save(file: File, response_json: object, sample: bytes, work_name: str) -> None:
     path = storage.get_data_file_path(work_name, data_name=file.name)
-
     write_bytes(path, file.data)
     logger.info("Saved %s to %s", file.name, path)
 

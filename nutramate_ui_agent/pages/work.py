@@ -53,6 +53,20 @@ overlay_message: solara.Reactive[str | None] = solara.reactive(None)
 continue_with_error = solara.reactive(value=False)
 
 
+def _handle_overlay(func: Callable[P, T]) -> Callable[P, T]:
+    def wrapper(*args: P.args, **kwargs: P.kwargs) -> T:
+        show_overlay.value = True
+
+        try:
+            return func(*args, **kwargs)
+        finally:
+            show_overlay.value = False
+            overlay_progress.value = None
+            overlay_message.value = None
+
+    return wrapper
+
+
 def _get_medicines() -> Iterable[storage.Medicine]:
     for m in field_medicines.value:
         if m.is_deleted:
@@ -93,6 +107,8 @@ def _init(work_name: str) -> None:
 
 
 def _save() -> None:
+    start = time.time()
+
     field_data.value = field_data.value.replace(
         medicines=[*field_medicines.value],
         medicine_index=medicine_index.value,
@@ -110,22 +126,16 @@ def _save() -> None:
         logger.exception("")
         raise
 
-
-def _save_all() -> None:
-    try:
-        if len(work.value) > 0:
-            _save()
-
-        work.value.save()
-    except Exception:
-        alert.error(f"Something went wrong while saving the work '{work.value.name}'.")
-        logger.exception("")
-        raise
+    logger.info(
+        "Prescription '%s' saved in %.6f seconds.",
+        field_data.value.title,
+        time.time() - start,
+    )
 
 
 @listeners.on_home
 def _reset() -> None:
-    _save_all()
+    _save()
 
     data_index.value = 0
     medicine_index.value = 0
@@ -153,6 +163,8 @@ def _navigate(index: int) -> None:
     if index == data_index.value:
         return
 
+    _save()
+
     work.value[data_index.value] = field_data.value.replace(
         medicines=[*field_medicines.value],
         medicine_index=medicine_index.value,
@@ -166,15 +178,12 @@ def _navigate(index: int) -> None:
     medicine_index.value = field_data.value.medicine_index
     field_medicines.value = field_data.value.medicines
 
-    _save_all()
-
     logger.info("Navigated to %dth data", index + 1)
 
 
 def _submit(index: int) -> None:
     logger.debug("Submitting data to Kroll: %s", str(field_data.value))
 
-    _save_all()
     _navigate(index)
     data = field_data.value
 
@@ -191,20 +200,6 @@ def _submit(index: int) -> None:
         raise
     else:
         alert.success(f"Prescription '{data.title}' sent successfully!")
-
-
-def _handle_overlay(func: Callable[P, T]) -> Callable[P, T]:
-    def wrapper(*args: P.args, **kwargs: P.kwargs) -> T:
-        show_overlay.value = True
-
-        try:
-            return func(*args, **kwargs)
-        finally:
-            show_overlay.value = False
-            overlay_progress.value = None
-            overlay_message.value = None
-
-    return wrapper
 
 
 @components.component
@@ -355,9 +350,10 @@ def Medicines() -> None:  # noqa: C901, PLR0915
         if not any(_get_medicines()) or medicine_index.value <= 0:
             return
 
+        _save()
+
         medicine_index.value -= 1
 
-        _save()
         update_item(is_seen=True)
 
     @handle_error(router=router)
@@ -368,9 +364,10 @@ def Medicines() -> None:  # noqa: C901, PLR0915
         ):
             return
 
+        _save()
+
         medicine_index.value += 1
 
-        _save()
         update_item(is_seen=True)
 
     with solara.Column(gap="0", style={"height": "100%"}):
@@ -458,8 +455,6 @@ def Medicines() -> None:  # noqa: C901, PLR0915
                                     max(0, len(list(_get_medicines())) - 1),
                                 )
 
-                                _save()
-
                             with solara.Tooltip(f"Delete {medicine.brand_name}"):
                                 solara.Button(
                                     medicine.name, on_click=on_delete, block=True
@@ -511,8 +506,6 @@ def Medicines() -> None:  # noqa: C901, PLR0915
                                     medicines=new_medicines
                                 )
                                 field_medicines.value = new_medicines
-
-                                _save()
 
                             with solara.Tooltip(f"Add {medicine.brand_name}"):
                                 solara.Button(
@@ -879,8 +872,10 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
         if len(data) == 0:
             return
 
+        for d in data:
+            d.save()
+
         work.value = storage.Work(name=work_name, data=data)
-        work.value.save()
 
         data_index.value = 0
         field_data.value = work.value[data_index.value]
@@ -1002,10 +997,9 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
                     name=work_name,
                     data=[
                         *work.value.data,
-                        p.to_data(work_name=work_name).replace(is_seen=i == 0),
+                        p.to_data(work_name=work_name).replace(is_seen=i == 0).save(),
                     ],
                 )
-                work.value.save()
 
                 overlay_message.value = f"Scanning the {to_ordinal(i + 2)} document..."
                 end = time.time()
@@ -1046,8 +1040,9 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
     def re_extract() -> None:
         start = time.time()
 
+        _save()
+
         logger.info("Re-extracting the prescription...")
-        _save_all()
 
         data = extract_files([field_data.value.prescription_file], overwrite=True)
 
@@ -1056,8 +1051,6 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
         medicine_index.value = 0
         field_medicines.value = field_data.value.medicines
 
-        _save_all()
-
         end = time.time()
         logger.info("Re-extracted the prescription in %.6f seconds.", end - start)
 
@@ -1065,8 +1058,9 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
     def re_extract_all() -> None:
         start = time.time()
 
+        _save()
+
         logger.info("Re-extracting all prescriptions...")
-        _save_all()
 
         work.value = work.value.replace(
             data=extract_files(
@@ -1079,8 +1073,6 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
         field_data.value = work.value[data_index.value]
         medicine_index.value = 0
         field_medicines.value = field_data.value.medicines
-
-        _save_all()
 
         end = time.time()
         logger.info("Re-extracted all prescriptions in %.6f seconds.", end - start)
@@ -1157,7 +1149,9 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
             @handle_error(router=router)
             def on_more(files: list[File]) -> None:
                 start = time.time()
-                _save_all()
+
+                _save()
+
                 old_work = work.value
 
                 data = extract_files(files)
@@ -1170,8 +1164,6 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
                 field_data.value = work.value[data_index.value]
                 medicine_index.value = 0
                 field_medicines.value = field_data.value.medicines
-
-                _save_all()
 
                 alert.success(f"Added {len(data)} more prescription(s).")
 
