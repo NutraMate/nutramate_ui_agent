@@ -132,7 +132,7 @@ def Page() -> None:  # noqa: C901, PLR0915
             ):
                 with solara.Row():
                     solara.Text("Number of Documents:", style={"font-weight": "bold"})
-                    solara.Text(str(len(work))).meta(ref="num_documents")
+                    solara.Text(str(work["num_documents"])).meta(ref="num_documents")
 
                 with solara.Row():
                     solara.Text("Updated At:", style={"font-weight": "bold"})

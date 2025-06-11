@@ -801,7 +801,7 @@ def archive(name: str) -> None:
     if not has(name):
         raise ValueError(f"Work '{name}' does not exist")
 
-    shutil.move(path, get_archive_path() / name)
+    shutil.copytree(path, get_archive_path() / name, dirs_exist_ok=True)
     logger.info("Work '%s' archived: %s", name, path)
 
 
