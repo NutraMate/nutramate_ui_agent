@@ -43,10 +43,7 @@ def to_encrypted_file_name(name: str) -> str:
     :param name: The file name to encrypt
     :return: The encrypted file name
     """
-    if name.endswith(SUFFIX) or _is_testing():
-        return name
-
-    return name + SUFFIX
+    return name
 
 
 def from_encrypted_file_name(name: str) -> str:
@@ -57,10 +54,7 @@ def from_encrypted_file_name(name: str) -> str:
     :param name: The file name with the encryption suffix.
     :return: The original file name with the suffix removed.
     """
-    if _is_testing():
-        return name
-
-    return name.removesuffix(SUFFIX)
+    return name
 
 
 def to_encrypted_path(path: Path) -> Path:
@@ -73,10 +67,7 @@ def to_encrypted_path(path: Path) -> Path:
     :param path: The original file path.
     :return: A new path with the encryption suffix added.
     """
-    if _is_testing():
-        return path
-
-    return path.with_name(to_encrypted_file_name(path.name))
+    return path
 
 
 def from_encrypted_path(path: Path) -> Path:
@@ -87,10 +78,7 @@ def from_encrypted_path(path: Path) -> Path:
     :param path: The path with the encryption suffix.
     :return: The original file path with the suffix removed.
     """
-    if _is_testing():
-        return path
-
-    return path.with_name(from_encrypted_file_name(path.name))
+    return path
 
 
 @overload
@@ -169,7 +157,7 @@ def write_text(path: Path, data: str) -> None:
     :param path: The path to the file to write
     :param data: The data to write to the file
     """
-    to_encrypted_path(path).write_bytes(encrypt(data))
+    path.write_text(data)
 
 
 def write_bytes(path: Path, data: bytes) -> None:
@@ -182,7 +170,7 @@ def write_bytes(path: Path, data: bytes) -> None:
     :param path: The path to the file to write
     :param data: The data to write to the file
     """
-    to_encrypted_path(path).write_bytes(encrypt(data))
+    path.write_bytes(data)
 
 
 def read_text(path: Path) -> str:
@@ -195,7 +183,7 @@ def read_text(path: Path) -> str:
     :param path: The path to the file to read
     :return: The decrypted text
     """
-    return decrypt(path).decode()
+    return path.read_text()
 
 
 def read_bytes(path: Path) -> bytes:
@@ -208,4 +196,4 @@ def read_bytes(path: Path) -> bytes:
     :param path: The path to the file to read
     :return: The decrypted data
     """
-    return decrypt(path)
+    return path.read_bytes()
