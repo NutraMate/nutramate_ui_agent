@@ -1,13 +1,6 @@
 "use server";
 
-import {
-  copy,
-  listDir,
-  mkdir,
-  remove,
-  rename,
-  rootDir,
-} from "@/app/actions/io/file-system";
+import FileSystem from "@/app/actions/file-system";
 import { join, normalize } from "node:path";
 import { basename } from "@/utils";
 import { Work } from "@/lib/api/work";
@@ -41,7 +34,7 @@ export async function fetchWorkMetadata(
 ): Promise<WorkMetadata[]> {
   const { searchTerm, sortBy = "name", sortOrder = "asc" } = options || {};
 
-  let workPaths = await listDir(await getStoragePath());
+  let workPaths = await FileSystem.listDir(await getStoragePath());
 
   if (searchTerm !== undefined && searchTerm !== "") {
     workPaths = workPaths.filter((workPath) =>
@@ -111,7 +104,7 @@ export async function fetchWorkMetadata(
  */
 export async function createWork(name: string): Promise<WorkMetadata> {
   const work = new Work(name);
-  await mkdir(await work.path(), true, true);
+  await FileSystem.mkdir(await work.path(), true, true);
 
   return {
     name,
@@ -129,7 +122,7 @@ export async function createWork(name: string): Promise<WorkMetadata> {
  */
 export async function archiveWork(name: string): Promise<void> {
   const work = new Work(name);
-  await copy(
+  await FileSystem.copy(
     await work.path(),
     normalize(join(await getStoragePath(), "..", "archive", name)),
   );
@@ -138,7 +131,7 @@ export async function archiveWork(name: string): Promise<void> {
 export async function renameWork(name: string, newName: string): Promise<void> {
   const work = new Work(name);
   const newWork = new Work(newName);
-  await rename(await work.path(), await newWork.path());
+  await FileSystem.rename(await work.path(), await newWork.path());
 }
 
 /**
@@ -150,15 +143,15 @@ export async function renameWork(name: string, newName: string): Promise<void> {
 
 export async function deleteWork(name: string): Promise<void> {
   const work = new Work(name);
-  await remove(await work.path());
+  await FileSystem.remove(await work.path());
 }
 
 let storagePath: string | null = null;
 
 export async function getStoragePath(): Promise<string> {
   if (storagePath === null) {
-    storagePath = join(await rootDir(), "storage");
-    await mkdir(storagePath, true, true);
+    storagePath = join(await FileSystem.rootDir(), "storage");
+    await FileSystem.mkdir(storagePath, true, true);
   }
   return storagePath;
 }

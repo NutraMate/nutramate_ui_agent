@@ -3,13 +3,12 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "nodemon",
+    "dev": "cross-env NODE_ENV=development nodemon",
     "build": "next build && tsc --project tsconfig.server.json",
     "start": "cross-env NODE_ENV=production node dist/server.js",
     "lint": "npx @biomejs/biome lint --error-on-warnings --write ./src",
     "format": "npx @biomejs/biome format --write ./src",
-    "prepare": "husky",
-    "postinstall": "flowbite-react patch"
+    "prepare": "husky"
   },
   "dependencies": {
     "@radix-ui/react-alert-dialog": "^1.1.14",

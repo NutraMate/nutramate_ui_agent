@@ -1,17 +1,6 @@
 import { join, extname, parse } from "node:path";
 import { z } from "zod";
-import {
-  exists,
-  listDir,
-  mkdir,
-  readBytes,
-  readText,
-  remove,
-  timeCreated,
-  timeUpdated as timeUpdatedAction,
-  writeBytes,
-  writeText,
-} from "@/app/actions/io/file-system";
+import FileSystem from "@/app/actions/file-system";
 import { getStoragePath as getStoragePathAction } from "@/app/actions/storage";
 import { img2pdf } from "@/utils/image";
 import { basename, sort } from "@/utils";
@@ -396,7 +385,7 @@ class BinaryFile {
    */
   public async content(): Promise<Buffer> {
     if (this._content == null) {
-      this._content = await readBytes(await this._path);
+      this._content = await FileSystem.readBytes(await this._path);
     }
 
     return this._content;
@@ -415,7 +404,7 @@ class BinaryFile {
    * Saves the content of the binary file to the file system.
    */
   public async save() {
-    await writeBytes(await this.path(), await this.content());
+    await FileSystem.writeBytes(await this.path(), await this.content());
   }
 }
 
@@ -548,7 +537,7 @@ export class Prescription extends BaseModel<PrescriptionSchemaType> {
    * @returns A promise that resolves to the last modified time as a Date object.
    */
   public async timeUpdated() {
-    return await timeUpdatedAction(await this.path());
+    return await FileSystem.timeUpdated(await this.path());
   }
 
   /**
@@ -556,7 +545,7 @@ export class Prescription extends BaseModel<PrescriptionSchemaType> {
    * @returns A promise that resolves to true if the prescription is sent to Kroll
    */
   public async isSent() {
-    return await exists(
+    return await FileSystem.exists(
       join(await this.path(), await this.automationProgressPath()),
     );
   }
@@ -572,8 +561,9 @@ export class Prescription extends BaseModel<PrescriptionSchemaType> {
       return false;
     }
 
-    return yaml.parse(await readText(await this.automationProgressPath()))
-      .doc_status;
+    return yaml.parse(
+      await FileSystem.readText(await this.automationProgressPath()),
+    ).doc_status;
   }
 
   /**
@@ -613,7 +603,7 @@ export class Prescription extends BaseModel<PrescriptionSchemaType> {
    * @returns A promise that resolves to this `Prescription` instance for chaining.
    */
   public async save() {
-    await writeText(
+    await FileSystem.writeText(
       await this.path(),
       JSON.stringify(await this.toJson(), null, 2),
     );
@@ -628,7 +618,7 @@ export class Prescription extends BaseModel<PrescriptionSchemaType> {
    * @returns A promise that resolves to true if the prescription exists, false otherwise.
    */
   public static async has(name: string, work: string) {
-    return exists(join(await getStoragePath(), work, name));
+    return FileSystem.exists(join(await getStoragePath(), work, name));
   }
 
   /**
@@ -664,7 +654,10 @@ export class Prescription extends BaseModel<PrescriptionSchemaType> {
         ? Buffer.from(json.PDF, "base64")
         : await img2pdf(buffer);
 
-    await writeBytes(join(await getStoragePath(), work.name, newName), pdf);
+    await FileSystem.writeBytes(
+      join(await getStoragePath(), work.name, newName),
+      pdf,
+    );
 
     return new Prescription(newName, work, json);
   }
@@ -725,7 +718,7 @@ export class Work {
    */
 
   public async timeUpdated() {
-    let latest = (await timeUpdatedAction(await this.path())).getTime();
+    let latest = (await FileSystem.timeUpdated(await this.path())).getTime();
     for (const prescription of this._prescriptions) {
       latest = Math.max(latest, (await prescription.timeUpdated()).getTime());
     }
@@ -738,7 +731,7 @@ export class Work {
    * @returns A promise that resolves to this instance of the `Work` class for chaining.
    */
   public async save() {
-    await mkdir(await this.path(), true, true);
+    await FileSystem.mkdir(await this.path(), true, true);
     for (const prescription of this.prescriptions) {
       await prescription.save();
     }
@@ -757,31 +750,38 @@ export class Work {
     const path = join(await getStoragePath(), name);
     const prescriptions: Prescription[] = [];
 
-    for (const prescriptionDir of await sort(await listDir(path), async (dir) =>
-      (await timeCreated(dir)).getTime(),
+    for (const prescriptionDir of await sort(
+      await FileSystem.listDir(path),
+      async (dir) => (await FileSystem.timeCreated(dir)).getTime(),
     )) {
       const prescriptionName = basename(prescriptionDir);
 
       let json: object;
       try {
         json = JSON.parse(
-          await readText(join(prescriptionDir, "prescription.json")),
+          await FileSystem.readText(join(prescriptionDir, "prescription.json")),
         );
       } catch {
         json = {};
       }
 
-      if (!(await exists(join(prescriptionDir, PRESCRIPTION_PDF_FILE_NAME)))) {
-        if (!(await exists(join(prescriptionDir, prescriptionName)))) {
-          await remove(prescriptionDir);
+      if (
+        !(await FileSystem.exists(
+          join(prescriptionDir, PRESCRIPTION_PDF_FILE_NAME),
+        ))
+      ) {
+        if (
+          !(await FileSystem.exists(join(prescriptionDir, prescriptionName)))
+        ) {
+          await FileSystem.remove(prescriptionDir);
           continue;
         }
 
-        const imageBuffer = await readBytes(
+        const imageBuffer = await FileSystem.readBytes(
           join(prescriptionDir, prescriptionName),
         );
         const pdfBuffer = await img2pdf(imageBuffer);
-        await writeBytes(
+        await FileSystem.writeBytes(
           join(prescriptionDir, PRESCRIPTION_PDF_FILE_NAME),
           pdfBuffer,
         );
