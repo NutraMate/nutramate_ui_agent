@@ -861,6 +861,7 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
     color = "lightblue"
 
     @handle_error(router=router)
+    @_handle_overlay
     def on_file(files_list: list[File]) -> None:
         start = time.time()
         files = set(files_list)
@@ -877,11 +878,18 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
             return
 
         data = extract_files(files)
+
         if len(data) == 0:
             return
 
-        for d in data:
+        show_overlay.value = True
+        overlay_progress.value = 1
+        overlay_message.value = "Saving the extracted prescriptions..."
+
+        for i, d in enumerate(data):
             d.save()
+
+            overlay_progress.value = int((i + 1) / len(data) * 100)
 
         work.value = storage.Work(name=work_name, data=data)
 
@@ -897,6 +905,7 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
             len(data),
             end - start,
         )
+
 
     @handle_error(router=router)
     def extract(file: File, *, overwrite: bool = False) -> Prescription | None:
@@ -941,6 +950,7 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
         files_list = list(files)
 
         overlay_progress.value = 1
+        overlay_message.value = "Extracting prescriptions..."
 
         prescriptions: list[Prescription] = []
 
@@ -1533,6 +1543,7 @@ def Page(work_name: str) -> None:
     @handle_error(router=router)
     @_handle_overlay
     def init() -> None:
+        overlay_message.value = "Loading the prescriptions..."
         if not storage.has(work_name):
             router.push(NOT_FOUND_URL)
             return
