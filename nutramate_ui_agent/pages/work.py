@@ -214,7 +214,10 @@ def _submit(index: int) -> None:
 def Patient() -> None:
     color = "lightyellow"
 
-    is_patient_disabled = is_disabled.value
+    is_patient_disabled = solara.use_memo(
+        lambda: is_disabled.value,
+        dependencies=[is_disabled],
+    )
 
     def on_change(**changes: object) -> None:
         new_patient = field_data.value.patient.replace(**changes)
@@ -251,7 +254,10 @@ def Patient() -> None:
 def Doctor() -> None:
     color = "pink"
 
-    is_doctor_disabled = is_disabled.value
+    is_doctor_disabled = solara.use_memo(
+        lambda: is_disabled.value,
+        dependencies=[is_disabled],
+    )
 
     def on_change(**changes: object) -> None:
         new_doctor = field_data.value.doctor.replace(**changes)
