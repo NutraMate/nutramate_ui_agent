@@ -147,13 +147,17 @@ def Page() -> None:  # noqa: C901, PLR0915
                     ).meta(ref="updated_at")
 
             with solara.Row(justify="space-between").meta(ref="work_card_actions"):
-                with solara.Link(f"/work/{work["name"]}"):
-                    solara.Button(
-                        "Go",
-                        color=Color.primary,
-                        disabled=is_loading.value,
-                        outlined=True,
-                    )
+                def go() -> None:
+                    is_loading.value = True
+                    router.push(f"/work/{work['name']}")
+
+                solara.Button(
+                    "Go",
+                    color=Color.primary,
+                    disabled=is_loading.value,
+                    outlined=True,
+                    on_click=go,
+                )
 
                 with solara.Row():
                     solara.Button(

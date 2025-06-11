@@ -125,6 +125,8 @@ def _save() -> None:
         )
         logger.exception("")
         raise
+    finally:
+        is_disabled.value = False
 
     logger.info(
         "Prescription '%s' saved in %.6f seconds.",
@@ -135,6 +137,8 @@ def _save() -> None:
 
 @listeners.on_home
 def _reset() -> None:
+    is_disabled.value = True
+
     _save()
 
     data_index.value = 0
@@ -144,7 +148,6 @@ def _reset() -> None:
     field_data.value = storage.Data()
     field_medicines.value = []
 
-    is_disabled.value = True
     show_overlay.value = False
     continue_with_error.value = False
 
@@ -165,6 +168,8 @@ def _navigate(index: int) -> None:
 
     _save()
 
+    is_disabled.value = True
+
     work.value[data_index.value] = field_data.value.replace(
         medicines=[*field_medicines.value],
         medicine_index=medicine_index.value,
@@ -179,6 +184,9 @@ def _navigate(index: int) -> None:
     field_medicines.value = field_data.value.medicines
 
     logger.info("Navigated to %dth data", index + 1)
+
+    is_disabled.value = False
+
 
 
 def _submit(index: int) -> None:
