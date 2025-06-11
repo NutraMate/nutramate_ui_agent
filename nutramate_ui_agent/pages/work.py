@@ -882,15 +882,6 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
         if len(data) == 0:
             return
 
-        show_overlay.value = True
-        overlay_progress.value = 1
-        overlay_message.value = "Saving the extracted prescriptions..."
-
-        for i, d in enumerate(data):
-            d.save()
-
-            overlay_progress.value = int((i + 1) / len(data) * 100)
-
         work.value = storage.Work(name=work_name, data=data)
 
         data_index.value = 0
@@ -968,8 +959,7 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
 
         data: list[storage.Data] = []
         for i, p in enumerate(prescriptions):
-            d = p.to_data(work_name=work_name).replace(is_seen=i == 0)
-            data.append(d)
+            data.append(p.to_data(work_name=work_name).replace(is_seen=i == 0).save())
 
         is_disabled.value = len(data) + len(work.value) == 0
 
