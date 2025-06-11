@@ -10,6 +10,7 @@ from typing import (
     ClassVar,
     Literal,
     Self,
+    TypedDict,
     cast,
     get_args,
     overload,
@@ -488,20 +489,6 @@ class Work(Replaceable, MutableSequence[Data]):
 
         logger.info("Removed all prescriptions from work %s: %s", self.name, self._path)
 
-    def delete(self) -> None:
-        """Remove the work from storage."""
-        shutil.rmtree(self.path)
-
-        logger.info("Work %s removed: %s", self.name, self._path)
-
-    def archive(self) -> None:
-        """Archive the work in the separate archive directory."""
-        path = get_archive_path() / self.name
-
-        shutil.copytree(self.path, path, dirs_exist_ok=True)
-
-        logger.info("Work %s archived: %s", self.name, path)
-
     @override
     def replace(self, **changes: object) -> Self:
         name = changes.get("name", self.name)
@@ -746,20 +733,26 @@ def load(name: str) -> Work:
     )
 
 
-def load_all() -> Iterable[Work]:
+class WorkMetadata(TypedDict):
+    name: str
+    num_documents: int
+    updated_at: datetime
+
+
+def load_all() -> Iterable[WorkMetadata]:
     """Load all works from storage."""
     for work_dir in get_storage_path().iterdir():
         if work_dir.is_file():
             continue
 
-        try:
-            yield load(work_dir.name)
-        except Exception:
-            logger.exception("Failed to load work: %s", work_dir.name)
-            continue
+        yield WorkMetadata(
+            name=work_dir.name,
+            num_documents=sum(1 for p in work_dir.iterdir() if p.is_dir()),
+            updated_at=datetime.fromtimestamp(work_dir.stat().st_mtime).astimezone(),
+        )
 
 
-def create(name: str) -> Work:
+def create(name: str) -> WorkMetadata:
     """Create a new work.
 
     :param name: Name of the work
@@ -778,16 +771,38 @@ def create(name: str) -> Work:
 
     logger.info("Work %s created: %s", name, path)
 
-    return Work(
-        name,
-        data=[],
-    )
+    return {
+        "name": name,
+        "num_documents": 0,
+        "updated_at": datetime.now().astimezone(),
+    }
+
+def delete(name: str) -> None:
+    """Delete a work from storage.
+
+    :param name: Name of the work
+    :raises ValueError: If the work with the given name does not exist
+    """
+    path = _get_path(name)
+    if not has(name):
+        raise ValueError(f"Work '{name}' does not exist")
+
+    shutil.rmtree(path)
+    logger.info("Work '%s' deleted: %s", name, path)
 
 
-def clear() -> None:
-    """Clear all works from storage."""
-    for work in load_all():
-        work.delete()
+def archive(name: str) -> None:
+    """Archive a work from storage.
+
+    :param name: Name of the work
+    :raises ValueError: If the work with the given name does not exist
+    """
+    path = _get_path(name)
+    if not has(name):
+        raise ValueError(f"Work '{name}' does not exist")
+
+    shutil.move(path, get_archive_path() / name)
+    logger.info("Work '%s' archived: %s", name, path)
 
 
 def create_mock_data(work_name: str, data_len: int) -> list[Data]:

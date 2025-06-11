@@ -52,7 +52,7 @@ def Page() -> None:  # noqa: C901, PLR0915
 
     router = solara.use_router()
 
-    works: solara.Reactive[list[storage.Work]] = solara.use_reactive([])
+    works: solara.Reactive[list[storage.WorkMetadata]] = solara.use_reactive([])
     work_name = solara.use_reactive("")
 
     is_input_dialog_open = solara.use_reactive(value=False)
@@ -80,16 +80,18 @@ def Page() -> None:  # noqa: C901, PLR0915
         return wrapper
 
     @components.component
-    def WorkCard(index: int, work: storage.Work) -> None:
+    def WorkCard(index: int, work: storage.WorkMetadata) -> None:
         is_delete_confirmation_open = solara.use_reactive(value=False)
 
         @handle_error(router=router)
         def delete() -> None:
             is_loading.value = True
             try:
-                work.delete()
+                storage.delete(work["name"])
             except Exception:
-                alert.error(f"Something went wrong while deleting work '{work.name}'.")
+                alert.error(
+                    f"Something went wrong while deleting work '{work["name"]}'."
+                )
                 logger.exception("")
                 is_loading.value = False
                 return
@@ -99,7 +101,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                 *works.value[index + 1 :],
             ]
 
-            alert.success(f"Work '{work.name}' deleted.")
+            alert.success(f"Work '{work['name']}' deleted.")
             is_loading.value = False
 
         @handle_error(router=router)
@@ -114,17 +116,17 @@ def Page() -> None:  # noqa: C901, PLR0915
         def archive() -> None:
             is_loading.value = True
             try:
-                work.archive()
+                storage.archive(work["name"])
             except Exception:
-                alert.error(f"Something went wrong while archiving work '{work.name}'.")
+                alert.error(f"Something went wrong while archiving work '{work["name"]}'.")
                 logger.exception("")
                 is_loading.value = False
                 return
 
-            alert.success(f"Work '{work.name}' archived.")
+            alert.success(f"Work '{work["name"]}' archived.")
             is_loading.value = False
 
-        with solara.Card(title=work.name).meta(ref="work_card"):
+        with solara.Card(title=work["name"]).meta(ref="work_card"):
             with solara.Column(style={"margin-bottom": "1rem !important"}).meta(
                 ref="work_card_content"
             ):
@@ -136,16 +138,16 @@ def Page() -> None:  # noqa: C901, PLR0915
                     solara.Text("Updated At:", style={"font-weight": "bold"})
                     rv.Html(
                         tag="time",
-                        attributes={"datetime": work.updated_at.isoformat()},
+                        attributes={"datetime": work["updated_at"].isoformat()},
                         children=[
-                            work.updated_at.strftime(
-                                f"%a, %b {to_ordinal(work.updated_at.day)}, %Y, %I:%M%p"
+                            work["updated_at"].strftime(
+                                f"%a, %b {to_ordinal(work["updated_at"].day)}, %Y, %I:%M%p"
                             ).replace(" 0", " ")
                         ],
                     ).meta(ref="updated_at")
 
             with solara.Row(justify="space-between").meta(ref="work_card_actions"):
-                with solara.Link(f"/work/{work.name}"):
+                with solara.Link(f"/work/{work["name"]}"):
                     solara.Button(
                         "Go",
                         color=Color.primary,
@@ -171,7 +173,7 @@ def Page() -> None:  # noqa: C901, PLR0915
 
         components.ConfirmationDialog(
             is_delete_confirmation_open,
-            content=f"Are you sure you want to delete work '{work.name}'?",
+            content=f"Are you sure you want to delete work '{work['name']}'?",
             is_cancel_disabled=is_loading.value,
             ok=solara.Button(
                 "Delete",
@@ -185,14 +187,14 @@ def Page() -> None:  # noqa: C901, PLR0915
     @components.component
     def WorkContainer() -> None:
         @handle_error(router=router)
-        def key(work: storage.Work) -> str | int | datetime:
+        def key(work: storage.WorkMetadata) -> str | int | datetime:
             match sort_by.value:
                 case 0:
-                    return work.name
+                    return work["name"]
                 case 1:
-                    return len(work)
+                    return work["num_documents"]
                 case _:
-                    return work.updated_at
+                    return work["updated_at"]
 
         works.value = sorted(
             works.value,
@@ -202,7 +204,7 @@ def Page() -> None:  # noqa: C901, PLR0915
 
         with solara.GridFixed():
             for i, work in enumerate(works.value):
-                if search_query.value not in work.name:
+                if search_query.value not in work["name"]:
                     continue
 
                 WorkCard(i, work)
@@ -290,7 +292,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                 )
 
                 try:
-                    p = prescription.extract(file, work_name=work.name)
+                    p = prescription.extract(file, work_name=work["name"])
                 except UnauthorizedError:
                     Token().logout()
                     alert.error("Your login session has expired. Please sign in again.")
@@ -314,14 +316,14 @@ def Page() -> None:  # noqa: C901, PLR0915
                     failed = False
 
                 if failed:
-                    p = prescription.get_empty(file, work_name=work.name)
+                    p = prescription.get_empty(file, work_name=work["name"])
 
-                work.append(p.to_data(work_name=work.name))  # pyright: ignore[reportPossiblyUnboundVariable]
+                p.to_data(work_name=work["name"]).save() # pyright: ignore[reportPossiblyUnboundVariable]
 
                 overlay_message.value = f"Scanning the {to_ordinal(i + 2)} document..."
         except ScannerNotFoundError:
             alert.error("Could not find a connected scanner.")
-            work.delete()
+            storage.delete(work["name"])
             return
         except PaperJammedError:
             alert.error(
@@ -332,13 +334,12 @@ def Page() -> None:  # noqa: C901, PLR0915
             alert.error("Something went wrong while scanning prescriptions.")
             logger.exception("")
 
-        work.save()
-        works.value = [*works.value, work]
+        works.value = list(storage.load_all())
         alert.success(
-            f"Created a work '{work.name}' with {len(work)} scanned prescriptions."
+            f"Created a work '{work['name']}' with {len(work)} scanned prescriptions."
         )
 
-        router.push(f"/work/{work.name}")
+        router.push(f"/work/{work['name']}")
 
     with solara.Column(style={"height": "100%", "width": "100%"}):
         if show_overlay.value:
