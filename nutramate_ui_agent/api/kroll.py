@@ -34,18 +34,20 @@ def collect_inbound_data() -> storage.Work:
     :raise: KrollError if collecting inbound data fails
     """
     if is_testing():
-        work = storage.create(
-            f"Mock_Collected_{datetime.now().astimezone().strftime('%Y%m%d%H%M%S')}"
+        name = f"Mock_Collected_{datetime.now().astimezone().strftime('%Y%m%d%H%M%S')}"
+        storage.create(
+            name
         )
-        work = work.replace(
-            data=storage.create_mock_data(work.name, 3),
-        )
-        work.save()
+        data = storage.create_mock_data(name, 3)
+        for d in data:
+            d.save()
+
+        work = storage.Work(name, data=data)
         time.sleep(1)
         return work
 
     encoding: str = "utf-8"
-    cp = subprocess.run(
+    cp = subprocess.run(  # noqa: S603
         [
             _get_executable(),
             "collect",
@@ -54,10 +56,10 @@ def collect_inbound_data() -> storage.Work:
             "--work",
             str(storage.get_storage_path()),
         ],
-        # cwd=working_dir,
         capture_output=True,  # sets stdout/stderr = PIPE for us
         text=True,  # decode bytes -> str using *encoding*
         encoding=encoding,
+        check=False,
     )
 
     lines = cp.stdout.splitlines()  # single pass / no strip-restrip dance
@@ -98,11 +100,12 @@ def send(data: storage.Data) -> None:
         args.append("--no-start-over")
 
     encoding: str = "utf-8"
-    cp = subprocess.run(
+    cp = subprocess.run(  # noqa: S603
         args,
         capture_output=True,
         text=True,
         encoding=encoding,
+        check=False,
     )
 
     lines = cp.stdout.splitlines()  # single pass / no strip-restrip dance
