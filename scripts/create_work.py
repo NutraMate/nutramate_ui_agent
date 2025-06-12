@@ -15,11 +15,10 @@ import logging
 import pymupdf
 import requests
 import traceback
-import tempfile
+
 
 from furl import furl
 from PIL import Image
-from contextlib import ExitStack
 
 
 def setup_logger(debug: bool = False, log_file: str = "logs/create_work_items.log"):
@@ -52,23 +51,8 @@ def setup_logger(debug: bool = False, log_file: str = "logs/create_work_items.lo
 setup_logger(debug=True)
 logger = logging.getLogger(__name__)
 AWS_GPU = furl("http://34.239.174.192")
-RXS_EXTRACTOR_URL = f"{AWS_GPU}/rxs_extractor/upload-prescription"
-ENCRYPT_ENDPOINT = f"{AWS_GPU}/crypto/encrypt/"
-
-
-def _encrypt_temp_and_save(tmp_path: str, final_path: str, filename: str, mime: str) -> None:
-    """Stream-encrypt *tmp_path* → *final_path* via the REST endpoint."""
-    with open(tmp_path, "rb") as plain_file, requests.post(
-        ENCRYPT_ENDPOINT,
-        files={"file": (filename, plain_file, mime)},
-        stream=True,
-        timeout=60,
-    ) as resp:
-        resp.raise_for_status()
-        with open(final_path, "wb") as cipher_out:
-            for chunk in resp.iter_content(chunk_size=8192):
-                cipher_out.write(chunk)
-
+RXS_EXTRACTOR_URL = AWS_GPU / "rxs_extractor/upload-prescription"
+USE_LLM = True
 
 
 class CreateWorkItems:
@@ -127,74 +111,45 @@ class CreateWorkItems:
                         medicines = extracted_data.get("Medicine-Details", [])
 
                         if len(medicines):
-                            document_full_name = os.path.basename(document_path)
-                            document_folder = os.path.join(work_id_path, f"{document_full_name}.enc")
+                            document_full_name = os.path.split(document_path)[-1]
+                            # document_name = document_full_name.split(".")[0]
+                            document_folder = os.path.join(
+                                work_id_path, document_full_name
+                            )
                             os.makedirs(document_folder, exist_ok=True)
 
-                            # final ciphertext artefacts
-                            sample_path = os.path.join(document_folder, f"{document_full_name}.enc")
-                            extracted_path = os.path.join(document_folder, "extraction.json.enc")
-                            prescription_path = os.path.join(document_folder, "prescription.json.enc")
-                            pdf_enc_path = os.path.join(document_folder, "sample.pdf.enc")
+                            sample_path = os.path.join(
+                                document_folder, document_full_name
+                            )
+                            extracted_path = os.path.join(
+                                document_folder, "extraction.json"
+                            )
+                            prescription_path = os.path.join(
+                                document_folder, "prescription.json"
+                            )
+                            pdf_path = os.path.join(document_folder, "sample.pdf")
 
-                            with ExitStack() as stack:
-                                # ①  encrypt original sample PDF
-                                tmp_fd, tmp_sample = tempfile.mkstemp(suffix=".pdf")
-                                stack.callback(os.unlink, tmp_sample)
-                                with os.fdopen(tmp_fd, "wb") as tmp_out, open(document_path, "rb") as src:
-                                    shutil.copyfileobj(src, tmp_out)
-                                _encrypt_temp_and_save(tmp_sample, sample_path, document_full_name, "application/pdf")
+                            # move original sample
+                            shutil.copy(document_path, sample_path)
 
-                                # ②  handle embedded PDF (base64) inside extraction
-                                pdf_base64 = extracted_data.pop("PDF", "").strip()
-                                if pdf_base64:
-                                    tmp_fd, tmp_pdf = tempfile.mkstemp(suffix=".pdf")
-                                    stack.callback(os.unlink, tmp_pdf)
-                                    with os.fdopen(tmp_fd, "wb") as tmp_pdf_f:
-                                        tmp_pdf_f.write(base64.b64decode(pdf_base64))
-                                    _encrypt_temp_and_save(tmp_pdf, pdf_enc_path, "sample.pdf", "application/pdf")
+                            # save pdf version of sample from extraction
+                            if "PDF" in extracted_data.keys():
+                                pdf_base64 = extracted_data.get("PDF", "").strip()
+                                if len(pdf_base64):
+                                    pdf_data = base64.b64decode(pdf_base64)
 
-                                # ③  JSON data → ciphertext
-                                tmp_fd, tmp_json = tempfile.mkstemp(suffix=".json")
-                                stack.callback(os.unlink, tmp_json)
-                                with os.fdopen(tmp_fd, "w", encoding="utf-8") as tmp_json_f:
-                                    json.dump(extracted_data, tmp_json_f, indent=4, ensure_ascii=False)
+                                    with open(pdf_path, "wb") as pdf_file:
+                                        pdf_file.write(pdf_data)
 
-                                _encrypt_temp_and_save(tmp_json, extracted_path, "extraction.json", "application/json")
-                                shutil.copyfile(extracted_path, prescription_path)  # identical ciphertext
+                                extracted_data.pop("PDF", None)
 
-                            # sample_path = os.path.join(
-                            #     document_folder, document_full_name
-                            # )
-                            # extracted_path = os.path.join(
-                            #     document_folder, "extraction.json"
-                            # )
-                            # prescription_path = os.path.join(
-                            #     document_folder, "prescription.json"
-                            # )
-                            # pdf_path = os.path.join(document_folder, "sample.pdf")
-                            #
-                            # # move original sample
-                            # shutil.copy(document_path, sample_path)
-                            #
-                            # # save pdf version of sample from extraction
-                            # if "PDF" in extracted_data.keys():
-                            #     pdf_base64 = extracted_data.get("PDF", "").strip()
-                            #     if len(pdf_base64):
-                            #         pdf_data = base64.b64decode(pdf_base64)
-                            #
-                            #         with open(pdf_path, "wb") as pdf_file:
-                            #             pdf_file.write(pdf_data)
-                            #
-                            #     extracted_data.pop("PDF", None)
-                            #
-                            # # save extracted data in json format
-                            # with open(extracted_path, "w") as fd:
-                            #     json.dump(extracted_data, fd, indent=4)
-                            #
-                            # # save extracted data in json format as prescription data
-                            # with open(prescription_path, "w") as fd:
-                            #     json.dump(extracted_data, fd, indent=4)
+                            # save extracted data in json format
+                            with open(extracted_path, "w") as fd:
+                                json.dump(extracted_data, fd, indent=4)
+
+                            # save extracted data in json format as prescription data
+                            with open(prescription_path, "w") as fd:
+                                json.dump(extracted_data, fd, indent=4)
 
                             logger.info(
                                 f"[{pres_collection}] Page #{p_ix + 1} moved to work item."
@@ -248,6 +203,7 @@ class CreateWorkItems:
         with open(file_path, "rb") as file:
             response = requests.post(
                 RXS_EXTRACTOR_URL,
+                data={"use_llm": USE_LLM},
                 files={"prescription_file": file},
             )
 
