@@ -3,9 +3,10 @@
 import json
 import logging
 import shutil
-from collections.abc import Iterable, Iterator, MutableSequence
+from collections.abc import Callable, Iterable, Iterator
 from datetime import UTC, datetime
 from pathlib import Path
+from threading import Thread
 from typing import (
     ClassVar,
     Literal,
@@ -13,7 +14,6 @@ from typing import (
     TypedDict,
     cast,
     get_args,
-    overload,
     override,
 )
 
@@ -413,18 +413,18 @@ class Data(RequiredMixin, BaseModel, Replaceable):
         logger.info("Data %s deleted: %s", self.title, self.path)
 
 
-class Work(Replaceable, MutableSequence[Data]):
+class Work(Replaceable):
     """Work data."""
 
     _path: Path | None
-    _data: list[Data]
+    _data: list[Data | None]
 
     @override
     def __init__(
         self,
         name: str,
         *,
-        data: Iterable[Data],
+        data: Iterable[Data | None],
     ) -> None:
         super().__init__()
         self._path = _get_path(name) if len(name.strip()) > 0 else None
@@ -441,6 +441,11 @@ class Work(Replaceable, MutableSequence[Data]):
     @property
     def data(self) -> Iterable[Data]:
         """Get the data of the work."""
+        return [d for d in self._data if d is not None]
+
+    @property
+    def all_data(self) -> Iterable[Data | None]:
+        """Get all data of the work, including loading data."""
         return self._data
 
     @property
@@ -457,7 +462,6 @@ class Work(Replaceable, MutableSequence[Data]):
 
         return datetime.fromtimestamp(latest).astimezone()
 
-    @override
     def append(self, value: Data) -> None:
         """Append a data to the work.
 
@@ -492,7 +496,7 @@ class Work(Replaceable, MutableSequence[Data]):
     @override
     def replace(self, **changes: object) -> Self:
         name = changes.get("name", self.name)
-        data = changes.get("data", self.data)
+        data = changes.get("data", self._data)
 
         if not isinstance(name, str):
             raise TypeError(f"name must be a string, got {type(name)}")
@@ -503,12 +507,24 @@ class Work(Replaceable, MutableSequence[Data]):
         data = cast("list[object]", data)
 
         for i, d in enumerate(data):
-            if not isinstance(d, Data):
+            if not isinstance(d, Data) and d is not None:
                 raise TypeError(
-                    f"data must be a list[data], got {type(d)} for index {i}"
+                    f"data must be a list[Data | None], got {type(d)} for index {i}"
                 )
 
-        return type(self)(name=name, data=cast("list[Data]", data))
+        return type(self)(name=name, data=cast("list[Data | None]", data))
+
+    def is_loading_at(self, index: int) -> bool:
+        """Check if a data is loading at the given index."""
+        return self._data[index] is None
+
+    def num_loading_data(self) -> int:
+        """Return the number of data that is currently loading."""
+        return len([d for d in self._data if d is None])
+
+    def num_loaded_data(self) -> int:
+        """Return the number of data that has been loaded."""
+        return len(self._data) - self.num_loading_data()
 
     @override
     def __str__(self) -> str:
@@ -525,48 +541,37 @@ class Work(Replaceable, MutableSequence[Data]):
 
         return self.name == other.name and self.data == other.data
 
-    @override
     def __len__(self) -> int:
-        return len(self._data)
+        """Get the number of total data including not loaded data."""
+        return self.num_loaded_data()
 
-    @overload
-    def __getitem__(self, index: int) -> Data: ...
+    def __getitem__(self, index: int) -> Data:
+        """Get the data at the specific index.
 
-    @overload
-    def __getitem__(self, index: slice) -> list[Data]: ...
+        :return: The data.
+        :raises: RuntimeError if data with the given index hasn't loaded yet.
+        """
+        d = self._data[index]
+        if d is None:
+            raise RuntimeError(f"Data with index '{index}' hasn't loaded yet.")
 
-    @override
-    def __getitem__(self, index: int | slice) -> Data | list[Data]:
-        return self._data[index]
+        return d
 
-    @overload
-    def __setitem__(self, index: int, value: Data) -> None: ...
+    def __setitem__(self, index: int, value: Data) -> None:
+        """Set the data at a specific index."""
+        self._data[index] = value
 
-    @overload
-    def __setitem__(self, index: slice, value: Iterable[Data]) -> None: ...
-
-    @override
-    def __setitem__(self, index: int | slice, value: Data | Iterable[Data]) -> None:
-        if isinstance(index, int):
-            if isinstance(value, Data):
-                self._data[index] = value
-                return
-
-            raise TypeError(f"value must be Data, got {type(value)}")
-
-        self._data[index] = cast("Iterable[Data]", value)
-
-    @override
-    def __delitem__(self, index: int | slice) -> None:
+    def __delitem__(self, index: int) -> None:
+        """Delete the data at a specific index."""
         del self._data[index]
 
-    @override
     def insert(self, index: int, value: Data) -> None:
+        """Insert the data at a specific index."""
         self._data.insert(index, value)
 
-    @override
     def __iter__(self) -> Iterator[Data]:
-        return iter(self._data)
+        """Return the iterator of loaded data instances."""
+        return iter([d for d in self._data if d is not None])
 
 
 def _is_empty(path: Path) -> bool:
@@ -660,77 +665,84 @@ def _get_empty_data(name: str, *, image_path: Path) -> Data:
         ),
     )
 
+def _fix_corrupted_data(d: Path, work_name: str) -> None:
+    logger.info("Found corrupted data '%s' from work '%s': %s", d.name, work_name, d)
 
-def load(name: str) -> Work:
+    data_file_path = get_data_file_path(work_name, data_name=d.name)
+    if data_file_path.exists():
+        _get_empty_data(work_name, image_path=data_file_path).save()
+        logger.info("Saved empty data '%s' to work '%s': %s", d.name, work_name, d)
+    else:
+        shutil.rmtree(d)
+        logger.info(
+            "Removed corrupted data '%s' from work '%s': %s", d.name, work_name, d
+        )
+
+def load(name: str) -> Iterable[Data]:
     """Load a work from storage.
 
     :param name: Name of the work
-    :returns: Work
+    :returns: The loaded work
     :raises ValueError: If the work with the given name does not exist
     """
     path = _get_path(name)
     if not has(name):
-        raise ValueError(f"Work {name} does not exist")
+        raise ValueError(f"Work '{name}' does not exist")
 
-    data: list[Data] = []
-    for d in sorted(
-        path.iterdir(),
-        key=(
-            lambda d: d.stat().st_birthtime
-            if platform.get() == platform.OperatingSystem.WINDOWS
-            else d.name
-        ),
-    ):
-        if _is_empty(d) or d.is_file():
+    def get_prescription_path(d: Path) -> Path:
+        return to_encrypted_path(d / _PRESCRIPTION_FILE_NAME)
+
+    def get_sample_path(d: Path) -> Path:
+        return to_encrypted_path(d / _SAMPLE_FILE_NAME)
+
+    def load_data(d: Path) -> Data:
+        prescription_path = get_prescription_path(d)
+        sample_path = get_sample_path(d)
+
+        return Data(
+            **json.loads(
+                read_text(prescription_path),
+            ),
+            prescription_file=File(
+                name=d.name,
+                data=to_encrypted_path(d / d.name),
+                size=to_encrypted_path(d / d.name).stat().st_size,
+                type_=d.suffix,
+            ),
+            corrected_prescription_file=File(
+                name=to_encrypted_file_name(_SAMPLE_FILE_NAME),
+                data=sample_path,
+                size=sample_path.stat().st_size,
+                type_="application/pdf",
+            ),
+            work_name=name,
+            name=d.name,
+        )
+
+    data_paths = [
+        d for d in sorted(
+            path.iterdir(),
+            key=(
+                lambda d: d.stat().st_birthtime
+                if platform.get() == platform.OperatingSystem.WINDOWS
+                else d.name
+            ),
+        ) if not _is_empty(d) and not d.is_file()
+    ]
+
+    if len(data_paths) == 0:
+        return Work(
+            name,
+            data=[],
+        )
+
+    for d in data_paths:
+        if not get_prescription_path(d).exists() or not get_sample_path(d).exists():
+            _fix_corrupted_data(d, name)
             continue
 
-        prescription_path = to_encrypted_path(d / _PRESCRIPTION_FILE_NAME)
-        sample_path = to_encrypted_path(d / _SAMPLE_FILE_NAME)
-
-        if not prescription_path.exists() or not sample_path.exists():
-            logger.info("Found corrupted data '%s' from work '%s': %s", d.name, name, d)
-
-            data_file_path = get_data_file_path(name, data_name=d.name)
-            if data_file_path.exists():
-                _get_empty_data(name, image_path=data_file_path).save()
-                logger.info("Saved empty data '%s' to work '%s': %s", d.name, name, d)
-            else:
-                shutil.rmtree(d)
-                logger.info(
-                    "Removed corrupted data '%s' from work '%s': %s", d.name, name, d
-                )
-                continue
-
-        try:
-            data.append(
-                Data(
-                    **json.loads(
-                        read_text(prescription_path),
-                    ),
-                    prescription_file=File(
-                        name=d.name,
-                        data=to_encrypted_path(d / d.name),
-                        size=to_encrypted_path(d / d.name).stat().st_size,
-                        type_=d.suffix,
-                    ),
-                    corrected_prescription_file=File(
-                        name=to_encrypted_file_name(_SAMPLE_FILE_NAME),
-                        data=sample_path,
-                        size=sample_path.stat().st_size,
-                        type_="application/pdf",
-                    ),
-                    work_name=name,
-                    name=d.name,
-                )
-            )
-        except Exception:
-            logger.exception("Failed to load data: %s", d.name)
-            continue
-
-    return Work(
-        name,
-        data=data,
-    )
+    for d in data_paths:
+        yield load_data(d)
 
 
 class WorkMetadata(TypedDict):

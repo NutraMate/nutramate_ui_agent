@@ -9,7 +9,7 @@ from reacton.core import _RenderContext
 from reacton.find import Finder
 
 from nutramate_ui_agent.api import storage
-from nutramate_ui_agent.pages.work import Viewer, _init, work
+from nutramate_ui_agent.pages.work import Viewer, _init, loaded_data
 
 WORK_NAME = "test"
 NUM_DATA = 3
@@ -19,8 +19,8 @@ NUM_DATA = 3
 def rc() -> Iterable[_RenderContext]:
     """Fixture that runs for each test case."""
     w = storage.create(WORK_NAME)
-    work.value = w.replace(data=storage.create_mock_data(WORK_NAME, NUM_DATA))
-    work.value.save()
+    loaded_data.value = w.replace(data=storage.create_mock_data(WORK_NAME, NUM_DATA))
+    loaded_data.value.save()
 
     _init(WORK_NAME)
 

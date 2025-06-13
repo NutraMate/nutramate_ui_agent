@@ -2,10 +2,11 @@
 
 import logging
 import time
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from typing import ParamSpec, TypeVar, cast
 
 import solara
+import solara.lab
 from reacton import ipyvuetify as rv
 
 from nutramate_ui_agent import components
@@ -39,7 +40,8 @@ logger = logging.getLogger(__name__)
 
 ACCEPTED_FILE_TYPES = {"application/pdf", "image/jpeg", "image/png", "image/tiff"}
 
-work = solara.reactive(storage.Work("", data=[]))
+data_loader = solara.reactive(value=cast("Iterator[storage.Data] | None", None))
+loaded_data = solara.reactive(value=[storage.Data()])
 data_index = solara.reactive(value=0)
 medicine_index = solara.reactive(value=0)
 
@@ -76,29 +78,33 @@ def _get_medicines() -> Iterable[storage.Medicine]:
 
 
 def _init(work_name: str) -> None:
-    loaded_work = storage.load(work_name)
-    if len(loaded_work) > 0:
-        first_data = loaded_work[0].replace(is_seen=True)
-        loaded_work[0] = first_data
+    data_loader.value = iter(storage.load(work_name))
 
-        for i, d in enumerate(loaded_work.data):
-            if len(d.medicines) == 0:
-                continue
+    try:
+        first_data = next(data_loader.value)
+    except StopIteration:
+        pass
+    else:
+        if len(first_data.medicines) > 0:
+            first_medicine = first_data.medicines[0].replace(is_seen=True)
+            first_data = first_data.replace(
+                medicines=[first_medicine, *first_data.medicines[1:]]
+            )
 
-            first_medicine = d.medicines[0].replace(is_seen=True)
-            new_d = d.replace(medicines=[first_medicine, *d.medicines[1:]])
-            loaded_work[i] = new_d
+        loaded_data.value = [first_data]
 
-    work.value = loaded_work
     data_index.value = 0
     medicine_index.value = 0
 
     field_data.value = (
-        work.value[data_index.value] if len(work.value) > 0 else storage.Data()
+        loaded_data.value[data_index.value]
+        if len(loaded_data.value) > 0 else storage.Data()
     )
-    field_medicines.value = field_data.value.medicines if len(work.value) > 0 else []
+    field_medicines.value = (
+        field_data.value.medicines if len(loaded_data.value) > 0 else []
+    )
 
-    is_disabled.value = len(work.value) == 0
+    is_disabled.value = len(loaded_data.value) == 0
     show_overlay.value = False
     overlay_progress.value = None
     continue_with_error.value = False
@@ -114,7 +120,7 @@ def _save() -> None:
         medicine_index=medicine_index.value,
     )
 
-    work.value[data_index.value] = field_data.value
+    loaded_data.value[data_index.value] = field_data.value
 
     try:
         field_data.value.save()
@@ -143,7 +149,7 @@ def _reset() -> None:
 
     data_index.value = 0
     medicine_index.value = 0
-    work.value = storage.Work("", data=[])
+    loaded_data.value = []
 
     field_data.value = storage.Data()
     field_medicines.value = []
@@ -170,15 +176,17 @@ def _navigate(index: int) -> None:
 
     is_disabled.value = True
 
-    work.value[data_index.value] = field_data.value.replace(
+    loaded_data.value[data_index.value] = field_data.value.replace(
         medicines=[*field_medicines.value],
         medicine_index=medicine_index.value,
     )
 
     data_index.value = index
 
-    work.value[data_index.value] = work.value[data_index.value].replace(is_seen=True)
-    field_data.value = work.value[data_index.value]
+    loaded_data.value[data_index.value] = (
+        loaded_data.value[data_index.value].replace(is_seen=True)
+    )
+    field_data.value = loaded_data.value[data_index.value]
 
     medicine_index.value = field_data.value.medicine_index
     field_medicines.value = field_data.value.medicines
@@ -818,14 +826,14 @@ def PrescriptionSelector() -> None:  # noqa: C901, PLR0912
             solara.Tooltip(tooltip),
             solara.Column(style={"width": "100%"}),
         ):
-            data_list = list(work.value.data)
+            data_list = list(loaded_data.value)
 
             if len(data_list) > 0:
                 data_list[data_index.value] = field_data.value
 
             values = [
                 field_data.value.title if i == data_index.value else d.title
-                for i, d in enumerate(work.value.data)
+                for i, d in enumerate(loaded_data.value)
             ]
 
             for i, d in enumerate(data_list):
@@ -853,9 +861,12 @@ def PrescriptionSelector() -> None:  # noqa: C901, PLR0912
         ):
             solara.Button(
                 "Next",
-                disabled=data_index.value >= len(work.value) - 1 or not _can_navigate(),
+                disabled=(
+                    data_index.value >= len(loaded_data.value) - 1
+                    or not _can_navigate()
+                ),
                 on_click=lambda: _navigate(
-                    min(len(work.value) - 1, data_index.value + 1)
+                    min(len(loaded_data.value) - 1, data_index.value + 1)
                 ),
             )
 
@@ -888,10 +899,10 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
         if len(data) == 0:
             return
 
-        work.value = storage.Work(name=work_name, data=data)
+        loaded_data.value = data
 
         data_index.value = 0
-        field_data.value = work.value[data_index.value]
+        field_data.value = loaded_data.value[data_index.value]
         medicine_index.value = field_data.value.medicine_index
         field_medicines.value = field_data.value.medicines
 
@@ -967,14 +978,14 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
         for i, p in enumerate(prescriptions):
             data.append(p.to_data(work_name=work_name).replace(is_seen=i == 0).save())
 
-        is_disabled.value = len(data) + len(work.value) == 0
+        is_disabled.value = len(data) + len(loaded_data.value) == 0
 
         return data
 
     @handle_error(router=router)
     @_handle_overlay
     def scan() -> None:
-        old_work = work.value
+        old_work = loaded_data.value
 
         overlay_message.value = "Scanning the 1st document..."
 
@@ -1007,13 +1018,10 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
                     f"Saving the {to_ordinal(i + 1)} prescription..."
                 )
 
-                work.value = work.value.replace(
-                    name=work_name,
-                    data=[
-                        *work.value.data,
+                loaded_data.value = [
+                        *loaded_data.value,
                         p.to_data(work_name=work_name).replace(is_seen=i == 0).save(),
-                    ],
-                )
+                    ]
 
                 overlay_message.value = f"Scanning the {to_ordinal(i + 2)} document..."
                 end = time.time()
@@ -1036,7 +1044,7 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
             logger.exception("")
             return
 
-        num_scanned = len(work.value) - len(old_work)
+        num_scanned = len(loaded_data.value) - len(old_work)
 
         if num_scanned == 0:
             return
@@ -1060,8 +1068,8 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
 
         data = extract_files([field_data.value.prescription_file], overwrite=True)
 
-        work.value[data_index.value] = data[0]
-        field_data.value = work.value[data_index.value]
+        loaded_data.value[data_index.value] = data[0]
+        field_data.value = loaded_data.value[data_index.value]
         medicine_index.value = 0
         field_medicines.value = field_data.value.medicines
 
@@ -1076,15 +1084,13 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
 
         logger.info("Re-extracting all prescriptions...")
 
-        work.value = work.value.replace(
-            data=extract_files(
-                [d.prescription_file for d in work.value],
-                overwrite=True,
-            ),
+        loaded_data.value = extract_files(
+            [d.prescription_file for d in loaded_data.value],
+            overwrite=True,
         )
 
         data_index.value = 0
-        field_data.value = work.value[data_index.value]
+        field_data.value = loaded_data.value[data_index.value]
         medicine_index.value = 0
         field_medicines.value = field_data.value.medicines
 
@@ -1095,14 +1101,12 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
     def delete() -> None:
         data = field_data.value
 
-        if len(work.value) == 1:
+        if len(loaded_data.value) == 1:
             _reset()
             data.delete()
             return
 
-        new_work = work.value.replace(
-            data=[d for i, d in enumerate(work.value) if i != data_index.value]
-        )
+        new_work = [d for i, d in enumerate(loaded_data.value) if i != data_index.value]
 
         if len(new_work) == data_index.value:
             data_index.value -= 1
@@ -1113,15 +1117,16 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
         medicine_index.value = field_data.value.medicine_index
         field_medicines.value = field_data.value.medicines
 
-        work.value = new_work
+        loaded_data.value = new_work
 
         data.delete()
 
     @handle_error(router=router)
     def delete_all() -> None:
-        old_work = work.value
+        old_work = loaded_data.value
         _reset()
-        old_work.clear_data()
+        for d in old_work:
+            d.delete()
 
     with components.Section(color=color, fill=True):
         if field_data.value.corrected_prescription_file.size == 0:
@@ -1166,16 +1171,16 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
 
                 _save()
 
-                old_work = work.value
+                old_work = loaded_data.value
 
                 data = extract_files(files)
                 if len(data) == 0:
                     return
 
-                work.value = old_work.replace(data=[*old_work.data, *data])
+                loaded_data.value = [*old_work, *data]
 
                 data_index.value = len(old_work)
-                field_data.value = work.value[data_index.value]
+                field_data.value = loaded_data.value[data_index.value]
                 medicine_index.value = 0
                 field_medicines.value = field_data.value.medicines
 
@@ -1221,7 +1226,7 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
                             "Scan Prescriptions", on_click=scan, block=True
                         ).meta(ref="viewer_more_scan_button")
 
-            if len(work.value) > 1:
+            if len(loaded_data.value) > 1:
                 with solara.Tooltip(
                     "Continue to send the next prescription to the Kroll "
                     "even if the previous one failed"
@@ -1260,7 +1265,7 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
                                 on_click=re_extract,
                                 block=True,
                             ).meta(ref="viewer_re_extract_button")
-                        if len(work.value) > 1:
+                        if len(loaded_data.value) > 1:
                             with solara.Tooltip(
                                 "Re-extract all prescriptions from this workspace"
                             ):
@@ -1295,7 +1300,7 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
                             on_click=delete,
                             block=True,
                         ).meta(ref="viewer_delete_button")
-                    if len(work.value) > 1:
+                    if len(loaded_data.value) > 1:
                         with solara.Tooltip(
                             "Delete all prescriptions from this workspace"
                         ):
@@ -1324,7 +1329,7 @@ def Controller() -> None:  # noqa: C901, PLR0915
     @handle_error(router=router)
     @_handle_overlay
     def submit_all() -> None:
-        for i in range(len(work.value)):
+        for i in range(len(loaded_data.value)):
             try:
                 _submit(i)
             except Exception:
@@ -1336,7 +1341,7 @@ def Controller() -> None:  # noqa: C901, PLR0915
     @handle_error(router=router)
     @_handle_overlay
     def submit_not_sent() -> None:
-        for i, data in enumerate(work.value):
+        for i, data in enumerate(loaded_data.value):
             if data.is_sent:
                 continue
 
@@ -1351,7 +1356,7 @@ def Controller() -> None:  # noqa: C901, PLR0915
     @handle_error(router=router)
     @_handle_overlay
     def submit_failed() -> None:
-        for i, data in enumerate(work.value):
+        for i, data in enumerate(loaded_data.value):
             if not data.is_sent_unsuccessfully:
                 continue
 
@@ -1366,7 +1371,7 @@ def Controller() -> None:  # noqa: C901, PLR0915
     @handle_error(router=router)
     def update(**changes: object) -> None:
         field_data.value = field_data.value.replace(**changes)
-        work.value[data_index.value] = field_data.value
+        loaded_data.value[data_index.value] = field_data.value
 
     @handle_error(router=router)
     def get_submit_disabled_reason(
@@ -1429,16 +1434,16 @@ def Controller() -> None:  # noqa: C901, PLR0915
             submit_all_disabled_reason: str | None = None
             submit_not_sent_disabled_reason: str | None = (
                 None
-                if any(not d.is_sent for d in work.value)
+                if any(not d.is_sent for d in loaded_data.value)
                 else "There are no prescriptions that are not processed"
             )
             submit_failed_disabled_reason: str | None = (
                 None
-                if any(d.is_sent_unsuccessfully for d in work.value)
+                if any(d.is_sent_unsuccessfully for d in loaded_data.value)
                 else "There are no prescriptions that are failed to send to Kroll"
             )
 
-            for i, d in enumerate(work.value):
+            for i, d in enumerate(loaded_data.value):
                 data = field_data.value if i == data_index.value else d
                 medicines = (
                     field_medicines.value if i == data_index.value else d.medicines
@@ -1475,7 +1480,7 @@ def Controller() -> None:  # noqa: C901, PLR0915
                 children=[] if is_disabled.value else [button],
             )
 
-            if len(work.value) > 1:
+            if len(loaded_data.value) > 1:
                 activator = cast(
                     "components.Component",
                     solara.Button(
@@ -1536,6 +1541,15 @@ def Page(work_name: str) -> None:
     """Work page."""
     router = solara.use_router()
 
+    @solara.lab.task
+    @handle_error(router=router)
+    def load_data() -> None:
+        if data_loader.value is None:
+            raise RuntimeError("Data loader is not initialized.")
+
+        for data in data_loader.value:
+            loaded_data.value = [*loaded_data.value, data]
+
     @handle_error(router=router)
     @_handle_overlay
     def init() -> None:
@@ -1545,6 +1559,10 @@ def Page(work_name: str) -> None:
             return
 
         _init(work_name)
+
+        logger.info("Workspace has been initialized.")
+
+        load_data()
 
     solara.use_effect(init, [])
 
