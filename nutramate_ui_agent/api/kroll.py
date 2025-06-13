@@ -27,10 +27,10 @@ def _get_executable() -> str:
     return str(path)
 
 
-def collect_inbound_data() -> storage.Work:
+def collect_inbound_data() -> str:
     """Collect inbound data from Kroll.
 
-    :return: A newly created work containing the inbound data
+    :return: A newly created work name
     :raise: KrollError if collecting inbound data fails
     """
     if is_testing():
@@ -42,9 +42,8 @@ def collect_inbound_data() -> storage.Work:
         for d in data:
             d.save()
 
-        work = storage.Work(name, data=data)
         time.sleep(1)
-        return work
+        return name
 
     encoding: str = "utf-8"
     cp = subprocess.run(  # noqa: S603
@@ -63,13 +62,13 @@ def collect_inbound_data() -> storage.Work:
     )
 
     lines = cp.stdout.splitlines()  # single pass / no strip-restrip dance
-    last_message = lines[-1]
+    last_line = lines[-1]
 
     if cp.returncode == 1:
-        e = str(last_message).split(":")[-1].strip()
+        e = str(last_line).split(":")[-1].strip()
         raise KrollError(e)
 
-    return storage.load(last_message)
+    return last_line
 
 
 def send(data: storage.Data) -> None:

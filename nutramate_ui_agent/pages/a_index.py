@@ -118,7 +118,9 @@ def Page() -> None:  # noqa: C901, PLR0915
             try:
                 storage.archive(work["name"])
             except Exception:
-                alert.error(f"Something went wrong while archiving work '{work["name"]}'.")
+                alert.error(
+                    f"Something went wrong while archiving work '{work["name"]}'."
+                )
                 logger.exception("")
                 is_loading.value = False
                 return
@@ -141,7 +143,8 @@ def Page() -> None:  # noqa: C901, PLR0915
                         attributes={"datetime": work["updated_at"].isoformat()},
                         children=[
                             work["updated_at"].strftime(
-                                f"%a, %b {to_ordinal(work["updated_at"].day)}, %Y, %I:%M%p"
+                                f"%a, %b {to_ordinal(work["updated_at"].day)},"
+                                " %Y, %I:%M%p"
                             ).replace(" 0", " ")
                         ],
                     ).meta(ref="updated_at")
@@ -248,7 +251,7 @@ def Page() -> None:  # noqa: C901, PLR0915
     @handle_overlay
     def collect() -> None:
         try:
-            work = kroll.collect_inbound_data()
+            name, _ = kroll.collect_inbound_data()
         except KrollError as e:
             alert.error(f"Could not collect prescriptions from Kroll: {e}")
             logger.exception("")
@@ -261,9 +264,9 @@ def Page() -> None:  # noqa: C901, PLR0915
             return
 
         alert.success(
-            f"Created a work '{work.name}' with collected prescriptions from Kroll."
+            f"Created a work '{name}' with collected prescriptions from Kroll."
         )
-        router.push(f"/work/{work.name}")
+        router.push(f"/work/{name}")
 
     @handle_error(router=router)
     @handle_overlay

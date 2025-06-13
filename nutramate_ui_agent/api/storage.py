@@ -3,10 +3,9 @@
 import json
 import logging
 import shutil
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Iterable
 from datetime import UTC, datetime
 from pathlib import Path
-from threading import Thread
 from typing import (
     ClassVar,
     Literal,
@@ -47,7 +46,6 @@ __all__ = [
     "Doctor",
     "Medicine",
     "Patient",
-    "Work",
     "get_archive_path",
     "get_inbound_storage_path",
     "get_storage_path",
@@ -413,167 +411,6 @@ class Data(RequiredMixin, BaseModel, Replaceable):
         logger.info("Data %s deleted: %s", self.title, self.path)
 
 
-class Work(Replaceable):
-    """Work data."""
-
-    _path: Path | None
-    _data: list[Data | None]
-
-    @override
-    def __init__(
-        self,
-        name: str,
-        *,
-        data: Iterable[Data | None],
-    ) -> None:
-        super().__init__()
-        self._path = _get_path(name) if len(name.strip()) > 0 else None
-        self._data = list(data)
-
-    @property
-    def path(self) -> Path:
-        """Get the path of the work."""
-        if self._path is None:
-            raise ValueError("Name is not set")
-
-        return self._path
-
-    @property
-    def data(self) -> Iterable[Data]:
-        """Get the data of the work."""
-        return [d for d in self._data if d is not None]
-
-    @property
-    def all_data(self) -> Iterable[Data | None]:
-        """Get all data of the work, including loading data."""
-        return self._data
-
-    @property
-    def name(self) -> str:
-        """Get the name of the work."""
-        return self.path.name
-
-    @property
-    def updated_at(self) -> datetime:
-        """Get the updated at of the work."""
-        latest = self.path.stat().st_mtime
-        for d in self.data:
-            latest = max(latest, d.updated_at.timestamp())
-
-        return datetime.fromtimestamp(latest).astimezone()
-
-    def append(self, value: Data) -> None:
-        """Append a data to the work.
-
-        :param data: The data to append.
-        """
-        self._data.append(value)
-
-    def save(self) -> Self:
-        """Save the work to storage.
-
-        :return: This work instance for chaining
-        """
-        if len(self) == 0:
-            return self
-
-        for d in self.data:
-            d.save()
-
-        logger.info("Work %s saved: %s", self.name, self._path)
-
-        return self
-
-    def clear_data(self) -> None:
-        """Clear all prescriptions from this work."""
-        for d in self.path.iterdir():
-            shutil.rmtree(d)
-
-        self._data = []
-
-        logger.info("Removed all prescriptions from work %s: %s", self.name, self._path)
-
-    @override
-    def replace(self, **changes: object) -> Self:
-        name = changes.get("name", self.name)
-        data = changes.get("data", self._data)
-
-        if not isinstance(name, str):
-            raise TypeError(f"name must be a string, got {type(name)}")
-
-        if not isinstance(data, list):
-            raise TypeError(f"data must be a list, got {type(data)}")
-
-        data = cast("list[object]", data)
-
-        for i, d in enumerate(data):
-            if not isinstance(d, Data) and d is not None:
-                raise TypeError(
-                    f"data must be a list[Data | None], got {type(d)} for index {i}"
-                )
-
-        return type(self)(name=name, data=cast("list[Data | None]", data))
-
-    def is_loading_at(self, index: int) -> bool:
-        """Check if a data is loading at the given index."""
-        return self._data[index] is None
-
-    def num_loading_data(self) -> int:
-        """Return the number of data that is currently loading."""
-        return len([d for d in self._data if d is None])
-
-    def num_loaded_data(self) -> int:
-        """Return the number of data that has been loaded."""
-        return len(self._data) - self.num_loading_data()
-
-    @override
-    def __str__(self) -> str:
-        return f"Work(name='{self.name}', data={self.data})"
-
-    @override
-    def __repr__(self) -> str:
-        return str(self)
-
-    @override
-    def __eq__(self, other: object) -> bool:
-        if not isinstance(other, Work):
-            return False
-
-        return self.name == other.name and self.data == other.data
-
-    def __len__(self) -> int:
-        """Get the number of total data including not loaded data."""
-        return self.num_loaded_data()
-
-    def __getitem__(self, index: int) -> Data:
-        """Get the data at the specific index.
-
-        :return: The data.
-        :raises: RuntimeError if data with the given index hasn't loaded yet.
-        """
-        d = self._data[index]
-        if d is None:
-            raise RuntimeError(f"Data with index '{index}' hasn't loaded yet.")
-
-        return d
-
-    def __setitem__(self, index: int, value: Data) -> None:
-        """Set the data at a specific index."""
-        self._data[index] = value
-
-    def __delitem__(self, index: int) -> None:
-        """Delete the data at a specific index."""
-        del self._data[index]
-
-    def insert(self, index: int, value: Data) -> None:
-        """Insert the data at a specific index."""
-        self._data.insert(index, value)
-
-    def __iter__(self) -> Iterator[Data]:
-        """Return the iterator of loaded data instances."""
-        return iter([d for d in self._data if d is not None])
-
-
 def _is_empty(path: Path) -> bool:
     return not any(path.glob("*"))
 
@@ -731,10 +568,7 @@ def load(name: str) -> Iterable[Data]:
     ]
 
     if len(data_paths) == 0:
-        return Work(
-            name,
-            data=[],
-        )
+        return cast("Iterable[Data]", [])
 
     for d in data_paths:
         if not get_prescription_path(d).exists() or not get_sample_path(d).exists():

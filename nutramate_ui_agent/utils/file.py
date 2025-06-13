@@ -36,8 +36,7 @@ class File(BaseModel, Replaceable):
         if isinstance(self._data, bytes):
             return self._data
 
-        self._data = read_bytes(self._data)
-        return self._data
+        return read_bytes(self._data)
 
     @override
     def replace(self, **changes: object) -> Self:
