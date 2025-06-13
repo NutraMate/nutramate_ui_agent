@@ -170,11 +170,29 @@ def Section(
 
 
 @component
-def ProgressCircular(value: int | None = None) -> None:
+def ProgressCircular(
+    value: int | None = None, style: dict[str, str] | None = None, **kwargs: object
+) -> None:
     """Progress circular component.
 
     :param value: The progress value between 0 and 100 or None for indeterminate
+    :param style: Style of the progress circular component
+    :param kwargs: Keyword arguments to pass to the progress circular component
     """
+    kwargs = {
+        "value": cast("float", value),
+        "rotate": 270,
+        "size": 100,
+        "width": 15,
+        "color": Color.primary,
+        "indeterminate": value is None,
+        "children": [f"{value}%"] if value is not None else [],
+        **kwargs
+    }
+
+    if style is None:
+        style = {}
+
     with solara.Column(
         style={
             "width": "100%",
@@ -186,16 +204,12 @@ def ProgressCircular(value: int | None = None) -> None:
             "font-weight": "bold",
             "background-color": "transparent",
             "color": Color.primary,
+            **style,
         }
     ):
         rv.ProgressCircular(
-            value=cast("float", value),
-            rotate=270,
-            size=100,
-            width=15,
-            color=Color.primary,
-            indeterminate=value is None,
-            children=[f"{value}%"] if value is not None else [],
+            style_=flatten_style(style),
+            **kwargs  # pyright: ignore[reportArgumentType]
         )
 
 

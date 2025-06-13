@@ -20,6 +20,7 @@ from nutramate_ui_agent.api.exceptions import (
 )
 from nutramate_ui_agent.api.prescription import Prescription
 from nutramate_ui_agent.api.scanner import PaperJammedError, ScannerNotFoundError
+from nutramate_ui_agent.components.outputs import ProgressCircular
 from nutramate_ui_agent.utils import (
     get_random_string,
     listeners,
@@ -42,6 +43,8 @@ ACCEPTED_FILE_TYPES = {"application/pdf", "image/jpeg", "image/png", "image/tiff
 
 data_loader = solara.reactive(value=cast("Iterator[storage.Data] | None", None))
 loaded_data = solara.reactive(value=[storage.Data()])
+is_loading_finished = solara.reactive(value=False)
+
 data_index = solara.reactive(value=0)
 medicine_index = solara.reactive(value=0)
 
@@ -854,11 +857,13 @@ def PrescriptionSelector() -> None:  # noqa: C901, PLR0912
                 on_value=lambda index, _: _navigate(index),
                 background_color=bg_color,
             )
-
         with (
             solara.Tooltip(tooltip.replace("a different", "the next")),
-            solara.Column(),
+            solara.Row(style={"background-color": "transparent"}),
         ):
+            if not is_loading_finished.value:
+                ProgressCircular(size=None, width=None)
+
             solara.Button(
                 "Next",
                 disabled=(
@@ -1549,6 +1554,8 @@ def Page(work_name: str) -> None:
 
         for data in data_loader.value:
             loaded_data.value = [*loaded_data.value, data]
+
+        is_loading_finished.value = True
 
     @handle_error(router=router)
     @_handle_overlay
