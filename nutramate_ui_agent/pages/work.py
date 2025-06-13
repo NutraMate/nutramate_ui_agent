@@ -1379,6 +1379,17 @@ def Controller() -> None:  # noqa: C901, PLR0915
         loaded_data.value[data_index.value] = field_data.value
 
     @handle_error(router=router)
+    def update_adjudication_decision(value: str) -> None:
+        field_data.value = field_data.value.replace(
+            adjudication_decision=value
+        )
+
+        for i, data in enumerate(loaded_data.value):
+            loaded_data.value[i] = data.replace(
+                adjudication_decision=value
+            )
+
+    @handle_error(router=router)
     def get_submit_disabled_reason(
         data: storage.Data, medicines: Sequence[storage.Medicine]
     ) -> str | None:
@@ -1410,7 +1421,7 @@ def Controller() -> None:  # noqa: C901, PLR0915
     ):
         components.RadioGroup(
             values=field_data.value.get_adjudication_decision_options(),
-            on_value=lambda _, value: update(adjudication_decision=value),
+            on_value=lambda _, value: update_adjudication_decision(value),
             index=field_data.value.get_adjudication_decision_options().index(
                 field_data.value.adjudication_decision
             ),
