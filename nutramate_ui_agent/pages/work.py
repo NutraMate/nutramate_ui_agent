@@ -156,6 +156,7 @@ def _reset() -> None:
     data_index.value = 0
     medicine_index.value = 0
     loaded_data.value = []
+    is_loading_finished.value = False
 
     field_data.value = storage.Data()
     field_medicines.value = []
