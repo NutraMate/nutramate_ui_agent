@@ -42,7 +42,7 @@ logger = logging.getLogger(__name__)
 ACCEPTED_FILE_TYPES = {"application/pdf", "image/jpeg", "image/png", "image/tiff"}
 
 data_loader = solara.reactive(value=cast("Iterator[storage.Data] | None", None))
-loaded_data = solara.reactive(value=[storage.Data()])
+loaded_data = solara.reactive(value=[])
 is_loading_finished = solara.reactive(value=False)
 
 data_index = solara.reactive(value=0)
@@ -114,8 +114,11 @@ def _init(work_name: str) -> None:
 
     logger.info("Workspace has been initialized.")
 
-
+@solara.lab.task
 def _save() -> None:
+    if len(loaded_data.value) == 0:
+        return
+
     start = time.time()
 
     field_data.value = field_data.value.replace(
