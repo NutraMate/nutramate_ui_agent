@@ -278,7 +278,7 @@ function WorkItem({
         <CardTitle className="text-2xl">{name}</CardTitle>
         <CardAction className="flex items-center gap-x-2">
           <Button className="bg-primary" disabled={isPending} asChild>
-            <Link href={`/works/${name}`}>
+            <Link href={`/workspace/${name}`}>
               <ExternalLink />
               Open
             </Link>

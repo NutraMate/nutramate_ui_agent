@@ -4,8 +4,7 @@ import "./globals.css";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
-import ReactScan from "@/components/react-scan";
-import { ErrorBoundary } from "next/dist/client/components/error-boundary";
+import ReactScan from "@/app/scripts/react-scan";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -22,7 +21,7 @@ export const metadata: Metadata = {
   description: "Web application for NutraMate AI",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
