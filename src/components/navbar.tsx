@@ -1,7 +1,7 @@
-import { Logo } from "@/images";
-import Link from "next/link";
+import { Link } from "@tanstack/react-router";
 import { SidebarTrigger } from "@/components/sidebar";
 import { cn } from "@/lib/utils";
+import logo from "@/assets/logo.webp";
 
 interface NavbarProps {
   className?: string;
@@ -16,8 +16,12 @@ export default function Navbar({ className }: NavbarProps) {
         <SidebarTrigger />
       </div>
 
-      <Link href="/" className="flex w-1/3 justify-center">
-        <Logo className="max-w-xs transition duration-200 ease-in-out hover:scale-105" />
+      <Link to="/" className="flex w-1/3 justify-center">
+        <img
+          src={logo}
+          alt="NutraMate Logo"
+          className="max-w-xs transition duration-200 ease-in-out hover:scale-105"
+        />
       </Link>
 
       <div className="flex w-1/3 justify-end">

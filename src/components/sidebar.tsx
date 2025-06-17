@@ -12,7 +12,7 @@ import {
   SidebarHeader,
   useSidebar,
 } from "@/components/ui/sidebar";
-import { LogoIcon } from "@/images";
+import logo from "@/assets/logo-icon.webp";
 
 import { Moon, Sun, Send, Menu, X } from "lucide-react";
 import { useTheme } from "next-themes";
@@ -62,7 +62,7 @@ export default function Sidebar() {
   return (
     <ShadcnSidebar collapsible="icon">
       <SidebarHeader>
-        <LogoIcon />
+        <img src={logo} alt="NutraMate Logo Icon" />
       </SidebarHeader>
       <SidebarContent>
         <SidebarGroup>
