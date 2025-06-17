@@ -42,7 +42,7 @@ logger = logging.getLogger(__name__)
 ACCEPTED_FILE_TYPES = {"application/pdf", "image/jpeg", "image/png", "image/tiff"}
 
 data_loader = solara.reactive(value=cast("Iterator[storage.Data] | None", None))
-loaded_data = solara.reactive(value=[])
+loaded_data = solara.reactive(value=cast("list[storage.Data]", []))
 is_loading_finished = solara.reactive(value=False)
 
 data_index = solara.reactive(value=0)
@@ -231,7 +231,7 @@ def Patient() -> None:
 
     is_patient_disabled = solara.use_memo(
         lambda: is_disabled.value,
-        dependencies=[is_disabled],
+        dependencies=[is_disabled.value],
     )
 
     def on_change(**changes: object) -> None:
@@ -271,7 +271,7 @@ def Doctor() -> None:
 
     is_doctor_disabled = solara.use_memo(
         lambda: is_disabled.value,
-        dependencies=[is_disabled],
+        dependencies=[is_disabled.value],
     )
 
     def on_change(**changes: object) -> None:
@@ -1324,6 +1324,11 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
 def Controller() -> None:  # noqa: C901, PLR0915
     router = solara.use_router()
 
+    is_submit_multiple_enabled = solara.use_memo(
+        lambda: len(loaded_data.value) > 1,
+        dependencies=[loaded_data.value],
+    )
+
     color = "lightblue"
     row_style = {"background-color": "transparent", "align-items": "center"}
 
@@ -1500,60 +1505,56 @@ def Controller() -> None:  # noqa: C901, PLR0915
                 children=[] if is_disabled.value else [button],
             )
 
-            if len(loaded_data.value) > 1:
-                activator = cast(
-                    "components.Component",
-                    solara.Button(
-                        "Submit Multiple",
-                        disabled=is_disabled.value,
-                        color=Color.primary,
-                        style={"color": "white", "pointer-events": "auto"},
-                    ),
-                )
-                with (
-                    solara.Tooltip(
-                        "Open the menu to send multiple prescriptions to Kroll"
-                    ),
-                    solara.Column(),
-                    components.Menu(activator=activator),
+            if not is_submit_multiple_enabled:
+                return
+
+            activator = cast(
+                "components.Component",
+                solara.Button(
+                    "Submit Multiple",
+                    disabled=is_disabled.value,
+                    color=Color.primary,
+                    style={"color": "white", "pointer-events": "auto"},
+                ),
+            )
+            with components.Menu(activator=activator):
+                with solara.Tooltip(
+                    submit_not_sent_disabled_reason
+                    or "Send prescription(s) that are not processed yet to Kroll"
                 ):
-                    with solara.Tooltip(
-                        submit_not_sent_disabled_reason
-                        or "Send prescription(s) that are not processed yet to Kroll"
-                    ):
-                        solara.Button(
-                            "Not Processed",
-                            disabled=submit_not_sent_disabled_reason is not None,
-                            on_click=submit_not_sent,
-                            block=True,
-                            style={"pointer-events": "auto"},
-                        ).meta(ref="controller_submit_not_sent_button")
+                    solara.Button(
+                        "Not Processed",
+                        disabled=submit_not_sent_disabled_reason is not None,
+                        on_click=submit_not_sent,
+                        block=True,
+                        style={"pointer-events": "auto"},
+                    ).meta(ref="controller_submit_not_sent_button")
 
-                    with solara.Tooltip(
-                        submit_failed_disabled_reason
-                        or (
-                            "Send prescription(s) that were not sent "
-                            "successfully to Kroll"
-                        )
-                    ):
-                        solara.Button(
-                            "Failed",
-                            disabled=submit_failed_disabled_reason is not None,
-                            on_click=submit_failed,
-                            block=True,
-                            style={"pointer-events": "auto"},
-                        ).meta(ref="controller_submit_failed_button")
+                with solara.Tooltip(
+                    submit_failed_disabled_reason
+                    or (
+                        "Send prescription(s) that were not sent "
+                        "successfully to Kroll"
+                    )
+                ):
+                    solara.Button(
+                        "Failed",
+                        disabled=submit_failed_disabled_reason is not None,
+                        on_click=submit_failed,
+                        block=True,
+                        style={"pointer-events": "auto"},
+                    ).meta(ref="controller_submit_failed_button")
 
-                    with solara.Tooltip(
-                        submit_all_disabled_reason or "Send all prescriptions to Kroll"
-                    ):
-                        solara.Button(
-                            "All",
-                            disabled=submit_all_disabled_reason is not None,
-                            on_click=submit_all,
-                            block=True,
-                            style={"pointer-events": "auto"},
-                        ).meta(ref="controller_submit_all_button")
+                with solara.Tooltip(
+                    submit_all_disabled_reason or "Send all prescriptions to Kroll"
+                ):
+                    solara.Button(
+                        "All",
+                        disabled=submit_all_disabled_reason is not None,
+                        on_click=submit_all,
+                        block=True,
+                        style={"pointer-events": "auto"},
+                    ).meta(ref="controller_submit_all_button")
 
 
 @components.page()

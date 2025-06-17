@@ -18,14 +18,14 @@
 
 <script>
 export default {
-  data() {
-    return {
-      show_menu: false,
-      disabled: false,
-      close_on_content_click: true,
-      open_on_click: true,
-      persistent: false,
-    }
-  }
-}
+	data() {
+		return {
+			show_menu: false,
+			disabled: false,
+			close_on_content_click: true,
+			open_on_click: true,
+			persistent: false,
+		};
+	},
+};
 </script>
