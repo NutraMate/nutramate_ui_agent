@@ -1,5 +1,3 @@
-"use server";
-
 import * as FileSystem from "@/api/file-system";
 import { join, normalize } from "@tauri-apps/api/path";
 import { basename } from "@/utils";
@@ -124,7 +122,7 @@ export async function archiveWork(name: string): Promise<void> {
   const work = new Work(name);
   await FileSystem.copy(
     await work.path(),
-    normalize(join(await getStoragePath(), "..", "archive", name)),
+    await normalize(await join(await getStoragePath(), "..", "archive", name)),
   );
 }
 
@@ -150,7 +148,7 @@ let storagePath: string | null = null;
 
 export async function getStoragePath(): Promise<string> {
   if (storagePath === null) {
-    storagePath = join(await FileSystem.rootDir(), "storage");
+    storagePath = await join(await FileSystem.rootDir(), "storage");
     await FileSystem.mkdir(storagePath, true, true);
   }
   return storagePath;

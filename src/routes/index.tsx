@@ -111,11 +111,11 @@ function PageProvider({ children }: { children: React.ReactNode }) {
     return new Map(Array.from(works).map((w) => [w.name, w]));
   }, [searchTerm, sortBy, sortOrder]);
 
-  // useEffect(() => {
-  //   startFetchingWorks(async () => {
-  //     setWorks(await fetchWorks());
-  //   });
-  // }, [fetchWorks]);
+  useEffect(() => {
+    startFetchingWorks(async () => {
+      setWorks(await fetchWorks());
+    });
+  }, [fetchWorks]);
 
   return (
     <PageContext.Provider
