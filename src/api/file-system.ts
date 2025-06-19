@@ -12,6 +12,7 @@ import {
   copyFile,
 } from "@tauri-apps/plugin-fs";
 import { appDataDir, join } from "@tauri-apps/api/path";
+import { invoke } from "@tauri-apps/api/core";
 
 const DEFAULT_DATE = new Date(2000, 0, 1);
 
@@ -68,11 +69,7 @@ export async function writeBytes(
  * @returns true if the file exists, false otherwise.
  */
 export async function exists(path: string): Promise<boolean> {
-  try {
-    return await tauriExists(path);
-  } catch {
-    return false;
-  }
+  return tauriExists(path);
 }
 
 /**
@@ -81,12 +78,7 @@ export async function exists(path: string): Promise<boolean> {
  * @returns true if the path is a file, false otherwise.
  */
 export async function isFile(path: string): Promise<boolean> {
-  try {
-    const stats = await stat(path);
-    return stats.isFile;
-  } catch {
-    return false;
-  }
+  return (await stat(path)).isFile;
 }
 
 /**
@@ -95,12 +87,7 @@ export async function isFile(path: string): Promise<boolean> {
  * @returns true if the path is a directory, false otherwise.
  */
 export async function isDir(path: string): Promise<boolean> {
-  try {
-    const stats = await stat(path);
-    return stats.isDirectory;
-  } catch {
-    return false;
-  }
+  return (await stat(path)).isDirectory;
 }
 
 /**
@@ -109,15 +96,12 @@ export async function isDir(path: string): Promise<boolean> {
  * @returns An array of file and directory paths.
  */
 export async function listDir(path: string): Promise<string[]> {
-  try {
-    if (!(await exists(path))) {
-      return [];
-    }
-    const entries = await readDir(path);
-    return Promise.all(entries.map((entry) => join(path, entry.name)));
-  } catch {
+  if (!(await exists(path))) {
     return [];
   }
+
+  const entries = await readDir(path);
+  return Promise.all(entries.map((entry) => join(path, entry.name)));
 }
 
 /**
@@ -131,20 +115,13 @@ export async function mkdir(
   parents = true,
   existOk = false,
 ): Promise<void> {
-  try {
-    await tauriMkdir(path, {
-      recursive: parents,
-    });
-  } catch (err: unknown) {
-    if (existOk && (await exists(path)) && (await isDir(path))) {
-      return; // Directory already exists and that's okay
-    }
-
-    const error = err as NodeJS.ErrnoException;
-    if (!existOk || error.code !== "EEXIST") {
-      throw error;
-    }
+  if (existOk && (await exists(path))) {
+    return;
   }
+
+  await tauriMkdir(path, {
+    recursive: parents,
+  });
 }
 
 /**
@@ -152,11 +129,9 @@ export async function mkdir(
  * @param path - The path of the file or directory to delete.
  */
 export async function remove(path: string): Promise<void> {
-  if (await exists(path)) {
-    await tauriRemove(path, {
-      recursive: true,
-    });
-  }
+  await tauriRemove(path, {
+    recursive: true,
+  });
 }
 
 /**
@@ -165,12 +140,7 @@ export async function remove(path: string): Promise<void> {
  * @returns A promise that resolves to the last modified time as a Date object.
  */
 export async function timeUpdated(path: string): Promise<Date> {
-  try {
-    const stats = await stat(path);
-    return stats.mtime || DEFAULT_DATE;
-  } catch {
-    return DEFAULT_DATE;
-  }
+  return (await stat(path)).mtime || DEFAULT_DATE;
 }
 
 /**
@@ -179,12 +149,7 @@ export async function timeUpdated(path: string): Promise<Date> {
  * @returns A promise that resolves to the creation time as a Date object.
  */
 export async function timeCreated(path: string): Promise<Date> {
-  try {
-    const stats = await stat(path);
-    return stats.birthtime || DEFAULT_DATE;
-  } catch {
-    return DEFAULT_DATE;
-  }
+  return (await stat(path)).birthtime || DEFAULT_DATE;
 }
 
 /**
@@ -194,11 +159,6 @@ export async function timeCreated(path: string): Promise<Date> {
  * @throws {Error} Throws if the path is not a directory.
  */
 export async function isEmpty(path: string): Promise<boolean> {
-  const stats = await stat(path);
-  if (stats.isFile) {
-    throw new Error("Path is not a directory.");
-  }
-
   return (await readDir(path)).length === 0;
 }
 
@@ -217,10 +177,8 @@ export async function copy(
     throw new Error(`Destination '${dst}' already exists`);
   }
 
-  const srcStats = await stat(src);
-
-  if (srcStats.isDirectory) {
-    await copyDirectory(src, dst);
+  if ((await stat(src)).isDirectory) {
+    await invoke("copy_directory", { src, dst });
   } else {
     await copyFile(src, dst);
   }
@@ -232,13 +190,10 @@ export async function copy(
  * @param dst - Destination directory path.
  */
 async function copyDirectory(src: string, dst: string): Promise<void> {
-  // Create destination directory
   await mkdir(dst, true, true);
 
-  // Get all entries in source directory
   const entries = await readDir(src);
 
-  // Copy each entry
   for (const entry of entries) {
     const srcPath = await join(src, entry.name);
     const dstPath = await join(dst, entry.name);

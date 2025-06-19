@@ -67,9 +67,9 @@ import {
   archiveWork,
   createWork,
   deleteWork,
-  fetchWorkMetadata,
+  loadWorks,
   renameWork,
-  type WorkMetadata,
+  type Work,
 } from "../api/storage";
 import {
   AlertDialog,
@@ -87,28 +87,28 @@ export const Route = createFileRoute("/")({
 });
 
 const PageContext = createContext<{
-  works: Map<string, WorkMetadata>;
-  setWorks: React.Dispatch<React.SetStateAction<Map<string, WorkMetadata>>>;
+  works: Map<string, Work>;
+  setWorks: React.Dispatch<React.SetStateAction<Map<string, Work>>>;
   searchTerm: string;
   setSearchTerm: React.Dispatch<React.SetStateAction<string>>;
-  sortBy: keyof WorkMetadata;
-  setSortBy: React.Dispatch<React.SetStateAction<keyof WorkMetadata>>;
+  sortBy: keyof Work;
+  setSortBy: React.Dispatch<React.SetStateAction<keyof Work>>;
   sortOrder: "asc" | "desc";
   setSortOrder: React.Dispatch<React.SetStateAction<"asc" | "desc">>;
   isFetchingWorks: boolean;
-  fetchWorks: () => Promise<Map<string, WorkMetadata>>;
+  fetchWorks: () => Promise<Map<string, Work>>;
 } | null>(null);
 
 function PageProvider({ children }: { children: React.ReactNode }) {
-  const [works, setWorks] = useState(new Map<string, WorkMetadata>());
+  const [works, setWorks] = useState(new Map<string, Work>());
 
   const [searchTerm, setSearchTerm] = useState("");
-  const [sortBy, setSortBy] = useState<keyof WorkMetadata>("name");
+  const [sortBy, setSortBy] = useState<keyof Work>("name");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
   const [isFetchingWorks, startFetchingWorks] = useTransition();
 
   const fetchWorks = useCallback(async () => {
-    const works = await fetchWorkMetadata({ searchTerm, sortBy, sortOrder });
+    const works = await loadWorks({ searchTerm, sortBy, sortOrder });
     return new Map(Array.from(works).map((w) => [w.name, w]));
   }, [searchTerm, sortBy, sortOrder]);
 
@@ -214,7 +214,7 @@ function WorkItem({
   numDocuments,
   numCompletedDocuments,
   timeUpdated,
-}: WorkMetadata) {
+}: Work) {
   const { works, setWorks, fetchWorks } = usePage();
 
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -238,20 +238,23 @@ function WorkItem({
   async function onSubmit() {
     setIsPending(true);
 
-    const promise = renameWork(name, newName)
-      .then(fetchWorks)
-      .then(setWorks)
-      .finally(() => {
-        setIsPending(false);
-        setNewName("");
-        setIsDialogOpen(false);
-      });
+    const promise = renameWork(name, newName).then(fetchWorks).then(setWorks);
 
     toast.promise(promise, {
       loading: `Renaming work from '${name}' to '${newName}'...`,
       success: `Work '${name}' has been renamed to '${newName}' successfully.`,
       error: `Something went wrong while renaming work from '${name}' to '${newName}'. Please try again later.`,
     });
+
+    try {
+      await promise;
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setIsPending(false);
+      setNewName("");
+      setIsDialogOpen(false);
+    }
   }
 
   return (
@@ -306,18 +309,24 @@ function WorkItem({
               </DropdownMenuItem>
               <DropdownMenuItem
                 className="cursor-pointer"
-                onClick={() => {
+                onClick={async () => {
                   setIsPending(true);
 
-                  const promise = archiveWork(name).finally(() => {
-                    setIsPending(false);
-                  });
+                  const promise = archiveWork(name);
 
                   toast.promise(promise, {
                     loading: `Archiving work '${name}'...`,
                     success: `Work '${name}' has been archived successfully.`,
                     error: `Something went wrong while archiving work '${name}'. Please try again later.`,
                   });
+
+                  try {
+                    await promise;
+                  } catch (e) {
+                    console.error(e);
+                  } finally {
+                    setIsPending(false);
+                  }
                 }}
               >
                 <Archive className="text-inherit" />
@@ -325,19 +334,24 @@ function WorkItem({
               </DropdownMenuItem>
               <DropdownMenuItem
                 className="cursor-pointer text-destructive"
-                onClick={() => {
+                onClick={async () => {
                   const promise = deleteWork(name)
                     .then(fetchWorks)
-                    .then(setWorks)
-                    .finally(() => {
-                      setIsPending(false);
-                    });
+                    .then(setWorks);
 
                   toast.promise(promise, {
                     loading: `Deleting work '${name}'...`,
                     success: `Work '${name}' has been deleted successfully.`,
                     error: `Something went wrong while deleting work '${name}'. Please try again later.`,
                   });
+
+                  try {
+                    await promise;
+                  } catch (e) {
+                    console.error(e);
+                  } finally {
+                    setIsPending(false);
+                  }
                 }}
               >
                 <Trash2 className="text-inherit" />
@@ -466,19 +480,22 @@ function WorkItemAdder() {
 
   async function onSubmit() {
     setIsPending(true);
-    const promise = createWork(workName)
-      .then(fetchWorks)
-      .then(setWorks)
-      .finally(() => {
-        setIsPending(false);
-        setWorkName("");
-      });
+    const promise = createWork(workName).then(fetchWorks).then(setWorks);
 
     toast.promise(promise, {
       loading: `Creating work '${workName}'...`,
       success: `Work '${workName}' has been created successfully.`,
       error: `Something went wrong while creating work '${workName}'. Please try again later.`,
     });
+
+    try {
+      await promise;
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setIsPending(false);
+      setWorkName("");
+    }
   }
   return (
     <Popover>

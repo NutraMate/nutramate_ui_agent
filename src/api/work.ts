@@ -640,7 +640,7 @@ export class Prescription extends BaseModel<PrescriptionSchemaType> {
     work: Work,
     overwrite = false,
   ) {
-    let newName = await invoke("get_unique_path", { test: "test" });
+    let newName = await invoke<string>("get_unique_path", { test: "test" });
     // let suffix = 1;
     // while (!overwrite && (await Prescription.has(name, work.name))) {
     //   const ext = await extname(name);

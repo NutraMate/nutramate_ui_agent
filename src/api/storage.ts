@@ -1,14 +1,14 @@
 import * as FileSystem from "@/api/file-system";
-import { join, basename, normalize } from "@tauri-apps/api/path";
-import { Work } from "./work";
+import { join, normalize } from "@tauri-apps/api/path";
+import { invoke } from "@tauri-apps/api/core";
 
-export interface fetchWorkMetadataOptions {
+export interface loadWorksOptions {
   searchTerm?: string;
   sortBy?: "name" | "numDocuments" | "numCompletedDocuments" | "timeUpdated";
   sortOrder?: "asc" | "desc";
 }
 
-export interface WorkMetadata {
+export interface Work {
   name: string;
   numDocuments: number;
   numCompletedDocuments: number;
@@ -26,71 +26,11 @@ export interface WorkMetadata {
  * @param sortOrder The order to sort work names in. Defaults to "asc".
  * @returns A promise that resolves to the list of work names.
  */
-export async function fetchWorkMetadata(
-  options?: fetchWorkMetadataOptions,
-): Promise<WorkMetadata[]> {
-  const { searchTerm, sortBy = "name", sortOrder = "asc" } = options || {};
-
-  let workPaths = await FileSystem.listDir(await getStoragePath());
-
-  if (searchTerm !== undefined && searchTerm !== "") {
-    workPaths = workPaths.filter((workPath) =>
-      basename(workPath).toLowerCase().includes(searchTerm.toLowerCase()),
-    );
-  }
-
-  const workMetadataContainer: WorkMetadata[] = await Promise.all(
-    workPaths.map(async (path) => {
-      const name = basename(path);
-      const work = new Work(name);
-
-      return {
-        name,
-        numDocuments: Array.from(work.prescriptions).length,
-        numCompletedDocuments: (
-          await Promise.all(
-            Array.from(work.prescriptions).map(async (prescription) =>
-              prescription.isSentSuccessfully(),
-            ),
-          )
-        ).filter(Boolean).length,
-        timeUpdated: await work.timeUpdated(),
-      };
-    }),
-  );
-
-  switch (sortBy) {
-    case "name": {
-      workMetadataContainer.sort((a, b) => {
-        const comparison = a.name.localeCompare(b.name);
-        return sortOrder === "asc" ? comparison : -comparison;
-      });
-      break;
-    }
-    case "numDocuments": {
-      workMetadataContainer.sort((a, b) => {
-        const comparison = a.numDocuments - b.numDocuments;
-        return sortOrder === "asc" ? comparison : -comparison;
-      });
-      break;
-    }
-    case "numCompletedDocuments": {
-      workMetadataContainer.sort((a, b) => {
-        const comparison = a.numCompletedDocuments - b.numCompletedDocuments;
-        return sortOrder === "asc" ? comparison : -comparison;
-      });
-      break;
-    }
-    case "timeUpdated": {
-      workMetadataContainer.sort((a, b) => {
-        const comparison = b.timeUpdated.getTime() - a.timeUpdated.getTime();
-        return sortOrder === "asc" ? comparison : -comparison;
-      });
-      break;
-    }
-  }
-
-  return workMetadataContainer;
+export async function loadWorks(options?: loadWorksOptions): Promise<Work[]> {
+  return invoke("load_works", {
+    storagePath: await getStoragePath(),
+    ...options,
+  });
 }
 
 /**
@@ -99,9 +39,8 @@ export async function fetchWorkMetadata(
  * @param name - The name of the work to create.
  * @returns A promise that resolves to the created work.
  */
-export async function createWork(name: string): Promise<WorkMetadata> {
-  const work = new Work(name);
-  await FileSystem.mkdir(await work.path(), true, true);
+export async function createWork(name: string): Promise<Work> {
+  await FileSystem.mkdir(await getWorkPath(name), true);
 
   return {
     name,
@@ -118,17 +57,15 @@ export async function createWork(name: string): Promise<WorkMetadata> {
  * @returns A promise that resolves to void when the work has been archived.
  */
 export async function archiveWork(name: string): Promise<void> {
-  const work = new Work(name);
   await FileSystem.copy(
-    await work.path(),
+    await getWorkPath(name),
     await normalize(await join(await getStoragePath(), "..", "archive", name)),
+    true,
   );
 }
 
 export async function renameWork(name: string, newName: string): Promise<void> {
-  const work = new Work(name);
-  const newWork = new Work(newName);
-  await FileSystem.rename(await work.path(), await newWork.path());
+  await FileSystem.rename(await getWorkPath(name), await getWorkPath(newName));
 }
 
 /**
@@ -139,8 +76,18 @@ export async function renameWork(name: string, newName: string): Promise<void> {
  */
 
 export async function deleteWork(name: string): Promise<void> {
-  const work = new Work(name);
-  await FileSystem.remove(await work.path());
+  await FileSystem.remove(await getWorkPath(name));
+}
+
+/**
+ * Retrieves the full path for a specific work by name.
+ *
+ * @param name - The name of the work.
+ * @returns A promise that resolves to the full path of the work.
+ */
+
+export async function getWorkPath(name: string) {
+  return await join(await getStoragePath(), name);
 }
 
 let storagePath: string | null = null;
