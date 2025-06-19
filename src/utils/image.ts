@@ -7,8 +7,8 @@ import jsPDF from "jspdf";
  * @returns A promise that resolves to the PDF content as a Buffer.
  */
 
-export async function img2pdf(image: Buffer): Promise<Buffer> {
+export async function img2pdf(image: Uint8Array): Promise<Uint8Array> {
   const doc = new jsPDF();
   doc.addImage(image, 0, 0, 1920, 1080);
-  return Buffer.from(doc.output("arraybuffer"));
+  return new Uint8Array(doc.output("arraybuffer"));
 }

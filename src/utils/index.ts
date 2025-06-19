@@ -1,21 +1,4 @@
 /**
- * Returns the last part of the path.
- *
- * @param path - The path to return the last part of.
- * @returns The last part of the path.
- *
- * @example
- * basename("/foo/bar") // "bar"
- * basename("/foo/bar.txt") // "bar.txt"
- * basename("/foo/bar/baz") // "baz"
- */
-export function basename(path: string): string {
-  const normalized = path.replace(/\\/g, "/");
-  const parts = normalized.split("/");
-  return parts[parts.length - 1];
-}
-
-/**
  * Asynchronously sorts an array based on a key extracted from each element.
  *
  * @template T - The type of elements in the array.

@@ -48,6 +48,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -149,6 +150,8 @@ function SearchToolBar() {
   const { searchTerm, setSearchTerm, sortBy, setSortBy, setSortOrder } =
     usePage();
 
+  const switchId = useId();
+
   return (
     <div className="shrink-0 bg-background py-4">
       <div className="flex w-full items-center gap-4">
@@ -194,7 +197,7 @@ function SearchToolBar() {
             Descending
           </Label>
           <Switch
-            id="descending"
+            id={switchId}
             className="cursor-pointer"
             onCheckedChange={(checked) =>
               setSortOrder(checked ? "desc" : "asc")
@@ -282,7 +285,7 @@ function WorkItem({
         <CardTitle className="text-2xl">{name}</CardTitle>
         <CardAction className="flex items-center gap-x-2">
           <Button className="bg-primary" disabled={isPending} asChild>
-            <Link to={`/about`}>
+            <Link to={"/workspace/$workName"} params={{ workName: name }}>
               <ExternalLink />
               Open
             </Link>

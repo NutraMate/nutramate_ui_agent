@@ -1,11 +1,12 @@
-import { join, extname } from "@tauri-apps/api/path";
+import { join, basename, extname } from "@tauri-apps/api/path";
 import { z } from "zod";
 import * as FileSystem from "@/api/file-system";
 import { getStoragePath as getStoragePathAction } from "@/api/storage";
 import { img2pdf } from "@/utils/image";
-import { basename, sort } from "@/utils";
+import { sort } from "@/utils";
 import { extractPrescription } from "./extractor";
 import yaml from "yaml";
+import { invoke } from "@tauri-apps/api/core";
 
 const PRESCRIPTION_PDF_FILE_NAME = "sample.pdf";
 
@@ -332,7 +333,7 @@ export class Medicine extends BaseModel<MedicineSchemaType> {
 class BinaryFile {
   private _path: Promise<string>;
   private _prescription: Prescription;
-  private _content: Buffer | null;
+  private _content: Uint8Array | null;
 
   private _name: Promise<string>;
   private _ext: Promise<string>;
@@ -379,11 +380,11 @@ class BinaryFile {
   }
 
   /**
-   * Returns the content of the binary file as a Buffer.
+   * Returns the content of the binary file as a Uint8Array.
    *
-   * @returns The content of the binary file as a Buffer.
+   * @returns The content of the binary file as a Uint8Array.
    */
-  public async content(): Promise<Buffer> {
+  public async content(): Promise<Uint8Array> {
     if (this._content == null) {
       this._content = await FileSystem.readBytes(await this._path);
     }
@@ -634,14 +635,16 @@ export class Prescription extends BaseModel<PrescriptionSchemaType> {
    * @returns A promise that resolves to a `Prescription` instance containing the extracted prescription.
    */
   public static async extract(
-    buffer: Buffer,
+    buffer: Uint8Array,
     name: string,
     work: Work,
     overwrite = false,
   ) {
-    let newName = name;
-    let suffix = 1;
+    let newName = await invoke("get_unique_path", { test: "test" });
+    // let suffix = 1;
     // while (!overwrite && (await Prescription.has(name, work.name))) {
+    //   const ext = await extname(name);
+    //   const base = (await basename(name)).replace();
     //   const path = parse(name);
     //   newName = `${path.name}_${suffix}${path.ext}`;
     //   suffix++;

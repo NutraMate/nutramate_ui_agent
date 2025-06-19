@@ -1,5 +1,4 @@
 import {
-  create,
   writeFile,
   writeTextFile,
   readFile,
@@ -12,7 +11,7 @@ import {
   rename as tauriRename,
   copyFile,
 } from "@tauri-apps/plugin-fs";
-import { appDataDir, BaseDirectory, join } from "@tauri-apps/api/path";
+import { appDataDir, join } from "@tauri-apps/api/path";
 
 const DEFAULT_DATE = new Date(2000, 0, 1);
 
@@ -34,13 +33,12 @@ export async function readText(path: string): Promise<string> {
 }
 
 /**
- * Reads a file and returns its content as a Buffer.
+ * Reads a file and returns its content as a Uint8Array.
  * @param path - The path of the file to read.
- * @returns The content of the file as a Buffer.
+ * @returns The content of the file as a Uint8Array.
  */
-export async function readBytes(path: string): Promise<Buffer> {
-  const uint8Array = await readFile(path);
-  return Buffer.from(uint8Array);
+export async function readBytes(path: string): Promise<Uint8Array> {
+  return readFile(path);
 }
 
 /**
@@ -57,9 +55,11 @@ export async function writeText(path: string, text: string): Promise<void> {
  * @param path - The path of the file to write.
  * @param bytes - The Buffer to write to the file.
  */
-export async function writeBytes(path: string, bytes: Buffer): Promise<void> {
-  const uint8Array = new Uint8Array(bytes);
-  await writeFile(path, uint8Array);
+export async function writeBytes(
+  path: string,
+  bytes: Uint8Array,
+): Promise<void> {
+  await writeFile(path, bytes);
 }
 
 /**

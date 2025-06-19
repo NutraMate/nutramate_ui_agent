@@ -1,6 +1,5 @@
 import * as FileSystem from "@/api/file-system";
-import { join, normalize } from "@tauri-apps/api/path";
-import { basename } from "@/utils";
+import { join, basename, normalize } from "@tauri-apps/api/path";
 import { Work } from "./work";
 
 export interface fetchWorkMetadataOptions {
