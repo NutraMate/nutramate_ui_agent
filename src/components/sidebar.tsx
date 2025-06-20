@@ -70,14 +70,15 @@ export default function Sidebar() {
           <SidebarMenu>
             <SidebarMenuItem key="Change Theme">
               <SidebarMenuButton asChild>
-                <div
+                <button
+                  type="button"
                   className="cursor-pointer"
                   onClick={toggleTheme}
                   onKeyDown={toggleTheme}
                 >
                   <ThemeIcon />
                   <span>{themeLabel}</span>
-                </div>
+                </button>
               </SidebarMenuButton>
             </SidebarMenuItem>
           </SidebarMenu>
