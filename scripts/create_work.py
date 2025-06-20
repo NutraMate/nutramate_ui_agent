@@ -15,11 +15,10 @@ import logging
 import pymupdf
 import requests
 import traceback
-import tempfile
+
 
 from furl import furl
 from PIL import Image
-from contextlib import ExitStack
 
 
 def setup_logger(debug: bool = False, log_file: str = "logs/create_work_items.log"):
@@ -52,6 +51,7 @@ def setup_logger(debug: bool = False, log_file: str = "logs/create_work_items.lo
 setup_logger(debug=True)
 logger = logging.getLogger(__name__)
 AWS_GPU = furl("http://34.239.174.192")
+
 RXS_EXTRACTOR_URL = f"{AWS_GPU}/rxs_extractor/upload-prescription"
 ENCRYPT_ENDPOINT = f"{AWS_GPU}/crypto/encrypt/"
 
@@ -73,7 +73,6 @@ def _encrypt_temp_and_save(
         with open(final_path, "wb") as cipher_out:
             for chunk in resp.iter_content(chunk_size=8192):
                 cipher_out.write(chunk)
-
 
 class CreateWorkItems:
     def __init__(self, pres_collection_folder: str, work_storage_folder: str):
@@ -237,6 +236,46 @@ class CreateWorkItems:
                             # with open(prescription_path, "w") as fd:
                             #     json.dump(extracted_data, fd, indent=4)
 
+                            document_full_name = os.path.split(document_path)[-1]
+                            # document_name = document_full_name.split(".")[0]
+                            document_folder = os.path.join(
+                                work_id_path, document_full_name
+                            )
+                            os.makedirs(document_folder, exist_ok=True)
+
+                            sample_path = os.path.join(
+                                document_folder, document_full_name
+                            )
+                            extracted_path = os.path.join(
+                                document_folder, "extraction.json"
+                            )
+                            prescription_path = os.path.join(
+                                document_folder, "prescription.json"
+                            )
+                            pdf_path = os.path.join(document_folder, "sample.pdf")
+
+                            # move original sample
+                            shutil.copy(document_path, sample_path)
+
+                            # save pdf version of sample from extraction
+                            if "PDF" in extracted_data.keys():
+                                pdf_base64 = extracted_data.get("PDF", "").strip()
+                                if len(pdf_base64):
+                                    pdf_data = base64.b64decode(pdf_base64)
+
+                                    with open(pdf_path, "wb") as pdf_file:
+                                        pdf_file.write(pdf_data)
+
+                                extracted_data.pop("PDF", None)
+
+                            # save extracted data in json format
+                            with open(extracted_path, "w") as fd:
+                                json.dump(extracted_data, fd, indent=4)
+
+                            # save extracted data in json format as prescription data
+                            with open(prescription_path, "w") as fd:
+                                json.dump(extracted_data, fd, indent=4)
+
                             logger.info(
                                 f"[{pres_collection}] Page #{p_ix + 1} moved to work item."
                             )
@@ -289,6 +328,7 @@ class CreateWorkItems:
         with open(file_path, "rb") as file:
             response = requests.post(
                 RXS_EXTRACTOR_URL,
+                data={"use_llm": USE_LLM},
                 files={"prescription_file": file},
             )
 
@@ -296,6 +336,6 @@ class CreateWorkItems:
 
 
 if __name__ == "__main__":
-    pr_folder = r"C:\Users\kroll.KFP\Desktop\ProgramSpace\samples\stress-test"
+    pr_folder = r"C:\Users\kroll\Desktop\Sample\stress-test"
     stg = os.path.join(os.path.dirname(os.getcwd()), "storage")
     cit = CreateWorkItems(pr_folder, stg).execute()
