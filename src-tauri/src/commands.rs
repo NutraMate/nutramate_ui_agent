@@ -47,7 +47,8 @@ pub async fn get_unique_path(path: String) -> Result<String, String> {
     while fs::try_exists(&candidate).await.map_err(|e| format!("Failed to check file existence at '{path}': {e}"))? {
         let mut new_name = OsString::new();
         new_name.push(stem);
-        new_name.push(format!("_{counter}"));
+        new_name.push("_");
+        new_name.push(counter.to_string());
         new_name.push(".");
         new_name.push(ext);
 

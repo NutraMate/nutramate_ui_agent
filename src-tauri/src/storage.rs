@@ -1,7 +1,12 @@
+use std::{cmp::max, path::Path};
 use chrono::{DateTime, Utc};
 use serde::{Serialize, Deserialize};
 use tauri::command;
 use tokio::fs;
+use anyhow::{anyhow, Error};
+
+const AUTOMATION_PROGRESS_FILE_NAME: &str = "automation_flow_config.yml";
+
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -38,24 +43,22 @@ pub async fn load_works(
     let sort_by = sort_by.unwrap_or(SortBy::Name);
     let sort_order = sort_order.unwrap_or(SortOrder::Asc);
 
-    let mut dir_entries = fs::read_dir(&storage_path)
+    let mut read_work = fs::read_dir(&storage_path)
         .await
         .map_err(|e| format!("Failed to read storage path '{storage_path}': {e}"))?;
 
-    let mut entries = Vec::new();
+    let mut work_paths = Vec::new();
     loop {
-        match dir_entries.next_entry().await {
-            Ok(Some(entry)) => entries.push(entry.path()),
+        match read_work.next_entry().await {
+            Ok(Some(entry)) => work_paths.push(entry.path()),
             Ok(None) => break,
             Err(e) => return Err(format!("Failed to read storage path '{storage_path}': {e}")),
         }
     }
 
-    let num_documents = entries.len();
-
     if let Some(term) = search_term.as_deref() {
         if !term.is_empty() {
-            entries.retain(|path| {
+            work_paths.retain(|path| {
                 path.file_name()
                     .and_then(|n| n.to_str())
                     .map(|s| s.to_lowercase().contains(&term.to_lowercase()))
@@ -65,21 +68,8 @@ pub async fn load_works(
     }
 
     let mut works = Vec::new();
-    for path in entries {
-        let name = path
-            .file_name()
-            .and_then(|n| n.to_str())
-            .ok_or(format!("Invalid prescription path: {path:?}"))?
-            .to_string();
-
-        let work = Work {
-            name,
-            num_documents,
-            num_completed_documents: 100_000,   //  TODO: Replace with real logic
-            time_updated: Utc::now(),         // TODO: Replace with real logic
-        };
-
-        works.push(work);
+    for path in work_paths {
+        works.push(create_work(&path).await.map_err(|e| e.to_string())?);
     }
 
     works.sort_by(|a, b| {
@@ -96,4 +86,44 @@ pub async fn load_works(
     });
 
     Ok(works)
+}
+
+
+async fn create_work(work_path: &Path) -> Result<Work, Error> {
+    #[derive(Debug, Deserialize)]
+    struct Progress {
+        doc_status: bool,
+    }
+
+    let name = work_path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .ok_or(anyhow!("Invalid prescription path: {work_path:?}"))?.to_string();
+
+    let mut read_dir = fs::read_dir(work_path).await?;
+    let mut num_documents = 0;
+    let mut num_completed_documents = 0;
+    let mut time_updated = fs::metadata(work_path).await?.modified()?;
+
+    while let Some(entry) = read_dir.next_entry().await? {
+        num_documents += 1;
+        time_updated = max(time_updated, entry.metadata().await?.modified()?);
+
+        let mut prescription_path = entry.path();
+        prescription_path.push(AUTOMATION_PROGRESS_FILE_NAME);
+
+        if let Ok(s) = fs::read_to_string(prescription_path).await {
+            let progress = serde_yaml::from_str::<Progress>(&s)?;
+            if progress.doc_status {
+                num_completed_documents += 1;
+            }
+        }
+    }
+
+    Ok(Work {
+        name,
+        num_documents,
+        num_completed_documents,
+        time_updated: DateTime::from(time_updated),
+    })
 }

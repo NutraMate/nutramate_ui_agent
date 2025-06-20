@@ -74,7 +74,6 @@ export async function renameWork(name: string, newName: string): Promise<void> {
  * @param name - The name of the work to delete.
  * @returns A promise that resolves when the work has been successfully deleted.
  */
-
 export async function deleteWork(name: string): Promise<void> {
   await FileSystem.remove(await getWorkPath(name));
 }
@@ -85,7 +84,6 @@ export async function deleteWork(name: string): Promise<void> {
  * @param name - The name of the work.
  * @returns A promise that resolves to the full path of the work.
  */
-
 export async function getWorkPath(name: string) {
   return await join(await getStoragePath(), name);
 }

@@ -185,28 +185,6 @@ export async function copy(
 }
 
 /**
- * Helper function to recursively copy a directory.
- * @param src - Source directory path.
- * @param dst - Destination directory path.
- */
-async function copyDirectory(src: string, dst: string): Promise<void> {
-  await mkdir(dst, true, true);
-
-  const entries = await readDir(src);
-
-  for (const entry of entries) {
-    const srcPath = await join(src, entry.name);
-    const dstPath = await join(dst, entry.name);
-
-    if (entry.isDirectory) {
-      await copyDirectory(srcPath, dstPath);
-    } else {
-      await copyFile(srcPath, dstPath);
-    }
-  }
-}
-
-/**
  * Renames a file or directory.
  * @param src - The path of the file or directory to rename.
  * @param dst - The new path of the file or directory.

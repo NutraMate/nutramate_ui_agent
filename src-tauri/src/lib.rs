@@ -1,5 +1,6 @@
 pub mod commands;
 pub mod storage;
+pub mod work;
 
 use commands::{get_unique_path, copy_directory};
 use storage::load_works;

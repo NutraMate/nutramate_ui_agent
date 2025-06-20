@@ -1,7 +1,7 @@
 import { join, basename, extname } from "@tauri-apps/api/path";
 import { z } from "zod";
 import * as FileSystem from "@/api/file-system";
-import { getStoragePath as getStoragePathAction } from "@/api/storage";
+import { getStoragePath, getWorkPath } from "@/api/storage";
 import { img2pdf } from "@/utils/image";
 import { sort } from "@/utils";
 import { extractPrescription } from "./extractor";
@@ -433,7 +433,7 @@ type PrescriptionSchemaType = z.infer<typeof PrescriptionSchema>;
 
 export class Prescription extends BaseModel<PrescriptionSchemaType> {
   private _name: string;
-  private _work: Work;
+  private _workName: string;
 
   private _doctor: Doctor;
   private _patient: Patient;
@@ -448,13 +448,13 @@ export class Prescription extends BaseModel<PrescriptionSchemaType> {
    * Initializes a new instance of the `Prescription` class.
    *
    * @param name - The name of the prescription.
-   * @param work - The work associated with the prescription.
+   * @param workName - The work associated with the prescription.
    * @param obj - The input obj to be parsed into the schema.
    *
    * @throws {ZodError} Throws if the input data does not match the `PrescriptionSchema`.
    * @throws {Error} Throws if the name is empty.
    */
-  constructor(name: string, work: Work, obj: unknown) {
+  constructor(name: string, workName: string, obj: unknown) {
     super(PrescriptionSchema, obj);
 
     if (name.trim() === "") {
@@ -462,7 +462,7 @@ export class Prescription extends BaseModel<PrescriptionSchemaType> {
     }
 
     this._name = name;
-    this._work = work;
+    this._workName = workName;
 
     this._doctor = new Doctor(this.obj["Doctor-Details"]);
     this._patient = new Patient(this.obj["Patient-Details"]);
@@ -486,7 +486,7 @@ export class Prescription extends BaseModel<PrescriptionSchemaType> {
   }
 
   get work() {
-    return this._work;
+    return this._workName;
   }
 
   get doctor(): Doctor {
@@ -530,7 +530,7 @@ export class Prescription extends BaseModel<PrescriptionSchemaType> {
   }
 
   public async path() {
-    return join(await this._work.path(), this.name);
+    return join(await getWorkPath(this._workName), this.name);
   }
 
   /**
@@ -593,7 +593,7 @@ export class Prescription extends BaseModel<PrescriptionSchemaType> {
     return Prescription.extract(
       await this.originalPrescription.content(),
       this.name,
-      this._work,
+      this._workName,
       true,
     );
   }
@@ -630,25 +630,24 @@ export class Prescription extends BaseModel<PrescriptionSchemaType> {
    *
    * @param buffer - The image buffer from which to extract prescription prescription.
    * @param name - The desired name for the prescription file.
-   * @param work - The work context in which this prescription belongs.
+   * @param workName - The name of the work directory to save the prescription in.
    * @param overwrite - Whether to overwrite an existing file with the same name. Defaults to false.
    * @returns A promise that resolves to a `Prescription` instance containing the extracted prescription.
    */
   public static async extract(
     buffer: Uint8Array,
     name: string,
-    work: Work,
+    workName: string,
     overwrite = false,
   ) {
-    let newName = await invoke<string>("get_unique_path", { test: "test" });
-    // let suffix = 1;
-    // while (!overwrite && (await Prescription.has(name, work.name))) {
-    //   const ext = await extname(name);
-    //   const base = (await basename(name)).replace();
-    //   const path = parse(name);
-    //   newName = `${path.name}_${suffix}${path.ext}`;
-    //   suffix++;
-    // }
+    let path = await join(await getWorkPath(workName), name);
+    if (overwrite) {
+      path = await invoke<string>("get_unique_path", {
+        path,
+      });
+    }
+
+    const newName = await basename(path);
 
     const json = await extractPrescription(buffer);
 
@@ -657,12 +656,9 @@ export class Prescription extends BaseModel<PrescriptionSchemaType> {
         ? Buffer.from(json.PDF, "base64")
         : await img2pdf(buffer);
 
-    await FileSystem.writeBytes(
-      await join(await getStoragePath(), work.name, newName),
-      pdf,
-    );
+    await FileSystem.writeBytes(path, pdf);
 
-    return new Prescription(newName, work, json);
+    return new Prescription(newName, workName, json);
   }
 
   public async toJson() {
@@ -748,8 +744,7 @@ export class Work {
    * @returns A promise that resolves to the loaded work.
    * @throws {Error} If the prescription directory is invalid.
    */
-  public static async load(name: string): Promise<Work> {
-    const work = new Work(name);
+  public static async load(name: string): Promise<Prescription[]> {
     const path = await join(await getStoragePath(), name);
     const prescriptions: Prescription[] = [];
 
@@ -757,7 +752,7 @@ export class Work {
       await FileSystem.listDir(path),
       async (dir) => (await FileSystem.timeCreated(dir)).getTime(),
     )) {
-      const prescriptionName = basename(prescriptionDir);
+      const prescriptionName = await basename(prescriptionDir);
 
       let json: object;
       try {
@@ -794,21 +789,10 @@ export class Work {
         );
       }
 
-      const prescription = new Prescription(prescriptionName, work, json);
+      const prescription = new Prescription(prescriptionName, name, json);
       prescriptions.push(prescription);
     }
 
-    work._prescriptions = prescriptions;
-
-    return work;
+    return prescriptions;
   }
-}
-
-let storagePath: string | null = null;
-
-async function getStoragePath(): Promise<string> {
-  if (storagePath === null) {
-    storagePath = await getStoragePathAction();
-  }
-  return storagePath;
 }
