@@ -1,32 +1,31 @@
 use chrono::NaiveDate;
 use serde::{de, Deserialize, Deserializer, Serialize};
 
-
 /// A custom deserializer that treats empty strings and null values as default values.
-/// 
+///
 /// This function is designed to be used with serde's `deserialize_with` attribute
 /// to handle cases where JSON fields might contain empty strings (`""`) or null values,
 /// converting them to the type's default value instead of failing deserialization.
-/// 
+///
 /// # Type Parameters
-/// 
+///
 /// - `D`: The deserializer type implementing `Deserializer<'de>`
 /// - `T`: The target type that must implement both `Deserialize<'de>` and `Default`
-/// 
+///
 /// # Behavior
-/// 
+///
 /// - `null` → `T::default()`
 /// - `""` (empty string) → `T::default()`
 /// - `"   "` (whitespace-only string) → `T::default()`
 /// - `"valid_value"` → attempts to deserialize as type `T`
 /// - Other JSON types → attempts to deserialize directly as type `T`
-/// 
+///
 /// # Example
-/// 
+///
 /// ```rust
 /// use serde::Deserialize;
 /// use chrono::NaiveDate;
-/// 
+///
 /// #[derive(Deserialize)]
 /// struct Person {
 ///     #[serde(rename = "Name", deserialize_with = "empty_string_as_none")]
@@ -35,29 +34,29 @@ use serde::{de, Deserialize, Deserializer, Serialize};
 ///     #[serde(rename = "Age", deserialize_with = "empty_string_as_none")]  
 ///     age: u32,
 /// }
-/// 
+///
 /// // JSON with empty string becomes default value
 /// let json = r#"{"Name": "", "Age": "25"}"#;
 /// let person: Person = serde_json::from_str(json).unwrap();
 /// assert_eq!(person.name, String::default()); // Empty string
 /// assert_eq!(person.age, 25);
-/// 
+///
 /// // JSON with null becomes default value
 /// let json = r#"{"Name": null, "Age": "30"}"#;
 /// let person: Person = serde_json::from_str(json).unwrap();
 /// assert_eq!(person.name, String::default()); // Empty string
 /// assert_eq!(person.age, 30);
 /// ```
-/// 
+///
 /// # Errors
-/// 
+///
 /// Returns `D::Error` if:
 /// - The input cannot be deserialized as `Option<String>` initially
 /// - The non-empty string value cannot be parsed as type `T`
 /// - The deserializer encounters any other deserialization errors
-/// 
+///
 /// # Notes
-/// 
+///
 /// - This function requires `T` to implement `Default` since it needs to provide
 ///   a fallback value for empty/null inputs
 /// - String parsing is attempted using serde's `StrDeserializer`, which works
@@ -72,10 +71,8 @@ where
     match opt {
         None => Ok(T::default()),
         Some(s) if s.trim().is_empty() => Ok(T::default()), // Convert empty string to default value
-        Some(s) => {
-            T::deserialize(de::value::StrDeserializer::<D::Error>::new(&s))
-                .map_err(de::Error::custom)
-        }
+        Some(s) => T::deserialize(de::value::StrDeserializer::<D::Error>::new(&s))
+            .map_err(de::Error::custom),
     }
 }
 
@@ -111,18 +108,18 @@ pub struct Patient {
     #[serde(rename = "Last-Name", default)]
     pub last_name: String,
 
-    #[serde(rename="Phone", default)]
+    #[serde(rename = "Phone", default)]
     pub phone: String,
 
-    #[serde(rename="Gender", default)]
+    #[serde(rename = "Gender", default)]
     pub gender: String,
 
-    #[serde(rename="DOB", default, deserialize_with = "empty_string_as_none")]
+    #[serde(rename = "DOB", default, deserialize_with = "empty_string_as_none")]
     pub dob: NaiveDate,
 
-    #[serde(rename="PHN", default)]
+    #[serde(rename = "PHN", default)]
     pub phn: String,
 
-    #[serde(rename="Address", default)]
+    #[serde(rename = "Address", default)]
     pub address: String,
 }

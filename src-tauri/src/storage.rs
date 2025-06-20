@@ -1,12 +1,11 @@
-use std::{cmp::max, path::Path};
+use anyhow::{anyhow, Error};
 use chrono::{DateTime, Utc};
-use serde::{Serialize, Deserialize};
+use serde::{Deserialize, Serialize};
+use std::{cmp::max, path::Path};
 use tauri::command;
 use tokio::fs;
-use anyhow::{anyhow, Error};
 
 const AUTOMATION_PROGRESS_FILE_NAME: &str = "automation_flow_config.yml";
-
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -75,7 +74,9 @@ pub async fn load_works(
     works.sort_by(|a, b| {
         let ordering = match sort_by {
             SortBy::NumDocuments => a.num_documents.cmp(&b.num_documents),
-            SortBy::NumCompletedDocuments => a.num_completed_documents.cmp(&b.num_completed_documents),
+            SortBy::NumCompletedDocuments => {
+                a.num_completed_documents.cmp(&b.num_completed_documents)
+            }
             SortBy::TimeUpdated => a.time_updated.cmp(&b.time_updated),
             _ => a.name.cmp(&b.name),
         };
@@ -88,7 +89,6 @@ pub async fn load_works(
     Ok(works)
 }
 
-
 async fn create_work(work_path: &Path) -> Result<Work, Error> {
     #[derive(Debug, Deserialize)]
     struct Progress {
@@ -98,7 +98,8 @@ async fn create_work(work_path: &Path) -> Result<Work, Error> {
     let name = work_path
         .file_name()
         .and_then(|n| n.to_str())
-        .ok_or(anyhow!("Invalid prescription path: {work_path:?}"))?.to_string();
+        .ok_or(anyhow!("Invalid prescription path: {work_path:?}"))?
+        .to_string();
 
     let mut read_dir = fs::read_dir(work_path).await?;
     let mut num_documents = 0;

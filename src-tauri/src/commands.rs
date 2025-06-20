@@ -1,6 +1,6 @@
-use tokio::fs;
-use std::path::PathBuf;
 use std::ffi::OsString;
+use std::path::PathBuf;
+use tokio::fs;
 
 /// Generates a unique path by appending a number to the file name if the file already exists.
 ///
@@ -20,7 +20,7 @@ use std::ffi::OsString;
 /// ```rust
 /// // if the given path is already unique (a.k.a doesn't exist in the file system)
 /// assert_eq!(get_unique_path("path/to/file.txt").await.unwrap(), "path/to/file.txt");
-/// 
+///
 /// // if the given path is not unique
 /// assert_eq!(get_unique_path("path/to/file.txt").await.unwrap(), "path/to/file_1.txt");
 /// assert_eq!(get_unique_path("path/to/file.txt_1.txt").await.unwrap(), "path/to/file.txt_2.txt");
@@ -44,7 +44,10 @@ pub async fn get_unique_path(path: String) -> Result<String, String> {
     let mut candidate = original_path.clone();
     let mut counter = 1;
 
-    while fs::try_exists(&candidate).await.map_err(|e| format!("Failed to check file existence at '{path}': {e}"))? {
+    while fs::try_exists(&candidate)
+        .await
+        .map_err(|e| format!("Failed to check file existence at '{path}': {e}"))?
+    {
         let mut new_name = OsString::new();
         new_name.push(stem);
         new_name.push("_");
@@ -59,20 +62,27 @@ pub async fn get_unique_path(path: String) -> Result<String, String> {
     Ok(candidate.to_string_lossy().into_owned())
 }
 
-
 #[tauri::command]
 pub async fn copy_directory(src: String, dst: String) -> Result<(), String> {
     let src_path = PathBuf::from(&src);
     let dst_path = PathBuf::from(&dst);
 
-    if !fs::metadata(&src_path).await.map(|m| m.is_dir()).unwrap_or(false) {
-        return Err(format!("Source is not a directory or does not exist: {src}"));
+    if !fs::metadata(&src_path)
+        .await
+        .map(|m| m.is_dir())
+        .unwrap_or(false)
+    {
+        return Err(format!(
+            "Source is not a directory or does not exist: {src}"
+        ));
     }
 
     let mut stack = vec![(src_path.clone(), dst_path.clone())];
 
     while let Some((current_src, current_dst)) = stack.pop() {
-        fs::create_dir_all(&current_dst).await.map_err(|e| format!("Failed to create directory at '{current_dst:?}': {e}"))?;
+        fs::create_dir_all(&current_dst)
+            .await
+            .map_err(|e| format!("Failed to create directory at '{current_dst:?}': {e}"))?;
 
         let mut entries = fs::read_dir(&current_src)
             .await
@@ -82,7 +92,10 @@ pub async fn copy_directory(src: String, dst: String) -> Result<(), String> {
             let src_entry_path = entry.path();
             let dst_entry_path = current_dst.join(entry.file_name());
 
-            let metadata = entry.metadata().await.map_err(|e| format!("Failed to get metadata for '{src_entry_path:?}': {e}"))?;
+            let metadata = entry
+                .metadata()
+                .await
+                .map_err(|e| format!("Failed to get metadata for '{src_entry_path:?}': {e}"))?;
 
             if metadata.is_dir() {
                 stack.push((src_entry_path, dst_entry_path));
@@ -112,12 +125,17 @@ mod tests {
         fs::write(&file_path, b"").await.expect("write file.txt");
 
         let file1_path = base_path.join("file.txt_1.txt");
-        fs::write(&file1_path, b"").await.expect("write file.txt_1.txt");
+        fs::write(&file1_path, b"")
+            .await
+            .expect("write file.txt_1.txt");
 
         let input = file_path.to_string_lossy().to_string();
         let result = get_unique_path(input).await.expect("unique path");
 
-        let expected = base_path.join("file.txt_2.txt").to_string_lossy().to_string();
+        let expected = base_path
+            .join("file.txt_2.txt")
+            .to_string_lossy()
+            .to_string();
         assert_eq!(result, expected);
     }
 
@@ -129,13 +147,19 @@ mod tests {
 
         // Create a nested structure with one file and one subdir + file
         let file_path = src_path.join("file.txt");
-        fs::write(&file_path, "hello world").await.expect("failed to create file.txt");
+        fs::write(&file_path, "hello world")
+            .await
+            .expect("failed to create file.txt");
 
         let subdir_path = src_path.join("subdir");
-        fs::create_dir(&subdir_path).await.expect("failed to create subdir");
+        fs::create_dir(&subdir_path)
+            .await
+            .expect("failed to create subdir");
 
         let subfile_path = subdir_path.join("inner.txt");
-        fs::write(&subfile_path, "nested").await.expect("failed to create inner.txt");
+        fs::write(&subfile_path, "nested")
+            .await
+            .expect("failed to create inner.txt");
 
         // Create a temporary destination directory (empty)
         let dst_dir = tempdir().expect("failed to create dst temp dir");
@@ -154,14 +178,18 @@ mod tests {
         let copied_file = dst_path.join("file.txt");
         assert!(copied_file.exists(), "file.txt not copied");
 
-        let contents = fs::read_to_string(&copied_file).await.expect("failed to read copied file");
+        let contents = fs::read_to_string(&copied_file)
+            .await
+            .expect("failed to read copied file");
         assert_eq!(contents.trim(), "hello world");
 
         // Check the nested file
         let copied_nested = dst_path.join("subdir/inner.txt");
         assert!(copied_nested.exists(), "inner.txt not copied");
 
-        let nested_contents = fs::read_to_string(&copied_nested).await.expect("failed to read nested file");
+        let nested_contents = fs::read_to_string(&copied_nested)
+            .await
+            .expect("failed to read nested file");
         assert_eq!(nested_contents.trim(), "nested");
     }
 }
