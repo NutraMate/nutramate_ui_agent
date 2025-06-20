@@ -70,7 +70,6 @@ def _encrypt_temp_and_save(tmp_path: str, final_path: str, filename: str, mime: 
                 cipher_out.write(chunk)
 
 
-
 class CreateWorkItems:
     def __init__(self, pres_collection_folder: str, work_storage_folder: str):
         os.makedirs(work_storage_folder, exist_ok=True)
@@ -255,6 +254,10 @@ class CreateWorkItems:
 
 
 if __name__ == "__main__":
-    pr_folder = r"C:\Users\kroll.KFP\Desktop\ProgramSpace\samples\stress-test"
-    stg = os.path.join(os.path.dirname(os.getcwd()), "storage")
+    parent_dir = os.path.dirname(os.getcwd())
+    pr_folder = os.path.join(parent_dir, "stress-test")
+    if not os.path.exists(pr_folder):
+        print(f"Folder: {pr_folder}, not available")
+
+    stg = os.path.join(parent_dir, "storage")
     cit = CreateWorkItems(pr_folder, stg).execute()
