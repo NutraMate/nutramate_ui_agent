@@ -14,6 +14,7 @@ from nutramate_ui_agent.api.exceptions import (
     InvalidCredentialsError,
     RefreshTokenExpiredError,
     TokenNotFoundError,
+    UnauthorizedError,
 )
 from nutramate_ui_agent.utils.constants import ROOT_DIR
 
@@ -189,6 +190,9 @@ class Auth(httpx.Auth):
             yield request
 
     def _set_headers(self, request: Request) -> None:
+        if not self._token.is_logged_in:
+            raise UnauthorizedError
+
         request.headers["Authorization"] = f"Bearer {self._token!s}"
 
 

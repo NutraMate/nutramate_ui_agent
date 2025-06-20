@@ -435,7 +435,6 @@ def Menu(
     :param persistent: Whether to keep the menu open even when clicking outside of the
         element or pressing the escape key
     """
-
     def on_show_menu(*, value: bool) -> None:
         if value and on_open:
             on_open()

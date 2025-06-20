@@ -189,7 +189,13 @@ class TwainScanner(Scanner):
 
             try:
                 sm.open_source(source_names[0])
-            except twain.exceptions.CheckDeviceOnlineError:
+            except (
+                twain.exceptions.CheckDeviceOnlineError,
+                twain.exceptions.SMLoadFileFailed
+            ):
+                return False
+            except Exception:
+                self.logger.exception("Failed to open TWAIN source")
                 return False
 
         return True
@@ -258,6 +264,9 @@ class WiaScanner(Scanner):
             try:
                 self._raise(e)
             except ScannerNotFoundError:
+                return False
+            except Exception:
+                self.logger.exception("Failed to open WIA source")
                 return False
         finally:
             pythoncom.CoUninitialize()

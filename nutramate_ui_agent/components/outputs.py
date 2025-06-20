@@ -6,11 +6,14 @@ from pathlib import Path
 from typing import Literal, cast
 
 import solara
+import solara.lab
 from reacton import ipyvuetify as rv
 
 from nutramate_ui_agent.components import Component, component
 from nutramate_ui_agent.utils import flatten_style
 from nutramate_ui_agent.utils.constants import IMAGES_DIR
+from nutramate_ui_agent.utils.decorators import handle_error
+from nutramate_ui_agent.utils.file import File
 from nutramate_ui_agent.utils.themes import Color, Style
 
 __all__ = [
@@ -73,21 +76,27 @@ def Alert(text: str, type_: Literal["success", "info", "warning", "error"]) -> N
 
 
 @solara.component_vue("pdf_viewer.vue")
-def _PDFViewer(*, base64_data: str, style: str) -> None:
+def _PDFViewer(*, base64_data: str | None, style: str) -> None:
     pass
 
 
 @component
-def PDFViewer(data: bytes | str, style: dict[str, str] | None = None) -> None:
+def PDFViewer(file: File, style: dict[str, str] | None = None) -> None:
     """PDF viewer.
 
-    :param data: PDF data in bytes or base64 encoded string
+    :param file: File to view
     :param style: CSS styles to apply
     """
-    if isinstance(data, bytes):
-        data = base64.b64encode(data).decode()
+    router = solara.use_router()
+    data = solara.use_reactive(cast("str | None", None))
 
-    _PDFViewer(base64_data=data, style=flatten_style(style))
+    @handle_error(router=router)
+    def load() -> None:
+        data.value = base64.b64encode(file.data).decode()
+
+    solara.lab.use_task(load, dependencies=[file])
+
+    _PDFViewer(base64_data=data.value, style=flatten_style(style))
 
 
 @component
@@ -161,11 +170,29 @@ def Section(
 
 
 @component
-def ProgressCircular(value: int | None = None) -> None:
+def ProgressCircular(
+    value: int | None = None, style: dict[str, str] | None = None, **kwargs: object
+) -> None:
     """Progress circular component.
 
     :param value: The progress value between 0 and 100 or None for indeterminate
+    :param style: Style of the progress circular component
+    :param kwargs: Keyword arguments to pass to the progress circular component
     """
+    kwargs = {
+        "value": cast("float", value),
+        "rotate": 270,
+        "size": 100,
+        "width": 15,
+        "color": Color.primary,
+        "indeterminate": value is None,
+        "children": [f"{value}%"] if value is not None else [],
+        **kwargs
+    }
+
+    if style is None:
+        style = {}
+
     with solara.Column(
         style={
             "width": "100%",
@@ -177,16 +204,12 @@ def ProgressCircular(value: int | None = None) -> None:
             "font-weight": "bold",
             "background-color": "transparent",
             "color": Color.primary,
+            **style,
         }
     ):
         rv.ProgressCircular(
-            value=cast("float", value),
-            rotate=270,
-            size=100,
-            width=15,
-            color=Color.primary,
-            indeterminate=value is None,
-            children=[f"{value}%"] if value is not None else [],
+            style_=flatten_style(style),
+            **kwargs  # pyright: ignore[reportArgumentType]
         )
 
 

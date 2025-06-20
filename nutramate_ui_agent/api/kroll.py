@@ -27,25 +27,26 @@ def _get_executable() -> str:
     return str(path)
 
 
-def collect_inbound_data() -> storage.Work:
+def collect_inbound_data() -> str:
     """Collect inbound data from Kroll.
 
-    :return: A newly created work containing the inbound data
+    :return: A newly created work name
     :raise: KrollError if collecting inbound data fails
     """
     if is_testing():
-        work = storage.create(
-            f"Mock_Collected_{datetime.now().astimezone().strftime('%Y%m%d%H%M%S')}"
+        name = f"Mock_Collected_{datetime.now().astimezone().strftime('%Y%m%d%H%M%S')}"
+        storage.create(
+            name
         )
-        work = work.replace(
-            data=storage.create_mock_data(work.name, 3),
-        )
-        work.save()
+        data = storage.create_mock_data(name, 3)
+        for d in data:
+            d.save()
+
         time.sleep(1)
-        return work
+        return name
 
     encoding: str = "utf-8"
-    cp = subprocess.run(
+    cp = subprocess.run(  # noqa: S603
         [
             _get_executable(),
             "collect",
@@ -54,20 +55,20 @@ def collect_inbound_data() -> storage.Work:
             "--work",
             str(storage.get_storage_path()),
         ],
-        # cwd=working_dir,
         capture_output=True,  # sets stdout/stderr = PIPE for us
         text=True,  # decode bytes -> str using *encoding*
         encoding=encoding,
+        check=False,
     )
 
     lines = cp.stdout.splitlines()  # single pass / no strip-restrip dance
-    last_message = lines[-1]
+    last_line = lines[-1]
 
     if cp.returncode == 1:
-        e = str(last_message).split(":")[-1].strip()
+        e = str(last_line).split(":")[-1].strip()
         raise KrollError(e)
 
-    return storage.load(last_message)
+    return last_line
 
 
 def send(data: storage.Data) -> None:
@@ -98,11 +99,12 @@ def send(data: storage.Data) -> None:
         args.append("--no-start-over")
 
     encoding: str = "utf-8"
-    cp = subprocess.run(
+    cp = subprocess.run(  # noqa: S603
         args,
         capture_output=True,
         text=True,
         encoding=encoding,
+        check=False,
     )
 
     lines = cp.stdout.splitlines()  # single pass / no strip-restrip dance

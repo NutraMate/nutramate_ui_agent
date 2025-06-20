@@ -1,5 +1,6 @@
 """Crypto API."""
 
+from datetime import timedelta
 from pathlib import Path
 from typing import overload
 from uuid import uuid4
@@ -24,6 +25,7 @@ __all__ = [
 
 URL = BASE_URL / "crypto"
 SUFFIX = ".enc"
+TIMEOUT = timedelta(seconds=60)
 
 
 def _is_testing() -> bool:
@@ -124,6 +126,7 @@ def encrypt(data: str | bytes | Path) -> bytes:
     response = httpx.post(
         str(URL / "encrypt/"),
         files={"file": (_get_file_name(), data, "application/octet-stream")},
+        timeout=TIMEOUT.total_seconds(),
     )
     response.raise_for_status()
     return response.content
@@ -153,6 +156,7 @@ def decrypt(data: bytes | Path) -> bytes:
     response = httpx.post(
         str(URL / "decrypt/"),
         files={"file": (_get_file_name(), data, "application/octet-stream")},
+        timeout=TIMEOUT.total_seconds(),
     )
     response.raise_for_status()
 

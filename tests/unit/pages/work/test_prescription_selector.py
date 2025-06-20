@@ -17,7 +17,7 @@ from nutramate_ui_agent.pages.work import (
     _navigate,
     field_data,
     field_medicines,
-    work,
+    loaded_data,
 )
 from tests.unit.pages import get_patch_target
 
@@ -31,8 +31,8 @@ def rc() -> Iterable[_RenderContext]:
     storage.clear()
 
     w = storage.create(WORK_NAME)
-    work.value = w.replace(data=storage.create_mock_data(WORK_NAME, NUM_DATA))
-    work.value.save()
+    loaded_data.value = w.replace(data=storage.create_mock_data(WORK_NAME, NUM_DATA))
+    loaded_data.value.save()
 
     _init(WORK_NAME)
 

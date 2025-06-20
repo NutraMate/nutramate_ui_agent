@@ -12,7 +12,7 @@ from nutramate_ui_agent.pages.work import (
     _init,
     field_medicines,
     medicine_index,
-    work,
+    loaded_data,
 )
 from tests.helpers.work.medicines import (
     delete_medicine,
@@ -47,8 +47,8 @@ NUM_MEDICINES = 3
 def rc() -> Iterable[_RenderContext]:
     """Fixture that runs for each test case."""
     w = storage.create(WORK_NAME)
-    work.value = w.replace(data=storage.create_mock_data(WORK_NAME, NUM_DATA))
-    work.value.save()
+    loaded_data.value = w.replace(data=storage.create_mock_data(WORK_NAME, NUM_DATA))
+    loaded_data.value.save()
 
     _init(WORK_NAME)
     field_medicines.value = [

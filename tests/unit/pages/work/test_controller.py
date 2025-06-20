@@ -14,7 +14,7 @@ from nutramate_ui_agent.pages.work import (
     _init,
     field_data,
     field_medicines,
-    work,
+    loaded_data,
 )
 from tests.unit.pages import get_patch_target
 
@@ -28,8 +28,8 @@ def rc() -> Iterable[_RenderContext]:
     storage.clear()
 
     w = storage.create(WORK_NAME)
-    work.value = w.replace(data=storage.create_mock_data(WORK_NAME, NUM_DATA))
-    work.value.save()
+    loaded_data.value = w.replace(data=storage.create_mock_data(WORK_NAME, NUM_DATA))
+    loaded_data.value.save()
 
     _init(WORK_NAME)
 
@@ -63,11 +63,11 @@ def _get_submit_all_button(rc: _RenderContext) -> Btn:
 
 
 def _update_is_seen(*, value: bool) -> None:
-    for i, data in enumerate(work.value.data):
-        work.value[i] = data.replace(is_seen=value)
+    for i, data in enumerate(loaded_data.value.data):
+        loaded_data.value[i] = data.replace(is_seen=value)
 
         for j, medicine in enumerate(data.medicines):
-            work.value[i].medicines[j] = medicine.replace(is_seen=value)
+            loaded_data.value[i].medicines[j] = medicine.replace(is_seen=value)
 
     field_data.value = field_data.value.replace(is_seen=value)
     field_medicines.value = [m.replace(is_seen=value) for m in field_medicines.value]

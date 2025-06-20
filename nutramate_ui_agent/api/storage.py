@@ -3,16 +3,16 @@
 import json
 import logging
 import shutil
-from collections.abc import Iterable, Iterator, MutableSequence
+from collections.abc import Iterable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import (
     ClassVar,
     Literal,
     Self,
+    TypedDict,
     cast,
     get_args,
-    overload,
     override,
 )
 
@@ -46,7 +46,6 @@ __all__ = [
     "Doctor",
     "Medicine",
     "Patient",
-    "Work",
     "get_archive_path",
     "get_inbound_storage_path",
     "get_storage_path",
@@ -390,8 +389,11 @@ class Data(RequiredMixin, BaseModel, Replaceable):
         """
         return get_args(AdjudicationDecision)
 
-    def save(self) -> None:
-        """Save data to work."""
+    def save(self) -> Self:
+        """Save data to work.
+
+        :return: This data instance for chaining
+        """
         self.path.mkdir(parents=True, exist_ok=True)
 
         write_text(
@@ -401,175 +403,12 @@ class Data(RequiredMixin, BaseModel, Replaceable):
 
         logger.info("Data %s saved: %s", self.title, self.path)
 
+        return self
+
     def delete(self) -> None:
         """Delete data from work."""
         shutil.rmtree(self.path)
         logger.info("Data %s deleted: %s", self.title, self.path)
-
-
-class Work(Replaceable, MutableSequence[Data]):
-    """Work data."""
-
-    _path: Path | None
-    _data: list[Data]
-
-    @override
-    def __init__(
-        self,
-        name: str,
-        *,
-        data: Iterable[Data],
-    ) -> None:
-        super().__init__()
-        self._path = _get_path(name) if len(name.strip()) > 0 else None
-        self._data = list(data)
-
-    @property
-    def path(self) -> Path:
-        """Get the path of the work."""
-        if self._path is None:
-            raise ValueError("Name is not set")
-
-        return self._path
-
-    @property
-    def data(self) -> Iterable[Data]:
-        """Get the data of the work."""
-        return self._data
-
-    @property
-    def name(self) -> str:
-        """Get the name of the work."""
-        return self.path.name
-
-    @property
-    def updated_at(self) -> datetime:
-        """Get the updated at of the work."""
-        latest = self.path.stat().st_mtime
-        for d in self.data:
-            latest = max(latest, d.updated_at.timestamp())
-
-        return datetime.fromtimestamp(latest).astimezone()
-
-    @override
-    def append(self, value: Data) -> None:
-        """Append a data to the work.
-
-        :param data: The data to append.
-        """
-        self._data.append(value)
-
-    def save(self) -> None:
-        """Save the work to storage."""
-        if len(self) == 0:
-            return
-
-        for d in self.data:
-            d.save()
-
-        logger.info("Work %s saved: %s", self.name, self._path)
-
-    def clear_data(self) -> None:
-        """Clear all prescriptions from this work."""
-        for d in self.path.iterdir():
-            shutil.rmtree(d)
-
-        self._data = []
-
-        logger.info("Removed all prescriptions from work %s: %s", self.name, self._path)
-
-    def delete(self) -> None:
-        """Remove the work from storage."""
-        shutil.rmtree(self.path)
-
-        logger.info("Work %s removed: %s", self.name, self._path)
-
-    def archive(self) -> None:
-        """Archive the work in the separate archive directory."""
-        path = get_archive_path() / self.name
-
-        shutil.copytree(self.path, path, dirs_exist_ok=True)
-
-        logger.info("Work %s archived: %s", self.name, path)
-
-    @override
-    def replace(self, **changes: object) -> Self:
-        name = changes.get("name", self.name)
-        data = changes.get("data", self.data)
-
-        if not isinstance(name, str):
-            raise TypeError(f"name must be a string, got {type(name)}")
-
-        if not isinstance(data, list):
-            raise TypeError(f"data must be a list, got {type(data)}")
-
-        data = cast("list[object]", data)
-
-        for i, d in enumerate(data):
-            if not isinstance(d, Data):
-                raise TypeError(
-                    f"data must be a list[data], got {type(d)} for index {i}"
-                )
-
-        return type(self)(name=name, data=cast("list[Data]", data))
-
-    @override
-    def __str__(self) -> str:
-        return f"Work(name='{self.name}', data={self.data})"
-
-    @override
-    def __repr__(self) -> str:
-        return str(self)
-
-    @override
-    def __eq__(self, other: object) -> bool:
-        if not isinstance(other, Work):
-            return False
-
-        return self.name == other.name and self.data == other.data
-
-    @override
-    def __len__(self) -> int:
-        return len(self._data)
-
-    @overload
-    def __getitem__(self, index: int) -> Data: ...
-
-    @overload
-    def __getitem__(self, index: slice) -> list[Data]: ...
-
-    @override
-    def __getitem__(self, index: int | slice) -> Data | list[Data]:
-        return self._data[index]
-
-    @overload
-    def __setitem__(self, index: int, value: Data) -> None: ...
-
-    @overload
-    def __setitem__(self, index: slice, value: Iterable[Data]) -> None: ...
-
-    @override
-    def __setitem__(self, index: int | slice, value: Data | Iterable[Data]) -> None:
-        if isinstance(index, int):
-            if isinstance(value, Data):
-                self._data[index] = value
-                return
-
-            raise TypeError(f"value must be Data, got {type(value)}")
-
-        self._data[index] = cast("Iterable[Data]", value)
-
-    @override
-    def __delitem__(self, index: int | slice) -> None:
-        del self._data[index]
-
-    @override
-    def insert(self, index: int, value: Data) -> None:
-        self._data.insert(index, value)
-
-    @override
-    def __iter__(self) -> Iterator[Data]:
-        return iter(self._data)
 
 
 def _is_empty(path: Path) -> bool:
@@ -663,93 +502,108 @@ def _get_empty_data(name: str, *, image_path: Path) -> Data:
         ),
     )
 
+def _fix_corrupted_data(d: Path, work_name: str) -> None:
+    logger.info("Found corrupted data '%s' from work '%s': %s", d.name, work_name, d)
 
-def load(name: str) -> Work:
+    data_file_path = get_data_file_path(work_name, data_name=d.name)
+    if data_file_path.exists():
+        _get_empty_data(work_name, image_path=data_file_path).save()
+        logger.info("Saved empty data '%s' to work '%s': %s", d.name, work_name, d)
+    else:
+        shutil.rmtree(d)
+        logger.info(
+            "Removed corrupted data '%s' from work '%s': %s", d.name, work_name, d
+        )
+
+def load(name: str) -> Iterable[Data]:
     """Load a work from storage.
 
     :param name: Name of the work
-    :returns: Work
+    :returns: The loaded work
     :raises ValueError: If the work with the given name does not exist
     """
     path = _get_path(name)
     if not has(name):
-        raise ValueError(f"Work {name} does not exist")
+        raise ValueError(f"Work '{name}' does not exist")
 
-    data: list[Data] = []
-    for d in sorted(
-        path.iterdir(),
-        key=(
-            lambda d: d.stat().st_birthtime
-            if platform.get() == platform.OperatingSystem.WINDOWS
-            else d.name
-        ),
-    ):
-        if _is_empty(d) or d.is_file():
+    def get_prescription_path(d: Path) -> Path:
+        return to_encrypted_path(d / _PRESCRIPTION_FILE_NAME)
+
+    def get_sample_path(d: Path) -> Path:
+        return to_encrypted_path(d / _SAMPLE_FILE_NAME)
+
+    def load_data(d: Path) -> Data:
+        prescription_path = get_prescription_path(d)
+        sample_path = get_sample_path(d)
+
+        return Data(
+            **json.loads(
+                read_text(prescription_path),
+            ),
+            prescription_file=File(
+                name=d.name,
+                data=to_encrypted_path(d / d.name),
+                size=to_encrypted_path(d / d.name).stat().st_size,
+                type_=d.suffix,
+            ),
+            corrected_prescription_file=File(
+                name=to_encrypted_file_name(_SAMPLE_FILE_NAME),
+                data=sample_path,
+                size=sample_path.stat().st_size,
+                type_="application/pdf",
+            ),
+            work_name=name,
+            name=d.name,
+        )
+
+    data_paths = [
+        d for d in sorted(
+            path.iterdir(),
+            key=(
+                lambda d: d.stat().st_birthtime
+                if platform.get() == platform.OperatingSystem.WINDOWS
+                else d.name
+            ),
+        ) if not _is_empty(d) and not d.is_file()
+    ]
+
+    if len(data_paths) == 0:
+        return cast("Iterable[Data]", [])
+
+    for d in data_paths:
+        if not get_prescription_path(d).exists() or not get_sample_path(d).exists():
+            _fix_corrupted_data(d, name)
             continue
 
-        prescription_path = to_encrypted_path(d / _PRESCRIPTION_FILE_NAME)
-        sample_path = to_encrypted_path(d / _SAMPLE_FILE_NAME)
-
-        if not prescription_path.exists() or not sample_path.exists():
-            logger.info("Found corrupted data '%s' from work '%s': %s", d.name, name, d)
-
-            data_file_path = get_data_file_path(name, data_name=d.name)
-            if data_file_path.exists():
-                _get_empty_data(name, image_path=data_file_path).save()
-                logger.info("Saved empty data '%s' to work '%s': %s", d.name, name, d)
-            else:
-                shutil.rmtree(d)
-                logger.info(
-                    "Removed corrupted data '%s' from work '%s': %s", d.name, name, d
-                )
-                continue
-
-        try:
-            data.append(
-                Data(
-                    **json.loads(
-                        read_text(prescription_path),
-                    ),
-                    prescription_file=File(
-                        name=d.name,
-                        data=to_encrypted_path(d / d.name),
-                        size=to_encrypted_path(d / d.name).stat().st_size,
-                        type_=d.suffix,
-                    ),
-                    corrected_prescription_file=File(
-                        name=to_encrypted_file_name(_SAMPLE_FILE_NAME),
-                        data=sample_path,
-                        size=sample_path.stat().st_size,
-                        type_="application/pdf",
-                    ),
-                    work_name=name,
-                    name=d.name,
-                )
-            )
-        except Exception:
-            logger.exception("Failed to load data: %s", d.name)
-            continue
-
-    return Work(
-        name,
-        data=data,
-    )
+    for d in data_paths:
+        yield load_data(d)
 
 
-def load_all() -> Iterable[Work]:
+class WorkMetadata(TypedDict):
+    name: str
+    num_documents: int
+    updated_at: datetime
+
+
+def load_all() -> Iterable[WorkMetadata]:
     """Load all works from storage."""
     for work_dir in get_storage_path().iterdir():
         if work_dir.is_file():
             continue
 
-        try:
-            yield load(work_dir.name)
-        except Exception:
-            logger.exception("Failed to load work: %s", work_dir.name)
-            continue
+        latest = work_dir.stat().st_mtime
+        count = 0
+        for d in work_dir.iterdir():
+            latest = max(latest, d.stat().st_mtime)
+            count += 1
 
+        yield WorkMetadata(
+            name=work_dir.name,
+            num_documents=count,
+            updated_at=datetime.fromtimestamp(latest).astimezone(),
+        )
 
-def create(name: str) -> Work:
+def create(name: str) -> WorkMetadata:
     """Create a new work.
 
     :param name: Name of the work
@@ -768,16 +622,38 @@ def create(name: str) -> Work:
 
     logger.info("Work %s created: %s", name, path)
 
-    return Work(
-        name,
-        data=[],
-    )
+    return {
+        "name": name,
+        "num_documents": 0,
+        "updated_at": datetime.now().astimezone(),
+    }
+
+def delete(name: str) -> None:
+    """Delete a work from storage.
+
+    :param name: Name of the work
+    :raises ValueError: If the work with the given name does not exist
+    """
+    path = _get_path(name)
+    if not has(name):
+        raise ValueError(f"Work '{name}' does not exist")
+
+    shutil.rmtree(path)
+    logger.info("Work '%s' deleted: %s", name, path)
 
 
-def clear() -> None:
-    """Clear all works from storage."""
-    for work in load_all():
-        work.delete()
+def archive(name: str) -> None:
+    """Archive a work from storage.
+
+    :param name: Name of the work
+    :raises ValueError: If the work with the given name does not exist
+    """
+    path = _get_path(name)
+    if not has(name):
+        raise ValueError(f"Work '{name}' does not exist")
+
+    shutil.copytree(path, get_archive_path() / name, dirs_exist_ok=True)
+    logger.info("Work '%s' archived: %s", name, path)
 
 
 def create_mock_data(work_name: str, data_len: int) -> list[Data]:
