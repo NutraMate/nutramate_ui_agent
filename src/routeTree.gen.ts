@@ -9,68 +9,97 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as IndexRouteImport } from './routes/index'
-import { Route as WorkspaceWorkNameRouteImport } from './routes/workspace.$workName'
+import { Route as authenticatedRouteRouteImport } from './routes/(authenticated)/route'
+import { Route as authenticatedIndexRouteImport } from './routes/(authenticated)/index'
+import { Route as authenticatedWorkspaceWorkNameRouteImport } from './routes/(authenticated)/workspace.$workName'
 
-const IndexRoute = IndexRouteImport.update({
+const authenticatedRouteRoute = authenticatedRouteRouteImport.update({
+  id: '/(authenticated)',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const authenticatedIndexRoute = authenticatedIndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => authenticatedRouteRoute,
 } as any)
-const WorkspaceWorkNameRoute = WorkspaceWorkNameRouteImport.update({
-  id: '/workspace/$workName',
-  path: '/workspace/$workName',
-  getParentRoute: () => rootRouteImport,
-} as any)
+const authenticatedWorkspaceWorkNameRoute =
+  authenticatedWorkspaceWorkNameRouteImport.update({
+    id: '/workspace/$workName',
+    path: '/workspace/$workName',
+    getParentRoute: () => authenticatedRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
-  '/': typeof IndexRoute
-  '/workspace/$workName': typeof WorkspaceWorkNameRoute
+  '/': typeof authenticatedIndexRoute
+  '/workspace/$workName': typeof authenticatedWorkspaceWorkNameRoute
 }
 export interface FileRoutesByTo {
-  '/': typeof IndexRoute
-  '/workspace/$workName': typeof WorkspaceWorkNameRoute
+  '/': typeof authenticatedIndexRoute
+  '/workspace/$workName': typeof authenticatedWorkspaceWorkNameRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
-  '/': typeof IndexRoute
-  '/workspace/$workName': typeof WorkspaceWorkNameRoute
+  '/(authenticated)': typeof authenticatedRouteRouteWithChildren
+  '/(authenticated)/': typeof authenticatedIndexRoute
+  '/(authenticated)/workspace/$workName': typeof authenticatedWorkspaceWorkNameRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths: '/' | '/workspace/$workName'
   fileRoutesByTo: FileRoutesByTo
   to: '/' | '/workspace/$workName'
-  id: '__root__' | '/' | '/workspace/$workName'
+  id:
+    | '__root__'
+    | '/(authenticated)'
+    | '/(authenticated)/'
+    | '/(authenticated)/workspace/$workName'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
-  IndexRoute: typeof IndexRoute
-  WorkspaceWorkNameRoute: typeof WorkspaceWorkNameRoute
+  authenticatedRouteRoute: typeof authenticatedRouteRouteWithChildren
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/': {
-      id: '/'
+    '/(authenticated)': {
+      id: '/(authenticated)'
       path: '/'
       fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
+      preLoaderRoute: typeof authenticatedRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/workspace/$workName': {
-      id: '/workspace/$workName'
+    '/(authenticated)/': {
+      id: '/(authenticated)/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof authenticatedIndexRouteImport
+      parentRoute: typeof authenticatedRouteRoute
+    }
+    '/(authenticated)/workspace/$workName': {
+      id: '/(authenticated)/workspace/$workName'
       path: '/workspace/$workName'
       fullPath: '/workspace/$workName'
-      preLoaderRoute: typeof WorkspaceWorkNameRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof authenticatedWorkspaceWorkNameRouteImport
+      parentRoute: typeof authenticatedRouteRoute
     }
   }
 }
 
+interface authenticatedRouteRouteChildren {
+  authenticatedIndexRoute: typeof authenticatedIndexRoute
+  authenticatedWorkspaceWorkNameRoute: typeof authenticatedWorkspaceWorkNameRoute
+}
+
+const authenticatedRouteRouteChildren: authenticatedRouteRouteChildren = {
+  authenticatedIndexRoute: authenticatedIndexRoute,
+  authenticatedWorkspaceWorkNameRoute: authenticatedWorkspaceWorkNameRoute,
+}
+
+const authenticatedRouteRouteWithChildren =
+  authenticatedRouteRoute._addFileChildren(authenticatedRouteRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
-  IndexRoute: IndexRoute,
-  WorkspaceWorkNameRoute: WorkspaceWorkNameRoute,
+  authenticatedRouteRoute: authenticatedRouteRouteWithChildren,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

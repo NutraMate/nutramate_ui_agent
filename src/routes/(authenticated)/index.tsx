@@ -70,7 +70,7 @@ import {
   loadWorks,
   renameWork,
   type Work,
-} from "../api/storage";
+} from "@/api/storage";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -82,7 +82,7 @@ import {
 import { cn } from "@/lib/utils";
 import { Link } from "@tanstack/react-router";
 
-export const Route = createFileRoute("/")({
+export const Route = createFileRoute("/(authenticated)/")({
   component: Page,
 });
 
