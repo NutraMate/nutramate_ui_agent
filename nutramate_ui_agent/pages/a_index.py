@@ -251,7 +251,7 @@ def Page() -> None:  # noqa: C901, PLR0915
     @handle_overlay
     def collect() -> None:
         try:
-            name, _ = kroll.collect_inbound_data()
+            name = kroll.collect_inbound_data()
         except KrollError as e:
             alert.error(f"Could not collect prescriptions from Kroll: {e}")
             logger.exception("")
