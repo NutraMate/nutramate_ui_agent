@@ -162,39 +162,6 @@ class CreateWorkItems:
                                 _encrypt_temp_and_save(tmp_json, extracted_path, "extraction.json", "application/json")
                                 shutil.copyfile(extracted_path, prescription_path)  # identical ciphertext
 
-                            # sample_path = os.path.join(
-                            #     document_folder, document_full_name
-                            # )
-                            # extracted_path = os.path.join(
-                            #     document_folder, "extraction.json"
-                            # )
-                            # prescription_path = os.path.join(
-                            #     document_folder, "prescription.json"
-                            # )
-                            # pdf_path = os.path.join(document_folder, "sample.pdf")
-                            #
-                            # # move original sample
-                            # shutil.copy(document_path, sample_path)
-                            #
-                            # # save pdf version of sample from extraction
-                            # if "PDF" in extracted_data.keys():
-                            #     pdf_base64 = extracted_data.get("PDF", "").strip()
-                            #     if len(pdf_base64):
-                            #         pdf_data = base64.b64decode(pdf_base64)
-                            #
-                            #         with open(pdf_path, "wb") as pdf_file:
-                            #             pdf_file.write(pdf_data)
-                            #
-                            #     extracted_data.pop("PDF", None)
-                            #
-                            # # save extracted data in json format
-                            # with open(extracted_path, "w") as fd:
-                            #     json.dump(extracted_data, fd, indent=4)
-                            #
-                            # # save extracted data in json format as prescription data
-                            # with open(prescription_path, "w") as fd:
-                            #     json.dump(extracted_data, fd, indent=4)
-
                             logger.info(
                                 f"[{pres_collection}] Page #{p_ix + 1} moved to work item."
                             )
