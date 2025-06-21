@@ -101,7 +101,8 @@ def _init(work_name: str) -> None:
 
     field_data.value = (
         loaded_data.value[data_index.value]
-        if len(loaded_data.value) > 0 else storage.Data()
+        if len(loaded_data.value) > 0
+        else storage.Data()
     )
     field_medicines.value = (
         field_data.value.medicines if len(loaded_data.value) > 0 else []
@@ -114,7 +115,7 @@ def _init(work_name: str) -> None:
 
     logger.info("Workspace has been initialized.")
 
-@solara.lab.task
+
 def _save() -> None:
     if len(loaded_data.value) == 0:
         return
@@ -176,10 +177,10 @@ def _can_navigate() -> bool:
 
 
 def _navigate(index: int) -> None:
+    _save()
+
     if index == data_index.value:
         return
-
-    _save()
 
     is_disabled.value = True
 
@@ -190,8 +191,8 @@ def _navigate(index: int) -> None:
 
     data_index.value = index
 
-    loaded_data.value[data_index.value] = (
-        loaded_data.value[data_index.value].replace(is_seen=True)
+    loaded_data.value[data_index.value] = loaded_data.value[data_index.value].replace(
+        is_seen=True
     )
     field_data.value = loaded_data.value[data_index.value]
 
@@ -201,7 +202,6 @@ def _navigate(index: int) -> None:
     logger.info("Navigated to %dth data", index + 1)
 
     is_disabled.value = False
-
 
 
 def _submit(index: int) -> None:
@@ -923,7 +923,6 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
             end - start,
         )
 
-
     @handle_error(router=router)
     def extract(file: File, *, overwrite: bool = False) -> Prescription | None:
         start = time.time()
@@ -1028,9 +1027,9 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
                 )
 
                 loaded_data.value = [
-                        *loaded_data.value,
-                        p.to_data(work_name=work_name).replace(is_seen=i == 0).save(),
-                    ]
+                    *loaded_data.value,
+                    p.to_data(work_name=work_name).replace(is_seen=i == 0).save(),
+                ]
 
                 overlay_message.value = f"Scanning the {to_ordinal(i + 2)} document..."
                 end = time.time()
@@ -1389,14 +1388,10 @@ def Controller() -> None:  # noqa: C901, PLR0915
 
     @handle_error(router=router)
     def update_adjudication_decision(value: str) -> None:
-        field_data.value = field_data.value.replace(
-            adjudication_decision=value
-        )
+        field_data.value = field_data.value.replace(adjudication_decision=value)
 
         for i, data in enumerate(loaded_data.value):
-            loaded_data.value[i] = data.replace(
-                adjudication_decision=value
-            )
+            loaded_data.value[i] = data.replace(adjudication_decision=value)
 
     @handle_error(router=router)
     def get_submit_disabled_reason(
@@ -1532,10 +1527,7 @@ def Controller() -> None:  # noqa: C901, PLR0915
 
                 with solara.Tooltip(
                     submit_failed_disabled_reason
-                    or (
-                        "Send prescription(s) that were not sent "
-                        "successfully to Kroll"
-                    )
+                    or ("Send prescription(s) that were not sent successfully to Kroll")
                 ):
                     solara.Button(
                         "Failed",
