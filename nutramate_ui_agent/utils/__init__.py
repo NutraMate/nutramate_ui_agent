@@ -5,7 +5,7 @@ import os
 
 __all__ = [
     "flatten_style",
-    "is_testing",
+    "is_pytesting",
     "to_ordinal",
 ]
 
@@ -46,10 +46,19 @@ def get_random_string(length: int) -> str:
     return os.urandom(math.ceil(length / 2)).hex()[:length]
 
 
-def is_testing() -> bool:
-    """Check if the application is running in a testing environment.
+def is_pytesting() -> bool:
+    """Check if the application is running in a pytest environment.
 
-    :return: True if the application is running in a testing environment,
+    :return: True if the application is running in a pytest environment,
     False otherwise
     """
     return "PYTEST_CURRENT_TEST" in os.environ
+
+
+def is_e2e_testing() -> bool:
+    """Check if the application is running in an end-to-end testing environment.
+
+    :return: True if the application is running in an end-to-end testing
+    environment, False otherwise
+    """
+    return "E2E" in os.environ

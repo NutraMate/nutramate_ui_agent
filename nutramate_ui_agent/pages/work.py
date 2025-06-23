@@ -3,6 +3,7 @@
 import logging
 import time
 from collections.abc import Callable, Iterable, Iterator, Sequence
+from threading import Lock
 from typing import ParamSpec, TypeVar, cast
 
 import solara
@@ -23,6 +24,7 @@ from nutramate_ui_agent.api.scanner import PaperJammedError, ScannerNotFoundErro
 from nutramate_ui_agent.components.outputs import ProgressCircular
 from nutramate_ui_agent.utils import (
     get_random_string,
+    is_e2e_testing,
     listeners,
     to_ordinal,
 )
@@ -44,6 +46,7 @@ ACCEPTED_FILE_TYPES = {"application/pdf", "image/jpeg", "image/png", "image/tiff
 data_loader = solara.reactive(value=cast("Iterator[storage.Data] | None", None))
 loaded_data = solara.reactive(value=cast("list[storage.Data]", []))
 is_loading_finished = solara.reactive(value=False)
+data_lock = Lock()
 
 data_index = solara.reactive(value=0)
 medicine_index = solara.reactive(value=0)
@@ -169,6 +172,9 @@ def _reset() -> None:
 
 
 def _can_navigate() -> bool:
+    if is_e2e_testing():
+        return True
+
     return (
         not is_disabled.value
         and field_data.value.are_required_filled()
@@ -184,17 +190,14 @@ def _navigate(index: int) -> None:
 
     is_disabled.value = True
 
-    loaded_data.value[data_index.value] = field_data.value.replace(
-        medicines=[*field_medicines.value],
-        medicine_index=medicine_index.value,
-    )
+    with data_lock:
+        loaded_data.value[data_index.value] = field_data.value.replace(
+            medicines=[*field_medicines.value],
+            medicine_index=medicine_index.value,
+        )
+        field_data.value = loaded_data.value[index].replace(is_seen=True)
 
     data_index.value = index
-
-    loaded_data.value[data_index.value] = loaded_data.value[data_index.value].replace(
-        is_seen=True
-    )
-    field_data.value = loaded_data.value[data_index.value]
 
     medicine_index.value = field_data.value.medicine_index
     field_medicines.value = field_data.value.medicines
@@ -507,7 +510,10 @@ def Medicines() -> None:  # noqa: C901, PLR0915
                     ):
                         for i, medicine in enumerate(
                             [
-                                storage.Medicine(BrandName="New", is_deleted=True),
+                                storage.Medicine(
+                                    BrandName="New Brand Name",
+                                    GenericName="New Generic Name",
+                                ),
                                 *field_medicines.value,
                             ]
                         ):
@@ -988,6 +994,8 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
 
         is_disabled.value = len(data) + len(loaded_data.value) == 0
 
+        is_loading_finished.value = True
+
         return data
 
     @handle_error(router=router)
@@ -1397,6 +1405,9 @@ def Controller() -> None:  # noqa: C901, PLR0915
     def get_submit_disabled_reason(
         data: storage.Data, medicines: Sequence[storage.Medicine]
     ) -> str | None:
+        if is_e2e_testing():
+            return None
+
         if not data.is_seen:
             return f"Check the prescription '{data.title}' before sending to Kroll"
         if not data.are_required_filled():
@@ -1561,7 +1572,8 @@ def Page(work_name: str) -> None:
             raise RuntimeError("Data loader is not initialized.")
 
         for data in data_loader.value:
-            loaded_data.value = [*loaded_data.value, data]
+            with data_lock:
+                loaded_data.value = [*loaded_data.value, data]
 
         is_loading_finished.value = True
 

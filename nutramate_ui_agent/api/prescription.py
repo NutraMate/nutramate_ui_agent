@@ -20,7 +20,7 @@ from nutramate_ui_agent.api import storage
 from nutramate_ui_agent.api.auth import get_client
 from nutramate_ui_agent.api.crypto import write_bytes, write_text
 from nutramate_ui_agent.api.exceptions import PrescriptionError
-from nutramate_ui_agent.utils import is_testing
+from nutramate_ui_agent.utils import is_pytesting
 from nutramate_ui_agent.utils.constants import APP_DIR
 from nutramate_ui_agent.utils.file import File
 from nutramate_ui_agent.utils.image import image2pdf
@@ -406,7 +406,7 @@ def extract(file: File, *, work_name: str, overwrite: bool = False) -> Prescript
 
     sample_path = storage.get_sample_path(work_name, data_name=file.name)
 
-    if is_testing():
+    if is_pytesting():
         time.sleep(1)
 
         shutil.copyfile(_MOCK_SAMPLE_PATH, sample_path)

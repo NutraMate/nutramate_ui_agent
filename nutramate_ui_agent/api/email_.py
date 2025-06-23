@@ -7,7 +7,7 @@ from email.message import EmailMessage
 
 from dotenv import load_dotenv
 
-from nutramate_ui_agent.utils import is_testing
+from nutramate_ui_agent.utils import is_pytesting
 
 if not load_dotenv():
     raise RuntimeError("Failed to load environment variables")
@@ -31,7 +31,7 @@ def send(body: str) -> None:
     msg["To"] = EMAIL_ADDRESS
     msg.set_content(body)
 
-    if is_testing():
+    if is_pytesting():
         logger.info("Simulating sending email: %s", msg.get_content())
         return
 

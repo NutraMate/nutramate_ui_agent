@@ -14,7 +14,7 @@ from typing import NoReturn, cast, override
 
 from PIL import Image
 
-from nutramate_ui_agent.utils import is_testing, platform
+from nutramate_ui_agent.utils import is_pytesting, platform
 from nutramate_ui_agent.utils.constants import APP_DIR
 from nutramate_ui_agent.utils.platform import OperatingSystem, OSNotSupportedError
 
@@ -191,7 +191,7 @@ class TwainScanner(Scanner):
                 sm.open_source(source_names[0])
             except (
                 twain.exceptions.CheckDeviceOnlineError,
-                twain.exceptions.SMLoadFileFailed
+                twain.exceptions.SMLoadFileFailed,
             ):
                 return False
             except Exception:
@@ -298,7 +298,7 @@ def scan() -> Iterable[Document]:
     :returns: An iterable of scanned documents
     :raises ScannerNotFoundError: If no compatible scanner is found
     """
-    if is_testing():
+    if is_pytesting():
         num_documents = secrets.randbelow(5) + 1
         for _ in range(num_documents):
             time.sleep(1)

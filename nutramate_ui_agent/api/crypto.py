@@ -8,7 +8,7 @@ from uuid import uuid4
 import httpx
 
 from nutramate_ui_agent.api import BASE_URL
-from nutramate_ui_agent.utils import is_testing
+from nutramate_ui_agent.utils import is_e2e_testing, is_pytesting
 
 __all__ = [
     "decrypt",
@@ -29,7 +29,7 @@ TIMEOUT = timedelta(seconds=60)
 
 
 def _is_testing() -> bool:
-    return is_testing()
+    return is_pytesting()
 
 
 def _get_file_name() -> str:
@@ -75,7 +75,7 @@ def to_encrypted_path(path: Path) -> Path:
     :param path: The original file path.
     :return: A new path with the encryption suffix added.
     """
-    if _is_testing():
+    if _is_testing() or is_e2e_testing():
         return path
 
     return path.with_name(to_encrypted_file_name(path.name))
@@ -89,7 +89,7 @@ def from_encrypted_path(path: Path) -> Path:
     :param path: The path with the encryption suffix.
     :return: The original file path with the suffix removed.
     """
-    if _is_testing():
+    if _is_testing() or is_e2e_testing():
         return path
 
     return path.with_name(from_encrypted_file_name(path.name))
@@ -120,7 +120,7 @@ def encrypt(data: str | bytes | Path) -> bytes:
     elif isinstance(data, Path):
         data = to_encrypted_path(data).read_bytes()
 
-    if _is_testing():
+    if _is_testing() or is_e2e_testing():
         return data
 
     response = httpx.post(
@@ -150,7 +150,7 @@ def decrypt(data: bytes | Path) -> bytes:
     if isinstance(data, Path):
         data = to_encrypted_path(data).read_bytes()
 
-    if _is_testing():
+    if _is_testing() or is_e2e_testing():
         return data
 
     response = httpx.post(

@@ -7,7 +7,7 @@ from datetime import datetime
 from pathlib import Path
 
 from nutramate_ui_agent.api import storage
-from nutramate_ui_agent.utils import is_testing
+from nutramate_ui_agent.utils import is_pytesting
 
 from .exceptions import KrollError
 
@@ -33,11 +33,9 @@ def collect_inbound_data() -> str:
     :return: A newly created work name
     :raise: KrollError if collecting inbound data fails
     """
-    if is_testing():
+    if is_pytesting():
         name = f"Mock_Collected_{datetime.now().astimezone().strftime('%Y%m%d%H%M%S')}"
-        storage.create(
-            name
-        )
+        storage.create(name)
         data = storage.create_mock_data(name, 3)
         for d in data:
             d.save()
@@ -64,7 +62,7 @@ def collect_inbound_data() -> str:
     lines = cp.stdout.splitlines()  # single pass / no strip-restrip dance
     last_line = lines[-1]
 
-    if cp.returncode == 1:
+    if cp.returncode != 0:
         e = str(last_line).split(":")[-1].strip()
         raise KrollError(e)
 
@@ -77,7 +75,7 @@ def send(data: storage.Data) -> None:
     :param data: Data to send
     :raise: KrollError if sending data fails
     """
-    if is_testing():
+    if is_pytesting():
         logger.info("Simulating sending data to Kroll: %s", str(data))
         time.sleep(1)
         return
@@ -110,6 +108,6 @@ def send(data: storage.Data) -> None:
     lines = cp.stdout.splitlines()  # single pass / no strip-restrip dance
     last_message = lines[-1]
 
-    if cp.returncode == 1:
+    if cp.returncode != 0:
         e = str(last_message).split(":")[-1].strip()
         raise KrollError(e)

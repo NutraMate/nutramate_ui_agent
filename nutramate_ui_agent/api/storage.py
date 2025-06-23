@@ -35,7 +35,7 @@ from nutramate_ui_agent.api.crypto import (
     to_encrypted_path,
     write_text,
 )
-from nutramate_ui_agent.utils import is_testing, platform
+from nutramate_ui_agent.utils import is_pytesting, platform
 from nutramate_ui_agent.utils.constants import ROOT_DIR
 from nutramate_ui_agent.utils.file import File
 from nutramate_ui_agent.utils.image import image2pdf
@@ -68,7 +68,7 @@ def get_inbound_storage_path() -> Path:
 
 def get_storage_path() -> Path:
     """Get the path to the storage directory."""
-    path = ROOT_DIR / ("test_storage" if is_testing() else "storage")
+    path = ROOT_DIR / ("test_storage" if is_pytesting() else "storage")
     path.mkdir(parents=True, exist_ok=True)
     return path
 
@@ -195,7 +195,7 @@ class Medicine(RequiredMixin, BaseModel, Replaceable):
         default=get_args(MedicineStatus)[0], alias="Rx-Status"
     )
 
-    is_seen: bool = Field(default=True, alias="Seen")
+    is_seen: bool = Field(default=False, alias="Seen")
     is_deleted: bool = Field(default=False, exclude=True)
 
     model_config = {
