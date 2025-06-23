@@ -792,22 +792,28 @@ def Medicines() -> None:  # noqa: C901, PLR0915
 
 
 @components.component
-def PrescriptionSelector() -> None:  # noqa: C901, PLR0912
-    if not field_data.value.are_required_filled():
-        tooltip = (
-            "Fill "
-            + ", ".join(
-                [
-                    f"'{f.title().replace('_', ' ')}'"
-                    for f in (field_data.value.get_missing_fields())
-                ]
+def PrescriptionSelector() -> None:  # noqa: C901
+    def get_navigation_disabled_reason() -> str | None:
+        if _can_navigate():
+            return None
+
+        if not field_data.value.are_required_filled():
+            return (
+                "Fill "
+                + ", ".join(
+                    [
+                        f"'{f.title().replace('_', ' ')}'"
+                        for f in (field_data.value.get_missing_fields())
+                    ]
+                )
+                + " before moving to a different prescription"
             )
-            + " before moving to a different prescription"
-        )
-    elif not all(m.is_seen for m in _get_medicines()):
-        tooltip = "Check all medicines before moving to a different prescription"
-    else:
-        tooltip = "Move to a different prescription"
+        if not all(m.is_seen for m in _get_medicines()):
+            return "Check all medicines before moving to a different prescription"
+
+        return None
+
+    disabled_reason = get_navigation_disabled_reason()
 
     with solara.Row(
         style={
@@ -817,12 +823,12 @@ def PrescriptionSelector() -> None:  # noqa: C901, PLR0912
         }
     ):
         with (
-            solara.Tooltip(tooltip.replace("a different", "the previous")),
+            solara.Tooltip(disabled_reason or "Move to the previous prescription"),
             solara.Column(),
         ):
             solara.Button(
                 "Previous",
-                disabled=data_index.value <= 0 or not _can_navigate(),
+                disabled=data_index.value <= 0 or disabled_reason is not None,
                 on_click=lambda: _navigate(max(0, data_index.value - 1)),
             )
 
@@ -835,10 +841,7 @@ def PrescriptionSelector() -> None:  # noqa: C901, PLR0912
         else:
             bg_color = "#FFFFE0"  # light yellow
 
-        with (
-            solara.Tooltip(tooltip),
-            solara.Column(style={"width": "100%"}),
-        ):
+        with solara.Column(style={"width": "100%"}):
             data_list = list(loaded_data.value)
 
             if len(data_list) > 0:
@@ -861,14 +864,14 @@ def PrescriptionSelector() -> None:  # noqa: C901, PLR0912
 
             components.Select(
                 label="Prescription",
-                disabled=not _can_navigate(),
+                disabled=disabled_reason is not None,
                 index=data_index.value,
                 values=values,
                 on_value=lambda index, _: _navigate(index),
                 background_color=bg_color,
             )
         with (
-            solara.Tooltip(tooltip.replace("a different", "the next")),
+            solara.Tooltip(disabled_reason or "Move to the next prescription"),
             solara.Row(style={"background-color": "transparent"}),
         ):
             if not is_loading_finished.value:
@@ -878,7 +881,7 @@ def PrescriptionSelector() -> None:  # noqa: C901, PLR0912
                 "Next",
                 disabled=(
                     data_index.value >= len(loaded_data.value) - 1
-                    or not _can_navigate()
+                    or disabled_reason is not None
                 ),
                 on_click=lambda: _navigate(
                     min(len(loaded_data.value) - 1, data_index.value + 1)
