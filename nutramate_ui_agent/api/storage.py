@@ -177,6 +177,7 @@ class Medicine(RequiredMixin, BaseModel, Replaceable):
     name_type: MedicineNameType = Field(
         default=get_args(MedicineNameType)[0], alias="NameType"
     )
+    is_substitution_allowed: bool = Field(default=False, alias="SubstitutionAllowed")
 
     din: str = Field(default="", alias="DIN")
     pack_size: str = Field(default="", alias="PackSize")
@@ -254,7 +255,6 @@ class Data(RequiredMixin, BaseModel, Replaceable):
     name: str | None = Field(default=None, exclude=True)
     work_name: str | None = Field(default=None, exclude=True)
 
-    is_substitution_allowed: bool = Field(default=False, alias="SubstitutionAllowed")
     start_date: datetime = Field(default=_DEFAULT_DATE, alias="Start-Date")
     end_date: datetime = Field(default=_DEFAULT_DATE, alias="End-Date")
 
