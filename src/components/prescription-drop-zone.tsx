@@ -48,7 +48,9 @@ export default function PrescriptionDropZone({
 
         <div className="space-y-2">
           <p className="font-bold text-2xl">
-            {!isDragActive && "Drag and "}Drop your prescriptions here
+            {isDragActive
+              ? "Drop your prescriptions here"
+              : "Drag and drop your prescriptions here"}
           </p>
           {!isDragActive && (
             <p className="text-lg">
