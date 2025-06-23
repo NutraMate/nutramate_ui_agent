@@ -195,7 +195,7 @@ class Medicine(RequiredMixin, BaseModel, Replaceable):
         default=get_args(MedicineStatus)[0], alias="Rx-Status"
     )
 
-    is_seen: bool = Field(default=False, alias="Seen")
+    is_seen: bool = Field(default=True, alias="Seen")
     is_deleted: bool = Field(default=False, exclude=True)
 
     model_config = {
@@ -502,6 +502,7 @@ def _get_empty_data(name: str, *, image_path: Path) -> Data:
         ),
     )
 
+
 def _fix_corrupted_data(d: Path, work_name: str) -> None:
     logger.info("Found corrupted data '%s' from work '%s': %s", d.name, work_name, d)
 
@@ -514,6 +515,7 @@ def _fix_corrupted_data(d: Path, work_name: str) -> None:
         logger.info(
             "Removed corrupted data '%s' from work '%s': %s", d.name, work_name, d
         )
+
 
 def load(name: str) -> Iterable[Data]:
     """Load a work from storage.
@@ -557,14 +559,16 @@ def load(name: str) -> Iterable[Data]:
         )
 
     data_paths = [
-        d for d in sorted(
+        d
+        for d in sorted(
             path.iterdir(),
             key=(
                 lambda d: d.stat().st_birthtime
                 if platform.get() == platform.OperatingSystem.WINDOWS
                 else d.name
             ),
-        ) if not _is_empty(d) and not d.is_file()
+        )
+        if not _is_empty(d) and not d.is_file()
     ]
 
     if len(data_paths) == 0:
@@ -603,6 +607,7 @@ def load_all() -> Iterable[WorkMetadata]:
             updated_at=datetime.fromtimestamp(latest).astimezone(),
         )
 
+
 def create(name: str) -> WorkMetadata:
     """Create a new work.
 
@@ -627,6 +632,7 @@ def create(name: str) -> WorkMetadata:
         "num_documents": 0,
         "updated_at": datetime.now().astimezone(),
     }
+
 
 def delete(name: str) -> None:
     """Delete a work from storage.
