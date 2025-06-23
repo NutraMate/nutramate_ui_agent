@@ -76,11 +76,7 @@ def _handle_overlay(func: Callable[P, T]) -> Callable[P, T]:
 
 
 def _get_medicines() -> Iterable[storage.Medicine]:
-    for m in field_medicines.value:
-        if m.is_deleted:
-            continue
-
-        yield m
+    return field_medicines.value
 
 
 def _init(work_name: str) -> None:
@@ -349,15 +345,7 @@ def Medicines() -> None:  # noqa: C901, PLR0915
     def update_item(**changes: object) -> None:
         new_medicines = field_medicines.value.copy()
 
-        # Find the absolute index for all medicines
-        index = medicine_index.value
-        while index < len(new_medicines) - 1:
-            if not new_medicines[index].is_deleted:
-                break
-
-            index += 1
-
-        new_medicines[index] = get_item().replace(**changes)
+        new_medicines[medicine_index.value] = get_item().replace(**changes)
         field_medicines.value = new_medicines
         field_data.value = field_data.value.replace(medicines=[*field_medicines.value])
 
@@ -467,20 +455,15 @@ def Medicines() -> None:  # noqa: C901, PLR0915
                         components.Menu(button),
                     ):
                         for i, medicine in enumerate(field_medicines.value):
-                            if medicine.is_deleted:
-                                continue
 
                             def on_delete(i: int = i) -> None:
                                 new_medicines = field_medicines.value.copy()
+                                new_medicines.pop(i)
 
-                                new_medicines[i] = new_medicines[i].replace(
-                                    is_deleted=True
-                                )
-
+                                field_medicines.value = new_medicines
                                 field_data.value = field_data.value.replace(
                                     medicines=new_medicines
                                 )
-                                field_medicines.value = new_medicines
 
                                 medicine_index.value = min(
                                     medicine_index.value,
@@ -492,60 +475,26 @@ def Medicines() -> None:  # noqa: C901, PLR0915
                                     medicine.name, on_click=on_delete, block=True
                                 ).meta(ref="medicine_delete_menu_item")
 
-                    button = cast(
-                        "components.Component",
-                        solara.IconButton(
-                            "mdi-plus-circle",
-                            disabled=is_disabled.value,
-                            large=True,
-                            color="info",
-                            on_click=lambda: None,
-                        ).meta(ref="medicine_add_button"),
-                    )
+                    def on_add() -> None:
+                        new_medicines = field_medicines.value.copy()
+                        new_medicines.append(
+                            storage.Medicine(
+                                BrandName="New",
+                            )
+                        )
 
-                    with (
-                        solara.Tooltip("Open the menu to add a new medicine"),
-                        solara.Column(style=row_style),
-                        components.Menu(button),
-                    ):
-                        for i, medicine in enumerate(
-                            [
-                                storage.Medicine(
-                                    BrandName="New Brand Name",
-                                    GenericName="New Generic Name",
-                                ),
-                                *field_medicines.value,
-                            ]
-                        ):
-                            if not medicine.is_deleted:
-                                continue
+                        field_medicines.value = new_medicines
+                        field_data.value = field_data.value.replace(
+                            medicines=new_medicines
+                        )
 
-                            def on_add(
-                                i: int = i, medicine: storage.Medicine = medicine
-                            ) -> None:
-                                new_medicines = field_medicines.value.copy()
-
-                                if i == 0:
-                                    new_medicines.append(
-                                        medicine.replace(
-                                            is_deleted=False,
-                                            is_seen=len(new_medicines) == 0,
-                                        )
-                                    )
-                                else:
-                                    new_medicines[i - 1] = new_medicines[i - 1].replace(
-                                        is_deleted=False
-                                    )
-
-                                field_data.value = field_data.value.replace(
-                                    medicines=new_medicines
-                                )
-                                field_medicines.value = new_medicines
-
-                            with solara.Tooltip(f"Add {medicine.brand_name}"):
-                                solara.Button(
-                                    medicine.brand_name, on_click=on_add, block=True
-                                ).meta(ref="medicine_add_menu_item")
+                    solara.IconButton(
+                        "mdi-plus-circle",
+                        disabled=is_disabled.value,
+                        large=True,
+                        color="info",
+                        on_click=on_add,
+                    ).meta(ref="medicine_add_button")
 
             row_style = {
                 **row_style,
