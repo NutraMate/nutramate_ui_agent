@@ -291,6 +291,7 @@ def main(  # noqa: PLR0913
     logging.config.dictConfig(LOGGING_CONFIG)
 
     if production:
+        encrypt = True
         os.environ["PRODUCTION"] = "1"
         click.secho(f"Running in production mode at http://{host}:{port}", fg="green")
     elif stress_test:
@@ -300,6 +301,12 @@ def main(  # noqa: PLR0913
         )
     else:
         click.secho(f"Running in development mode at http://{host}:{port}", fg="yellow")
+
+    if encrypt:
+        os.environ["ENCRYPTION"] = "1"
+        click.secho("Encryption enabled", fg="green")
+    else:
+        click.secho("Encryption disabled", fg="yellow")
 
     sys.path.extend([str(ROOT_DIR), str(APP_DIR)])
 
