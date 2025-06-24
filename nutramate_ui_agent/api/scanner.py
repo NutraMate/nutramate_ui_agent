@@ -14,9 +14,12 @@ from typing import NoReturn, cast, override
 
 from PIL import Image
 
-from nutramate_ui_agent.utils import is_pytesting, platform
+from nutramate_ui_agent.utils import is_pytesting, operating_system
 from nutramate_ui_agent.utils.constants import APP_DIR
-from nutramate_ui_agent.utils.platform import OperatingSystem, OSNotSupportedError
+from nutramate_ui_agent.utils.operating_system import (
+    OperatingSystem,
+    OSNotSupportedError,
+)
 
 __all__ = [
     "Document",
@@ -306,7 +309,7 @@ def scan() -> Iterable[Document]:
 
         return
 
-    if platform.get() != OperatingSystem.WINDOWS:
+    if operating_system.get_operating_system() != OperatingSystem.WINDOWS:
         raise OSNotSupportedError("scan() is only supported on Windows.")
 
     for scanner_class in [TwainScanner, WiaScanner]:

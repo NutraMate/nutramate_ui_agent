@@ -733,7 +733,7 @@ def Medicines() -> None:  # noqa: C901, PLR0915
 
 
 @components.component
-def PrescriptionSelector() -> None:  # noqa: C901
+def PrescriptionSelector() -> None:
     with solara.Row(
         style={
             "background-color": "transparent",
@@ -1357,12 +1357,19 @@ def Controller() -> None:  # noqa: C901, PLR0915
         components.Section(color=color),
         solara.Row(justify="space-between", style=row_style),
     ):
+        options = field_data.value.get_adjudication_decision_options()
+        if field_data.value.adjudication_decision in options:
+            index = options.index(field_data.value.adjudication_decision)
+        else:
+            index = 0
+            field_data.value = field_data.value.replace(
+                adjudication_decision=options[index]
+            )
+
         components.RadioGroup(
-            values=field_data.value.get_adjudication_decision_options(),
+            values=options,
             on_value=lambda _, value: update_adjudication_decision(value),
-            index=field_data.value.get_adjudication_decision_options().index(
-                field_data.value.adjudication_decision
-            ),
+            index=index,
             horizontal=True,
             disabled=is_disabled.value,
         ).meta(ref="controller_radio_group")

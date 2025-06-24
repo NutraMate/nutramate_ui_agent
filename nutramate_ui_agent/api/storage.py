@@ -35,11 +35,17 @@ from nutramate_ui_agent.api.crypto import (
     to_encrypted_path,
     write_text,
 )
-from nutramate_ui_agent.utils import is_pytesting, platform
+from nutramate_ui_agent.utils import is_pytesting, is_stress_testing
 from nutramate_ui_agent.utils.constants import ROOT_DIR
 from nutramate_ui_agent.utils.file import File
 from nutramate_ui_agent.utils.image import image2pdf
 from nutramate_ui_agent.utils.interfaces import Replaceable, RequiredMixin
+from nutramate_ui_agent.utils.operating_system import (
+    OperatingSystem,
+    WindowsVersion,
+    get_operating_system,
+    get_windows_version,
+)
 
 __all__ = [
     "Data",
@@ -248,6 +254,25 @@ AdjudicationDecision = Literal[
 ]
 
 
+def _get_default_adjudication_decision() -> AdjudicationDecision:
+    if get_operating_system() != OperatingSystem.WINDOWS or is_stress_testing():
+        return "Ignore"
+
+    version = get_windows_version()
+
+    if version == WindowsVersion.TEN:
+        return "Fill Later"
+
+    if version == WindowsVersion.ELEVEN:
+        return "Finalize Work Order"
+
+    logger.warning(
+        "Unknown Windows version: %d. Using 'Ignore' as default adjudication decision",
+        version.value,
+    )
+    return "Ignore"
+
+
 class Data(RequiredMixin, BaseModel, Replaceable):
     """Storage data."""
 
@@ -266,7 +291,7 @@ class Data(RequiredMixin, BaseModel, Replaceable):
         default_factory=datetime.now, alias="Prescription-Date"
     )
     adjudication_decision: AdjudicationDecision = Field(
-        default=get_args(AdjudicationDecision)[0], alias="Adjudication-Decision"
+        default=_get_default_adjudication_decision(), alias="Adjudication-Decision"
     )
     is_seen: bool = Field(default=False, alias="Seen")
 
@@ -378,12 +403,25 @@ class Data(RequiredMixin, BaseModel, Replaceable):
         )
 
     @staticmethod
-    def get_adjudication_decision_options() -> tuple[str]:
+    def get_adjudication_decision_options() -> tuple[AdjudicationDecision, ...]:
         """Return the adjudication decision options.
 
         :return: The adjudication decision options
         """
-        return get_args(AdjudicationDecision)
+        args = get_args(AdjudicationDecision)
+        if get_operating_system() != OperatingSystem.WINDOWS:
+            return args
+
+        if is_stress_testing():
+            return ("Ignore",)
+
+        version = get_windows_version()
+        if version == WindowsVersion.TEN:
+            return "Fill Later", "Fill Now"
+        if version == WindowsVersion.ELEVEN:
+            return ("Finalize Work Order",)
+
+        return args
 
     def save(self) -> Self:
         """Save data to work.
@@ -560,7 +598,7 @@ def load(name: str) -> Iterable[Data]:
             path.iterdir(),
             key=(
                 lambda d: d.stat().st_birthtime
-                if platform.get() == platform.OperatingSystem.WINDOWS
+                if get_operating_system() == OperatingSystem.WINDOWS
                 else d.name
             ),
         )
