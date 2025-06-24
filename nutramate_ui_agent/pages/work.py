@@ -75,10 +75,6 @@ def _handle_overlay(func: Callable[P, T]) -> Callable[P, T]:
     return wrapper
 
 
-def _get_medicines() -> Iterable[storage.Medicine]:
-    return field_medicines.value
-
-
 def _init(work_name: str) -> None:
     data_loader.value = iter(storage.load(work_name))
 
@@ -217,11 +213,6 @@ def _submit(index: int) -> None:
 def Patient() -> None:
     color = "lightyellow"
 
-    is_patient_disabled = solara.use_memo(
-        lambda: is_disabled.value,
-        dependencies=[is_disabled.value],
-    )
-
     def on_change(**changes: object) -> None:
         new_patient = field_data.value.patient.replace(**changes)
         field_data.value = field_data.value.replace(patient=new_patient)
@@ -236,19 +227,19 @@ def Patient() -> None:
         components.RequiredInputText(
             "Patient First Name",
             value=field_data.value.patient.first_name,
-            disabled=is_patient_disabled,
+            disabled=is_disabled.value,
             on_value=lambda value: on_change(first_name=value),
         )
         components.RequiredInputText(
             "Patient Last Name",
             value=field_data.value.patient.last_name,
-            disabled=is_patient_disabled,
+            disabled=is_disabled.value,
             on_value=lambda value: on_change(last_name=value),
         )
         components.RequiredInputText(
             "PHN",
             value=field_data.value.patient.phn,
-            disabled=is_patient_disabled,
+            disabled=is_disabled.value,
             on_value=lambda value: on_change(phn=value),
         )
 
@@ -256,11 +247,6 @@ def Patient() -> None:
 @components.component
 def Doctor() -> None:
     color = "pink"
-
-    is_doctor_disabled = solara.use_memo(
-        lambda: is_disabled.value,
-        dependencies=[is_disabled.value],
-    )
 
     def on_change(**changes: object) -> None:
         new_doctor = field_data.value.doctor.replace(**changes)
@@ -273,13 +259,13 @@ def Doctor() -> None:
         components.RequiredInputText(
             "Doctor First Name",
             value=field_data.value.doctor.first_name,
-            disabled=is_doctor_disabled,
+            disabled=is_disabled.value,
             on_value=lambda value: on_change(first_name=value),
         )
         components.RequiredInputText(
             "Doctor Last Name",
             value=field_data.value.doctor.last_name,
-            disabled=is_doctor_disabled,
+            disabled=is_disabled.value,
             on_value=lambda value: on_change(last_name=value),
         )
         # ruff: noqa: ERA001
@@ -302,25 +288,26 @@ def Medicines() -> None:  # noqa: C901, PLR0915
     }
     font_style = {"font-size": "1.5rem"}
 
+    is_medicine_disabled = solara.use_memo(
+        lambda: is_disabled.value or len(field_medicines.value) == 0,
+        dependencies=[is_disabled.value, field_medicines.value],
+    )
+
     @handle_error(router=router)
     def get_item() -> storage.Medicine:
-        medicines = list(_get_medicines())
-
-        medicine_index.value = min(max(0, len(medicines) - 1), medicine_index.value)
+        medicine_index.value = min(
+            max(0, len(field_medicines.value) - 1), medicine_index.value
+        )
 
         return (
             storage.Medicine()
-            if len(medicines) == 0
-            else medicines[medicine_index.value]
+            if len(field_medicines.value) == 0
+            else field_medicines.value[medicine_index.value]
         )
 
     @handle_error(router=router)
-    def is_medicine_disabled() -> bool:
-        return is_disabled.value or not any(_get_medicines())
-
-    @handle_error(router=router)
     def get_total_quantity() -> int:
-        if not any(_get_medicines()):
+        if len(field_medicines.value) == 0:
             return 0
 
         medicine = get_item()
@@ -336,10 +323,8 @@ def Medicines() -> None:  # noqa: C901, PLR0915
 
     @handle_error(router=router)
     def on_previous() -> None:
-        if not any(_get_medicines()) or medicine_index.value <= 0:
+        if len(field_medicines.value) == 0 or medicine_index.value <= 0:
             return
-
-        _save()
 
         medicine_index.value -= 1
 
@@ -348,12 +333,10 @@ def Medicines() -> None:  # noqa: C901, PLR0915
     @handle_error(router=router)
     def on_next() -> None:
         if (
-            not any(_get_medicines())
-            or medicine_index.value >= len(list(_get_medicines())) - 1
+            len(field_medicines.value) == 0
+            or medicine_index.value >= len(field_medicines.value) - 1
         ):
             return
-
-        _save()
 
         medicine_index.value += 1
 
@@ -367,13 +350,13 @@ def Medicines() -> None:  # noqa: C901, PLR0915
             },
         ):
             with solara.Row(justify="space-between", style=row_style):
-                medicines = list(_get_medicines())
-
                 with solara.Row(style=row_style):
                     solara.Text(
                         "Rx #"
                         + (
-                            str(medicine_index.value + 1) if len(medicines) > 0 else "0"
+                            str(medicine_index.value + 1)
+                            if len(field_medicines.value) > 0
+                            else "0"
                         ),
                         style=font_style,
                     ).meta(ref="medicine_title")
@@ -385,7 +368,7 @@ def Medicines() -> None:  # noqa: C901, PLR0915
                     )
 
                     text = solara.Text(
-                        "0" if is_disabled.value else str(len(medicines)),
+                        "0" if is_disabled.value else str(len(field_medicines.value)),
                         style={
                             **font_style,
                             "background-color": "white",
@@ -394,16 +377,16 @@ def Medicines() -> None:  # noqa: C901, PLR0915
                             "border-radius": Style.border_radius,
                         },
                     ).meta(ref="medicine_count")
-                    if not is_disabled.value and any(medicines):
+                    if not is_disabled.value and len(field_medicines.value) > 0:
                         with solara.GridFixed(
-                            columns=min(10, len(medicines)),
+                            columns=min(10, len(field_medicines.value)),
                         ) as group:
                             [
                                 rv.Chip(
                                     children=[rv.Text(children=[m.name])],
                                     color="white",
                                 )
-                                for m in medicines
+                                for m in field_medicines.value
                             ]
                         solara.Tooltip(group, children=[text])
 
@@ -411,7 +394,7 @@ def Medicines() -> None:  # noqa: C901, PLR0915
                         "components.Component",
                         solara.IconButton(
                             "mdi-minus-circle",
-                            disabled=is_medicine_disabled(),
+                            disabled=is_medicine_disabled,
                             large=True,
                             color="error",
                             on_click=lambda: None,
@@ -438,7 +421,7 @@ def Medicines() -> None:  # noqa: C901, PLR0915
 
                                 medicine_index.value = min(
                                     medicine_index.value,
-                                    max(0, len(list(_get_medicines())) - 1),
+                                    max(0, len(field_medicines.value) - 1),
                                 )
 
                             with components.Tooltip(f"Delete {medicine.brand_name}"):
@@ -459,13 +442,14 @@ def Medicines() -> None:  # noqa: C901, PLR0915
                             medicines=new_medicines
                         )
 
-                    solara.IconButton(
-                        "mdi-plus-circle",
-                        disabled=is_disabled.value,
-                        large=True,
-                        color="info",
-                        on_click=on_add,
-                    ).meta(ref="medicine_add_button")
+                    with components.Tooltip("Add a new medicine"):
+                        solara.IconButton(
+                            "mdi-plus-circle",
+                            disabled=is_disabled.value,
+                            large=True,
+                            color="info",
+                            on_click=on_add,
+                        ).meta(ref="medicine_add_button")
 
             row_style = {
                 **row_style,
@@ -477,7 +461,7 @@ def Medicines() -> None:  # noqa: C901, PLR0915
                     "Brand Name",
                     label_right_margin="1.8rem",
                     value=get_item().brand_name,
-                    disabled=is_medicine_disabled()
+                    disabled=is_medicine_disabled
                     or get_item().name_type != "Brand Name",
                     outer_label=True,
                     on_value=lambda value: update_item(brand_name=value),
@@ -485,7 +469,7 @@ def Medicines() -> None:  # noqa: C901, PLR0915
                 components.RequiredInputText(
                     "Generic Name",
                     value=get_item().generic_name,
-                    disabled=is_medicine_disabled()
+                    disabled=is_medicine_disabled
                     or get_item().name_type != "Generic Name",
                     outer_label=True,
                     on_value=lambda value: update_item(generic_name=value),
@@ -495,12 +479,12 @@ def Medicines() -> None:  # noqa: C901, PLR0915
                 components.Label(
                     "Search By",
                     right_margin="2.3rem",
-                    disabled=is_medicine_disabled(),
+                    disabled=is_medicine_disabled,
                 )
                 components.RadioGroup(
                     values=get_item().get_name_types(),
                     on_value=lambda _, value: update_item(name_type=value),
-                    disabled=is_medicine_disabled(),
+                    disabled=is_medicine_disabled,
                     index=get_item().get_name_types().index(get_item().name_type),
                     horizontal=True,
                 ).meta(ref="medicine_search_by_radio_group")
@@ -510,14 +494,14 @@ def Medicines() -> None:  # noqa: C901, PLR0915
                     "Strength",
                     label_right_margin="3.5rem",
                     value=get_item().strength,
-                    disabled=is_medicine_disabled(),
+                    disabled=is_medicine_disabled,
                     outer_label=True,
                     on_value=lambda value: update_item(strength=value),
                 )
                 components.InputText(
                     "Form",
                     value=get_item().form,
-                    disabled=is_medicine_disabled(),
+                    disabled=is_medicine_disabled,
                     outer_label=True,
                     on_value=lambda value: update_item(form=value),
                 )
@@ -540,7 +524,7 @@ def Medicines() -> None:  # noqa: C901, PLR0915
                     "Sig",
                     label_right_margin="5rem",
                     value=get_item().sig_instruction,
-                    disabled=is_medicine_disabled(),
+                    disabled=is_medicine_disabled,
                     outer_label=True,
                     on_value=lambda value: update_item(sig_instruction=value),
                 )
@@ -553,7 +537,7 @@ def Medicines() -> None:  # noqa: C901, PLR0915
                     "Disp Qty",
                     label_right_margin="3.2rem",
                     value=get_item().quantity,
-                    disabled=is_medicine_disabled(),
+                    disabled=is_medicine_disabled,
                     outer_label=True,
                     on_value=lambda value: update_item(quantity=value),
                 ).meta(ref="medicine_quantity_text_field")
@@ -561,7 +545,7 @@ def Medicines() -> None:  # noqa: C901, PLR0915
                 components.InputInt(
                     "Refills",
                     value=get_item().refills,
-                    disabled=is_medicine_disabled(),
+                    disabled=is_medicine_disabled,
                     outer_label=True,
                     on_value=lambda value: update_item(refills=value),
                 ).meta(ref="medicine_refills_text_field")
@@ -569,7 +553,7 @@ def Medicines() -> None:  # noqa: C901, PLR0915
                 components.InputInt(
                     "Auth Qty",
                     value=get_total_quantity(),
-                    disabled=is_medicine_disabled(),
+                    disabled=is_medicine_disabled,
                     outer_label=True,
                     on_value=lambda _: None,
                 ).meta(ref="medicine_total_quantity_text_field")
@@ -583,14 +567,14 @@ def Medicines() -> None:  # noqa: C901, PLR0915
                     "Days",
                     label_right_margin="4.5rem",
                     value=get_item().days,
-                    disabled=is_medicine_disabled(),
+                    disabled=is_medicine_disabled,
                     outer_label=True,
                     on_value=lambda value: update_item(days=value),
                 )
                 components.InputText(
                     "Route",
                     value=get_item().route,
-                    disabled=is_medicine_disabled(),
+                    disabled=is_medicine_disabled,
                     outer_label=True,
                     on_value=lambda value: update_item(route=value),
                 )
@@ -600,7 +584,7 @@ def Medicines() -> None:  # noqa: C901, PLR0915
                         get_item().status
                     ),
                     values=storage.Medicine.get_status_options(),
-                    disabled=is_medicine_disabled(),
+                    disabled=is_medicine_disabled,
                     outer_label=True,
                     on_value=lambda _, value: update_item(status=value),
                     dense=True,
@@ -611,7 +595,7 @@ def Medicines() -> None:  # noqa: C901, PLR0915
                 with solara.Row(gap="0", style={**row_style, "width": "100%"}):
                     components.Label(
                         "Additional Action",
-                        disabled=is_medicine_disabled(),
+                        disabled=is_medicine_disabled,
                     )
                     components.InputText(
                         None,
@@ -629,14 +613,14 @@ def Medicines() -> None:  # noqa: C901, PLR0915
                 components.Checkbox(
                     label="Special Case",
                     value=get_item().is_special_case,
-                    disabled=is_medicine_disabled(),
+                    disabled=is_medicine_disabled,
                     on_value=lambda value: on_special_case(is_special_case=value),
                 ).meta(ref="medicine_special_case_checkbox")
 
                 if get_item().is_special_case:
                     components.Checkbox(
                         label="Dispense in Pack Size",
-                        disabled=is_medicine_disabled(),
+                        disabled=is_medicine_disabled,
                         value=get_item().is_special_case
                         and get_item().dispense_in_pack_size,
                         on_value=lambda value: update_item(dispense_in_pack_size=value),
@@ -652,11 +636,9 @@ def Medicines() -> None:  # noqa: C901, PLR0915
                         on_click=on_previous,
                     ).meta(ref="medicine_prev_button")
 
-                medicines = list(_get_medicines())
-
                 rv.ProgressLinear(
-                    value=(medicine_index.value + 1) / len(medicines) * 100
-                    if len(medicines) > 0
+                    value=(medicine_index.value + 1) / len(field_medicines.value) * 100
+                    if len(field_medicines.value) > 0
                     else 0,
                     rounded=True,
                     height=10,
@@ -665,8 +647,8 @@ def Medicines() -> None:  # noqa: C901, PLR0915
 
                 solara.Text(
                     "0/0"
-                    if not any(_get_medicines())
-                    else (f"{medicine_index.value + 1}/{len(list(_get_medicines()))}"),
+                    if len(field_medicines.value) == 0
+                    else (f"{medicine_index.value + 1}/{len(field_medicines.value)}"),
                     style={
                         "font-weight": "bold",
                         "font-size": "1.5rem",
@@ -676,8 +658,7 @@ def Medicines() -> None:  # noqa: C901, PLR0915
                 with components.Tooltip("Move to the next medicine"):
                     solara.Button(
                         "Next",
-                        disabled=medicine_index.value
-                        >= len(list(_get_medicines())) - 1,
+                        disabled=medicine_index.value >= len(field_medicines.value) - 1,
                         on_click=on_next,
                         color=Color.primary,
                         style={
