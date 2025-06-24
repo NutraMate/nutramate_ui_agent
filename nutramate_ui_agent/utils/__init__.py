@@ -55,10 +55,10 @@ def is_pytesting() -> bool:
     return "PYTEST_CURRENT_TEST" in os.environ
 
 
-def is_e2e_testing() -> bool:
-    """Check if the application is running in an end-to-end testing environment.
+def is_stress_testing() -> bool:
+    """Check if the application is running in a stress testing environment.
 
-    :return: True if the application is running in an end-to-end testing
+    :return: True if the application is running in a stress testing
     environment, False otherwise
     """
-    return "E2E" in os.environ
+    return "STRESS_TESTING" in os.environ

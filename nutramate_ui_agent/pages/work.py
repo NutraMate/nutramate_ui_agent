@@ -24,7 +24,7 @@ from nutramate_ui_agent.api.scanner import PaperJammedError, ScannerNotFoundErro
 from nutramate_ui_agent.components.outputs import ProgressCircular
 from nutramate_ui_agent.utils import (
     get_random_string,
-    is_e2e_testing,
+    is_stress_testing,
     listeners,
     to_ordinal,
 )
@@ -168,7 +168,7 @@ def _reset() -> None:
 
 
 def _can_navigate() -> bool:
-    if is_e2e_testing():
+    if is_stress_testing():
         return True
 
     return (
@@ -331,7 +331,7 @@ def Medicines() -> None:  # noqa: C901, PLR0915
 
     @handle_error(router=router)
     def can_navigate_medicine() -> bool:
-        if is_e2e_testing():
+        if is_stress_testing():
             return True
 
         return not is_medicine_disabled() and get_item().are_required_filled()
@@ -1365,7 +1365,7 @@ def Controller() -> None:  # noqa: C901, PLR0915
     def get_submit_disabled_reason(
         data: storage.Data, medicines: Sequence[storage.Medicine]
     ) -> str | None:
-        if is_e2e_testing():
+        if is_stress_testing():
             return None
 
         if not data.is_seen:
