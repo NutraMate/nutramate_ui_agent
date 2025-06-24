@@ -11,8 +11,8 @@ from nutramate_ui_agent.pages.work import (
     _get_medicines,
     _init,
     field_medicines,
-    medicine_index,
     loaded_data,
+    medicine_index,
 )
 from tests.helpers.work.medicines import (
     delete_medicine,

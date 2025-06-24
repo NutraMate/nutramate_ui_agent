@@ -90,7 +90,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                 storage.delete(work["name"])
             except Exception:
                 alert.error(
-                    f"Something went wrong while deleting work '{work["name"]}'."
+                    f"Something went wrong while deleting work '{work['name']}'."
                 )
                 logger.exception("")
                 is_loading.value = False
@@ -119,13 +119,13 @@ def Page() -> None:  # noqa: C901, PLR0915
                 storage.archive(work["name"])
             except Exception:
                 alert.error(
-                    f"Something went wrong while archiving work '{work["name"]}'."
+                    f"Something went wrong while archiving work '{work['name']}'."
                 )
                 logger.exception("")
                 is_loading.value = False
                 return
 
-            alert.success(f"Work '{work["name"]}' archived.")
+            alert.success(f"Work '{work['name']}' archived.")
             is_loading.value = False
 
         with solara.Card(title=work["name"]).meta(ref="work_card"):
@@ -142,14 +142,17 @@ def Page() -> None:  # noqa: C901, PLR0915
                         tag="time",
                         attributes={"datetime": work["updated_at"].isoformat()},
                         children=[
-                            work["updated_at"].strftime(
-                                f"%a, %b {to_ordinal(work["updated_at"].day)},"
+                            work["updated_at"]
+                            .strftime(
+                                f"%a, %b {to_ordinal(work['updated_at'].day)},"
                                 " %Y, %I:%M%p"
-                            ).replace(" 0", " ")
+                            )
+                            .replace(" 0", " ")
                         ],
                     ).meta(ref="updated_at")
 
             with solara.Row(justify="space-between").meta(ref="work_card_actions"):
+
                 def go() -> None:
                     is_loading.value = True
                     router.push(f"/work/{work['name']}")
@@ -325,7 +328,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                 if failed:
                     p = prescription.get_empty(file, work_name=work["name"])
 
-                p.to_data(work_name=work["name"]).save() # pyright: ignore[reportPossiblyUnboundVariable]
+                p.to_data(work_name=work["name"]).save()  # pyright: ignore[reportPossiblyUnboundVariable]
 
                 overlay_message.value = f"Scanning the {to_ordinal(i + 2)} document..."
         except ScannerNotFoundError:
@@ -413,14 +416,14 @@ def Page() -> None:  # noqa: C901, PLR0915
         rv.Divider()
 
         with solara.Row(justify="end"):
-            with solara.Tooltip("Scan prescriptions from the connected scanner"):
+            with components.Tooltip("Scan prescriptions from the connected scanner"):
                 solara.Button(
                     "Scan Prescriptions",
                     disabled=is_loading.value or show_overlay.value,
                     loading=show_overlay.value,
                     on_click=lambda: scan(),
                 ).meta(ref="scan_button")
-            with solara.Tooltip("Load inbound prescriptions from Kroll"):
+            with components.Tooltip("Load inbound prescriptions from Kroll"):
                 solara.Button(
                     "Load Inbound Prescriptions",
                     disabled=is_loading.value or show_overlay.value,

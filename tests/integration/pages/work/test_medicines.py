@@ -6,7 +6,12 @@ import pytest
 from reacton.core import _RenderContext
 
 from nutramate_ui_agent.api import storage
-from nutramate_ui_agent.pages.work import _get_medicines, _init, field_medicines, loaded_data
+from nutramate_ui_agent.pages.work import (
+    _get_medicines,
+    _init,
+    field_medicines,
+    loaded_data,
+)
 from tests.helpers.work.medicines import (
     get_delete_menu_items,
     get_next_button,

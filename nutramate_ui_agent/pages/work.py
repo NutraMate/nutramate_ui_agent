@@ -442,7 +442,9 @@ def Medicines() -> None:  # noqa: C901, PLR0915
                     )
 
                     with (
-                        solara.Tooltip("Open the menu to select a medicine to delete"),
+                        components.Tooltip(
+                            "Open the menu to select a medicine to delete"
+                        ),
                         solara.Column(style=row_style),
                         components.Menu(button),
                     ):
@@ -462,7 +464,7 @@ def Medicines() -> None:  # noqa: C901, PLR0915
                                     max(0, len(list(_get_medicines())) - 1),
                                 )
 
-                            with solara.Tooltip(f"Delete {medicine.brand_name}"):
+                            with components.Tooltip(f"Delete {medicine.brand_name}"):
                                 solara.Button(
                                     medicine.name, on_click=on_delete, block=True
                                 ).meta(ref="medicine_delete_menu_item")
@@ -678,7 +680,7 @@ def Medicines() -> None:  # noqa: C901, PLR0915
                 )
 
                 if not is_medicine_disabled() and medicine_index.value > 0:
-                    solara.Tooltip(
+                    components.Tooltip(
                         get_navigation_disabled_reason(is_previous=True)
                         or "Move to the previous medicine",
                         [button],
@@ -725,7 +727,7 @@ def Medicines() -> None:  # noqa: C901, PLR0915
                     not is_medicine_disabled()
                     and medicine_index.value < len(list(_get_medicines())) - 1
                 ):
-                    solara.Tooltip(
+                    components.Tooltip(
                         get_navigation_disabled_reason(is_previous=False)
                         or "Move to the next medicine",
                         children=[button],
@@ -742,7 +744,7 @@ def PrescriptionSelector() -> None:
         }
     ):
         with (
-            solara.Tooltip("Move to the previous prescription"),
+            components.Tooltip("Move to the previous prescription"),
             solara.Column(),
         ):
             solara.Button(
@@ -789,7 +791,7 @@ def PrescriptionSelector() -> None:
                 background_color=bg_color,
             )
         with (
-            solara.Tooltip("Move to the next prescription"),
+            components.Tooltip("Move to the next prescription"),
             solara.Row(style={"background-color": "transparent"}),
         ):
             if not is_loading_finished.value:
@@ -1066,7 +1068,7 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
     with components.Section(color=color, fill=True):
         if field_data.value.corrected_prescription_file.size == 0:
             components.FileDrop(file_types=ACCEPTED_FILE_TYPES, on_change=on_file)
-            with solara.Tooltip("Scan prescriptions from the connected scanner"):
+            with components.Tooltip("Scan prescriptions from the connected scanner"):
                 solara.Button("Scan Prescriptions", on_click=scan).meta(
                     ref="viewer_scan_button"
                 )
@@ -1134,7 +1136,7 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
                 )
 
             with (
-                solara.Tooltip(
+                components.Tooltip(
                     "Open the menu to add more prescriptions to this workspace"
                 ),
                 solara.Column(),
@@ -1145,7 +1147,7 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
                 )
                 with components.Menu(activator):
                     with (
-                        solara.Tooltip("Select files to upload"),
+                        components.Tooltip("Select files to upload"),
                         solara.Column(),
                         components.FileUpload(
                             file_types=ACCEPTED_FILE_TYPES,
@@ -1156,7 +1158,7 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
                             ref="viewer_more_files_button"
                         )
 
-                    with solara.Tooltip(
+                    with components.Tooltip(
                         "Scan prescriptions from the connected scanner"
                     ):
                         solara.Button(
@@ -1164,7 +1166,7 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
                         ).meta(ref="viewer_more_scan_button")
 
             if len(loaded_data.value) > 1:
-                with solara.Tooltip(
+                with components.Tooltip(
                     "Continue to send the next prescription to the Kroll "
                     "even if the previous one failed"
                 ):
@@ -1176,7 +1178,7 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
                     ).meta(ref="viewer_continue_with_error_checkbox")
             with solara.Row(style={"background-color": "transparent"}):
                 with (
-                    solara.Tooltip(
+                    components.Tooltip(
                         "Open the menu to re-extract the "
                         "prescription from this workspace"
                     ),
@@ -1192,7 +1194,7 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
                     )
 
                     with components.Menu(activator):
-                        with solara.Tooltip(
+                        with components.Tooltip(
                             "Re-extract the prescription "
                             f"'{field_data.value.title}' "
                             "from this workspace"
@@ -1203,7 +1205,7 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
                                 block=True,
                             ).meta(ref="viewer_re_extract_button")
                         if len(loaded_data.value) > 1:
-                            with solara.Tooltip(
+                            with components.Tooltip(
                                 "Re-extract all prescriptions from this workspace"
                             ):
                                 solara.Button(
@@ -1222,13 +1224,13 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
                 )
 
                 with (
-                    solara.Tooltip(
+                    components.Tooltip(
                         "Open the menu to delete the prescription from this workspace"
                     ),
                     solara.Column(),
                     components.Menu(activator),
                 ):
-                    with solara.Tooltip(
+                    with components.Tooltip(
                         f"Delete the prescription '{field_data.value.title}' "
                         "from this workspace"
                     ):
@@ -1238,7 +1240,7 @@ def Viewer(*, work_name: str) -> None:  # noqa: C901, PLR0915
                             block=True,
                         ).meta(ref="viewer_delete_button")
                     if len(loaded_data.value) > 1:
-                        with solara.Tooltip(
+                        with components.Tooltip(
                             "Delete all prescriptions from this workspace"
                         ):
                             solara.Button(
@@ -1375,7 +1377,7 @@ def Controller() -> None:  # noqa: C901, PLR0915
         ).meta(ref="controller_radio_group")
 
         with solara.Row(style=row_style):
-            with solara.Tooltip(
+            with components.Tooltip(
                 "Ignore the previous progress of sending the "
                 f"prescription '{field_data.value.title}' "
                 "to Kroll and start over from the beginning"
@@ -1435,7 +1437,7 @@ def Controller() -> None:  # noqa: C901, PLR0915
                 ).meta(ref="controller_submit_button"),
             )
 
-            solara.Tooltip(
+            components.Tooltip(
                 submit_disabled_reason
                 or f"Send prescription '{field_data.value.title}' to Kroll",
                 children=[] if is_disabled.value else [button],
@@ -1454,7 +1456,7 @@ def Controller() -> None:  # noqa: C901, PLR0915
                 ),
             )
             with components.Menu(activator=activator):
-                with solara.Tooltip(
+                with components.Tooltip(
                     submit_not_sent_disabled_reason
                     or "Send prescription(s) that are not processed yet to Kroll"
                 ):
@@ -1466,7 +1468,7 @@ def Controller() -> None:  # noqa: C901, PLR0915
                         style={"pointer-events": "auto"},
                     ).meta(ref="controller_submit_not_sent_button")
 
-                with solara.Tooltip(
+                with components.Tooltip(
                     submit_failed_disabled_reason
                     or ("Send prescription(s) that were not sent successfully to Kroll")
                 ):
@@ -1478,7 +1480,7 @@ def Controller() -> None:  # noqa: C901, PLR0915
                         style={"pointer-events": "auto"},
                     ).meta(ref="controller_submit_failed_button")
 
-                with solara.Tooltip(
+                with components.Tooltip(
                     submit_all_disabled_reason or "Send all prescriptions to Kroll"
                 ):
                     solara.Button(

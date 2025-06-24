@@ -27,6 +27,7 @@ __all__ = [
     "ProgressCircular",
     "ProgressOverlay",
     "Section",
+    "Tooltip",
 ]
 
 # ruff: noqa: PLR0913
@@ -187,7 +188,7 @@ def ProgressCircular(
         "color": Color.primary,
         "indeterminate": value is None,
         "children": [f"{value}%"] if value is not None else [],
-        **kwargs
+        **kwargs,
     }
 
     if style is None:
@@ -209,7 +210,7 @@ def ProgressCircular(
     ):
         rv.ProgressCircular(
             style_=flatten_style(style),
-            **kwargs  # pyright: ignore[reportArgumentType]
+            **kwargs,  # pyright: ignore[reportArgumentType]
         )
 
 
@@ -421,4 +422,43 @@ def ConfirmationDialog(
         on_close=on_cancel,
         is_persistent=is_persistent,
         kwargs=kwargs,
+    )
+
+
+@component
+def Tooltip(
+    tooltip: str | Component,
+    children: list[Component] | None = None,
+    open_delay: int = 1,
+    **kwargs: object,
+) -> None:
+    """Create a tooltip component.
+
+    :param tooltip: The content of the tooltip
+    :param children: The children of the tooltip component
+    :param open_delay: The delay in seconds before the tooltip opens
+    :param kwargs: Additional keyword arguments to pass to the tooltip component
+    """
+    if children is None:
+        raise TypeError("'children' cannot be None")
+
+    def set_v_on() -> None:
+        for child in children:
+            widget = solara.get_widget(child)
+            widget.v_on = "tooltip.on"  # pyright: ignore[reportAttributeAccessIssue]
+
+    solara.use_effect(set_v_on, children)
+
+    rv.Tooltip(
+        bottom=True,
+        v_slots=[
+            {
+                "name": "activator",
+                "variable": "tooltip",
+                "children": children,
+            }
+        ],
+        open_delay=open_delay * 1000,
+        children=[tooltip],
+        **kwargs,  # pyright: ignore[reportArgumentType]
     )
