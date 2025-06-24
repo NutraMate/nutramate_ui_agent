@@ -266,6 +266,7 @@ def _run_production(*, host: str, port: int, open_browser: bool) -> None:
 @click.command()
 @click.option("--production", is_flag=True, help="Run in production mode")
 @click.option("--stress-test", is_flag=True, help="Run for stress testing")
+@click.option("--encrypt", is_flag=True, help="Encrypt files")
 @click.option("--host", "-h", default="localhost", help="Host to run the server on")
 @click.option("--port", "-p", default=8765, help="Port to run the server on")
 @click.option("--open-browser", is_flag=True, help="Open the browser")
@@ -275,6 +276,7 @@ def main(  # noqa: PLR0913
     *,
     production: bool,
     stress_test: bool,
+    encrypt: bool,
     host: str,
     port: int,
     open_browser: bool,
@@ -292,9 +294,9 @@ def main(  # noqa: PLR0913
         os.environ["PRODUCTION"] = "1"
         click.secho(f"Running in production mode at http://{host}:{port}", fg="green")
     elif stress_test:
-        os.environ["E2E"] = "1"
+        os.environ["STRESS_TEST"] = "1"
         click.secho(
-            f"Running in end-to-end testing mode at http://{host}:{port}", fg="yellow"
+            f"Running in stress testing mode at http://{host}:{port}", fg="yellow"
         )
     else:
         click.secho(f"Running in development mode at http://{host}:{port}", fg="yellow")

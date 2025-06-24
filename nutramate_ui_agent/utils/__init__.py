@@ -61,4 +61,13 @@ def is_stress_testing() -> bool:
     :return: True if the application is running in a stress testing
     environment, False otherwise
     """
-    return "STRESS_TESTING" in os.environ
+    return "STRESS_TEST" in os.environ
+
+
+def is_encrypting() -> bool:
+    """Check if the application is running in encripytion mode.
+
+    :return: True if the application is running in encripytion mode,
+    False otherwise
+    """
+    return "ENCRYPTION" in os.environ
