@@ -319,13 +319,6 @@ def Medicines() -> None:  # noqa: C901, PLR0915
         return is_disabled.value or not any(_get_medicines())
 
     @handle_error(router=router)
-    def can_navigate_medicine() -> bool:
-        if is_stress_testing():
-            return True
-
-        return not is_medicine_disabled() and get_item().are_required_filled()
-
-    @handle_error(router=router)
     def get_total_quantity() -> int:
         if not any(_get_medicines()):
             return 0
@@ -340,22 +333,6 @@ def Medicines() -> None:  # noqa: C901, PLR0915
         new_medicines[medicine_index.value] = get_item().replace(**changes)
         field_medicines.value = new_medicines
         field_data.value = field_data.value.replace(medicines=[*field_medicines.value])
-
-    @handle_error(router=router)
-    def get_navigation_disabled_reason(*, is_previous: bool) -> str | None:
-        if can_navigate_medicine():
-            return None
-
-        return (
-            "Fill "
-            + ", ".join(
-                [
-                    f"'{field.title().replace('_', ' ')}'"
-                    for field in get_item().get_missing_fields()
-                ]
-            )
-            + f" before moving to the {'previous' if is_previous else 'next'} medicine"
-        )
 
     @handle_error(router=router)
     def on_previous() -> None:
@@ -668,23 +645,12 @@ def Medicines() -> None:  # noqa: C901, PLR0915
             row_style.pop("margin")
 
             with solara.Row(justify="space-between", style=row_style):
-                button = cast(
-                    "components.Component",
+                with components.Tooltip("Move to the previous medicine"):
                     solara.Button(
                         "Previous",
-                        disabled=not can_navigate_medicine()
-                        or medicine_index.value == 0,
+                        disabled=medicine_index.value == 0,
                         on_click=on_previous,
-                        style={"pointer-events": "auto"},
-                    ).meta(ref="medicine_prev_button"),
-                )
-
-                if not is_medicine_disabled() and medicine_index.value > 0:
-                    components.Tooltip(
-                        get_navigation_disabled_reason(is_previous=True)
-                        or "Move to the previous medicine",
-                        [button],
-                    )
+                    ).meta(ref="medicine_prev_button")
 
                 medicines = list(_get_medicines())
 
@@ -707,31 +673,17 @@ def Medicines() -> None:  # noqa: C901, PLR0915
                     },
                 ).meta(ref="medicine_page_text")
 
-                button = cast(
-                    "components.Component",
+                with components.Tooltip("Move to the next medicine"):
                     solara.Button(
                         "Next",
-                        disabled=not can_navigate_medicine()
-                        or not medicine_index.value < len(list(_get_medicines())) - 1,
+                        disabled=medicine_index.value
+                        >= len(list(_get_medicines())) - 1,
                         on_click=on_next,
                         color=Color.primary,
                         style={
                             "color": "white",
-                            # Show the tooltip even if the button is disabled
-                            "pointer-events": "auto",
                         },
-                    ).meta(ref="medicine_next_button"),
-                )
-
-                if (
-                    not is_medicine_disabled()
-                    and medicine_index.value < len(list(_get_medicines())) - 1
-                ):
-                    components.Tooltip(
-                        get_navigation_disabled_reason(is_previous=False)
-                        or "Move to the next medicine",
-                        children=[button],
-                    )
+                    ).meta(ref="medicine_next_button")
 
 
 @components.component
