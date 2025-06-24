@@ -266,7 +266,7 @@ def _run_production(*, host: str, port: int, open_browser: bool) -> None:
 @click.command()
 @click.option("--production", is_flag=True, help="Run in production mode")
 @click.option("--stress-test", is_flag=True, help="Run for stress testing")
-@click.option("--encrypt", is_flag=True, help="Encrypt files")
+@click.option("--encrypt", is_flag=True, help="Encrypt storage")
 @click.option("--host", "-h", default="localhost", help="Host to run the server on")
 @click.option("--port", "-p", default=8765, help="Port to run the server on")
 @click.option("--open-browser", is_flag=True, help="Open the browser")
