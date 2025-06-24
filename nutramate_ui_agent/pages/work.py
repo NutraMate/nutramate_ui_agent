@@ -147,8 +147,6 @@ def _save() -> None:
 def _reset() -> None:
     is_disabled.value = True
 
-    _save()
-
     data_index.value = 0
     medicine_index.value = 0
     loaded_data.value = []
