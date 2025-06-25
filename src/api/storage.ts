@@ -138,14 +138,18 @@ export async function savePrescription({
 
 export interface loadWorksOptions {
   searchTerm?: string;
-  sortBy?: "name" | "numDocuments" | "numCompletedDocuments" | "timeUpdated";
+  sortBy?:
+    | "name"
+    | "numPrescriptions"
+    | "numCompletedPrescriptions"
+    | "timeUpdated";
   sortOrder?: "asc" | "desc";
 }
 
 export interface Work {
   name: string;
-  numDocuments: number;
-  numCompletedDocuments: number;
+  numPrescriptions: number;
+  numCompletedPrescriptions: number;
   timeUpdated: Date;
 }
 
@@ -178,8 +182,8 @@ export async function createWork(name: string): Promise<Work> {
 
   return {
     name,
-    numDocuments: 0,
-    numCompletedDocuments: 0,
+    numPrescriptions: 0,
+    numCompletedPrescriptions: 0,
     timeUpdated: new Date(),
   };
 }

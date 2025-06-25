@@ -11,17 +11,17 @@ const AUTOMATION_PROGRESS_FILE_NAME: &str = "automation_flow_config.yml";
 #[serde(rename_all = "camelCase")]
 pub struct Work {
     name: String,
-    num_documents: usize,
-    num_completed_documents: usize,
+    num_prescriptions: usize,
+    num_completed_prescriptions: usize,
     time_updated: DateTime<Utc>,
 }
 
 #[derive(Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[serde(rename_all = "camelCase")]
 pub enum SortBy {
     Name,
-    NumDocuments,
-    NumCompletedDocuments,
+    NumPrescriptions,
+    NumCompletedPrescriptions,
     TimeUpdated,
 }
 
@@ -73,10 +73,10 @@ pub async fn load_works(
 
     works.sort_by(|a, b| {
         let ordering = match sort_by {
-            SortBy::NumDocuments => a.num_documents.cmp(&b.num_documents),
-            SortBy::NumCompletedDocuments => {
-                a.num_completed_documents.cmp(&b.num_completed_documents)
-            }
+            SortBy::NumPrescriptions => a.num_prescriptions.cmp(&b.num_prescriptions),
+            SortBy::NumCompletedPrescriptions => a
+                .num_completed_prescriptions
+                .cmp(&b.num_completed_prescriptions),
             SortBy::TimeUpdated => a.time_updated.cmp(&b.time_updated),
             _ => a.name.cmp(&b.name),
         };
@@ -102,12 +102,12 @@ async fn create_work(work_path: &Path) -> Result<Work, Error> {
         .to_string();
 
     let mut read_dir = fs::read_dir(work_path).await?;
-    let mut num_documents = 0;
-    let mut num_completed_documents = 0;
+    let mut num_prescriptions = 0;
+    let mut num_completed_prescriptions = 0;
     let mut time_updated = fs::metadata(work_path).await?.modified()?;
 
     while let Some(entry) = read_dir.next_entry().await? {
-        num_documents += 1;
+        num_prescriptions += 1;
         time_updated = max(time_updated, entry.metadata().await?.modified()?);
 
         let mut prescription_path = entry.path();
@@ -116,15 +116,15 @@ async fn create_work(work_path: &Path) -> Result<Work, Error> {
         if let Ok(s) = fs::read_to_string(prescription_path).await {
             let progress = serde_yaml::from_str::<Progress>(&s)?;
             if progress.doc_status {
-                num_completed_documents += 1;
+                num_completed_prescriptions += 1;
             }
         }
     }
 
     Ok(Work {
         name,
-        num_documents,
-        num_completed_documents,
+        num_prescriptions,
+        num_completed_prescriptions,
         time_updated: DateTime::from(time_updated),
     })
 }

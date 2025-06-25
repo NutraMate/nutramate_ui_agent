@@ -181,11 +181,11 @@ function SearchToolBar() {
               <SelectGroup>
                 <SelectItem value="name">Name</SelectItem>
                 <SelectItem value="timeUpdated">Time Updated</SelectItem>
-                <SelectItem value="numDocuments">
-                  Number of Documents
+                <SelectItem value="numPrescriptions">
+                  Number of Prescriptions
                 </SelectItem>
-                <SelectItem value="numCompletedDocuments">
-                  Number of Completed Documents
+                <SelectItem value="numCompletedPrescriptions">
+                  Number of Completed Prescriptions
                 </SelectItem>
               </SelectGroup>
             </SelectContent>
@@ -211,8 +211,8 @@ function SearchToolBar() {
 
 function WorkItem({
   name,
-  numDocuments,
-  numCompletedDocuments,
+  numPrescriptions,
+  numCompletedPrescriptions,
   timeUpdated,
 }: Work) {
   const { works, setWorks, fetchWorks } = usePage();
@@ -365,8 +365,8 @@ function WorkItem({
         <div className="flex items-center gap-x-3">
           <FileText />
           <div className="flex gap-x-1">
-            <p className="font-bold">{numDocuments}</p>
-            <p>Documents</p>
+            <p className="font-bold">{numPrescriptions}</p>
+            <p>Prescriptions</p>
           </div>
         </div>
         <div className="flex items-center gap-x-3">
@@ -386,11 +386,11 @@ function WorkItem({
           <div className="flex justify-between text-sm">
             <Label className="text-muted-foreground">Completed</Label>
             <p className="font-bold">
-              {numCompletedDocuments}/{numDocuments}
+              {numCompletedPrescriptions}/{numPrescriptions}
             </p>
           </div>
           <Progress
-            value={(numCompletedDocuments / numDocuments) * 100}
+            value={(numCompletedPrescriptions / numPrescriptions) * 100}
             className="w-full"
           />
         </div>
