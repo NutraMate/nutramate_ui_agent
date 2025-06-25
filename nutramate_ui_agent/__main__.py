@@ -266,17 +266,21 @@ def _run_production(*, host: str, port: int, open_browser: bool) -> None:
 @click.command()
 @click.option("--production", is_flag=True, help="Run in production mode")
 @click.option("--stress-test", is_flag=True, help="Run for stress testing")
-@click.option("--encrypt", is_flag=True, help="Encrypt storage")
+@click.option("--no-encryption", is_flag=True, help="Do not encrypt storage")
 @click.option("--host", "-h", default="localhost", help="Host to run the server on")
 @click.option("--port", "-p", default=8765, help="Port to run the server on")
-@click.option("--open-browser", is_flag=True, help="Open the browser")
+@click.option(
+    "--open-browser",
+    is_flag=True,
+    help="Open the browser. This is True in production mode.",
+)
 @click.pass_context
 def main(  # noqa: PLR0913
     ctx: click.Context,
     *,
     production: bool,
     stress_test: bool,
-    encrypt: bool,
+    no_encryption: bool,
     host: str,
     port: int,
     open_browser: bool,
@@ -291,7 +295,6 @@ def main(  # noqa: PLR0913
     logging.config.dictConfig(LOGGING_CONFIG)
 
     if production:
-        encrypt = True
         os.environ["PRODUCTION"] = "1"
         click.secho(f"Running in production mode at http://{host}:{port}", fg="green")
     elif stress_test:
@@ -302,11 +305,11 @@ def main(  # noqa: PLR0913
     else:
         click.secho(f"Running in development mode at http://{host}:{port}", fg="yellow")
 
-    if encrypt:
+    if no_encryption:
+        click.secho("Encryption disabled", fg="yellow")
+    else:
         os.environ["ENCRYPTION"] = "1"
         click.secho("Encryption enabled", fg="green")
-    else:
-        click.secho("Encryption disabled", fg="yellow")
 
     sys.path.extend([str(ROOT_DIR), str(APP_DIR)])
 

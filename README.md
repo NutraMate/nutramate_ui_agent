@@ -32,7 +32,7 @@ source venv/bin/activate
 Install the dependencies
 
 ```bash
-pip install .[dev]
+pip install ".[dev]"
 ```
 
 Following command installs the git hook scripts that runs before every commit.
@@ -80,6 +80,15 @@ python -m nutramate_ui_agent --production
 ```
 
 Visit [http://localhost:8765](http://localhost:8765)
+
+## Command-line Arguments
+
+* `--production`: Run the application in production mode
+* `--stress-test`: Run the application for stress testing
+* `--no-encryption`: Do not encrypt storage
+* `--host`: Host to run the server on
+* `--port`: Port to run the server on
+* `--open-browser`: Open the browser when the server is started. When `--production` is specified, this is also enabled
 
 ## Continuous Integration
 
