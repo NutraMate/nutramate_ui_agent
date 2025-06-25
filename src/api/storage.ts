@@ -100,7 +100,7 @@ export type PrescriptionConfig = Readonly<
   z.infer<typeof PrescriptionConfigSchema>
 >;
 
-interface SavePrescriptionArgs {
+interface SavePrescriptionOptions {
   doctor: Doctor;
   patient: Patient;
   medicines: Medicine[];
@@ -119,7 +119,7 @@ export async function savePrescription({
   patient,
   medicines,
   config,
-}: SavePrescriptionArgs) {
+}: SavePrescriptionOptions) {
   info(`Saving prescription '${config.name}'`);
   await FileSystem.writeText(
     await join(config.path, "prescription.json"),
