@@ -163,6 +163,10 @@ def decrypt(data: bytes | Path) -> bytes:
     return response.content
 
 
+def is_encrypted(path: Path) -> bool:
+    return path.name.endswith(SUFFIX)
+
+
 def write_text(path: Path, data: str) -> None:
     """Write a string to a file, encrypting it before writing.
 

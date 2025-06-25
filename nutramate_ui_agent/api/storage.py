@@ -29,6 +29,7 @@ from pydantic import (
 )
 
 from nutramate_ui_agent.api.crypto import (
+    is_encrypted,
     read_bytes,
     read_text,
     to_encrypted_file_name,
@@ -409,11 +410,8 @@ class Data(RequiredMixin, BaseModel, Replaceable):
         :return: The adjudication decision options
         """
         args = get_args(AdjudicationDecision)
-        if get_operating_system() != OperatingSystem.WINDOWS:
+        if get_operating_system() != OperatingSystem.WINDOWS or is_stress_testing():
             return args
-
-        if is_stress_testing():
-            return ("Ignore",)
 
         version = get_windows_version()
         if version == WindowsVersion.TEN:
@@ -621,6 +619,7 @@ class WorkMetadata(TypedDict):
     name: str
     num_documents: int
     updated_at: datetime
+    is_encrypted: bool
 
 
 def load_all() -> Iterable[WorkMetadata]:
@@ -631,14 +630,17 @@ def load_all() -> Iterable[WorkMetadata]:
 
         latest = work_dir.stat().st_mtime
         count = 0
+        encrypted = False
         for d in work_dir.iterdir():
             latest = max(latest, d.stat().st_mtime)
             count += 1
+            encrypted = encrypted or is_encrypted(d)
 
         yield WorkMetadata(
             name=work_dir.name,
             num_documents=count,
             updated_at=datetime.fromtimestamp(latest).astimezone(),
+            is_encrypted=encrypted,
         )
 
 

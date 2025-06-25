@@ -23,6 +23,7 @@ from nutramate_ui_agent.api.scanner import (
 )
 from nutramate_ui_agent.utils import (
     get_random_string,
+    is_encrypting,
     to_ordinal,
 )
 from nutramate_ui_agent.utils.alert import alert
@@ -160,7 +161,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                 solara.Button(
                     "Go",
                     color=Color.primary,
-                    disabled=is_loading.value,
+                    disabled=is_loading.value or is_encrypting() ^ work["is_encrypted"],
                     outlined=True,
                     on_click=go,
                 )
