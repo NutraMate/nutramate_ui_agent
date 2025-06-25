@@ -83,11 +83,12 @@ Visit [http://localhost:8765](http://localhost:8765)
 
 ## Command-line Arguments
 
+* `--help`: Show the help message
 * `--production`: Run the application in production mode
 * `--stress-test`: Run the application for stress testing
 * `--no-encryption`: Do not encrypt storage
-* `--host`: Host to run the server on
-* `--port`: Port to run the server on
+* `-h, --host TEXT`: Host to run the server on
+* `-p, --port INTEGER`: Port to run the server on
 * `--open-browser`: Open the browser when the server is started. When `--production` is specified, this is also enabled
 
 ## Continuous Integration
