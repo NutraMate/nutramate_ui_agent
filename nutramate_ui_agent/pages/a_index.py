@@ -161,7 +161,11 @@ def Page() -> None:  # noqa: C901, PLR0915
                 solara.Button(
                     "Go",
                     color=Color.primary,
-                    disabled=is_loading.value or is_encrypting() ^ work["is_encrypted"],
+                    disabled=is_loading.value
+                    or (
+                        work["num_documents"] > 0
+                        and is_encrypting() ^ work["is_encrypted"]
+                    ),
                     outlined=True,
                     on_click=go,
                 )

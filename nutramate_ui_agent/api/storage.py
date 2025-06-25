@@ -36,7 +36,7 @@ from nutramate_ui_agent.api.crypto import (
     to_encrypted_path,
     write_text,
 )
-from nutramate_ui_agent.utils import is_pytesting, is_stress_testing
+from nutramate_ui_agent.utils import is_encrypting, is_pytesting, is_stress_testing
 from nutramate_ui_agent.utils.constants import ROOT_DIR
 from nutramate_ui_agent.utils.file import File
 from nutramate_ui_agent.utils.image import image2pdf
@@ -667,6 +667,7 @@ def create(name: str) -> WorkMetadata:
         "name": name,
         "num_documents": 0,
         "updated_at": datetime.now().astimezone(),
+        "is_encrypted": False,
     }
 
 
