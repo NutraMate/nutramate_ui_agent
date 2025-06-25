@@ -100,6 +100,13 @@ export type PrescriptionConfig = Readonly<
   z.infer<typeof PrescriptionConfigSchema>
 >;
 
+interface SavePrescriptionArgs {
+  doctor: Doctor;
+  patient: Patient;
+  medicines: Medicine[];
+  config: PrescriptionConfig;
+}
+
 /**
  * Saves the given prescription to the file system.
  * @param doctor The doctor who issued the prescription.
@@ -107,12 +114,12 @@ export type PrescriptionConfig = Readonly<
  * @param medicines The medicines that are prescribed.
  * @param config The prescription config.
  */
-export async function savePrescription(
-  doctor: Doctor,
-  patient: Patient,
-  medicines: Medicine[],
-  config: PrescriptionConfig,
-) {
+export async function savePrescription({
+  doctor,
+  patient,
+  medicines,
+  config,
+}: SavePrescriptionArgs) {
   info(`Saving prescription '${config.name}'`);
   await FileSystem.writeText(
     await join(config.path, "prescription.json"),
@@ -239,13 +246,28 @@ export async function getStoragePath(): Promise<string> {
   return storagePath;
 }
 
-export async function extractPrescription(file: File, workName: string) {
+interface ExtractPrescriptionOptions {
+  overwrite?: boolean;
+}
+
+export async function extractPrescription(
+  file: File,
+  workName: string,
+  options?: ExtractPrescriptionOptions,
+) {
   info(`Extracting prescription '${file.name}'`);
+
+  const { overwrite = false } = options ?? {};
 
   const rawPrescription = await extractRawPrescription(file);
   const { PDF, ...rawPrescriptionWithoutPdf } = rawPrescription;
 
-  const prescriptionPath = await getPrescriptionPath(workName, file.name);
+  let prescriptionPath = await getPrescriptionPath(workName, file.name);
+  if (!overwrite && (await FileSystem.exists(prescriptionPath))) {
+    prescriptionPath = await invoke("get_unique_path", {
+      path: prescriptionPath,
+    });
+  }
 
   await FileSystem.mkdir(prescriptionPath, true, true);
 

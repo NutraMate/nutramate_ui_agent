@@ -18,12 +18,7 @@ function Page() {
           for (const file of files) {
             const json = await extractPrescription(file, workName);
             console.log(json);
-            await savePrescription(
-              json.doctor,
-              json.patient,
-              json.medicines,
-              json.config,
-            );
+            await savePrescription(json);
           }
 
           toast.success(
