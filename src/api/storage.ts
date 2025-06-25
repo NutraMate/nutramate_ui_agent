@@ -1,6 +1,133 @@
 import * as FileSystem from "@/api/file-system";
-import { join, normalize } from "@tauri-apps/api/path";
+import { basename, join, normalize } from "@tauri-apps/api/path";
 import { invoke } from "@tauri-apps/api/core";
+import { z } from "zod";
+
+import {
+  extractPrescription as extractRawPrescription,
+  PatientSchema as BasePatientSchema,
+  MedicineSchema as BaseMedicineSchema,
+  DoctorSchema,
+  PrescriptionSchema,
+} from "./extractor";
+import yaml from "yaml";
+import { info } from "@tauri-apps/plugin-log";
+
+const PRESCRIPTION_PDF_FILE_NAME = "sample.pdf";
+
+export type Doctor = Readonly<z.infer<typeof DoctorSchema>>;
+
+export const PatientSchema = BasePatientSchema.transform((obj) => ({
+  ...obj,
+  fullName() {
+    return `${obj["First-Name"]} ${obj["Last-Name"]}`.trim();
+  },
+}));
+
+export type Patient = Readonly<z.infer<typeof PatientSchema>>;
+
+export const MedicineNameType = z.union([
+  z.literal("Brand Name"),
+  z.literal("Generic Name"),
+]);
+
+export const MedicineStatus = z.union([
+  z.literal("Fill"),
+  z.literal("Unfill"),
+  z.literal("Not Disp"),
+  z.literal("Stock Trans"),
+]);
+
+const MedicineSchema = BaseMedicineSchema.extend({
+  NameType: MedicineNameType.default(MedicineNameType.options[0].value),
+  "Rx-Status": MedicineStatus.default(MedicineStatus.options[0].value),
+  Disp_In_Pack_Size: z.boolean().default(false),
+  isSeen: z.boolean().default(false),
+}).transform((obj) => ({
+  ...obj,
+  Name: obj.NameType === "Brand Name" ? obj.BrandName : obj.GenericName,
+}));
+
+export type Medicine = Readonly<z.infer<typeof MedicineSchema>>;
+
+export const AdjudicationDecision = z.union([
+  z.literal("Ignore"),
+  z.literal("Fill Later"),
+  z.literal("Fill Now"),
+  z.literal("Finalize Work Order"),
+]);
+
+const PrescriptionConfigSchema = PrescriptionSchema.omit({
+  "Doctor-Details": true,
+  "Patient-Details": true,
+  "Medicine-Details": true,
+  PDF: true,
+})
+  .extend({
+    "Adjudication-Decision": AdjudicationDecision.default(
+      AdjudicationDecision.options[0].value,
+    ),
+    "Image-Path": z.string(),
+    startOver: z.boolean().default(true),
+    isSeen: z.boolean().default(false),
+  })
+  .transform(async (obj) => {
+    const prescriptionPath = await normalize(
+      await join(obj["Image-Path"], ".."),
+    );
+    const automationProgressPath = await join(
+      prescriptionPath,
+      "automation_flow_config.yml",
+    );
+    const isSent = await FileSystem.exists(automationProgressPath);
+
+    const automationProgressStatus =
+      isSent &&
+      (yaml.parse(await FileSystem.readText(automationProgressPath))
+        .doc_status as boolean);
+
+    return {
+      ...obj,
+      name: await basename(prescriptionPath),
+      path: prescriptionPath,
+      isSent,
+      isSentSuccessfully: isSent && automationProgressStatus,
+      isSentUnsuccessfully: isSent && !automationProgressStatus,
+    };
+  });
+
+export type PrescriptionConfig = Readonly<
+  z.infer<typeof PrescriptionConfigSchema>
+>;
+
+/**
+ * Saves the given prescription to the file system.
+ * @param doctor The doctor who issued the prescription.
+ * @param patient The patient who the prescription is for.
+ * @param medicines The medicines that are prescribed.
+ * @param config The prescription config.
+ */
+export async function savePrescription(
+  doctor: Doctor,
+  patient: Patient,
+  medicines: Medicine[],
+  config: PrescriptionConfig,
+) {
+  info(`Saving prescription '${config.name}'`);
+  await FileSystem.writeText(
+    await join(config.path, "prescription.json"),
+    JSON.stringify(
+      {
+        ...config,
+        "Doctor-Details": doctor,
+        "Patient-Details": patient,
+        "Medicine-Details": medicines,
+      },
+      null,
+      2,
+    ),
+  );
+}
 
 export interface loadWorksOptions {
   searchTerm?: string;
@@ -79,6 +206,20 @@ export async function deleteWork(name: string): Promise<void> {
 }
 
 /**
+ * Retrieves the full path for a specific prescription within a work.
+ *
+ * @param workName - The name of the work containing the prescription.
+ * @param prescriptionName - The name of the prescription.
+ * @returns A promise that resolves to the full path of the prescription.
+ */
+export async function getPrescriptionPath(
+  workName: string,
+  prescriptionName: string,
+) {
+  return await join(await getStoragePath(), workName, prescriptionName);
+}
+
+/**
  * Retrieves the full path for a specific work by name.
  *
  * @param name - The name of the work.
@@ -96,4 +237,46 @@ export async function getStoragePath(): Promise<string> {
     await FileSystem.mkdir(storagePath, true, true);
   }
   return storagePath;
+}
+
+export async function extractPrescription(file: File, workName: string) {
+  info(`Extracting prescription '${file.name}'`);
+
+  const rawPrescription = await extractRawPrescription(file);
+  const { PDF, ...rawPrescriptionWithoutPdf } = rawPrescription;
+
+  const prescriptionPath = await getPrescriptionPath(workName, file.name);
+
+  await FileSystem.mkdir(prescriptionPath, true, true);
+
+  await FileSystem.writeBytes(
+    await join(prescriptionPath, file.name),
+    new Uint8Array(await file.arrayBuffer()),
+  );
+
+  await FileSystem.writeText(
+    await join(prescriptionPath, "extraction.json"),
+    JSON.stringify(rawPrescriptionWithoutPdf, null, 2),
+  );
+
+  const imagePath = await join(prescriptionPath, PRESCRIPTION_PDF_FILE_NAME);
+
+  const config = await PrescriptionConfigSchema.parseAsync({
+    ...rawPrescription,
+    "Image-Path": imagePath,
+  });
+
+  await FileSystem.writeBytes(
+    imagePath,
+    await invoke("decode_base64", { data: PDF }),
+  );
+
+  return {
+    doctor: DoctorSchema.parse(rawPrescription["Doctor-Details"]),
+    patient: PatientSchema.parse(rawPrescription["Patient-Details"]),
+    medicines: MedicineSchema.array().parse(
+      rawPrescription["Medicine-Details"],
+    ),
+    config,
+  };
 }

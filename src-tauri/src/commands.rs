@@ -1,5 +1,6 @@
 use std::ffi::OsString;
 use std::path::PathBuf;
+use tauri::ipc::Response;
 use tokio::fs;
 
 /// Generates a unique path by appending a number to the file name if the file already exists.
@@ -108,6 +109,16 @@ pub async fn copy_directory(src: String, dst: String) -> Result<(), String> {
     }
 
     Ok(())
+}
+
+#[tauri::command]
+pub fn decode_base64(data: String) -> Result<Response, String> {
+    let data = base64::decode(data);
+
+    match data {
+        Ok(data) => Ok(Response::new(data)),
+        Err(e) => Err(e.to_string()),
+    }
 }
 
 #[cfg(test)]

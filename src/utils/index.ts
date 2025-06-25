@@ -18,14 +18,3 @@ export async function sort<T>(
     .sort((a, b) => a.key - b.key)
     .map((entry) => entry.item);
 }
-
-/**
- * Checks if the provided object is a record with string keys and unknown values.
- *
- * @param obj - The object to be checked.
- * @returns A boolean indicating whether the object is a record.
- */
-
-export function isRecord(obj: unknown): obj is Record<string, unknown> {
-  return typeof obj === "object" && obj !== null && !Array.isArray(obj);
-}

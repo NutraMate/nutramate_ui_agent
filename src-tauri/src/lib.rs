@@ -2,7 +2,7 @@ pub mod commands;
 pub mod storage;
 pub mod work;
 
-use commands::{copy_directory, get_unique_path};
+use commands::{copy_directory, decode_base64, get_unique_path};
 use storage::load_works;
 
 // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
@@ -12,10 +12,12 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_log::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
             get_unique_path,
             copy_directory,
-            load_works
+            load_works,
+            decode_base64,
         ])
         .run(tauri::generate_context!())
         .expect("error while running application");

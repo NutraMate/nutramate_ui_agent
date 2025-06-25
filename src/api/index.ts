@@ -14,8 +14,6 @@ if (import.meta.env.VITE_BASE_URL === undefined) {
 export const BASE_URL = new URL(import.meta.env.VITE_BASE_URL);
 
 export async function isAvailable(url: string | URL = BASE_URL) {
-  "use server";
-
   let response: Response;
   try {
     response = await fetch(url, {
