@@ -79,6 +79,7 @@ const PrescriptionSchema = BasePrescriptionSchema.omit({
       isSent &&
       (yaml.parse(await FileSystem.readText(automationProgressPath))
         .doc_status as boolean);
+    const name = await basename(prescriptionPath);
 
     return {
       ...obj,
@@ -86,7 +87,8 @@ const PrescriptionSchema = BasePrescriptionSchema.omit({
         ...medicine,
         isSeen: medicine.isSeen || i === 0,
       })),
-      name: await basename(prescriptionPath),
+      name,
+      title: `${obj["Patient-Details"].fullName()} (${name})`,
       path: prescriptionPath,
       isSent,
       isSentSuccessfully: isSent && automationProgressStatus,

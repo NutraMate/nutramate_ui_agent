@@ -16,6 +16,14 @@ import {
   useMemo,
   useReducer,
 } from "react";
+import { Button } from "@/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 export const Route = createFileRoute("/(authenticated)/workspace/$workName")({
   component: Page,
@@ -40,6 +48,13 @@ type Action =
   | { type: "nextMedicine" }
   | { type: "navigate"; index: number }
   | { type: "setIsLoading"; value: boolean };
+
+const initialState: State = {
+  prescriptions: [],
+  currentIndex: 0,
+  currentMedicineIndex: 0,
+  isLoading: false,
+};
 
 function reducer(state: State, action: Action): State {
   switch (action.type) {
@@ -66,7 +81,7 @@ function reducer(state: State, action: Action): State {
         ],
       };
     case "clear":
-      return { ...state, prescriptions: [] };
+      return { ...initialState };
     case "prev": {
       if (state.currentIndex === 0) {
         warn("Cannot navigate before the first prescription");
@@ -198,12 +213,7 @@ const PageContext = createContext<{
 } | null>(null);
 
 function PageProvider({ children }: { children: React.ReactNode }) {
-  const [state, dispatch] = useReducer(reducer, {
-    prescriptions: [],
-    currentIndex: 0,
-    currentMedicineIndex: 0,
-    isLoading: true,
-  });
+  const [state, dispatch] = useReducer(reducer, initialState);
   return (
     <PageContext.Provider value={{ state, dispatch }}>
       {children}
@@ -227,20 +237,72 @@ function Page() {
   );
 }
 
+function PrescriptionNavigator() {
+  const { state, dispatch } = usePage();
+
+  return (
+    <div className="flex gap-2 rounded bg-sky-300 p-3 dark:bg-sky-700">
+      <Button
+        variant={"secondary"}
+        disabled={state.currentIndex === 0}
+        onClick={() => dispatch({ type: "prev" })}
+      >
+        Prev
+      </Button>
+      <Select
+        value={state.currentIndex.toString()}
+        onValueChange={(value) =>
+          dispatch({ type: "navigate", index: parseInt(value) })
+        }
+      >
+        <SelectTrigger className="!bg-background w-full">
+          <SelectValue placeholder="Select a Prescription" />
+        </SelectTrigger>
+        <SelectContent>
+          {state.prescriptions.map((prescription, index) => (
+            <SelectItem
+              key={`${prescription.title}-${index}`}
+              value={index.toString()}
+            >
+              {prescription.title}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <Button
+        disabled={state.currentIndex === state.prescriptions.length - 1}
+        onClick={() => dispatch({ type: "next" })}
+      >
+        Next
+      </Button>
+    </div>
+  );
+}
+
 function WorkSpace() {
   const { workName } = Route.useParams();
   const { state, dispatch } = usePage();
-  const json = useMemo(() => JSON.stringify(state, null, 2), [state]);
+  const json = useMemo(
+    () => JSON.stringify(state.prescriptions[state.currentIndex], null, 2),
+    [state],
+  );
 
   useEffect(() => {
+    let isCancelled = false;
     dispatch({ type: "setIsLoading", value: true });
 
     (async () => {
       for await (const prescription of loadPrescriptions(workName)) {
+        if (isCancelled) break;
         dispatch({ type: "add", prescriptions: [prescription] });
       }
       dispatch({ type: "setIsLoading", value: false });
     })();
+
+    return () => {
+      isCancelled = true;
+      dispatch({ type: "clear" });
+    };
   }, [workName, dispatch]);
 
   return (
@@ -263,7 +325,10 @@ function WorkSpace() {
           }}
         />
       ) : (
-        <div>{json}</div>
+        <div>
+          <PrescriptionNavigator />
+          {json}
+        </div>
       )}
     </div>
   );
