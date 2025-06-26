@@ -9,7 +9,13 @@ import {
 } from "@/api/storage";
 import { toast } from "sonner";
 import { error, warn } from "@tauri-apps/plugin-log";
-import { useEffect, useMemo, useReducer } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useReducer,
+} from "react";
 
 export const Route = createFileRoute("/(authenticated)/workspace/$workName")({
   component: Page,
@@ -34,13 +40,6 @@ type Action =
   | { type: "nextMedicine" }
   | { type: "navigate"; index: number }
   | { type: "setIsLoading"; value: boolean };
-
-const initialState: State = {
-  prescriptions: [],
-  currentIndex: 0,
-  currentMedicineIndex: 0,
-  isLoading: true,
-};
 
 function reducer(state: State, action: Action): State {
   switch (action.type) {
@@ -193,9 +192,44 @@ function reducer(state: State, action: Action): State {
   return state;
 }
 
+const PageContext = createContext<{
+  state: State;
+  dispatch: React.Dispatch<Action>;
+} | null>(null);
+
+function PageProvider({ children }: { children: React.ReactNode }) {
+  const [state, dispatch] = useReducer(reducer, {
+    prescriptions: [],
+    currentIndex: 0,
+    currentMedicineIndex: 0,
+    isLoading: true,
+  });
+  return (
+    <PageContext.Provider value={{ state, dispatch }}>
+      {children}
+    </PageContext.Provider>
+  );
+}
+
+function usePage() {
+  const context = useContext(PageContext);
+  if (context === null) {
+    throw new Error("usePage must be used inside PageProvider");
+  }
+  return context;
+}
+
 function Page() {
+  return (
+    <PageProvider>
+      <WorkSpace />
+    </PageProvider>
+  );
+}
+
+function WorkSpace() {
   const { workName } = Route.useParams();
-  const [state, dispatch] = useReducer(reducer, initialState);
+  const { state, dispatch } = usePage();
   const json = useMemo(() => JSON.stringify(state, null, 2), [state]);
 
   useEffect(() => {
@@ -203,12 +237,11 @@ function Page() {
 
     (async () => {
       for await (const prescription of loadPrescriptions(workName)) {
-        console.log(prescription);
         dispatch({ type: "add", prescriptions: [prescription] });
       }
       dispatch({ type: "setIsLoading", value: false });
     })();
-  }, [workName]);
+  }, [workName, dispatch]);
 
   return (
     <div className="h-full w-full">
