@@ -41,9 +41,15 @@ export const PatientSchema = z.object({
   Address: z.string().default(""),
 });
 
+export const MedicineNameType = z.union([
+  z.literal("Brand Name"),
+  z.literal("Generic Name"),
+]);
+
 export const MedicineSchema = z.object({
   BrandName: z.string().default(""),
   GenericName: z.string().default(""),
+  NameType: MedicineNameType,
   SubstitutionAllowed: z.boolean().default(false),
   DIN: z.string().default(""),
   PackSize: z.string().default(""),
@@ -94,6 +100,7 @@ const MOCK_PRESCRIPTION: Prescription = {
     {
       BrandName: "Tylenol",
       GenericName: "Acetaminophen",
+      NameType: "Brand Name",
       SubstitutionAllowed: false,
       DIN: "123456789",
       PackSize: "10ml",
@@ -147,5 +154,13 @@ export async function extractPrescription(file: File): Promise<Prescription> {
 
   raiseForStatus(response);
 
-  return PrescriptionSchema.parse(await response.json());
+  const json = await response.json();
+
+  return PrescriptionSchema.parse({
+    ...json,
+    NameType:
+      json.GenericName.length > 0 && json.SubstitutionAllowed
+        ? "Generic Name"
+        : "Brand Name",
+  });
 }
