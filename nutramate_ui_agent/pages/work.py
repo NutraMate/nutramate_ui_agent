@@ -111,6 +111,7 @@ def _init(work_name: str) -> None:
     logger.info("Workspace has been initialized.")
 
 
+@listeners.on_home
 def _save() -> None:
     if len(loaded_data.value) == 0:
         return
@@ -190,21 +191,25 @@ def _submit(index: int) -> None:
     logger.debug("Submitting data to Kroll: %s", str(field_data.value))
 
     _navigate(index)
-    data = field_data.value
 
     try:
-        kroll.send(data)
+        kroll.send(field_data.value)
     except KrollError as e:
-        alert.error(f"Could not send the prescription '{data.title}' to Kroll: {e}")
+        alert.error(
+            f"Could not send the prescription '{field_data.value.title}' to Kroll: {e}"
+        )
+        field_data.value = field_data.value.replace(automation_error=str(e))
         raise
-    except Exception:
+    except Exception as e:
         alert.error(
             "Something went wrong while sending the prescription "
-            f"'{data.title}' to Kroll. Please try again later."
+            f"'{field_data.value.title}' to Kroll. Please try again later."
         )
+        field_data.value = field_data.value.replace(automation_error=str(e))
         raise
     else:
-        alert.success(f"Prescription '{data.title}' sent successfully!")
+        field_data.value = field_data.value.replace(automation_error=None)
+        alert.success(f"Prescription '{field_data.value.title}' sent successfully!")
 
 
 @components.component
@@ -266,13 +271,6 @@ def Doctor() -> None:
             disabled=is_disabled.value,
             on_value=lambda value: on_change(last_name=value),
         )
-        # ruff: noqa: ERA001
-        # components.RequiredInputText(
-        #     "Doctor Phone",
-        #     value=field_data.value.doctor.phone,
-        #     disabled=is_doctor_disabled,
-        #     on_value=lambda value: on_change(phone=value),
-        # )
 
 
 @components.component
@@ -1189,6 +1187,7 @@ def Controller() -> None:  # noqa: C901, PLR0915
         lambda: len(loaded_data.value) > 1,
         dependencies=[loaded_data.value],
     )
+    is_error_dialog_open = solara.reactive(value=False)
 
     color = "lightblue"
     row_style = {"background-color": "transparent", "align-items": "center"}
@@ -1357,22 +1356,29 @@ def Controller() -> None:  # noqa: C901, PLR0915
                         data, medicines
                     )
 
-            button = cast(
-                "components.Component",
+            if field_data.value.automation_error is not None:
+                solara.IconButton(
+                    "mdi-alert-circle",
+                    color="error",
+                    on_click=lambda: is_error_dialog_open.set(True),
+                )
+
+            with solara.lab.ConfirmationDialog(
+                is_error_dialog_open, cancel=solara.Div(), title="Automation Error"
+            ):
+                solara.Text(field_data.value.automation_error or "Unknown error")
+
+            with components.Tooltip(
+                submit_disabled_reason
+                or f"Send prescription '{field_data.value.title}' to Kroll",
+            ):
                 solara.Button(
                     "Submit",
                     on_click=submit,
                     disabled=is_disabled.value or submit_disabled_reason is not None,
                     color=Color.primary,
                     style={"color": "white", "pointer-events": "auto"},
-                ).meta(ref="controller_submit_button"),
-            )
-
-            components.Tooltip(
-                submit_disabled_reason
-                or f"Send prescription '{field_data.value.title}' to Kroll",
-                children=[] if is_disabled.value else [button],
-            )
+                ).meta(ref="controller_submit_button")
 
             if not is_submit_multiple_enabled:
                 return

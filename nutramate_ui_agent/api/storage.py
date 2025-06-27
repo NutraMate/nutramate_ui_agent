@@ -36,7 +36,7 @@ from nutramate_ui_agent.api.crypto import (
     to_encrypted_path,
     write_text,
 )
-from nutramate_ui_agent.utils import is_encrypting, is_pytesting, is_stress_testing
+from nutramate_ui_agent.utils import is_pytesting, is_stress_testing
 from nutramate_ui_agent.utils.constants import ROOT_DIR
 from nutramate_ui_agent.utils.file import File
 from nutramate_ui_agent.utils.image import image2pdf
@@ -115,7 +115,6 @@ class Doctor(RequiredMixin, BaseModel, Replaceable):
     @override
     def required_fields(self) -> list[str]:
         return ["first_name", "last_name"]
-        # return ["first_name", "last_name", "phone"]  # noqa: ERA001
 
 
 class Patient(RequiredMixin, BaseModel, Replaceable):
@@ -300,6 +299,7 @@ class Data(RequiredMixin, BaseModel, Replaceable):
     corrected_prescription_file: File = Field(default_factory=File, exclude=True)
     start_over: bool = Field(default=True, alias="StartOver")
     medicine_index: int = Field(default=0, exclude=True)
+    automation_error: str | None = None
 
     model_config = {
         "frozen": True,

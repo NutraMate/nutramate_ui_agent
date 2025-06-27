@@ -429,7 +429,8 @@ def ConfirmationDialog(
 def Tooltip(
     tooltip: str | Component,
     children: list[Component] | None = None,
-    open_delay: int = 1,
+    *,
+    open_delay: float = 1,
     **kwargs: object,
 ) -> None:
     """Create a tooltip component.
