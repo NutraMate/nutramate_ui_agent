@@ -32,7 +32,7 @@ export default {
 			const viewer = document.querySelector("#viewer");
 			const objectUrl = URL.createObjectURL(blob);
 
-			viewer.setAttribute("src", objectUrl);
+			viewer.setAttribute("src", `${objectUrl}#view=FitH`);
 			viewer.onload = () => URL.revokeObjectURL(objectUrl);
 		},
 	},
