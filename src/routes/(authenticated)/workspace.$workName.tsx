@@ -9,12 +9,14 @@ import {
 } from "@/api/storage";
 import { toast } from "sonner";
 import { error, warn } from "@tauri-apps/plugin-log";
+import { convertFileSrc } from "@tauri-apps/api/core";
 import {
   createContext,
   useContext,
   useEffect,
   useMemo,
   useReducer,
+  useState,
 } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -24,6 +26,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { readBytes } from "@/api/file-system";
+import { Loader2 } from "lucide-react";
 
 export const Route = createFileRoute("/(authenticated)/workspace/$workName")({
   component: Page,
@@ -279,6 +283,25 @@ function PrescriptionNavigator() {
   );
 }
 
+function PdfViewer() {
+  const { state } = usePage();
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Only update when current index changes
+  const src = useMemo(
+    () =>
+      state.prescriptions.length === 0
+        ? undefined
+        : `${convertFileSrc(
+            state.prescriptions[state.currentIndex]["Image-Path"],
+          )}#view=FitH`,
+    [state.currentIndex, state.prescriptions.length],
+  );
+
+  return (
+    <iframe title="Prescription Viewer" src={src} className="h-full w-full" />
+  );
+}
+
 function WorkSpace() {
   const { workName } = Route.useParams();
   const { state, dispatch } = usePage();
@@ -325,10 +348,11 @@ function WorkSpace() {
           }}
         />
       ) : (
-        <div>
+        <>
           <PrescriptionNavigator />
+          <PdfViewer />
           {json}
-        </div>
+        </>
       )}
     </div>
   );
