@@ -4,6 +4,7 @@ import { ACCEPTED_PRESCRIPTION_IMAGE_FORMATS } from "@/utils/constants";
 import {
   extractPrescription,
   loadPrescriptions,
+  Patient,
   type Prescription,
   savePrescription,
 } from "@/api/storage";
@@ -28,6 +29,8 @@ import {
 } from "@/components/ui/select";
 import { readBytes } from "@/api/file-system";
 import { Loader2 } from "lucide-react";
+import ErrorInput from "@/components/error-input";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export const Route = createFileRoute("/(authenticated)/workspace/$workName")({
   component: Page,
@@ -245,7 +248,7 @@ function PrescriptionNavigator() {
   const { state, dispatch } = usePage();
 
   return (
-    <div className="flex gap-2 rounded bg-sky-300 p-3 dark:bg-sky-700">
+    <div className="flex gap-2">
       <Button
         variant={"secondary"}
         disabled={state.currentIndex === 0}
@@ -298,7 +301,87 @@ function PdfViewer() {
   );
 
   return (
-    <iframe title="Prescription Viewer" src={src} className="h-full w-full" />
+    <iframe
+      title="Prescription Viewer"
+      src={src}
+      className="h-full w-full rounded"
+    />
+  );
+}
+
+function PatientInput() {
+  const { state, dispatch } = usePage();
+  const patient = state.prescriptions[state.currentIndex]?.["Patient-Details"];
+
+  function update(patient: Patient) {
+    dispatch({
+      type: "update",
+      prescription: {
+        ...state.prescriptions[state.currentIndex],
+        "Patient-Details": patient,
+      },
+    });
+  }
+
+  return (
+    <div className="flex gap-15">
+      {state.prescriptions.length === 0 ? (
+        Array.from({ length: 3 }).map((_, index) => (
+          <Skeleton
+            // biome-ignore lint/suspicious/noArrayIndexKey: It's okay because it's static
+            key={index}
+            className="mb-4 h-10 w-1/3"
+          />
+        ))
+      ) : (
+        <>
+          <div className="flex h-full w-full basis-2/5 items-center gap-4">
+            <span className="-translate-y-2 text-nowrap">
+              Patient First Name
+            </span>
+            <ErrorInput
+              className="!bg-background"
+              placeholder="Patient First Name"
+              value={patient["First-Name"]}
+              required
+              preserveErrorSpace
+              onChange={(e) => {
+                update({ ...patient, "First-Name": e.target.value });
+              }}
+            />
+          </div>
+          <div className="flex h-full w-full basis-2/5 items-center gap-4">
+            <span className="-translate-y-2 text-nowrap">
+              Patient Last Name
+            </span>
+            <ErrorInput
+              className="!bg-background"
+              placeholder="Patient Last Name"
+              value={patient["Last-Name"]}
+              required
+              preserveErrorSpace
+              onChange={(e) => {
+                update({ ...patient, "Last-Name": e.target.value });
+              }}
+            />
+          </div>
+
+          <div className="flex h-full w-full basis-1/5 items-center gap-4">
+            <span className="-translate-y-2 text-nowrap">PHN</span>
+            <ErrorInput
+              className="!bg-background"
+              placeholder="PHN"
+              value={patient.PHN}
+              required
+              preserveErrorSpace
+              onChange={(e) => {
+                update({ ...patient, PHN: e.target.value });
+              }}
+            />
+          </div>
+        </>
+      )}
+    </div>
   );
 }
 
@@ -349,8 +432,13 @@ function WorkSpace() {
         />
       ) : (
         <>
-          <PrescriptionNavigator />
-          <PdfViewer />
+          <div className="flex flex-col gap-4 rounded bg-sky-300/30 p-4 dark:bg-sky-700/30">
+            <PrescriptionNavigator />
+            <PdfViewer />
+          </div>
+          <div className="rounded bg-yellow-300/30 p-4 pb-0 dark:bg-yellow-700/30 w-1/2">
+            <PatientInput />
+          </div>
           {json}
         </>
       )}
