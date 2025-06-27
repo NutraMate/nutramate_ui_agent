@@ -326,62 +326,58 @@ function PatientInput() {
 
   return (
     <div className="flex gap-15">
-      {state.prescriptions.length === 0 ? (
-        Array.from({ length: 3 }).map((_, index) => (
-          <Skeleton
-            // biome-ignore lint/suspicious/noArrayIndexKey: It's okay because it's static
-            key={index}
-            className="mb-4 h-10 w-1/3"
+      <div className="flex h-full w-full basis-2/5 items-center gap-4">
+        <span className="-translate-y-2 text-nowrap">Patient First Name</span>
+        {state.prescriptions.length === 0 ? (
+          <Skeleton className="mb-4 h-10 w-full" />
+        ) : (
+          <ErrorInput
+            className="!bg-background"
+            placeholder="Patient First Name"
+            value={patient["First-Name"]}
+            required
+            preserveErrorSpace
+            onChange={(e) => {
+              update({ ...patient, "First-Name": e.target.value });
+            }}
           />
-        ))
-      ) : (
-        <>
-          <div className="flex h-full w-full basis-2/5 items-center gap-4">
-            <span className="-translate-y-2 text-nowrap">
-              Patient First Name
-            </span>
-            <ErrorInput
-              className="!bg-background"
-              placeholder="Patient First Name"
-              value={patient["First-Name"]}
-              required
-              preserveErrorSpace
-              onChange={(e) => {
-                update({ ...patient, "First-Name": e.target.value });
-              }}
-            />
-          </div>
-          <div className="flex h-full w-full basis-2/5 items-center gap-4">
-            <span className="-translate-y-2 text-nowrap">
-              Patient Last Name
-            </span>
-            <ErrorInput
-              className="!bg-background"
-              placeholder="Patient Last Name"
-              value={patient["Last-Name"]}
-              required
-              preserveErrorSpace
-              onChange={(e) => {
-                update({ ...patient, "Last-Name": e.target.value });
-              }}
-            />
-          </div>
+        )}
+      </div>
+      <div className="flex h-full w-full basis-2/5 items-center gap-4">
+        <span className="-translate-y-2 text-nowrap">Patient Last Name</span>
+        {state.prescriptions.length === 0 ? (
+          <Skeleton className="mb-4 h-10 w-full" />
+        ) : (
+          <ErrorInput
+            className="!bg-background"
+            placeholder="Patient Last Name"
+            value={patient["Last-Name"]}
+            required
+            preserveErrorSpace
+            onChange={(e) => {
+              update({ ...patient, "Last-Name": e.target.value });
+            }}
+          />
+        )}
+      </div>
 
-          <div className="flex h-full w-full basis-1/5 items-center gap-4">
-            <span className="-translate-y-2 text-nowrap">PHN</span>
-            <ErrorInput
-              className="!bg-background"
-              placeholder="PHN"
-              value={patient.PHN}
-              required
-              preserveErrorSpace
-              onChange={(e) => {
-                update({ ...patient, PHN: e.target.value });
-              }}
-            />
-          </div>
-        </>
-      )}
+      <div className="flex h-full w-full basis-1/5 items-center gap-4">
+        <span className="-translate-y-2 text-nowrap">PHN</span>
+        {state.prescriptions.length === 0 ? (
+          <Skeleton className="mb-4 h-10 w-full" />
+        ) : (
+          <ErrorInput
+            className="!bg-background"
+            placeholder="PHN"
+            value={patient.PHN}
+            required
+            preserveErrorSpace
+            onChange={(e) => {
+              update({ ...patient, PHN: e.target.value });
+            }}
+          />
+        )}
+      </div>
     </div>
   );
 }
@@ -402,46 +398,40 @@ function DoctorInput() {
 
   return (
     <div className="flex gap-15">
-      {state.prescriptions.length === 0 ? (
-        Array.from({ length: 3 }).map((_, index) => (
-          <Skeleton
-            // biome-ignore lint/suspicious/noArrayIndexKey: It's okay because it's static
-            key={index}
-            className="mb-4 h-10 w-1/3"
+      <div className="flex h-full w-full items-center gap-4">
+        <span className="-translate-y-2 text-nowrap">Doctor First Name</span>
+        {state.prescriptions.length === 0 ? (
+          <Skeleton className="mb-4 h-10 w-full" />
+        ) : (
+          <ErrorInput
+            className="!bg-background"
+            placeholder="Doctor First Name"
+            value={doctor["First-Name"]}
+            required
+            preserveErrorSpace
+            onChange={(e) => {
+              update({ ...doctor, "First-Name": e.target.value });
+            }}
           />
-        ))
-      ) : (
-        <>
-          <div className="flex h-full w-full items-center gap-4">
-            <span className="-translate-y-2 text-nowrap">
-              Doctor First Name
-            </span>
-            <ErrorInput
-              className="!bg-background"
-              placeholder="Doctor First Name"
-              value={doctor["First-Name"]}
-              required
-              preserveErrorSpace
-              onChange={(e) => {
-                update({ ...doctor, "First-Name": e.target.value });
-              }}
-            />
-          </div>
-          <div className="flex h-full w-full items-center gap-4">
-            <span className="-translate-y-2 text-nowrap">Doctor Last Name</span>
-            <ErrorInput
-              className="!bg-background"
-              placeholder="Doctor Last Name"
-              value={doctor["Last-Name"]}
-              required
-              preserveErrorSpace
-              onChange={(e) => {
-                update({ ...doctor, "Last-Name": e.target.value });
-              }}
-            />
-          </div>
-        </>
-      )}
+        )}
+      </div>
+      <div className="flex h-full w-full items-center gap-4">
+        <span className="-translate-y-2 text-nowrap">Doctor Last Name</span>
+        {state.prescriptions.length === 0 ? (
+          <Skeleton className="mb-4 h-10 w-full" />
+        ) : (
+          <ErrorInput
+            className="!bg-background"
+            placeholder="Doctor Last Name"
+            value={doctor["Last-Name"]}
+            required
+            preserveErrorSpace
+            onChange={(e) => {
+              update({ ...doctor, "Last-Name": e.target.value });
+            }}
+          />
+        )}
+      </div>
     </div>
   );
 }
@@ -493,14 +483,14 @@ function WorkSpace() {
         />
       ) : (
         <>
-          <div className="flex flex-col gap-4 rounded bg-sky-300/30 p-4 dark:bg-sky-700/30">
+          <div className="flex flex-col gap-4 rounded bg-sky-300/40 p-4 dark:bg-sky-700/40">
             <PrescriptionNavigator />
             <PdfViewer />
           </div>
-          <div className="w-1/2 rounded bg-yellow-300/30 p-4 pb-0 dark:bg-yellow-700/30">
+          <div className="w-1/2 rounded bg-yellow-300/40 p-4 pb-0 dark:bg-yellow-700/40">
             <PatientInput />
           </div>
-          <div className="w-1/2 rounded bg-pink-300/30 p-4 pb-0 dark:bg-pink-700/30">
+          <div className="w-1/2 rounded bg-pink-300/40 p-4 pb-0 dark:bg-pink-700/40">
             <DoctorInput />
           </div>
           {json}
