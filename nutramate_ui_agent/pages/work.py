@@ -111,7 +111,6 @@ def _init(work_name: str) -> None:
     logger.info("Workspace has been initialized.")
 
 
-@listeners.on_home
 def _save() -> None:
     if len(loaded_data.value) == 0:
         return
@@ -148,10 +147,14 @@ def _save() -> None:
 def _reset() -> None:
     is_disabled.value = True
 
+    _save()
+
     data_index.value = 0
     medicine_index.value = 0
+
+    data_loader.value = None
     loaded_data.value = []
-    is_loading_finished.value = False
+    is_loading_finished.value = True
 
     field_data.value = storage.Data()
     field_medicines.value = []
@@ -1440,7 +1443,12 @@ def Page(work_name: str) -> None:
         if data_loader.value is None:
             raise RuntimeError("Data loader is not initialized.")
 
+        is_loading_finished.value = False
+
         for data in data_loader.value:
+            if is_loading_finished.value:
+                break
+
             with data_lock:
                 loaded_data.value = [*loaded_data.value, data]
 
