@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import PrescriptionDropZone from "@/components/prescription-drop-zone";
 import { ACCEPTED_PRESCRIPTION_IMAGE_FORMATS } from "@/utils/constants";
 import {
+  Doctor,
   extractPrescription,
   loadPrescriptions,
   Patient,
@@ -385,6 +386,66 @@ function PatientInput() {
   );
 }
 
+function DoctorInput() {
+  const { state, dispatch } = usePage();
+  const doctor = state.prescriptions[state.currentIndex]?.["Doctor-Details"];
+
+  function update(doctor: Doctor) {
+    dispatch({
+      type: "update",
+      prescription: {
+        ...state.prescriptions[state.currentIndex],
+        "Doctor-Details": doctor,
+      },
+    });
+  }
+
+  return (
+    <div className="flex gap-15">
+      {state.prescriptions.length === 0 ? (
+        Array.from({ length: 3 }).map((_, index) => (
+          <Skeleton
+            // biome-ignore lint/suspicious/noArrayIndexKey: It's okay because it's static
+            key={index}
+            className="mb-4 h-10 w-1/3"
+          />
+        ))
+      ) : (
+        <>
+          <div className="flex h-full w-full items-center gap-4">
+            <span className="-translate-y-2 text-nowrap">
+              Doctor First Name
+            </span>
+            <ErrorInput
+              className="!bg-background"
+              placeholder="Doctor First Name"
+              value={doctor["First-Name"]}
+              required
+              preserveErrorSpace
+              onChange={(e) => {
+                update({ ...doctor, "First-Name": e.target.value });
+              }}
+            />
+          </div>
+          <div className="flex h-full w-full items-center gap-4">
+            <span className="-translate-y-2 text-nowrap">Doctor Last Name</span>
+            <ErrorInput
+              className="!bg-background"
+              placeholder="Doctor Last Name"
+              value={doctor["Last-Name"]}
+              required
+              preserveErrorSpace
+              onChange={(e) => {
+                update({ ...doctor, "Last-Name": e.target.value });
+              }}
+            />
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 function WorkSpace() {
   const { workName } = Route.useParams();
   const { state, dispatch } = usePage();
@@ -436,8 +497,11 @@ function WorkSpace() {
             <PrescriptionNavigator />
             <PdfViewer />
           </div>
-          <div className="rounded bg-yellow-300/30 p-4 pb-0 dark:bg-yellow-700/30 w-1/2">
+          <div className="w-1/2 rounded bg-yellow-300/30 p-4 pb-0 dark:bg-yellow-700/30">
             <PatientInput />
+          </div>
+          <div className="w-1/2 rounded bg-pink-300/30 p-4 pb-0 dark:bg-pink-700/30">
+            <DoctorInput />
           </div>
           {json}
         </>
