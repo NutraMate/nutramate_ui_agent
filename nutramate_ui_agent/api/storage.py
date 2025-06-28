@@ -570,7 +570,7 @@ def load(name: str) -> Iterable[Data]:
         prescription_path = get_prescription_path(d)
         sample_path = get_sample_path(d)
 
-        return Data(
+        data = Data(
             **json.loads(
                 read_text(prescription_path),
             ),
@@ -588,6 +588,10 @@ def load(name: str) -> Iterable[Data]:
             ),
             work_name=name,
             name=d.name,
+        )
+
+        return data.replace(
+            medicines=[m.replace(is_seen=i == 0) for i, m in enumerate(data.medicines)]
         )
 
     data_paths = [

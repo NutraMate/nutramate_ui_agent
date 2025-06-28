@@ -183,7 +183,9 @@ def _navigate(index: int) -> None:
     data_index.value = index
 
     medicine_index.value = field_data.value.medicine_index
-    field_medicines.value = field_data.value.medicines
+    field_medicines.value = [
+        m.replace(is_seen=i == 0) for i, m in enumerate(field_data.value.medicines)
+    ]
 
     logger.info("Navigated to %dth data", index + 1)
 
@@ -681,7 +683,7 @@ def PrescriptionSelector() -> None:
         ):
             solara.Button(
                 "Previous",
-                disabled=data_index.value <= 0,
+                disabled=is_disabled.value or data_index.value <= 0,
                 on_click=lambda: _navigate(max(0, data_index.value - 1)),
             )
 
@@ -731,7 +733,8 @@ def PrescriptionSelector() -> None:
 
             solara.Button(
                 "Next",
-                disabled=(data_index.value >= len(loaded_data.value) - 1),
+                disabled=is_disabled.value
+                or (data_index.value >= len(loaded_data.value) - 1),
                 on_click=lambda: _navigate(
                     min(len(loaded_data.value) - 1, data_index.value + 1)
                 ),
