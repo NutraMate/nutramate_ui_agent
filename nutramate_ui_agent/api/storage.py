@@ -591,7 +591,10 @@ def load(name: str) -> Iterable[Data]:
         )
 
         return data.replace(
-            medicines=[m.replace(is_seen=i == 0) for i, m in enumerate(data.medicines)]
+            medicines=[
+                m.replace(is_seen=m.is_seen or i == 0)
+                for i, m in enumerate(data.medicines)
+            ]
         )
 
     data_paths = [

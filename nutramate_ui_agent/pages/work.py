@@ -184,7 +184,8 @@ def _navigate(index: int) -> None:
 
     medicine_index.value = field_data.value.medicine_index
     field_medicines.value = [
-        m.replace(is_seen=i == 0) for i, m in enumerate(field_data.value.medicines)
+        m.replace(is_seen=m.is_seen or i == 0)
+        for i, m in enumerate(field_data.value.medicines)
     ]
 
     logger.info("Navigated to %dth data", index + 1)

@@ -59,7 +59,7 @@ def _get_submit_failed_button(rc: _RenderContext) -> Btn:
 
 
 def _get_submit_all_button(rc: _RenderContext) -> Btn:
-    return rc.find(Btn, meta_ref="controller_submit_all_button").widget
+    return rc.find(cls=Btn, meta_ref="controller_submit_all_button").widget
 
 
 def _update_is_seen(*, value: bool) -> None:
