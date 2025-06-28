@@ -604,7 +604,7 @@ def load(name: str) -> Iterable[Data]:
                 else d.name
             ),
         )
-        if not _is_empty(d) and not d.is_file()
+        if not d.is_file()
     ]
 
     if len(data_paths) == 0:
@@ -615,7 +615,6 @@ def load(name: str) -> Iterable[Data]:
             _fix_corrupted_data(d, name)
             continue
 
-    for d in data_paths:
         yield load_data(d)
 
 
