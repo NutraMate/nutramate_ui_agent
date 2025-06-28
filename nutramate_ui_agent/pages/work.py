@@ -1370,7 +1370,7 @@ def Controller() -> None:  # noqa: C901, PLR0915
                 )
 
             with solara.lab.ConfirmationDialog(
-                is_error_dialog_open, cancel=solara.Div(), title="Automation Error"
+                is_error_dialog_open, cancel=solara.Div(), title="AI Agent Error"
             ):
                 solara.Text(field_data.value.automation_error or "Unknown error")
 
