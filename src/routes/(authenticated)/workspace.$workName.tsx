@@ -42,8 +42,11 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Pill,
   Plus,
+  Stethoscope,
   Trash2,
+  UserRound,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -471,34 +474,40 @@ function PatientInput() {
   }
 
   return (
-    <div className="flex gap-15">
-      <Input
-        className="basis-2/5"
-        label="Patient First Name"
-        value={patient?.["First-Name"]}
-        required
-        onChange={(e) => {
-          update({ ...patient, "First-Name": e.target.value });
-        }}
-      />
-      <Input
-        className="basis-2/5"
-        label="Patient Last Name"
-        value={patient?.["Last-Name"]}
-        required
-        onChange={(e) => {
-          update({ ...patient, "Last-Name": e.target.value });
-        }}
-      />
-      <Input
-        className="basis-1/5"
-        label="PHN"
-        value={patient?.PHN}
-        required
-        onChange={(e) => {
-          update({ ...patient, PHN: e.target.value });
-        }}
-      />
+    <div className="flex flex-col gap-2">
+      <div className="flex items-center gap-2">
+        <UserRound />
+        <h3 className="font-semibold text-lg">Patient</h3>
+      </div>
+      <div className="flex gap-15">
+        <Input
+          className="basis-2/5"
+          label="First Name"
+          value={patient?.["First-Name"]}
+          required
+          onChange={(e) => {
+            update({ ...patient, "First-Name": e.target.value });
+          }}
+        />
+        <Input
+          className="basis-2/5"
+          label="Last Name"
+          value={patient?.["Last-Name"]}
+          required
+          onChange={(e) => {
+            update({ ...patient, "Last-Name": e.target.value });
+          }}
+        />
+        <Input
+          className="basis-1/5"
+          label="PHN"
+          value={patient?.PHN}
+          required
+          onChange={(e) => {
+            update({ ...patient, PHN: e.target.value });
+          }}
+        />
+      </div>
     </div>
   );
 }
@@ -518,23 +527,29 @@ function DoctorInput() {
   }
 
   return (
-    <div className="flex gap-15">
-      <Input
-        label={"Doctor First Name"}
-        value={doctor?.["First-Name"]}
-        required
-        onChange={(e) => {
-          update({ ...doctor, "First-Name": e.target.value });
-        }}
-      />
-      <Input
-        label={"Doctor Last Name"}
-        value={doctor?.["Last-Name"]}
-        required
-        onChange={(e) => {
-          update({ ...doctor, "Last-Name": e.target.value });
-        }}
-      />
+    <div className="flex flex-col gap-2">
+      <div className="flex items-center gap-2">
+        <Stethoscope />
+        <h3 className="font-semibold text-lg">Doctor</h3>
+      </div>
+      <div className="flex gap-15">
+        <Input
+          label={"First Name"}
+          value={doctor?.["First-Name"]}
+          required
+          onChange={(e) => {
+            update({ ...doctor, "First-Name": e.target.value });
+          }}
+        />
+        <Input
+          label={"Last Name"}
+          value={doctor?.["Last-Name"]}
+          required
+          onChange={(e) => {
+            update({ ...doctor, "Last-Name": e.target.value });
+          }}
+        />
+      </div>
     </div>
   );
 }
@@ -557,9 +572,13 @@ function MedicineTargetInput() {
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-10">
-        <span className="text-nowrap font-bold text-xl">
-          Rx #{isPending ? 0 : state.currentMedicineIndex + 1}
-        </span>
+        <div className="flex items-center gap-2">
+          <Pill />
+          <span className="text-nowrap font-bold text-xl">
+            Rx #{isPending ? 0 : state.currentMedicineIndex + 1}
+          </span>
+        </div>
+
         <div>
           <div className="flex items-center gap-2 font-bold text-xl">
             <span className="text-nowrap">Total Rx:</span>
