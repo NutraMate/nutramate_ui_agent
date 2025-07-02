@@ -316,8 +316,10 @@ function reducer(state: State, action: Action): State {
 
 const PageContext = createContext<{
   state: State;
-  prescription: Prescription;
-  medicines: Medicine[];
+  prescription: Prescription | null;
+  patient: Patient | null;
+  doctor: Doctor | null;
+  medicine: Medicine | null;
   dispatch: React.Dispatch<Action>;
   isPending: boolean;
 } | null>(null);
@@ -334,9 +336,14 @@ function PageProvider({ children }: { children: React.ReactNode }) {
         state,
         dispatch,
         isPending,
-        prescription: state.prescriptions[state.currentIndex],
-        medicines:
-          state.prescriptions[state.currentIndex]?.["Medicine-Details"],
+        prescription: isPending
+          ? null
+          : state.prescriptions[state.currentIndex],
+        medicine: isPending
+          ? null
+          : state.prescriptions[state.currentIndex]?.["Medicine-Details"]?.[
+              state.currentMedicineIndex
+            ],
       }}
     >
       {children}
@@ -353,7 +360,7 @@ function usePage() {
 }
 
 function Skeleton() {
-  return <BaseSkeleton className="mb-4 h-10 w-full" />;
+  return <BaseSkeleton className="h-9 w-full" />;
 }
 
 interface LabelInputProps extends ComponentProps<typeof ErrorInput> {
@@ -460,15 +467,25 @@ function PdfViewer() {
 }
 
 function PatientInput() {
-  const { state, dispatch } = usePage();
-  const patient = state.prescriptions[state.currentIndex]?.["Patient-Details"];
+  const { dispatch, prescription } = usePage();
+  const patient =
+    prescription === null ? null : prescription["Patient-Details"];
 
-  function update(patient: Patient) {
+  function update<K extends keyof Patient>(key: K, value: Patient[K]) {
+    if (prescription === null) {
+      throw new Error(
+        "Cannot update patient when the first prescription is loading.",
+      );
+    }
+
     dispatch({
       type: "update",
       prescription: {
-        ...state.prescriptions[state.currentIndex],
-        "Patient-Details": patient,
+        ...prescription,
+        "Patient-Details": {
+          ...prescription["Patient-Details"],
+          [key]: value,
+        },
       },
     });
   }
@@ -486,7 +503,7 @@ function PatientInput() {
           value={patient?.["First-Name"]}
           required
           onChange={(e) => {
-            update({ ...patient, "First-Name": e.target.value });
+            update("First-Name", e.target.value);
           }}
         />
         <Input
@@ -495,7 +512,7 @@ function PatientInput() {
           value={patient?.["Last-Name"]}
           required
           onChange={(e) => {
-            update({ ...patient, "Last-Name": e.target.value });
+            update("Last-Name", e.target.value);
           }}
         />
         <Input
@@ -504,7 +521,7 @@ function PatientInput() {
           value={patient?.PHN}
           required
           onChange={(e) => {
-            update({ ...patient, PHN: e.target.value });
+            update("PHN", e.target.value);
           }}
         />
       </div>
@@ -513,15 +530,23 @@ function PatientInput() {
 }
 
 function DoctorInput() {
-  const { state, dispatch } = usePage();
-  const doctor = state.prescriptions[state.currentIndex]?.["Doctor-Details"];
+  const { state, dispatch, prescription } = usePage();
+  const doctor = prescription === null ? null : prescription["Doctor-Details"];
 
-  function update(doctor: Doctor) {
+  function update<K extends keyof Doctor>(key: K, value: Doctor[K]) {
+    if (prescription === null) {
+      throw new Error(
+        "Cannot update doctor when the first prescription is loading.",
+      );
+    }
     dispatch({
       type: "update",
       prescription: {
         ...state.prescriptions[state.currentIndex],
-        "Doctor-Details": doctor,
+        "Doctor-Details": {
+          ...state.prescriptions[state.currentIndex]["Doctor-Details"],
+          [key]: value,
+        },
       },
     });
   }
@@ -538,7 +563,7 @@ function DoctorInput() {
           value={doctor?.["First-Name"]}
           required
           onChange={(e) => {
-            update({ ...doctor, "First-Name": e.target.value });
+            update("First-Name", e.target.value);
           }}
         />
         <Input
@@ -546,7 +571,7 @@ function DoctorInput() {
           value={doctor?.["Last-Name"]}
           required
           onChange={(e) => {
-            update({ ...doctor, "Last-Name": e.target.value });
+            update("Last-Name", e.target.value);
           }}
         />
       </div>
@@ -555,17 +580,36 @@ function DoctorInput() {
 }
 
 function MedicineTargetInput() {
-  const { state, dispatch, isPending } = usePage();
-  const medicines =
-    state.prescriptions[state.currentIndex]?.["Medicine-Details"];
+  const { state, dispatch, prescription, medicine } = usePage();
 
-  function updateNameType(nameType: MedicineNameType) {
+  function update<K extends keyof Medicine>(key: K, value: Medicine[K]) {
+    if (medicine === null) {
+      throw new Error(
+        "Cannot update medicine when the first prescription is loading.",
+      );
+    }
     dispatch({
       type: "updateMedicine",
       medicine: {
-        ...medicines[state.currentMedicineIndex],
-        nameType,
+        ...medicine,
+        [key]: value,
       },
+    });
+  }
+
+  function updateNameType(nameType: MedicineNameType) {
+    if (medicine === null) {
+      throw new Error(
+        "Cannot update medicine when the first prescription is loading.",
+      );
+    }
+
+    dispatch({
+      type: "updateMedicine",
+      medicine: MedicineSchema.parse({
+        ...medicine,
+        nameType,
+      }),
     });
   }
 
@@ -575,7 +619,7 @@ function MedicineTargetInput() {
         <div className="flex items-center gap-2">
           <Pill />
           <span className="text-nowrap font-bold text-xl">
-            Rx #{isPending ? 0 : state.currentMedicineIndex + 1}
+            Rx #{medicine === null ? 0 : state.currentMedicineIndex + 1}
           </span>
         </div>
 
@@ -586,7 +630,11 @@ function MedicineTargetInput() {
               className="size-9"
               inputClassName="min-w-none"
               readOnly
-              value={isPending ? 0 : medicines.length}
+              value={
+                prescription === null
+                  ? 0
+                  : prescription["Medicine-Details"].length
+              }
             />
             <Button
               variant="secondary"
@@ -613,9 +661,9 @@ function MedicineTargetInput() {
               <DropdownMenuContent>
                 <DropdownMenuLabel>Select medicine to delete</DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                {medicines === undefined
+                {prescription === null
                   ? undefined
-                  : medicines.map((m, i) => (
+                  : prescription["Medicine-Details"].map((m, i) => (
                       <DropdownMenuItem
                         className="cursor-pointer text-destructive"
                         key={`${m.Name}-${i}`}
@@ -636,83 +684,43 @@ function MedicineTargetInput() {
       <div className="grid grid-cols-[auto_1fr_auto_1fr] items-center gap-2">
         <Toggle
           onClick={() => updateNameType("Brand Name")}
-          checked={
-            medicines?.[state.currentMedicineIndex].nameType === "Brand Name"
-          }
+          checked={medicine?.nameType === "Brand Name"}
           type="radio"
         >
           Brand Name
         </Toggle>
         <Input
           placeholder="Brand Name"
-          value={medicines?.[state.currentMedicineIndex].BrandName}
+          value={medicine?.BrandName}
           required
-          disabled={
-            medicines?.[state.currentMedicineIndex].nameType !== "Brand Name"
-          }
-          onChange={(e) => {
-            dispatch({
-              type: "updateMedicine",
-              medicine: {
-                ...medicines[state.currentMedicineIndex],
-                BrandName: e.target.value,
-              },
-            });
-          }}
+          disabled={medicine?.nameType !== "Brand Name"}
+          onChange={(e) => update("BrandName", e.target.value)}
         />
         <Toggle
           onClick={() => updateNameType("Generic Name")}
-          checked={
-            medicines?.[state.currentMedicineIndex].nameType === "Generic Name"
-          }
+          checked={medicine?.nameType === "Generic Name"}
           type="radio"
         >
           Generic Name
         </Toggle>
         <Input
           placeholder="Generic Name"
-          value={medicines?.[state.currentMedicineIndex].GenericName}
+          value={medicine?.GenericName}
           required
-          disabled={
-            medicines?.[state.currentMedicineIndex].nameType !== "Generic Name"
-          }
-          onChange={(e) => {
-            dispatch({
-              type: "updateMedicine",
-              medicine: {
-                ...medicines[state.currentMedicineIndex],
-                GenericName: e.target.value,
-              },
-            });
-          }}
+          disabled={medicine?.nameType !== "Generic Name"}
+          onChange={(e) => update("GenericName", e.target.value)}
         />
         <span>Strength</span>
         <Input
           placeholder="Strength"
-          value={medicines?.[state.currentMedicineIndex].Strength}
-          onChange={(e) => {
-            dispatch({
-              type: "updateMedicine",
-              medicine: {
-                ...medicines[state.currentMedicineIndex],
-                Strength: e.target.value,
-              },
-            });
-          }}
+          value={medicine?.Strength}
+          onChange={(e) => update("Strength", e.target.value)}
         />
         <span className="text-right">Form</span>
         <Input
           placeholder="Form"
-          value={medicines?.[state.currentMedicineIndex].Form}
-          onChange={(e) => {
-            dispatch({
-              type: "updateMedicine",
-              medicine: {
-                ...medicines[state.currentMedicineIndex],
-                Form: e.target.value,
-              },
-            });
-          }}
+          value={medicine?.Form}
+          onChange={(e) => update("Form", e.target.value)}
         />
       </div>
     </div>
@@ -720,16 +728,45 @@ function MedicineTargetInput() {
 }
 
 function MedicineDetailsInput() {
-  const { state, dispatch, isPending } = usePage();
-  const medicines =
-    state.prescriptions[state.currentIndex]?.["Medicine-Details"];
+  const { dispatch, isPending, medicine } = usePage();
   const authQuantity = useMemo(() => {
-    if (medicines === undefined) {
+    if (medicine === null) {
       return 0;
     }
-    const medicine = medicines[state.currentMedicineIndex];
     return medicine.Quantity * (medicine.Refills + 1);
-  }, [medicines, state.currentMedicineIndex]);
+  }, [medicine]);
+
+  function update<K extends keyof Medicine>(key: K, value: Medicine[K]) {
+    if (medicine === null) {
+      throw new Error(
+        "Cannot update medicine when the first prescription is loading.",
+      );
+    }
+
+    dispatch({
+      type: "updateMedicine",
+      medicine: {
+        ...medicine,
+        [key]: value,
+      },
+    });
+  }
+
+  function updateMultiple(changes: Partial<Medicine>) {
+    if (medicine === null) {
+      throw new Error(
+        "Cannot update medicine when the first prescription is loading.",
+      );
+    }
+
+    dispatch({
+      type: "updateMedicine",
+      medicine: {
+        ...medicine,
+        ...changes,
+      },
+    });
+  }
 
   return (
     <div className="grid grid-cols-[auto_1fr_auto_1fr_auto_1fr] items-center gap-2">
@@ -737,33 +774,22 @@ function MedicineDetailsInput() {
       <Input
         className="col-span-5"
         placeholder="Sig"
-        value={medicines?.[state.currentMedicineIndex]["Sig-Instruction"]}
+        value={medicine?.["Sig-Instruction"]}
         required
-        onChange={(e) => {
-          dispatch({
-            type: "updateMedicine",
-            medicine: {
-              ...medicines[state.currentMedicineIndex],
-              "Sig-Instruction": e.target.value,
-            },
-          });
-        }}
+        onChange={(e) => update("Sig-Instruction", e.target.value)}
       />
       <span>Disp Qty</span>
       <Input
         placeholder="Disp Qty"
         type="number"
         min="0"
-        value={medicines?.[state.currentMedicineIndex].Quantity}
-        onChange={(e) => {
-          dispatch({
-            type: "updateMedicine",
-            medicine: {
-              ...medicines[state.currentMedicineIndex],
-              Quantity: e.target.value === "" ? 0 : parseInt(e.target.value),
-            },
-          });
-        }}
+        value={medicine?.Quantity}
+        onChange={(e) =>
+          update(
+            "Quantity",
+            e.target.value === "" ? 0 : parseInt(e.target.value),
+          )
+        }
       />
       <div className="ml-3">
         <span className="mr-5 font-bold">+</span>
@@ -773,17 +799,14 @@ function MedicineDetailsInput() {
         placeholder="Refills"
         type="number"
         min="0"
-        value={medicines?.[state.currentMedicineIndex].Refills}
+        value={medicine?.Refills}
         required
-        onChange={(e) => {
-          dispatch({
-            type: "updateMedicine",
-            medicine: {
-              ...medicines[state.currentMedicineIndex],
-              Refills: e.target.value === "" ? 0 : parseInt(e.target.value),
-            },
-          });
-        }}
+        onChange={(e) =>
+          update(
+            "Refills",
+            e.target.value === "" ? 0 : parseInt(e.target.value),
+          )
+        }
       />
       <div className="ml-3 text-nowrap">
         <span className="mr-5 font-bold">=</span>
@@ -795,47 +818,27 @@ function MedicineDetailsInput() {
         placeholder="Days"
         type="number"
         min="0"
-        value={medicines?.[state.currentMedicineIndex].Days}
+        value={medicine?.Days}
         required
-        onChange={(e) => {
-          dispatch({
-            type: "updateMedicine",
-            medicine: {
-              ...medicines[state.currentMedicineIndex],
-              Days: e.target.value === "" ? 0 : parseInt(e.target.value),
-            },
-          });
-        }}
+        onChange={(e) =>
+          update("Days", e.target.value === "" ? 0 : parseInt(e.target.value))
+        }
       />
       <span className="text-right">Route</span>
       <Input
         placeholder="Route"
-        value={medicines?.[state.currentMedicineIndex].Route}
-        onChange={(e) => {
-          dispatch({
-            type: "updateMedicine",
-            medicine: {
-              ...medicines[state.currentMedicineIndex],
-              Route: e.target.value,
-            },
-          });
-        }}
+        value={medicine?.Route}
+        onChange={(e) => update("Route", e.target.value)}
       />
       <span className="text-right">Rx Status</span>
       {isPending ? (
         <Skeleton />
       ) : (
         <Select
-          value={medicines[state.currentMedicineIndex]["Rx-Status"]}
-          onValueChange={(value) => {
-            dispatch({
-              type: "updateMedicine",
-              medicine: {
-                ...medicines[state.currentMedicineIndex],
-                "Rx-Status": value as MedicineStatus,
-              },
-            });
-          }}
+          value={medicine?.["Rx-Status"]}
+          onValueChange={(value) =>
+            update("Rx-Status", value as MedicineStatus)
+          }
         >
           <SelectTrigger className="!bg-background w-full">
             <SelectValue placeholder="Rx Status" />
@@ -853,46 +856,29 @@ function MedicineDetailsInput() {
       <Input
         className="col-span-3"
         placeholder="Additional Action"
-        value={
-          !medicines?.[state.currentMedicineIndex].Additional_Action
-            ? " "
-            : medicines[state.currentMedicineIndex].Additional_Action
-        }
+        value={!medicine?.Additional_Action ? " " : medicine.Additional_Action}
         readOnly
       />
       <div className="col-span-2 flex gap-2">
         <Toggle
-          checked={medicines?.[state.currentMedicineIndex].Special_Case}
+          checked={medicine?.Special_Case}
           onClick={() => {
-            const newSpecialCase =
-              !medicines[state.currentMedicineIndex].Special_Case;
-            dispatch({
-              type: "updateMedicine",
-              medicine: {
-                ...medicines[state.currentMedicineIndex],
-                Special_Case: newSpecialCase,
-                Disp_In_Pack_Size: newSpecialCase
-                  ? medicines[state.currentMedicineIndex].Disp_In_Pack_Size
-                  : false,
-              },
+            const newSpecialCase = !medicine?.Special_Case;
+            updateMultiple({
+              Special_Case: newSpecialCase,
+              Disp_In_Pack_Size:
+                (newSpecialCase && medicine?.Disp_In_Pack_Size) || false,
             });
           }}
         >
           Special Case
         </Toggle>
-        {medicines?.[state.currentMedicineIndex].Special_Case && (
+        {medicine?.Special_Case && (
           <Toggle
-            checked={medicines?.[state.currentMedicineIndex].Disp_In_Pack_Size}
-            onClick={() => {
-              dispatch({
-                type: "updateMedicine",
-                medicine: {
-                  ...medicines[state.currentMedicineIndex],
-                  Disp_In_Pack_Size:
-                    !medicines[state.currentMedicineIndex].Disp_In_Pack_Size,
-                },
-              });
-            }}
+            checked={medicine?.Disp_In_Pack_Size}
+            onClick={() =>
+              update("Disp_In_Pack_Size", !medicine?.Disp_In_Pack_Size)
+            }
           >
             Pack Size
           </Toggle>
@@ -903,7 +889,7 @@ function MedicineDetailsInput() {
 }
 
 function MedicineInput() {
-  const { state, dispatch, medicines } = usePage();
+  const { state, dispatch, prescription } = usePage();
 
   return (
     <>
@@ -925,20 +911,22 @@ function MedicineInput() {
         <Progress
           className="min-w-32"
           value={
-            medicines === undefined
+            prescription === null
               ? undefined
-              : ((state.currentMedicineIndex + 1) / medicines.length) * 100
+              : ((state.currentMedicineIndex + 1) /
+                  prescription["Medicine-Details"].length) *
+                100
           }
         />
         <span className="font-bold text-lg">
-          {medicines === undefined ? 0 : state.currentMedicineIndex + 1}/
-          {medicines === undefined ? 0 : medicines.length}
+          {prescription === null ? 0 : state.currentMedicineIndex + 1}/
+          {prescription === null ? 0 : prescription["Medicine-Details"].length}
         </span>
         <Button
           disabled={
-            medicines === undefined
-              ? false
-              : state.currentMedicineIndex === medicines.length - 1
+            prescription !== null &&
+            state.currentMedicineIndex ===
+              prescription["Medicine-Details"].length - 1
           }
           onClick={() => dispatch({ type: "nextMedicine" })}
         >
