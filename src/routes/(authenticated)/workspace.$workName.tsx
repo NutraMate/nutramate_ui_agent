@@ -40,6 +40,7 @@ import { cn } from "@/lib/utils";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import Toggle from "@/components/toggle";
+import { Progress } from "@/components/ui/progress";
 
 export const Route = createFileRoute("/(authenticated)/workspace/$workName")({
   component: Page,
@@ -357,7 +358,7 @@ function PrescriptionNavigator() {
         disabled={state.currentIndex === 0}
         onClick={() => dispatch({ type: "prev" })}
       >
-        Prev
+        Previous
       </Button>
       <Select
         value={state.currentIndex.toString()}
@@ -627,171 +628,203 @@ function MedicineDetailsInput() {
   }, [medicines, state.currentMedicineIndex]);
 
   return (
-    <div className="grid grid-cols-[auto_1fr_auto_1fr_auto_1fr] items-center gap-2">
-      <span>Sig</span>
-      <Input
-        className="col-span-5"
-        placeholder="Sig"
-        value={medicines?.[state.currentMedicineIndex]["Sig-Instruction"]}
-        required
-        onChange={(e) => {
-          dispatch({
-            type: "updateMedicine",
-            medicine: {
-              ...medicines[state.currentMedicineIndex],
-              "Sig-Instruction": e.target.value,
-            },
-          });
-        }}
-      />
-      <span>Disp Qty</span>
-      <Input
-        placeholder="Disp Qty"
-        type="number"
-        min="0"
-        value={medicines?.[state.currentMedicineIndex].Quantity}
-        onChange={(e) => {
-          dispatch({
-            type: "updateMedicine",
-            medicine: {
-              ...medicines[state.currentMedicineIndex],
-              Quantity: e.target.value === "" ? 0 : parseInt(e.target.value),
-            },
-          });
-        }}
-      />
-      <div className="ml-3">
-        <span className="mr-5 font-bold">+</span>
-        <span>Refills</span>
-      </div>
-      <Input
-        placeholder="Refills"
-        type="number"
-        min="0"
-        value={medicines?.[state.currentMedicineIndex].Refills}
-        required
-        onChange={(e) => {
-          dispatch({
-            type: "updateMedicine",
-            medicine: {
-              ...medicines[state.currentMedicineIndex],
-              Refills: e.target.value === "" ? 0 : parseInt(e.target.value),
-            },
-          });
-        }}
-      />
-      <div className="ml-3">
-        <span className="mr-5 font-bold">=</span>
-        <span>Auth Qty</span>
-      </div>
-      <Input placeholder="Auth Qty" value={authQuantity} readOnly />
-      <span>Days</span>
-      <Input
-        placeholder="Days"
-        type="number"
-        min="0"
-        value={medicines?.[state.currentMedicineIndex].Days}
-        required
-        onChange={(e) => {
-          dispatch({
-            type: "updateMedicine",
-            medicine: {
-              ...medicines[state.currentMedicineIndex],
-              Days: e.target.value === "" ? 0 : parseInt(e.target.value),
-            },
-          });
-        }}
-      />
-      <span className="text-right">Route</span>
-      <Input
-        placeholder="Route"
-        value={medicines?.[state.currentMedicineIndex].Route}
-        onChange={(e) => {
-          dispatch({
-            type: "updateMedicine",
-            medicine: {
-              ...medicines[state.currentMedicineIndex],
-              Route: e.target.value,
-            },
-          });
-        }}
-      />
-      <span className="text-right">Rx Status</span>
-      {isPending ? (
-        <Skeleton />
-      ) : (
-        <Select
-          value={medicines[state.currentMedicineIndex]["Rx-Status"]}
-          onValueChange={(value) => {
+    <div className="flex flex-col gap-2">
+      <div className="grid grid-cols-[auto_1fr_auto_1fr_auto_1fr] items-center gap-2">
+        <span>Sig</span>
+        <Input
+          className="col-span-5"
+          placeholder="Sig"
+          value={medicines?.[state.currentMedicineIndex]["Sig-Instruction"]}
+          required
+          onChange={(e) => {
             dispatch({
               type: "updateMedicine",
               medicine: {
                 ...medicines[state.currentMedicineIndex],
-                "Rx-Status": value as MedicineStatus,
+                "Sig-Instruction": e.target.value,
               },
             });
           }}
-        >
-          <SelectTrigger className="!bg-background w-full">
-            <SelectValue placeholder="Rx Status" />
-          </SelectTrigger>
-          <SelectContent>
-            {MedicineStatusSchema.options.map((option) => (
-              <SelectItem key={option.value} value={option.value}>
-                {option.value}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      )}
-      <span>Additional Action</span>
-      <Input
-        className="col-span-3"
-        placeholder="Additional Action"
-        value={
-          !medicines?.[state.currentMedicineIndex].Additional_Action
-            ? " "
-            : medicines[state.currentMedicineIndex].Additional_Action
-        }
-        readOnly
-      />
-      <div className="col-span-2 flex gap-2">
-        <Toggle
-          checked={medicines?.[state.currentMedicineIndex].Special_Case}
-          onClick={() => {
-            const newSpecialCase =
-              !medicines[state.currentMedicineIndex].Special_Case;
+        />
+        <span>Disp Qty</span>
+        <Input
+          placeholder="Disp Qty"
+          type="number"
+          min="0"
+          value={medicines?.[state.currentMedicineIndex].Quantity}
+          onChange={(e) => {
             dispatch({
               type: "updateMedicine",
               medicine: {
                 ...medicines[state.currentMedicineIndex],
-                Special_Case: newSpecialCase,
-                Disp_In_Pack_Size: newSpecialCase
-                  ? medicines[state.currentMedicineIndex].Disp_In_Pack_Size
-                  : false,
+                Quantity: e.target.value === "" ? 0 : parseInt(e.target.value),
               },
             });
           }}
-        >
-          Special Case
-        </Toggle>
-        {medicines?.[state.currentMedicineIndex].Special_Case && (
-          <Toggle
-            checked={medicines?.[state.currentMedicineIndex].Disp_In_Pack_Size}
-            onClick={() => {
+        />
+        <div className="ml-3">
+          <span className="mr-5 font-bold">+</span>
+          <span>Refills</span>
+        </div>
+        <Input
+          placeholder="Refills"
+          type="number"
+          min="0"
+          value={medicines?.[state.currentMedicineIndex].Refills}
+          required
+          onChange={(e) => {
+            dispatch({
+              type: "updateMedicine",
+              medicine: {
+                ...medicines[state.currentMedicineIndex],
+                Refills: e.target.value === "" ? 0 : parseInt(e.target.value),
+              },
+            });
+          }}
+        />
+        <div className="ml-3">
+          <span className="mr-5 font-bold">=</span>
+          <span>Auth Qty</span>
+        </div>
+        <Input placeholder="Auth Qty" value={authQuantity} readOnly />
+        <span>Days</span>
+        <Input
+          placeholder="Days"
+          type="number"
+          min="0"
+          value={medicines?.[state.currentMedicineIndex].Days}
+          required
+          onChange={(e) => {
+            dispatch({
+              type: "updateMedicine",
+              medicine: {
+                ...medicines[state.currentMedicineIndex],
+                Days: e.target.value === "" ? 0 : parseInt(e.target.value),
+              },
+            });
+          }}
+        />
+        <span className="text-right">Route</span>
+        <Input
+          placeholder="Route"
+          value={medicines?.[state.currentMedicineIndex].Route}
+          onChange={(e) => {
+            dispatch({
+              type: "updateMedicine",
+              medicine: {
+                ...medicines[state.currentMedicineIndex],
+                Route: e.target.value,
+              },
+            });
+          }}
+        />
+        <span className="text-right">Rx Status</span>
+        {isPending ? (
+          <Skeleton />
+        ) : (
+          <Select
+            value={medicines[state.currentMedicineIndex]["Rx-Status"]}
+            onValueChange={(value) => {
               dispatch({
                 type: "updateMedicine",
                 medicine: {
                   ...medicines[state.currentMedicineIndex],
-                  Disp_In_Pack_Size:
-                    !medicines[state.currentMedicineIndex].Disp_In_Pack_Size,
+                  "Rx-Status": value as MedicineStatus,
                 },
               });
             }}
           >
-            Pack Size
-          </Toggle>
+            <SelectTrigger className="!bg-background w-full">
+              <SelectValue placeholder="Rx Status" />
+            </SelectTrigger>
+            <SelectContent>
+              {MedicineStatusSchema.options.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.value}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         )}
+        <span>Additional Action</span>
+        <Input
+          className="col-span-3"
+          placeholder="Additional Action"
+          value={
+            !medicines?.[state.currentMedicineIndex].Additional_Action
+              ? " "
+              : medicines[state.currentMedicineIndex].Additional_Action
+          }
+          readOnly
+        />
+        <div className="col-span-2 flex gap-2">
+          <Toggle
+            checked={medicines?.[state.currentMedicineIndex].Special_Case}
+            onClick={() => {
+              const newSpecialCase =
+                !medicines[state.currentMedicineIndex].Special_Case;
+              dispatch({
+                type: "updateMedicine",
+                medicine: {
+                  ...medicines[state.currentMedicineIndex],
+                  Special_Case: newSpecialCase,
+                  Disp_In_Pack_Size: newSpecialCase
+                    ? medicines[state.currentMedicineIndex].Disp_In_Pack_Size
+                    : false,
+                },
+              });
+            }}
+          >
+            Special Case
+          </Toggle>
+          {medicines?.[state.currentMedicineIndex].Special_Case && (
+            <Toggle
+              checked={
+                medicines?.[state.currentMedicineIndex].Disp_In_Pack_Size
+              }
+              onClick={() => {
+                dispatch({
+                  type: "updateMedicine",
+                  medicine: {
+                    ...medicines[state.currentMedicineIndex],
+                    Disp_In_Pack_Size:
+                      !medicines[state.currentMedicineIndex].Disp_In_Pack_Size,
+                  },
+                });
+              }}
+            >
+              Pack Size
+            </Toggle>
+          )}
+        </div>
+      </div>
+      <div className="flex items-center gap-2">
+        <Button
+          variant="secondary"
+          disabled={isPending || state.currentMedicineIndex === 0}
+          onClick={() => dispatch({ type: "prevMedicine" })}
+        >
+          Previous
+        </Button>
+        <Progress
+          value={
+            medicines === undefined
+              ? undefined
+              : ((state.currentMedicineIndex + 1) / medicines.length) * 100
+          }
+        />
+        <span className="font-bold text-lg">
+          {medicines === undefined ? 0 : state.currentMedicineIndex + 1}/
+          {medicines === undefined ? 0 : medicines.length}
+        </span>
+        <Button
+          disabled={
+            isPending || state.currentMedicineIndex === medicines.length - 1
+          }
+          onClick={() => dispatch({ type: "nextMedicine" })}
+        >
+          Next
+        </Button>
       </div>
     </div>
   );
