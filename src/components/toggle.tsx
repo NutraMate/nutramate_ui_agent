@@ -22,6 +22,7 @@ export default function Toggle({
       className={cn(
         "flex items-center gap-2 rounded-md border border-input p-2",
         checked && "!border-primary",
+        className,
       )}
       {...props}
     >

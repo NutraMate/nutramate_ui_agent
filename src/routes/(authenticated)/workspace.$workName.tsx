@@ -377,7 +377,7 @@ function Input({
   const { isPending } = usePage();
 
   return (
-    <div className={cn("flex h-full w-full items-center gap-4", className)}>
+    <div className={cn("flex h-full w-full items-center gap-2", className)}>
       {label && <span className="text-nowrap">{label}</span>}
       {isPending ? (
         <Skeleton />
@@ -496,7 +496,7 @@ function PatientInput() {
         <UserRound />
         <h3 className="font-semibold text-lg">Patient</h3>
       </div>
-      <div className="flex gap-15">
+      <div className="flex gap-6">
         <Input
           className="basis-2/5"
           label="First Name"
@@ -557,7 +557,7 @@ function DoctorInput() {
         <Stethoscope />
         <h3 className="font-semibold text-lg">Doctor</h3>
       </div>
-      <div className="flex gap-15">
+      <div className="flex gap-6">
         <Input
           label={"First Name"}
           value={doctor?.["First-Name"]}
@@ -697,6 +697,7 @@ function MedicineTargetInput() {
           onChange={(e) => update("BrandName", e.target.value)}
         />
         <Toggle
+          className="ml-6"
           onClick={() => updateNameType("Generic Name")}
           checked={medicine?.nameType === "Generic Name"}
           type="radio"
@@ -859,7 +860,7 @@ function MedicineDetailsInput() {
         value={!medicine?.Additional_Action ? " " : medicine.Additional_Action}
         readOnly
       />
-      <div className="col-span-2 flex gap-2">
+      <div className="col-span-2 ml-3 flex gap-2">
         <Toggle
           checked={medicine?.Special_Case}
           onClick={() => {
