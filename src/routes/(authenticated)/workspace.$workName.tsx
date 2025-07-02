@@ -53,6 +53,11 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
+import {
+  ResizableHandle,
+  ResizablePanel,
+  ResizablePanelGroup,
+} from "@/components/ui/resizable";
 
 export const Route = createFileRoute("/(authenticated)/workspace/$workName")({
   component: Page,
@@ -368,7 +373,7 @@ function Input({
         <Skeleton />
       ) : (
         <ErrorInput
-          className={cn("!bg-background", inputClassName)}
+          className={cn("!bg-background min-w-[100px]", inputClassName)}
           {...props}
         />
       )}
@@ -388,7 +393,7 @@ function PrescriptionNavigator() {
   const { state, dispatch } = usePage();
 
   return (
-    <div className="flex gap-2">
+    <div className="flex gap-2 overflow-x-auto overflow-y-hidden">
       <Button
         variant={"secondary"}
         disabled={state.currentIndex === 0}
@@ -551,8 +556,8 @@ function MedicineTargetInput() {
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex justify-between">
-        <span className="font-bold text-xl">
+      <div className="flex items-center justify-between gap-10">
+        <span className="text-nowrap font-bold text-xl">
           Rx #{isPending ? 0 : state.currentMedicineIndex + 1}
         </span>
         <div>
@@ -560,6 +565,7 @@ function MedicineTargetInput() {
             <span className="text-nowrap">Total Rx:</span>
             <Input
               className="size-9"
+              inputClassName="min-w-none"
               readOnly
               value={isPending ? 0 : medicines.length}
             />
@@ -760,7 +766,7 @@ function MedicineDetailsInput() {
           });
         }}
       />
-      <div className="ml-3">
+      <div className="ml-3 text-nowrap">
         <span className="mr-5 font-bold">=</span>
         <span>Auth Qty</span>
       </div>
@@ -881,14 +887,14 @@ function MedicineInput() {
   const { state, dispatch, medicines } = usePage();
 
   return (
-    <div>
-      <div className="bg-green-300/40 p-4 dark:bg-green-700/40">
+    <>
+      <div className="overflow-x-auto bg-green-300/40 p-4 dark:bg-green-700/40">
         <MedicineTargetInput />
       </div>
-      <div className="bg-gray-300/40 p-4 dark:bg-gray-700/40">
+      <div className="overflow-x-auto bg-gray-300/40 p-4 dark:bg-gray-700/40">
         <MedicineDetailsInput />
       </div>
-      <div className="flex items-center gap-2 bg-green-300/40 p-4 dark:bg-green-700/40">
+      <div className="flex items-center gap-2 overflow-x-auto bg-green-300/40 p-4 dark:bg-green-700/40">
         <Button
           variant="secondary"
           disabled={state.currentMedicineIndex === 0}
@@ -898,6 +904,7 @@ function MedicineInput() {
           Previous
         </Button>
         <Progress
+          className="min-w-32"
           value={
             medicines === undefined
               ? undefined
@@ -909,24 +916,24 @@ function MedicineInput() {
           {medicines === undefined ? 0 : medicines.length}
         </span>
         <Button
-          disabled={state.currentMedicineIndex === medicines.length - 1}
+          disabled={
+            medicines === undefined
+              ? false
+              : state.currentMedicineIndex === medicines.length - 1
+          }
           onClick={() => dispatch({ type: "nextMedicine" })}
         >
           Next
           <ChevronRight />
         </Button>
       </div>
-    </div>
+    </>
   );
 }
 
 function WorkSpace() {
   const { workName } = Route.useParams();
   const { state, dispatch } = usePage();
-  const json = useMemo(
-    () => JSON.stringify(state.prescriptions[state.currentIndex], null, 2),
-    [state],
-  );
 
   useEffect(() => {
     let isCancelled = false;
@@ -947,8 +954,8 @@ function WorkSpace() {
   }, [workName, dispatch]);
 
   return (
-    <div className="h-full w-full">
-      {state.prescriptions.length === 0 ? (
+    <div className="h-full w-full overflow-y-auto">
+      {!state.isLoading && state.prescriptions.length === 0 ? (
         <PrescriptionDropZone
           accept={ACCEPTED_PRESCRIPTION_IMAGE_FORMATS}
           onDrop={async (files) => {
@@ -966,22 +973,24 @@ function WorkSpace() {
           }}
         />
       ) : (
-        <>
-          <div className="flex flex-col gap-4 overflow-x-auto rounded bg-sky-300/40 p-4 dark:bg-sky-700/40">
-            <PrescriptionNavigator />
+        <ResizablePanelGroup direction="horizontal">
+          <ResizablePanel className="mr-2 flex flex-col gap-4 overflow-x-auto rounded bg-sky-300/40 p-4 dark:bg-sky-700/40">
             <PdfViewer />
-          </div>
-          <div className="w-1/2 overflow-x-auto rounded bg-yellow-300/40 p-4 dark:bg-yellow-700/40">
-            <PatientInput />
-          </div>
-          <div className="w-1/2 overflow-x-auto rounded bg-pink-300/40 p-4 dark:bg-pink-700/40">
-            <DoctorInput />
-          </div>
-          <div className="w-1/2 overflow-x-auto rounded">
-            <MedicineInput />
-          </div>
-          {json}
-        </>
+            <PrescriptionNavigator />
+          </ResizablePanel>
+          <ResizableHandle />
+          <ResizablePanel className="ml-2">
+            <div className="overflow-x-auto rounded bg-yellow-300/40 p-4 dark:bg-yellow-700/40">
+              <PatientInput />
+            </div>
+            <div className="overflow-x-auto rounded bg-pink-300/40 p-4 dark:bg-pink-700/40">
+              <DoctorInput />
+            </div>
+            <div className="h-full overflow-x-auto rounded">
+              <MedicineInput />
+            </div>
+          </ResizablePanel>
+        </ResizablePanelGroup>
       )}
     </div>
   );
