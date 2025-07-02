@@ -2,10 +2,15 @@ import { createFileRoute } from "@tanstack/react-router";
 import PrescriptionDropZone from "@/components/prescription-drop-zone";
 import { ACCEPTED_PRESCRIPTION_IMAGE_FORMATS } from "@/utils/constants";
 import {
-  Doctor,
+  type Doctor,
   extractPrescription,
   loadPrescriptions,
-  Patient,
+  type Medicine,
+  type MedicineNameType,
+  MedicineSchema,
+  type MedicineStatus,
+  MedicineStatusSchema,
+  type Patient,
   type Prescription,
   savePrescription,
 } from "@/api/storage";
@@ -13,12 +18,13 @@ import { toast } from "sonner";
 import { error, warn } from "@tauri-apps/plugin-log";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import {
+  type ComponentProps,
   createContext,
   useContext,
   useEffect,
+  useId,
   useMemo,
   useReducer,
-  useState,
 } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -28,10 +34,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { readBytes } from "@/api/file-system";
-import { Loader2 } from "lucide-react";
 import ErrorInput from "@/components/error-input";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Skeleton as BaseSkeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
+import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
+import Toggle from "@/components/toggle";
 
 export const Route = createFileRoute("/(authenticated)/workspace/$workName")({
   component: Page,
@@ -46,13 +54,16 @@ type State = {
 
 type Action =
   | { type: "add"; prescriptions: Prescription[] }
+  | { type: "addMedicine"; medicine: Medicine }
   | { type: "update"; prescription: Prescription }
+  | { type: "updateMedicine"; medicine: Medicine }
   | { type: "remove" }
+  | { type: "removeMedicine"; index: number }
   | { type: "clear" }
   | { type: "save" }
   | { type: "prev" }
-  | { type: "next" }
   | { type: "prevMedicine" }
+  | { type: "next" }
   | { type: "nextMedicine" }
   | { type: "navigate"; index: number }
   | { type: "setIsLoading"; value: boolean };
@@ -71,6 +82,21 @@ function reducer(state: State, action: Action): State {
         ...state,
         prescriptions: [...state.prescriptions, ...action.prescriptions],
       };
+    case "addMedicine":
+      return {
+        ...state,
+        prescriptions: [
+          ...state.prescriptions.slice(0, state.currentIndex),
+          {
+            ...state.prescriptions[state.currentIndex],
+            "Medicine-Details": [
+              ...state.prescriptions[state.currentIndex]["Medicine-Details"],
+              action.medicine,
+            ],
+          },
+          ...state.prescriptions.slice(state.currentIndex + 1),
+        ],
+      };
     case "update":
       return {
         ...state,
@@ -80,11 +106,50 @@ function reducer(state: State, action: Action): State {
           ...state.prescriptions.slice(state.currentIndex + 1),
         ],
       };
+    case "updateMedicine":
+      return {
+        ...state,
+        prescriptions: [
+          ...state.prescriptions.slice(0, state.currentIndex),
+          {
+            ...state.prescriptions[state.currentIndex],
+            "Medicine-Details": [
+              ...state.prescriptions[state.currentIndex][
+                "Medicine-Details"
+              ].slice(0, state.currentMedicineIndex),
+              action.medicine,
+              ...state.prescriptions[state.currentIndex][
+                "Medicine-Details"
+              ].slice(state.currentMedicineIndex + 1),
+            ],
+          },
+          ...state.prescriptions.slice(state.currentIndex + 1),
+        ],
+      };
     case "remove":
       return {
         ...state,
         prescriptions: [
           ...state.prescriptions.slice(0, state.currentIndex),
+          ...state.prescriptions.slice(state.currentIndex + 1),
+        ],
+      };
+    case "removeMedicine":
+      return {
+        ...state,
+        prescriptions: [
+          ...state.prescriptions.slice(0, state.currentIndex),
+          {
+            ...state.prescriptions[state.currentIndex],
+            "Medicine-Details": [
+              ...state.prescriptions[state.currentIndex][
+                "Medicine-Details"
+              ].slice(0, action.index),
+              ...state.prescriptions[state.currentIndex][
+                "Medicine-Details"
+              ].slice(action.index + 1),
+            ],
+          },
           ...state.prescriptions.slice(state.currentIndex + 1),
         ],
       };
@@ -108,26 +173,6 @@ function reducer(state: State, action: Action): State {
           ...state.prescriptions.slice(prevIndex + 1),
         ],
         currentIndex: prevIndex,
-      };
-    }
-    case "next": {
-      if (state.currentIndex === state.prescriptions.length - 1) {
-        warn("Cannot navigate past the last prescription");
-        return state;
-      }
-      const nextIndex = state.currentIndex + 1;
-      const nextPrescription = {
-        ...state.prescriptions[nextIndex],
-        isSeen: true,
-      };
-      return {
-        ...state,
-        prescriptions: [
-          ...state.prescriptions.slice(0, nextIndex),
-          nextPrescription,
-          ...state.prescriptions.slice(nextIndex + 1),
-        ],
-        currentIndex: nextIndex,
       };
     }
     case "prevMedicine": {
@@ -156,6 +201,26 @@ function reducer(state: State, action: Action): State {
           ...state.prescriptions.slice(state.currentIndex + 1),
         ],
         currentMedicineIndex: nextIndex,
+      };
+    }
+    case "next": {
+      if (state.currentIndex === state.prescriptions.length - 1) {
+        warn("Cannot navigate past the last prescription");
+        return state;
+      }
+      const nextIndex = state.currentIndex + 1;
+      const nextPrescription = {
+        ...state.prescriptions[nextIndex],
+        isSeen: true,
+      };
+      return {
+        ...state,
+        prescriptions: [
+          ...state.prescriptions.slice(0, nextIndex),
+          nextPrescription,
+          ...state.prescriptions.slice(nextIndex + 1),
+        ],
+        currentIndex: nextIndex,
       };
     }
     case "nextMedicine": {
@@ -218,12 +283,17 @@ function reducer(state: State, action: Action): State {
 const PageContext = createContext<{
   state: State;
   dispatch: React.Dispatch<Action>;
+  isPending: boolean;
 } | null>(null);
 
 function PageProvider({ children }: { children: React.ReactNode }) {
   const [state, dispatch] = useReducer(reducer, initialState);
+  const isPending = useMemo(
+    () => state.isLoading && state.prescriptions.length === 0,
+    [state.isLoading, state.prescriptions.length],
+  );
   return (
-    <PageContext.Provider value={{ state, dispatch }}>
+    <PageContext.Provider value={{ state, dispatch, isPending }}>
       {children}
     </PageContext.Provider>
   );
@@ -235,6 +305,38 @@ function usePage() {
     throw new Error("usePage must be used inside PageProvider");
   }
   return context;
+}
+
+function Skeleton() {
+  return <BaseSkeleton className="mb-4 h-10 w-full" />;
+}
+
+interface LabelInputProps extends ComponentProps<typeof ErrorInput> {
+  inputClassName?: string;
+  label?: string;
+}
+
+function Input({
+  className,
+  inputClassName,
+  label,
+  ...props
+}: LabelInputProps) {
+  const { isPending } = usePage();
+
+  return (
+    <div className={cn("flex h-full w-full items-center gap-4", className)}>
+      {label && <span className="text-nowrap">{label}</span>}
+      {isPending ? (
+        <Skeleton />
+      ) : (
+        <ErrorInput
+          className={cn("!bg-background", inputClassName)}
+          {...props}
+        />
+      )}
+    </div>
+  );
 }
 
 function Page() {
@@ -288,12 +390,12 @@ function PrescriptionNavigator() {
 }
 
 function PdfViewer() {
-  const { state } = usePage();
+  const { state, isPending } = usePage();
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: Only update when current index changes
   const src = useMemo(
     () =>
-      state.prescriptions.length === 0
+      isPending
         ? undefined
         : `${convertFileSrc(
             state.prescriptions[state.currentIndex]["Image-Path"],
@@ -326,58 +428,33 @@ function PatientInput() {
 
   return (
     <div className="flex gap-15">
-      <div className="flex h-full w-full basis-2/5 items-center gap-4">
-        <span className="-translate-y-2 text-nowrap">Patient First Name</span>
-        {state.prescriptions.length === 0 ? (
-          <Skeleton className="mb-4 h-10 w-full" />
-        ) : (
-          <ErrorInput
-            className="!bg-background"
-            placeholder="Patient First Name"
-            value={patient["First-Name"]}
-            required
-            preserveErrorSpace
-            onChange={(e) => {
-              update({ ...patient, "First-Name": e.target.value });
-            }}
-          />
-        )}
-      </div>
-      <div className="flex h-full w-full basis-2/5 items-center gap-4">
-        <span className="-translate-y-2 text-nowrap">Patient Last Name</span>
-        {state.prescriptions.length === 0 ? (
-          <Skeleton className="mb-4 h-10 w-full" />
-        ) : (
-          <ErrorInput
-            className="!bg-background"
-            placeholder="Patient Last Name"
-            value={patient["Last-Name"]}
-            required
-            preserveErrorSpace
-            onChange={(e) => {
-              update({ ...patient, "Last-Name": e.target.value });
-            }}
-          />
-        )}
-      </div>
-
-      <div className="flex h-full w-full basis-1/5 items-center gap-4">
-        <span className="-translate-y-2 text-nowrap">PHN</span>
-        {state.prescriptions.length === 0 ? (
-          <Skeleton className="mb-4 h-10 w-full" />
-        ) : (
-          <ErrorInput
-            className="!bg-background"
-            placeholder="PHN"
-            value={patient.PHN}
-            required
-            preserveErrorSpace
-            onChange={(e) => {
-              update({ ...patient, PHN: e.target.value });
-            }}
-          />
-        )}
-      </div>
+      <Input
+        className="basis-2/5"
+        label="Patient First Name"
+        value={patient?.["First-Name"]}
+        required
+        onChange={(e) => {
+          update({ ...patient, "First-Name": e.target.value });
+        }}
+      />
+      <Input
+        className="basis-2/5"
+        label="Patient Last Name"
+        value={patient?.["Last-Name"]}
+        required
+        onChange={(e) => {
+          update({ ...patient, "Last-Name": e.target.value });
+        }}
+      />
+      <Input
+        className="basis-1/5"
+        label="PHN"
+        value={patient?.PHN}
+        required
+        onChange={(e) => {
+          update({ ...patient, PHN: e.target.value });
+        }}
+      />
     </div>
   );
 }
@@ -398,38 +475,322 @@ function DoctorInput() {
 
   return (
     <div className="flex gap-15">
-      <div className="flex h-full w-full items-center gap-4">
-        <span className="-translate-y-2 text-nowrap">Doctor First Name</span>
-        {state.prescriptions.length === 0 ? (
-          <Skeleton className="mb-4 h-10 w-full" />
-        ) : (
-          <ErrorInput
-            className="!bg-background"
-            placeholder="Doctor First Name"
-            value={doctor["First-Name"]}
-            required
-            preserveErrorSpace
-            onChange={(e) => {
-              update({ ...doctor, "First-Name": e.target.value });
-            }}
-          />
-        )}
+      <Input
+        label={"Doctor First Name"}
+        value={doctor?.["First-Name"]}
+        required
+        onChange={(e) => {
+          update({ ...doctor, "First-Name": e.target.value });
+        }}
+      />
+      <Input
+        label={"Doctor Last Name"}
+        value={doctor?.["Last-Name"]}
+        required
+        onChange={(e) => {
+          update({ ...doctor, "Last-Name": e.target.value });
+        }}
+      />
+    </div>
+  );
+}
+
+function MedicineInput() {
+  const { state, dispatch, isPending } = usePage();
+  const medicines =
+    state.prescriptions[state.currentIndex]?.["Medicine-Details"];
+
+  function updateNameType(nameType: MedicineNameType) {
+    dispatch({
+      type: "updateMedicine",
+      medicine: {
+        ...medicines[state.currentMedicineIndex],
+        nameType,
+      },
+    });
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex justify-between">
+        <span className="font-bold text-xl">
+          Rx #{isPending ? 0 : state.currentMedicineIndex + 1}
+        </span>
+        <div>
+          <div className="flex items-center gap-2 font-bold text-xl">
+            <span className="text-nowrap">Total Rx:</span>
+            <Input
+              className="size-9"
+              readOnly
+              value={isPending ? 0 : medicines.length}
+            />
+          </div>
+        </div>
       </div>
-      <div className="flex h-full w-full items-center gap-4">
-        <span className="-translate-y-2 text-nowrap">Doctor Last Name</span>
-        {state.prescriptions.length === 0 ? (
-          <Skeleton className="mb-4 h-10 w-full" />
-        ) : (
-          <ErrorInput
-            className="!bg-background"
-            placeholder="Doctor Last Name"
-            value={doctor["Last-Name"]}
-            required
-            preserveErrorSpace
-            onChange={(e) => {
-              update({ ...doctor, "Last-Name": e.target.value });
+
+      <div className="grid grid-cols-[auto_1fr_auto_1fr] items-center gap-2">
+        <Toggle
+          onClick={() => updateNameType("Brand Name")}
+          checked={
+            medicines?.[state.currentMedicineIndex].nameType === "Brand Name"
+          }
+          type="radio"
+        >
+          Brand Name
+        </Toggle>
+        <Input
+          placeholder="Brand Name"
+          value={medicines?.[state.currentMedicineIndex].BrandName}
+          required
+          disabled={
+            medicines?.[state.currentMedicineIndex].nameType !== "Brand Name"
+          }
+          onChange={(e) => {
+            dispatch({
+              type: "updateMedicine",
+              medicine: {
+                ...medicines[state.currentMedicineIndex],
+                BrandName: e.target.value,
+              },
+            });
+          }}
+        />
+        <Toggle
+          onClick={() => updateNameType("Generic Name")}
+          checked={
+            medicines?.[state.currentMedicineIndex].nameType === "Generic Name"
+          }
+          type="radio"
+        >
+          Generic Name
+        </Toggle>
+        <Input
+          placeholder="Generic Name"
+          value={medicines?.[state.currentMedicineIndex].GenericName}
+          required
+          disabled={
+            medicines?.[state.currentMedicineIndex].nameType !== "Generic Name"
+          }
+          onChange={(e) => {
+            dispatch({
+              type: "updateMedicine",
+              medicine: {
+                ...medicines[state.currentMedicineIndex],
+                GenericName: e.target.value,
+              },
+            });
+          }}
+        />
+        <span>Strength</span>
+        <Input
+          placeholder="Strength"
+          value={medicines?.[state.currentMedicineIndex].Strength}
+          onChange={(e) => {
+            dispatch({
+              type: "updateMedicine",
+              medicine: {
+                ...medicines[state.currentMedicineIndex],
+                Strength: e.target.value,
+              },
+            });
+          }}
+        />
+        <span className="text-right">Form</span>
+        <Input
+          placeholder="Form"
+          value={medicines?.[state.currentMedicineIndex].Form}
+          onChange={(e) => {
+            dispatch({
+              type: "updateMedicine",
+              medicine: {
+                ...medicines[state.currentMedicineIndex],
+                Form: e.target.value,
+              },
+            });
+          }}
+        />
+      </div>
+    </div>
+  );
+}
+
+function MedicineDetailsInput() {
+  const { state, dispatch, isPending } = usePage();
+  const medicines =
+    state.prescriptions[state.currentIndex]?.["Medicine-Details"];
+  const authQuantity = useMemo(() => {
+    if (medicines === undefined) {
+      return 0;
+    }
+    const medicine = medicines[state.currentMedicineIndex];
+    return medicine.Quantity * (medicine.Refills + 1);
+  }, [medicines, state.currentMedicineIndex]);
+
+  return (
+    <div className="grid grid-cols-[auto_1fr_auto_1fr_auto_1fr] items-center gap-2">
+      <span>Sig</span>
+      <Input
+        className="col-span-5"
+        placeholder="Sig"
+        value={medicines?.[state.currentMedicineIndex]["Sig-Instruction"]}
+        required
+        onChange={(e) => {
+          dispatch({
+            type: "updateMedicine",
+            medicine: {
+              ...medicines[state.currentMedicineIndex],
+              "Sig-Instruction": e.target.value,
+            },
+          });
+        }}
+      />
+      <span>Disp Qty</span>
+      <Input
+        placeholder="Disp Qty"
+        type="number"
+        min="0"
+        value={medicines?.[state.currentMedicineIndex].Quantity}
+        onChange={(e) => {
+          dispatch({
+            type: "updateMedicine",
+            medicine: {
+              ...medicines[state.currentMedicineIndex],
+              Quantity: e.target.value === "" ? 0 : parseInt(e.target.value),
+            },
+          });
+        }}
+      />
+      <div className="ml-3">
+        <span className="mr-5 font-bold">+</span>
+        <span>Refills</span>
+      </div>
+      <Input
+        placeholder="Refills"
+        type="number"
+        min="0"
+        value={medicines?.[state.currentMedicineIndex].Refills}
+        required
+        onChange={(e) => {
+          dispatch({
+            type: "updateMedicine",
+            medicine: {
+              ...medicines[state.currentMedicineIndex],
+              Refills: e.target.value === "" ? 0 : parseInt(e.target.value),
+            },
+          });
+        }}
+      />
+      <div className="ml-3">
+        <span className="mr-5 font-bold">=</span>
+        <span>Auth Qty</span>
+      </div>
+      <Input placeholder="Auth Qty" value={authQuantity} readOnly />
+      <span>Days</span>
+      <Input
+        placeholder="Days"
+        type="number"
+        min="0"
+        value={medicines?.[state.currentMedicineIndex].Days}
+        required
+        onChange={(e) => {
+          dispatch({
+            type: "updateMedicine",
+            medicine: {
+              ...medicines[state.currentMedicineIndex],
+              Days: e.target.value === "" ? 0 : parseInt(e.target.value),
+            },
+          });
+        }}
+      />
+      <span className="text-right">Route</span>
+      <Input
+        placeholder="Route"
+        value={medicines?.[state.currentMedicineIndex].Route}
+        onChange={(e) => {
+          dispatch({
+            type: "updateMedicine",
+            medicine: {
+              ...medicines[state.currentMedicineIndex],
+              Route: e.target.value,
+            },
+          });
+        }}
+      />
+      <span className="text-right">Rx Status</span>
+      {isPending ? (
+        <Skeleton />
+      ) : (
+        <Select
+          value={medicines[state.currentMedicineIndex]["Rx-Status"]}
+          onValueChange={(value) => {
+            dispatch({
+              type: "updateMedicine",
+              medicine: {
+                ...medicines[state.currentMedicineIndex],
+                "Rx-Status": value as MedicineStatus,
+              },
+            });
+          }}
+        >
+          <SelectTrigger className="!bg-background w-full">
+            <SelectValue placeholder="Rx Status" />
+          </SelectTrigger>
+          <SelectContent>
+            {MedicineStatusSchema.options.map((option) => (
+              <SelectItem key={option.value} value={option.value}>
+                {option.value}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      )}
+      <span>Additional Action</span>
+      <Input
+        className="col-span-3"
+        placeholder="Additional Action"
+        value={
+          !medicines?.[state.currentMedicineIndex].Additional_Action
+            ? " "
+            : medicines[state.currentMedicineIndex].Additional_Action
+        }
+        readOnly
+      />
+      <div className="col-span-2 flex gap-2">
+        <Toggle
+          checked={medicines?.[state.currentMedicineIndex].Special_Case}
+          onClick={() => {
+            const newSpecialCase =
+              !medicines[state.currentMedicineIndex].Special_Case;
+            dispatch({
+              type: "updateMedicine",
+              medicine: {
+                ...medicines[state.currentMedicineIndex],
+                Special_Case: newSpecialCase,
+                Disp_In_Pack_Size: newSpecialCase
+                  ? medicines[state.currentMedicineIndex].Disp_In_Pack_Size
+                  : false,
+              },
+            });
+          }}
+        >
+          Special Case
+        </Toggle>
+        {medicines?.[state.currentMedicineIndex].Special_Case && (
+          <Toggle
+            checked={medicines?.[state.currentMedicineIndex].Disp_In_Pack_Size}
+            onClick={() => {
+              dispatch({
+                type: "updateMedicine",
+                medicine: {
+                  ...medicines[state.currentMedicineIndex],
+                  Disp_In_Pack_Size:
+                    !medicines[state.currentMedicineIndex].Disp_In_Pack_Size,
+                },
+              });
             }}
-          />
+          >
+            Pack Size
+          </Toggle>
         )}
       </div>
     </div>
@@ -483,15 +844,21 @@ function WorkSpace() {
         />
       ) : (
         <>
-          <div className="flex flex-col gap-4 rounded bg-sky-300/40 p-4 dark:bg-sky-700/40">
+          <div className="flex flex-col gap-4 overflow-x-auto rounded bg-sky-300/40 p-4 dark:bg-sky-700/40">
             <PrescriptionNavigator />
             <PdfViewer />
           </div>
-          <div className="w-1/2 rounded bg-yellow-300/40 p-4 pb-0 dark:bg-yellow-700/40">
+          <div className="w-1/2 overflow-x-auto rounded bg-yellow-300/40 p-4 dark:bg-yellow-700/40">
             <PatientInput />
           </div>
-          <div className="w-1/2 rounded bg-pink-300/40 p-4 pb-0 dark:bg-pink-700/40">
+          <div className="w-1/2 overflow-x-auto rounded bg-pink-300/40 p-4 dark:bg-pink-700/40">
             <DoctorInput />
+          </div>
+          <div className="w-1/2 overflow-x-auto rounded bg-green-300/40 p-4 dark:bg-green-700/40">
+            <MedicineInput />
+          </div>
+          <div className="w-1/2 overflow-x-auto rounded bg-gray-300/40 p-4 dark:bg-gray-700/40">
+            <MedicineDetailsInput />
           </div>
           {json}
         </>

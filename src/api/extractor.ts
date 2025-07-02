@@ -41,16 +41,11 @@ export const PatientSchema = z.object({
   Address: z.string().default(""),
 });
 
-export const MedicineNameType = z.union([
-  z.literal("Brand Name"),
-  z.literal("Generic Name"),
-]);
-
 export const MedicineSchema = z.object({
   BrandName: z.string().default(""),
   GenericName: z.string().default(""),
-  NameType: MedicineNameType,
   SubstitutionAllowed: z.boolean().default(false),
+  "Sig-Instruction": z.string().default(""),
   DIN: z.string().default(""),
   PackSize: z.string().default(""),
   Strength: z.string().default(""),
@@ -61,6 +56,8 @@ export const MedicineSchema = z.object({
   Route: z.string().default(""),
   Special_Case: z.boolean().default(false),
   Additional_Action: z.string().default(""),
+  "Start-Date": z.coerce.date().default(DEFAULT_DATE),
+  "End-Date": z.coerce.date().default(DEFAULT_DATE),
 });
 
 export const PrescriptionSchema = z.object({
@@ -100,8 +97,7 @@ const MOCK_PRESCRIPTION: Prescription = {
     {
       BrandName: "Tylenol",
       GenericName: "Acetaminophen",
-      NameType: "Brand Name",
-      SubstitutionAllowed: false,
+      SubstitutionAllowed: true,
       DIN: "123456789",
       PackSize: "10ml",
       Strength: "500mg",
@@ -129,7 +125,10 @@ const MOCK_PRESCRIPTION: Prescription = {
  */
 export async function extractPrescription(file: File): Promise<Prescription> {
   // TODO: remove mock extraction
-  return PrescriptionSchema.parse(MOCK_PRESCRIPTION);
+  return PrescriptionSchema.parse({
+    ...MOCK_PRESCRIPTION,
+    nameType: "Generic Name",
+  });
 
   if (!isAvailable(EXTRACTION_URL)) {
     throw new NotAvailableError("Extraction API is not available.");
@@ -158,7 +157,7 @@ export async function extractPrescription(file: File): Promise<Prescription> {
 
   return PrescriptionSchema.parse({
     ...json,
-    NameType:
+    nameType:
       json.GenericName.length > 0 && json.SubstitutionAllowed
         ? "Generic Name"
         : "Brand Name",

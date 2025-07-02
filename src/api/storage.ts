@@ -26,21 +26,35 @@ export const PatientSchema = BasePatientSchema.transform((obj) => ({
 
 export type Patient = Readonly<z.infer<typeof PatientSchema>>;
 
-export const MedicineStatus = z.union([
+export const MedicineNameTypeSchema = z.union([
+  z.literal("Brand Name"),
+  z.literal("Generic Name"),
+]);
+
+export type MedicineNameType = z.infer<typeof MedicineNameTypeSchema>;
+
+export const MedicineStatusSchema = z.union([
   z.literal("Fill"),
   z.literal("Unfill"),
   z.literal("Not Disp"),
   z.literal("Stock Trans"),
 ]);
 
-const MedicineSchema = BaseMedicineSchema.extend({
-  "Rx-Status": MedicineStatus.default(MedicineStatus.options[0].value),
+export type MedicineStatus = z.infer<typeof MedicineStatusSchema>;
+
+export const MedicineSchema = BaseMedicineSchema.extend({
+  nameType: MedicineNameTypeSchema,
+  "Rx-Status": MedicineStatusSchema.default(
+    MedicineStatusSchema.options[0].value,
+  ),
   Disp_In_Pack_Size: z.boolean().default(false),
   isSeen: z.boolean().default(false),
-}).transform((obj) => ({
-  ...obj,
-  Name: obj.NameType === "Brand Name" ? obj.BrandName : obj.GenericName,
-}));
+}).transform((obj) => {
+  return {
+    ...obj,
+    Name: obj.nameType === "Brand Name" ? obj.BrandName : obj.GenericName,
+  };
+});
 
 export type Medicine = Readonly<z.infer<typeof MedicineSchema>>;
 
