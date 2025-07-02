@@ -43,7 +43,9 @@ export const MedicineStatusSchema = z.union([
 export type MedicineStatus = z.infer<typeof MedicineStatusSchema>;
 
 export const MedicineSchema = BaseMedicineSchema.extend({
-  nameType: MedicineNameTypeSchema,
+  nameType: MedicineNameTypeSchema.default(
+    MedicineNameTypeSchema.options[0].value,
+  ),
   "Rx-Status": MedicineStatusSchema.default(
     MedicineStatusSchema.options[0].value,
   ),

@@ -22,7 +22,6 @@ import {
   createContext,
   useContext,
   useEffect,
-  useId,
   useMemo,
   useReducer,
 } from "react";
@@ -37,10 +36,21 @@ import {
 import ErrorInput from "@/components/error-input";
 import { Skeleton as BaseSkeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import { Label } from "@/components/ui/label";
-import { Checkbox } from "@/components/ui/checkbox";
 import Toggle from "@/components/toggle";
 import { Progress } from "@/components/ui/progress";
+import {
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Plus,
+  Trash2,
+} from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+  DropdownMenuItem,
+} from "@/components/ui/dropdown-menu";
 
 export const Route = createFileRoute("/(authenticated)/workspace/$workName")({
   component: Page,
@@ -58,8 +68,8 @@ type Action =
   | { type: "addMedicine"; medicine: Medicine }
   | { type: "update"; prescription: Prescription }
   | { type: "updateMedicine"; medicine: Medicine }
-  | { type: "remove" }
-  | { type: "removeMedicine"; index: number }
+  | { type: "delete" }
+  | { type: "deleteMedicine"; index: number }
   | { type: "clear" }
   | { type: "save" }
   | { type: "prev" }
@@ -127,33 +137,46 @@ function reducer(state: State, action: Action): State {
           ...state.prescriptions.slice(state.currentIndex + 1),
         ],
       };
-    case "remove":
+    case "delete":
       return {
         ...state,
         prescriptions: [
           ...state.prescriptions.slice(0, state.currentIndex),
           ...state.prescriptions.slice(state.currentIndex + 1),
         ],
+        currentIndex: Math.min(
+          state.prescriptions.length - 1,
+          state.currentIndex,
+        ),
       };
-    case "removeMedicine":
+    case "deleteMedicine": {
+      const newMedicines = [
+        ...state.prescriptions[state.currentIndex]["Medicine-Details"].slice(
+          0,
+          action.index,
+        ),
+        ...state.prescriptions[state.currentIndex]["Medicine-Details"].slice(
+          action.index + 1,
+        ),
+      ];
       return {
         ...state,
         prescriptions: [
           ...state.prescriptions.slice(0, state.currentIndex),
           {
             ...state.prescriptions[state.currentIndex],
-            "Medicine-Details": [
-              ...state.prescriptions[state.currentIndex][
-                "Medicine-Details"
-              ].slice(0, action.index),
-              ...state.prescriptions[state.currentIndex][
-                "Medicine-Details"
-              ].slice(action.index + 1),
-            ],
+            "Medicine-Details": newMedicines,
           },
           ...state.prescriptions.slice(state.currentIndex + 1),
         ],
+        currentMedicineIndex: Math.min(
+          newMedicines.length - 1,
+          state.currentMedicineIndex < action.index
+            ? state.currentMedicineIndex - 1
+            : state.currentMedicineIndex,
+        ),
       };
+    }
     case "clear":
       return { ...initialState };
     case "prev": {
@@ -358,6 +381,7 @@ function PrescriptionNavigator() {
         disabled={state.currentIndex === 0}
         onClick={() => dispatch({ type: "prev" })}
       >
+        <ChevronLeft className="m-0" />
         Previous
       </Button>
       <Select
@@ -385,6 +409,7 @@ function PrescriptionNavigator() {
         onClick={() => dispatch({ type: "next" })}
       >
         Next
+        <ChevronRight />
       </Button>
     </div>
   );
@@ -525,6 +550,43 @@ function MedicineInput() {
               readOnly
               value={isPending ? 0 : medicines.length}
             />
+            <Button
+              variant="secondary"
+              onClick={() =>
+                dispatch({
+                  type: "addMedicine",
+                  medicine: MedicineSchema.parse({
+                    BrandName: "New Rx",
+                  }),
+                })
+              }
+            >
+              <Plus />
+              Add
+            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="secondary">
+                  Delete
+                  <ChevronDown />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent className="text-destructive">
+                {medicines === undefined
+                  ? undefined
+                  : medicines.map((m, i) => (
+                      <DropdownMenuItem
+                        key={`${m.Name}-${i}`}
+                        onClick={() =>
+                          dispatch({ type: "deleteMedicine", index: i })
+                        }
+                      >
+                        <Trash2 className="text-inherit" />
+                        {m.Name}
+                      </DropdownMenuItem>
+                    ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </div>
       </div>
@@ -804,6 +866,7 @@ function MedicineDetailsInput() {
           disabled={isPending || state.currentMedicineIndex === 0}
           onClick={() => dispatch({ type: "prevMedicine" })}
         >
+          <ChevronLeft />
           Previous
         </Button>
         <Progress
@@ -824,6 +887,7 @@ function MedicineDetailsInput() {
           onClick={() => dispatch({ type: "nextMedicine" })}
         >
           Next
+          <ChevronRight />
         </Button>
       </div>
     </div>
