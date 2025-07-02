@@ -50,6 +50,8 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 
 export const Route = createFileRoute("/(authenticated)/workspace/$workName")({
@@ -172,8 +174,8 @@ function reducer(state: State, action: Action): State {
         currentMedicineIndex: Math.min(
           newMedicines.length - 1,
           state.currentMedicineIndex < action.index
-            ? state.currentMedicineIndex - 1
-            : state.currentMedicineIndex,
+            ? state.currentMedicineIndex
+            : state.currentMedicineIndex - 1,
         ),
       };
     }
@@ -567,22 +569,26 @@ function MedicineInput() {
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="secondary">
+                  <Trash2 />
                   Delete
                   <ChevronDown />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent className="text-destructive">
+              <DropdownMenuContent>
+                <DropdownMenuLabel>Select medicine to delete</DropdownMenuLabel>
+                <DropdownMenuSeparator />
                 {medicines === undefined
                   ? undefined
                   : medicines.map((m, i) => (
                       <DropdownMenuItem
+                        className="cursor-pointer text-destructive"
                         key={`${m.Name}-${i}`}
                         onClick={() =>
                           dispatch({ type: "deleteMedicine", index: i })
                         }
                       >
                         <Trash2 className="text-inherit" />
-                        {m.Name}
+                        {`Rx #${i + 1} - ${m.Name}`}
                       </DropdownMenuItem>
                     ))}
               </DropdownMenuContent>
@@ -922,7 +928,7 @@ function WorkSpace() {
 
   return (
     <div className="h-full w-full">
-      {!state.isLoading && state.prescriptions.length === 0 ? (
+      {state.prescriptions.length === 0 ? (
         <PrescriptionDropZone
           accept={ACCEPTED_PRESCRIPTION_IMAGE_FORMATS}
           onDrop={async (files) => {
