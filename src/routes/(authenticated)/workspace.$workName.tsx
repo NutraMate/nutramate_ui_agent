@@ -968,16 +968,16 @@ const prescriptionStatusColor: Record<PrescriptionStatus, string> = {
   notSeen:
     "!border-yellow-600 dark:!border-yellow-200 !text-yellow-600 dark:!text-yellow-200",
   seen: "",
-  sentSuccessfully:
+  success:
     "!border-green-600 dark:!border-green-200 !text-green-600 dark:!text-green-200",
-  sentUnsuccessfully: "!border-destructive !text-destructive",
+  failed: "!border-destructive !text-destructive",
 };
 
 const prescriptionStatusIcon: Record<PrescriptionStatus, LucideIcon> = {
   notSeen: EyeClosed,
   seen: Eye,
-  sentSuccessfully: Check,
-  sentUnsuccessfully: X,
+  success: Check,
+  failed: X,
 };
 
 function PrescriptionNavigator() {

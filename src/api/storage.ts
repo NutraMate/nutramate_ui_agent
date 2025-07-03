@@ -70,8 +70,8 @@ export const AdjudicationDecisionSchema = z.union([
 export const PrescriptionStatusSchema = z.union([
   z.literal("notSeen"),
   z.literal("seen"),
-  z.literal("sentSuccessfully"),
-  z.literal("sentUnsuccessfully"),
+  z.literal("failed"),
+  z.literal("success"),
 ]);
 
 export type PrescriptionStatus = z.infer<typeof PrescriptionStatusSchema>;
