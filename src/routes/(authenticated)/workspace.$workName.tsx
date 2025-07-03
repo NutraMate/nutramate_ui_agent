@@ -12,6 +12,7 @@ import {
   MedicineStatusSchema,
   type Patient,
   type Prescription,
+  type PrescriptionStatus,
   savePrescription,
 } from "@/api/storage";
 import { toast } from "sonner";
@@ -39,14 +40,20 @@ import { cn } from "@/lib/utils";
 import Toggle from "@/components/toggle";
 import { Progress } from "@/components/ui/progress";
 import {
+  Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Eye,
+  EyeClosed,
+  type LucideIcon,
   Pill,
   Plus,
   Stethoscope,
   Trash2,
+  TriangleAlert,
   UserRound,
+  X,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -198,15 +205,17 @@ function reducer(state: State, action: Action): State {
         return state;
       }
       const prevIndex = state.currentIndex - 1;
-      const prevPrescription = {
-        ...state.prescriptions[prevIndex],
-        isSeen: true,
-      };
       return {
         ...state,
         prescriptions: [
           ...state.prescriptions.slice(0, prevIndex),
-          prevPrescription,
+          {
+            ...state.prescriptions[prevIndex],
+            status:
+              state.prescriptions[prevIndex].status === "notSeen"
+                ? "seen"
+                : state.prescriptions[prevIndex].status,
+          },
           ...state.prescriptions.slice(prevIndex + 1),
         ],
         currentIndex: prevIndex,
@@ -246,15 +255,18 @@ function reducer(state: State, action: Action): State {
         return state;
       }
       const nextIndex = state.currentIndex + 1;
-      const nextPrescription = {
-        ...state.prescriptions[nextIndex],
-        isSeen: true,
-      };
+
       return {
         ...state,
         prescriptions: [
           ...state.prescriptions.slice(0, nextIndex),
-          nextPrescription,
+          {
+            ...state.prescriptions[nextIndex],
+            status:
+              state.prescriptions[nextIndex].status === "notSeen"
+                ? "seen"
+                : state.prescriptions[nextIndex].status,
+          },
           ...state.prescriptions.slice(nextIndex + 1),
         ],
         currentIndex: nextIndex,
@@ -305,7 +317,10 @@ function reducer(state: State, action: Action): State {
           ...state.prescriptions.slice(0, action.index),
           {
             ...state.prescriptions[action.index],
-            isSeen: true,
+            status:
+              state.prescriptions[action.index].status === "notSeen"
+                ? "seen"
+                : state.prescriptions[action.index].status,
           },
           ...state.prescriptions.slice(action.index + 1),
         ],
@@ -331,20 +346,32 @@ function PageProvider({ children }: { children: React.ReactNode }) {
     () => state.isLoading && state.prescriptions.length === 0,
     [state.isLoading, state.prescriptions.length],
   );
+  const prescription = useMemo(
+    () => (isPending ? null : state.prescriptions[state.currentIndex]),
+    [isPending, state.prescriptions, state.currentIndex],
+  );
+  const medicine = useMemo(
+    () =>
+      isPending
+        ? null
+        : state.prescriptions[state.currentIndex]?.["Medicine-Details"]?.[
+            state.currentMedicineIndex
+          ],
+    [
+      isPending,
+      state.prescriptions,
+      state.currentIndex,
+      state.currentMedicineIndex,
+    ],
+  );
   return (
     <PageContext.Provider
       value={{
         state,
         dispatch,
         isPending,
-        prescription: isPending
-          ? null
-          : state.prescriptions[state.currentIndex],
-        medicine: isPending
-          ? null
-          : state.prescriptions[state.currentIndex]?.["Medicine-Details"]?.[
-              state.currentMedicineIndex
-            ],
+        prescription,
+        medicine,
       }}
     >
       {children}
@@ -400,11 +427,27 @@ function Page() {
   );
 }
 
+const prescriptionStatusColor: Record<PrescriptionStatus, string> = {
+  notSeen:
+    "!border-yellow-600 dark:!border-yellow-200 !text-yellow-600 dark:!text-yellow-200",
+  seen: "",
+  sentSuccessfully:
+    "!border-green-600 dark:!border-green-200 !text-green-600 dark:!text-green-200",
+  sentUnsuccessfully: "!border-destructive !text-destructive",
+};
+
+const prescriptionStatusIcon: Record<PrescriptionStatus, LucideIcon> = {
+  notSeen: EyeClosed,
+  seen: Eye,
+  sentSuccessfully: Check,
+  sentUnsuccessfully: X,
+};
+
 function PrescriptionNavigator() {
-  const { state, dispatch } = usePage();
+  const { state, dispatch, prescription } = usePage();
 
   return (
-    <div className="flex gap-2 overflow-x-auto overflow-y-hidden">
+    <div className="flex items-center gap-2 overflow-x-auto overflow-y-hidden">
       <Button
         variant={"secondary"}
         disabled={state.currentIndex === 0}
@@ -419,20 +462,37 @@ function PrescriptionNavigator() {
           dispatch({ type: "navigate", index: parseInt(value) })
         }
       >
-        <SelectTrigger className="!bg-background w-full">
+        <SelectTrigger
+          className={cn(
+            "!bg-background w-full",
+            prescription && prescriptionStatusColor[prescription.status],
+          )}
+        >
           <SelectValue placeholder="Select a Prescription" />
         </SelectTrigger>
         <SelectContent>
           {state.prescriptions.map((prescription, index) => (
             <SelectItem
+              className={prescriptionStatusColor[prescription.status]}
               key={`${prescription.title}-${index}`}
               value={index.toString()}
             >
+              {(() => {
+                const Icon = prescriptionStatusIcon[prescription.status];
+                return (
+                  <Icon
+                    className={prescriptionStatusColor[prescription.status]}
+                  />
+                );
+              })()}
               {prescription.title}
             </SelectItem>
           ))}
         </SelectContent>
       </Select>
+      <span className="font-bold text-xl">
+        {state.currentIndex + 1}/{state.prescriptions.length}
+      </span>
       <Button
         disabled={state.currentIndex === state.prescriptions.length - 1}
         onClick={() => dispatch({ type: "next" })}
@@ -826,13 +886,55 @@ function MedicineDetailsInput() {
   );
 }
 
+function MedicineNavigator() {
+  const { state, dispatch, prescription } = usePage();
+
+  return (
+    <div className="flex w-full items-center gap-2">
+      <Button
+        variant="secondary"
+        disabled={state.currentMedicineIndex === 0}
+        onClick={() => dispatch({ type: "prevMedicine" })}
+      >
+        <ChevronLeft />
+        Previous
+      </Button>
+      <Progress
+        className="min-w-32"
+        value={
+          prescription === null
+            ? undefined
+            : ((state.currentMedicineIndex + 1) /
+                prescription["Medicine-Details"].length) *
+              100
+        }
+      />
+      <span className="font-bold text-lg">
+        {prescription === null ? 0 : state.currentMedicineIndex + 1}/
+        {prescription === null ? 0 : prescription["Medicine-Details"].length}
+      </span>
+      <Button
+        disabled={
+          prescription !== null &&
+          state.currentMedicineIndex ===
+            prescription["Medicine-Details"].length - 1
+        }
+        onClick={() => dispatch({ type: "nextMedicine" })}
+      >
+        Next
+        <ChevronRight />
+      </Button>
+    </div>
+  );
+}
+
 function MedicineInput() {
   const { state, dispatch, prescription, medicine } = usePage();
 
   return (
-    <div>
+    <div className="flex h-full flex-col">
       {prescription !== null && prescription["Medicine-Details"].length > 0 ? (
-        <div>
+        <div className="h-full">
           <div className="overflow-x-auto bg-green-300/40 p-4 dark:bg-green-700/40">
             <div className="mb-2 flex items-center justify-between gap-10">
               <div className="flex items-center gap-2">
@@ -903,42 +1005,8 @@ function MedicineInput() {
           <div className="overflow-x-auto bg-gray-300/40 p-4 dark:bg-gray-700/40">
             <MedicineDetailsInput />
           </div>
-          <div className="flex items-center gap-2 overflow-x-auto bg-green-300/40 p-4 dark:bg-green-700/40">
-            <Button
-              variant="secondary"
-              disabled={state.currentMedicineIndex === 0}
-              onClick={() => dispatch({ type: "prevMedicine" })}
-            >
-              <ChevronLeft />
-              Previous
-            </Button>
-            <Progress
-              className="min-w-32"
-              value={
-                prescription === null
-                  ? undefined
-                  : ((state.currentMedicineIndex + 1) /
-                      prescription["Medicine-Details"].length) *
-                    100
-              }
-            />
-            <span className="font-bold text-lg">
-              {prescription === null ? 0 : state.currentMedicineIndex + 1}/
-              {prescription === null
-                ? 0
-                : prescription["Medicine-Details"].length}
-            </span>
-            <Button
-              disabled={
-                prescription !== null &&
-                state.currentMedicineIndex ===
-                  prescription["Medicine-Details"].length - 1
-              }
-              onClick={() => dispatch({ type: "nextMedicine" })}
-            >
-              Next
-              <ChevronRight />
-            </Button>
+          <div className="overflow-x-auto bg-green-300/40 p-4 dark:bg-green-700/40">
+            <MedicineNavigator />
           </div>
         </div>
       ) : (
@@ -971,7 +1039,10 @@ function WorkSpace() {
     (async () => {
       for await (const prescription of loadPrescriptions(workName)) {
         if (isCancelled) break;
-        dispatch({ type: "add", prescriptions: [prescription] });
+        dispatch({
+          type: "add",
+          prescriptions: [prescription],
+        });
       }
       dispatch({ type: "setIsLoading", value: false });
     })();
@@ -1002,24 +1073,28 @@ function WorkSpace() {
           }}
         />
       ) : (
-        <ResizablePanelGroup direction="horizontal">
-          <ResizablePanel className="mr-2 flex flex-col gap-4 overflow-x-auto rounded bg-sky-300/40 p-4 dark:bg-sky-700/40">
-            <PdfViewer />
+        <div className="flex h-full flex-col gap-4">
+          <ResizablePanelGroup direction="horizontal">
+            <ResizablePanel className="mr-2 flex flex-col gap-4 overflow-x-auto rounded">
+              <PdfViewer />
+            </ResizablePanel>
+            <ResizableHandle />
+            <ResizablePanel className="ml-2">
+              <div className="overflow-x-auto rounded bg-yellow-300/40 p-4 dark:bg-yellow-700/40">
+                <PatientInput />
+              </div>
+              <div className="overflow-x-auto rounded bg-pink-300/40 p-4 dark:bg-pink-700/40">
+                <DoctorInput />
+              </div>
+              <div className="h-full overflow-x-auto rounded">
+                <MedicineInput />
+              </div>
+            </ResizablePanel>
+          </ResizablePanelGroup>
+          <div className="rounded bg-sky-300/40 p-4 dark:bg-sky-700/40">
             <PrescriptionNavigator />
-          </ResizablePanel>
-          <ResizableHandle />
-          <ResizablePanel className="ml-2">
-            <div className="overflow-x-auto rounded bg-yellow-300/40 p-4 dark:bg-yellow-700/40">
-              <PatientInput />
-            </div>
-            <div className="overflow-x-auto rounded bg-pink-300/40 p-4 dark:bg-pink-700/40">
-              <DoctorInput />
-            </div>
-            <div className="h-full overflow-x-auto rounded">
-              <MedicineInput />
-            </div>
-          </ResizablePanel>
-        </ResizablePanelGroup>
+          </div>
+        </div>
       )}
     </div>
   );

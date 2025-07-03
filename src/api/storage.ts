@@ -60,12 +60,21 @@ export const MedicineSchema = BaseMedicineSchema.extend({
 
 export type Medicine = Readonly<z.infer<typeof MedicineSchema>>;
 
-export const AdjudicationDecision = z.union([
+export const AdjudicationDecisionSchema = z.union([
   z.literal("Ignore"),
   z.literal("Fill Later"),
   z.literal("Fill Now"),
   z.literal("Finalize Work Order"),
 ]);
+
+export const PrescriptionStatusSchema = z.union([
+  z.literal("notSeen"),
+  z.literal("seen"),
+  z.literal("sentSuccessfully"),
+  z.literal("sentUnsuccessfully"),
+]);
+
+export type PrescriptionStatus = z.infer<typeof PrescriptionStatusSchema>;
 
 const PrescriptionSchema = BasePrescriptionSchema.omit({
   PDF: true,
@@ -74,27 +83,20 @@ const PrescriptionSchema = BasePrescriptionSchema.omit({
     "Doctor-Details": DoctorSchema.default({}),
     "Patient-Details": PatientSchema.default({}),
     "Medicine-Details": z.array(MedicineSchema).default([]),
-    "Adjudication-Decision": AdjudicationDecision.default(
-      AdjudicationDecision.options[0].value,
+    "Adjudication-Decision": AdjudicationDecisionSchema.default(
+      AdjudicationDecisionSchema.options[0].value,
     ),
     "Image-Path": z.string(),
     startOver: z.boolean().default(true),
-    isSeen: z.boolean().default(false),
+    status: PrescriptionStatusSchema.default(
+      PrescriptionStatusSchema.options[0].value,
+    ),
+    agentError: z.union([z.string(), z.null()]).default(null),
   })
   .transform(async (obj) => {
     const prescriptionPath = await normalize(
       await join(obj["Image-Path"], ".."),
     );
-    const automationProgressPath = await join(
-      prescriptionPath,
-      "automation_flow_config.yml",
-    );
-    const isSent = await FileSystem.exists(automationProgressPath);
-
-    const automationProgressStatus =
-      isSent &&
-      (yaml.parse(await FileSystem.readText(automationProgressPath))
-        .doc_status as boolean);
     const name = await basename(prescriptionPath);
 
     return {
@@ -106,9 +108,6 @@ const PrescriptionSchema = BasePrescriptionSchema.omit({
       name,
       title: `${obj["Patient-Details"].fullName()} (${name})`,
       path: prescriptionPath,
-      isSent,
-      isSentSuccessfully: isSent && automationProgressStatus,
-      isSentUnsuccessfully: isSent && !automationProgressStatus,
     };
   });
 
@@ -136,28 +135,29 @@ export async function savePrescription(prescription: Prescription) {
 export async function* loadPrescriptions(
   workName: string,
 ): AsyncGenerator<Prescription> {
-  let i = -1;
+  let i = 0;
   for (const prescriptionDir of await FileSystem.listDir(
     await getWorkPath(workName),
   )) {
-    i++;
     const imagePath = await join(prescriptionDir, PRESCRIPTION_PDF_FILE_NAME);
     const filePath = await join(prescriptionDir, "prescription.json");
 
-    if (!(await FileSystem.exists(filePath))) {
-      yield PrescriptionSchema.parseAsync({
-        "Image-Path": imagePath,
-        isSeen: i === 0,
-      });
-      continue;
+    let json = {};
+    if (await FileSystem.exists(filePath)) {
+      json = JSON.parse(await FileSystem.readText(filePath));
     }
-    const json = JSON.parse(await FileSystem.readText(filePath));
 
-    yield PrescriptionSchema.parseAsync({
-      ...json,
+    const prescription = await PrescriptionSchema.parseAsync(json);
+
+    yield {
+      ...prescription,
       "Image-Path": imagePath,
-      isSeen: i === 0,
-    });
+      status:
+        i === 0 && prescription.status === "notSeen"
+          ? "seen"
+          : prescription.status,
+    };
+    i++;
   }
 }
 
