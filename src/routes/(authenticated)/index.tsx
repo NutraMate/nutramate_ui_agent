@@ -547,7 +547,7 @@ export default function Page() {
         <SearchToolBar />
         <WorkItemContainer />
 
-        <div className="shrink-0 bg-background py-4">
+        <div className="shrink-0 bg-background pt-4">
           <div className="flex justify-end gap-x-4">
             <Button
               variant="outline"

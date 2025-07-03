@@ -19,9 +19,11 @@ function Layout() {
         disableTransitionOnChange
       >
         <Sidebar />
-        <div className="flex h-[calc(100vh-64px)] w-full flex-col bg-background px-5">
-          <Navbar className="h-[64px]" />
-          <Outlet />
+        <div className="flex h-screen w-full flex-col overflow-y-auto bg-background p-5 pt-0">
+          <Navbar className="z-10 h-[64px]" />
+          <div className="h-[calc(100%-64px)]">
+            <Outlet />
+          </div>
         </div>
         <Toaster position="top-right" richColors closeButton />
       </ThemeProvider>
