@@ -3,16 +3,17 @@ import { Upload } from "lucide-react";
 import { useCallback } from "react";
 import { useDropzone } from "react-dropzone";
 import { FileText } from "lucide-react";
+import { ACCEPTED_PRESCRIPTION_IMAGE_FORMATS } from "@/utils/constants";
 
 interface PrescriptionDropZoneProps {
   onDrop: (acceptedFiles: File[]) => void;
-  accept: string[];
+  accept?: string[];
   className?: string;
 }
 
 export default function PrescriptionDropZone({
   onDrop,
-  accept,
+  accept = ACCEPTED_PRESCRIPTION_IMAGE_FORMATS,
   className,
 }: PrescriptionDropZoneProps) {
   const handleDrop = useCallback(

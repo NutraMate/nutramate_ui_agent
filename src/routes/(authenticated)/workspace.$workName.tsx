@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import PrescriptionDropZone from "@/components/prescription-drop-zone";
-import { ACCEPTED_PRESCRIPTION_IMAGE_FORMATS } from "@/utils/constants";
 import {
+  AdjudicationDecisionSchema,
   type Doctor,
   extractPrescription,
   loadPrescriptions,
@@ -44,14 +44,17 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  CircleAlert,
   Eye,
   EyeClosed,
+  FileUp,
   type LucideIcon,
   Pill,
   Plus,
+  RotateCcw,
+  ScanText,
   Stethoscope,
   Trash2,
-  TriangleAlert,
   UserRound,
   X,
 } from "lucide-react";
@@ -68,6 +71,20 @@ import {
   ResizablePanel,
   ResizablePanelGroup,
 } from "@/components/ui/resizable";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import {
+  HoverCard,
+  HoverCardContent,
+  HoverCardTrigger,
+} from "@/components/ui/hover-card";
+import { Separator } from "@/components/ui/separator";
 
 export const Route = createFileRoute("/(authenticated)/workspace/$workName")({
   component: Page,
@@ -81,7 +98,7 @@ type State = {
 };
 
 type Action =
-  | { type: "add"; prescriptions: Prescription[] }
+  | { type: "add"; prescription: Prescription }
   | { type: "createMedicine" }
   | { type: "update"; prescription: Prescription }
   | { type: "updateMedicine"; medicine: Medicine }
@@ -108,7 +125,7 @@ function reducer(state: State, action: Action): State {
     case "add":
       return {
         ...state,
-        prescriptions: [...state.prescriptions, ...action.prescriptions],
+        prescriptions: [...state.prescriptions, action.prescription],
       };
     case "createMedicine":
       return {
@@ -405,7 +422,7 @@ function Input({
   const { isPending } = usePage();
 
   return (
-    <div className={cn("flex h-full w-full items-center gap-2", className)}>
+    <div className={cn("flex w-full items-center gap-2", className)}>
       {label && <span className="text-nowrap">{label}</span>}
       {isPending ? (
         <Skeleton />
@@ -427,83 +444,6 @@ function Page() {
   );
 }
 
-const prescriptionStatusColor: Record<PrescriptionStatus, string> = {
-  notSeen:
-    "!border-yellow-600 dark:!border-yellow-200 !text-yellow-600 dark:!text-yellow-200",
-  seen: "",
-  sentSuccessfully:
-    "!border-green-600 dark:!border-green-200 !text-green-600 dark:!text-green-200",
-  sentUnsuccessfully: "!border-destructive !text-destructive",
-};
-
-const prescriptionStatusIcon: Record<PrescriptionStatus, LucideIcon> = {
-  notSeen: EyeClosed,
-  seen: Eye,
-  sentSuccessfully: Check,
-  sentUnsuccessfully: X,
-};
-
-function PrescriptionNavigator() {
-  const { state, dispatch, prescription } = usePage();
-
-  return (
-    <div className="flex items-center gap-2 overflow-x-auto overflow-y-hidden">
-      <Button
-        variant={"secondary"}
-        disabled={state.currentIndex === 0}
-        onClick={() => dispatch({ type: "prev" })}
-      >
-        <ChevronLeft className="m-0" />
-        Previous
-      </Button>
-      <Select
-        value={state.currentIndex.toString()}
-        onValueChange={(value) =>
-          dispatch({ type: "navigate", index: parseInt(value) })
-        }
-      >
-        <SelectTrigger
-          className={cn(
-            "!bg-background w-full",
-            prescription && prescriptionStatusColor[prescription.status],
-          )}
-        >
-          <SelectValue placeholder="Select a Prescription" />
-        </SelectTrigger>
-        <SelectContent>
-          {state.prescriptions.map((prescription, index) => (
-            <SelectItem
-              className={prescriptionStatusColor[prescription.status]}
-              key={`${prescription.title}-${index}`}
-              value={index.toString()}
-            >
-              {(() => {
-                const Icon = prescriptionStatusIcon[prescription.status];
-                return (
-                  <Icon
-                    className={prescriptionStatusColor[prescription.status]}
-                  />
-                );
-              })()}
-              {prescription.title}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      <span className="font-bold text-xl">
-        {state.currentIndex + 1}/{state.prescriptions.length}
-      </span>
-      <Button
-        disabled={state.currentIndex === state.prescriptions.length - 1}
-        onClick={() => dispatch({ type: "next" })}
-      >
-        Next
-        <ChevronRight />
-      </Button>
-    </div>
-  );
-}
-
 function PdfViewer() {
   const { state, isPending } = usePage();
 
@@ -519,11 +459,7 @@ function PdfViewer() {
   );
 
   return (
-    <iframe
-      title="Prescription Viewer"
-      src={src}
-      className="h-full w-full rounded"
-    />
+    <iframe title="PDF Viewer" src={src} className="h-full w-full rounded" />
   );
 }
 
@@ -932,9 +868,9 @@ function MedicineInput() {
   const { state, dispatch, prescription, medicine } = usePage();
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex flex-col">
       {prescription !== null && prescription["Medicine-Details"].length > 0 ? (
-        <div className="h-full">
+        <div className="">
           <div className="overflow-x-auto bg-green-300/40 p-4 dark:bg-green-700/40">
             <div className="mb-2 flex items-center justify-between gap-10">
               <div className="flex items-center gap-2">
@@ -1028,6 +964,221 @@ function MedicineInput() {
   );
 }
 
+const prescriptionStatusColor: Record<PrescriptionStatus, string> = {
+  notSeen:
+    "!border-yellow-600 dark:!border-yellow-200 !text-yellow-600 dark:!text-yellow-200",
+  seen: "",
+  sentSuccessfully:
+    "!border-green-600 dark:!border-green-200 !text-green-600 dark:!text-green-200",
+  sentUnsuccessfully: "!border-destructive !text-destructive",
+};
+
+const prescriptionStatusIcon: Record<PrescriptionStatus, LucideIcon> = {
+  notSeen: EyeClosed,
+  seen: Eye,
+  sentSuccessfully: Check,
+  sentUnsuccessfully: X,
+};
+
+function PrescriptionNavigator() {
+  const { state, dispatch, prescription } = usePage();
+
+  return (
+    <div className="flex w-full items-center gap-2 overflow-x-auto">
+      <Button
+        variant={"secondary"}
+        disabled={state.currentIndex === 0}
+        onClick={() => dispatch({ type: "prev" })}
+      >
+        <ChevronLeft className="m-0" />
+        Previous
+      </Button>
+      <Select
+        value={state.currentIndex.toString()}
+        onValueChange={(value) =>
+          dispatch({ type: "navigate", index: parseInt(value) })
+        }
+      >
+        <SelectTrigger
+          className={cn(
+            "!bg-background w-full",
+            prescription && prescriptionStatusColor[prescription.status],
+          )}
+        >
+          <SelectValue placeholder="Select a Prescription" />
+        </SelectTrigger>
+        <SelectContent>
+          {state.prescriptions.map((prescription, index) => (
+            <SelectItem
+              className={prescriptionStatusColor[prescription.status]}
+              key={`${prescription.title}-${index}`}
+              value={index.toString()}
+            >
+              {(() => {
+                const Icon = prescriptionStatusIcon[prescription.status];
+                return (
+                  <Icon
+                    className={prescriptionStatusColor[prescription.status]}
+                  />
+                );
+              })()}
+              {prescription.title}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <span className="font-bold text-xl">
+        {state.currentIndex + 1}/{state.prescriptions.length}
+      </span>
+      <Button
+        disabled={state.currentIndex === state.prescriptions.length - 1}
+        onClick={() => dispatch({ type: "next" })}
+      >
+        Next
+        <ChevronRight />
+      </Button>
+    </div>
+  );
+}
+
+function PrescriptionController() {
+  const { state, prescription, dispatch } = usePage();
+
+  return (
+    <div className="overflow-x-auto">
+      <div className="flex min-w-max flex-col gap-4">
+        <div className="flex w-full justify-between gap-4">
+          <div className="flex flex-shrink-0 gap-2">
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button variant="secondary">
+                  <Plus />
+                  <span>Add Prescriptions</span>
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-full">
+                <PrescriptionDropZone onDrop={(files) => console.log(files)} />
+              </PopoverContent>
+            </Popover>
+
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild disabled={prescription === null}>
+                <Button variant="secondary">
+                  <RotateCcw />
+                  <span>Extract Again</span>
+                  <ChevronDown />
+                </Button>
+              </DropdownMenuTrigger>
+
+              <DropdownMenuContent>
+                <DropdownMenuItem className="cursor-pointer">
+                  <RotateCcw className="text-inherit" />
+                  {prescription?.title}
+                </DropdownMenuItem>
+                <DropdownMenuItem className="cursor-pointer">
+                  <RotateCcw className="text-inherit" />
+                  All
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild disabled={prescription === null}>
+                <Button variant="secondary">
+                  <Trash2 />
+                  <span>Delete Prescription</span>
+                  <ChevronDown />
+                </Button>
+              </DropdownMenuTrigger>
+
+              <DropdownMenuContent className="text-destructive">
+                <DropdownMenuItem className="cursor-pointer">
+                  <Trash2 className="text-inherit" />
+                  {prescription?.title}
+                </DropdownMenuItem>
+                <DropdownMenuItem className="cursor-pointer">
+                  <Trash2 className="text-inherit" />
+                  All
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+
+          <div className="flex flex-shrink-0 justify-end">
+            <RadioGroup className="flex gap-8">
+              {AdjudicationDecisionSchema.options.map((option) => (
+                <div key={option.value} className="flex items-center gap-2">
+                  <RadioGroupItem value={option.value} id={option.value} />
+                  <Label className="text-nowrap" htmlFor={option.value}>
+                    {option.value}
+                  </Label>
+                </div>
+              ))}
+            </RadioGroup>
+          </div>
+        </div>
+
+        <div className="flex w-full justify-between gap-4">
+          <div className="flex min-w-1/2 flex-shrink-0">
+            <PrescriptionNavigator />
+          </div>
+
+          <div className="flex flex-shrink-0 justify-end">
+            <div className="flex items-center gap-2">
+              <span className="text-nowrap">Start Over</span>
+              <Checkbox checked={prescription?.startOver} />
+              <Button>
+                <FileUp />
+                Submit
+              </Button>
+              {prescription?.agentError && (
+                <HoverCard>
+                  <HoverCardTrigger asChild>
+                    <CircleAlert className="text-destructive" />
+                  </HoverCardTrigger>
+                  <HoverCardContent className="w-80">
+                    {prescription?.agentError}
+                  </HoverCardContent>
+                </HoverCard>
+              )}
+            </div>
+
+            {state.prescriptions.length > 1 && (
+              <div className="ml-8 flex items-center gap-2">
+                <span className="text-nowrap">Continue On Failure</span>
+                <Checkbox defaultChecked />
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button>
+                      <FileUp className="text-inherit" />
+                      Submit Multiple
+                      <ChevronDown />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent>
+                    <DropdownMenuItem>
+                      <FileUp />
+                      Not Submitted
+                    </DropdownMenuItem>
+                    <DropdownMenuItem>
+                      <FileUp />
+                      Failed
+                    </DropdownMenuItem>
+                    <DropdownMenuItem>
+                      <FileUp />
+                      All
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function WorkSpace() {
   const { workName } = Route.useParams();
   const { state, dispatch } = usePage();
@@ -1041,7 +1192,7 @@ function WorkSpace() {
         if (isCancelled) break;
         dispatch({
           type: "add",
-          prescriptions: [prescription],
+          prescription,
         });
       }
       dispatch({ type: "setIsLoading", value: false });
@@ -1054,14 +1205,13 @@ function WorkSpace() {
   }, [workName, dispatch]);
 
   return (
-    <div className="h-full w-full overflow-y-auto">
+    <div className="flex h-full w-full flex-col">
       {!state.isLoading && state.prescriptions.length === 0 ? (
         <PrescriptionDropZone
-          accept={ACCEPTED_PRESCRIPTION_IMAGE_FORMATS}
           onDrop={async (files) => {
             for (const file of files) {
               const prescription = await extractPrescription(file, workName);
-              dispatch({ type: "add", prescriptions: [prescription] });
+              dispatch({ type: "add", prescription });
               await savePrescription(prescription);
             }
 
@@ -1073,8 +1223,11 @@ function WorkSpace() {
           }}
         />
       ) : (
-        <div className="flex h-full flex-col gap-4">
-          <ResizablePanelGroup direction="horizontal">
+        <div className="flex flex-1 flex-col gap-4">
+          <ResizablePanelGroup
+            className="min-h-0 flex-1"
+            direction="horizontal"
+          >
             <ResizablePanel className="mr-2 flex flex-col gap-4 overflow-x-auto rounded">
               <PdfViewer />
             </ResizablePanel>
@@ -1086,14 +1239,13 @@ function WorkSpace() {
               <div className="overflow-x-auto rounded bg-pink-300/40 p-4 dark:bg-pink-700/40">
                 <DoctorInput />
               </div>
-              <div className="h-full overflow-x-auto rounded">
+              <div className="overflow-x-auto rounded">
                 <MedicineInput />
               </div>
             </ResizablePanel>
           </ResizablePanelGroup>
-          <div className="rounded bg-sky-300/40 p-4 dark:bg-sky-700/40">
-            <PrescriptionNavigator />
-          </div>
+          <Separator />
+          <PrescriptionController />
         </div>
       )}
     </div>
