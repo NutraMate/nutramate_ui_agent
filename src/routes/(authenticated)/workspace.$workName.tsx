@@ -75,7 +75,7 @@ type State = {
 
 type Action =
   | { type: "add"; prescriptions: Prescription[] }
-  | { type: "addMedicine"; medicine: Medicine }
+  | { type: "createMedicine" }
   | { type: "update"; prescription: Prescription }
   | { type: "updateMedicine"; medicine: Medicine }
   | { type: "delete" }
@@ -103,7 +103,7 @@ function reducer(state: State, action: Action): State {
         ...state,
         prescriptions: [...state.prescriptions, ...action.prescriptions],
       };
-    case "addMedicine":
+    case "createMedicine":
       return {
         ...state,
         prescriptions: [
@@ -112,7 +112,7 @@ function reducer(state: State, action: Action): State {
             ...state.prescriptions[state.currentIndex],
             "Medicine-Details": [
               ...state.prescriptions[state.currentIndex]["Medicine-Details"],
-              action.medicine,
+              MedicineSchema.parse({ BrandName: "New Rx" }),
             ],
           },
           ...state.prescriptions.slice(state.currentIndex + 1),
@@ -179,11 +179,14 @@ function reducer(state: State, action: Action): State {
           },
           ...state.prescriptions.slice(state.currentIndex + 1),
         ],
-        currentMedicineIndex: Math.min(
-          newMedicines.length - 1,
-          state.currentMedicineIndex < action.index
-            ? state.currentMedicineIndex
-            : state.currentMedicineIndex - 1,
+        currentMedicineIndex: Math.max(
+          0,
+          Math.min(
+            newMedicines.length - 1,
+            state.currentMedicineIndex < action.index
+              ? state.currentMedicineIndex
+              : state.currentMedicineIndex - 1,
+          ),
         ),
       };
     }
@@ -317,8 +320,6 @@ function reducer(state: State, action: Action): State {
 const PageContext = createContext<{
   state: State;
   prescription: Prescription | null;
-  patient: Patient | null;
-  doctor: Doctor | null;
   medicine: Medicine | null;
   dispatch: React.Dispatch<Action>;
   isPending: boolean;
@@ -580,7 +581,7 @@ function DoctorInput() {
 }
 
 function MedicineTargetInput() {
-  const { state, dispatch, prescription, medicine } = usePage();
+  const { dispatch, medicine } = usePage();
 
   function update<K extends keyof Medicine>(key: K, value: Medicine[K]) {
     if (medicine === null) {
@@ -615,74 +616,9 @@ function MedicineTargetInput() {
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex items-center justify-between gap-10">
-        <div className="flex items-center gap-2">
-          <Pill />
-          <span className="text-nowrap font-bold text-xl">
-            Rx #{medicine === null ? 0 : state.currentMedicineIndex + 1}
-          </span>
-        </div>
-
-        <div>
-          <div className="flex items-center gap-2 font-bold text-xl">
-            <span className="text-nowrap">Total Rx:</span>
-            <Input
-              className="size-9"
-              inputClassName="min-w-none"
-              readOnly
-              value={
-                prescription === null
-                  ? 0
-                  : prescription["Medicine-Details"].length
-              }
-            />
-            <Button
-              variant="secondary"
-              onClick={() =>
-                dispatch({
-                  type: "addMedicine",
-                  medicine: MedicineSchema.parse({
-                    BrandName: "New Rx",
-                  }),
-                })
-              }
-            >
-              <Plus />
-              Add
-            </Button>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="secondary">
-                  <Trash2 />
-                  Delete
-                  <ChevronDown />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent>
-                <DropdownMenuLabel>Select medicine to delete</DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                {prescription === null
-                  ? undefined
-                  : prescription["Medicine-Details"].map((m, i) => (
-                      <DropdownMenuItem
-                        className="cursor-pointer text-destructive"
-                        key={`${m.Name}-${i}`}
-                        onClick={() =>
-                          dispatch({ type: "deleteMedicine", index: i })
-                        }
-                      >
-                        <Trash2 className="text-inherit" />
-                        {`Rx #${i + 1} - ${m.Name}`}
-                      </DropdownMenuItem>
-                    ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        </div>
-      </div>
-
       <div className="grid grid-cols-[auto_1fr_auto_1fr] items-center gap-2">
         <Toggle
+          disabled={medicine === null}
           onClick={() => updateNameType("Brand Name")}
           checked={medicine?.nameType === "Brand Name"}
           type="radio"
@@ -697,6 +633,7 @@ function MedicineTargetInput() {
           onChange={(e) => update("BrandName", e.target.value)}
         />
         <Toggle
+          disabled={medicine === null}
           className="ml-6"
           onClick={() => updateNameType("Generic Name")}
           checked={medicine?.nameType === "Generic Name"}
@@ -731,7 +668,7 @@ function MedicineTargetInput() {
 function MedicineDetailsInput() {
   const { dispatch, isPending, medicine } = usePage();
   const authQuantity = useMemo(() => {
-    if (medicine === null) {
+    if (!medicine) {
       return 0;
     }
     return medicine.Quantity * (medicine.Refills + 1);
@@ -890,52 +827,136 @@ function MedicineDetailsInput() {
 }
 
 function MedicineInput() {
-  const { state, dispatch, prescription } = usePage();
+  const { state, dispatch, prescription, medicine } = usePage();
 
   return (
-    <>
-      <div className="overflow-x-auto bg-green-300/40 p-4 dark:bg-green-700/40">
-        <MedicineTargetInput />
-      </div>
-      <div className="overflow-x-auto bg-gray-300/40 p-4 dark:bg-gray-700/40">
-        <MedicineDetailsInput />
-      </div>
-      <div className="flex items-center gap-2 overflow-x-auto bg-green-300/40 p-4 dark:bg-green-700/40">
-        <Button
-          variant="secondary"
-          disabled={state.currentMedicineIndex === 0}
-          onClick={() => dispatch({ type: "prevMedicine" })}
-        >
-          <ChevronLeft />
-          Previous
-        </Button>
-        <Progress
-          className="min-w-32"
-          value={
-            prescription === null
-              ? undefined
-              : ((state.currentMedicineIndex + 1) /
-                  prescription["Medicine-Details"].length) *
-                100
-          }
-        />
-        <span className="font-bold text-lg">
-          {prescription === null ? 0 : state.currentMedicineIndex + 1}/
-          {prescription === null ? 0 : prescription["Medicine-Details"].length}
-        </span>
-        <Button
-          disabled={
-            prescription !== null &&
-            state.currentMedicineIndex ===
-              prescription["Medicine-Details"].length - 1
-          }
-          onClick={() => dispatch({ type: "nextMedicine" })}
-        >
-          Next
-          <ChevronRight />
-        </Button>
-      </div>
-    </>
+    <div>
+      {prescription !== null && prescription["Medicine-Details"].length > 0 ? (
+        <div>
+          <div className="overflow-x-auto bg-green-300/40 p-4 dark:bg-green-700/40">
+            <div className="mb-2 flex items-center justify-between gap-10">
+              <div className="flex items-center gap-2">
+                <Pill />
+                <span className="text-nowrap font-bold text-xl">
+                  Rx #{medicine === null ? 0 : state.currentMedicineIndex + 1}
+                </span>
+              </div>
+
+              <div>
+                <div className="flex items-center gap-2 font-bold text-xl">
+                  <span className="text-nowrap">Total Rx:</span>
+                  <Input
+                    className="size-9"
+                    inputClassName="min-w-none"
+                    readOnly
+                    value={
+                      prescription === null
+                        ? 0
+                        : prescription["Medicine-Details"].length
+                    }
+                  />
+                  <Button
+                    variant="secondary"
+                    onClick={() =>
+                      dispatch({
+                        type: "createMedicine",
+                      })
+                    }
+                  >
+                    <Plus />
+                    Add
+                  </Button>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="secondary">
+                        <Trash2 />
+                        Delete
+                        <ChevronDown />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent>
+                      <DropdownMenuLabel>
+                        Select medicine to delete
+                      </DropdownMenuLabel>
+                      <DropdownMenuSeparator />
+                      {prescription === null
+                        ? undefined
+                        : prescription["Medicine-Details"].map((m, i) => (
+                            <DropdownMenuItem
+                              className="cursor-pointer text-destructive"
+                              key={`${m.Name}-${i}`}
+                              onClick={() =>
+                                dispatch({ type: "deleteMedicine", index: i })
+                              }
+                            >
+                              <Trash2 className="text-inherit" />
+                              {`Rx #${i + 1} - ${m.Name || "Unknown"}`}
+                            </DropdownMenuItem>
+                          ))}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
+              </div>
+            </div>
+            <MedicineTargetInput />
+          </div>
+          <div className="overflow-x-auto bg-gray-300/40 p-4 dark:bg-gray-700/40">
+            <MedicineDetailsInput />
+          </div>
+          <div className="flex items-center gap-2 overflow-x-auto bg-green-300/40 p-4 dark:bg-green-700/40">
+            <Button
+              variant="secondary"
+              disabled={state.currentMedicineIndex === 0}
+              onClick={() => dispatch({ type: "prevMedicine" })}
+            >
+              <ChevronLeft />
+              Previous
+            </Button>
+            <Progress
+              className="min-w-32"
+              value={
+                prescription === null
+                  ? undefined
+                  : ((state.currentMedicineIndex + 1) /
+                      prescription["Medicine-Details"].length) *
+                    100
+              }
+            />
+            <span className="font-bold text-lg">
+              {prescription === null ? 0 : state.currentMedicineIndex + 1}/
+              {prescription === null
+                ? 0
+                : prescription["Medicine-Details"].length}
+            </span>
+            <Button
+              disabled={
+                prescription !== null &&
+                state.currentMedicineIndex ===
+                  prescription["Medicine-Details"].length - 1
+              }
+              onClick={() => dispatch({ type: "nextMedicine" })}
+            >
+              Next
+              <ChevronRight />
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-col items-center justify-center gap-4 overflow-x-auto bg-green-300/40 p-4 dark:bg-green-700/40">
+          <div className="flex flex-col items-center gap-2">
+            <Pill />
+            <span className="text-nowrap font-bold text-xl">No medicines</span>
+          </div>
+          <Button
+            size="lg"
+            variant="secondary"
+            onClick={() => dispatch({ type: "createMedicine" })}
+          >
+            <Plus /> <span>Add First Medicine</span>
+          </Button>
+        </div>
+      )}
+    </div>
   );
 }
 
