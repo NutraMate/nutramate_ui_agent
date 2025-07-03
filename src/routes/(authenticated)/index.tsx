@@ -153,7 +153,7 @@ function SearchToolBar() {
   const switchId = useId();
 
   return (
-    <div className="shrink-0 bg-background py-4">
+    <div className="shrink-0 bg-background">
       <div className="flex w-full items-center gap-4">
         <div className="relative min-w-0 flex-1">
           <span className="absolute inset-y-0 left-0 flex items-center pl-3">
@@ -543,11 +543,11 @@ function WorkItemAdder() {
 export default function Page() {
   return (
     <PageProvider>
-      <div className="flex min-h-full flex-col">
+      <div className="flex min-h-full flex-col gap-y-4">
         <SearchToolBar />
         <WorkItemContainer />
 
-        <div className="shrink-0 bg-background pt-4">
+        <div className="shrink-0 bg-background">
           <div className="flex justify-end gap-x-4">
             <Button
               variant="outline"
