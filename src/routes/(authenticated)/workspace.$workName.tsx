@@ -103,6 +103,7 @@ type Action =
   | { type: "update"; prescription: Prescription }
   | { type: "updateMedicine"; medicine: Medicine }
   | { type: "delete" }
+  | { type: "deleteAll" }
   | { type: "deleteMedicine"; index: number }
   | { type: "clear" }
   | { type: "save" }
@@ -171,18 +172,43 @@ function reducer(state: State, action: Action): State {
           ...state.prescriptions.slice(state.currentIndex + 1),
         ],
       };
-    case "delete":
+    case "delete": {
+      const newPrescriptions = [
+        ...state.prescriptions.slice(0, state.currentIndex),
+        ...state.prescriptions.slice(state.currentIndex + 1),
+      ];
+
+      if (newPrescriptions.length === 0) {
+        return {
+          ...state,
+          prescriptions: [],
+          currentIndex: 0,
+        };
+      }
+
+      const newCurrentIndex = Math.min(
+        state.currentIndex,
+        newPrescriptions.length - 1,
+      );
+
+      const updatedPrescription = {
+        ...newPrescriptions[newCurrentIndex],
+        status:
+          newPrescriptions[newCurrentIndex].status === "notSeen"
+            ? "seen"
+            : newPrescriptions[newCurrentIndex].status,
+      };
+
+      newPrescriptions[newCurrentIndex] = updatedPrescription;
+
       return {
         ...state,
-        prescriptions: [
-          ...state.prescriptions.slice(0, state.currentIndex),
-          ...state.prescriptions.slice(state.currentIndex + 1),
-        ],
-        currentIndex: Math.min(
-          state.prescriptions.length - 1,
-          state.currentIndex,
-        ),
+        prescriptions: newPrescriptions,
+        currentIndex: newCurrentIndex,
       };
+    }
+    case "deleteAll":
+      return { ...initialState };
     case "deleteMedicine": {
       const newMedicines = [
         ...state.prescriptions[state.currentIndex]["Medicine-Details"].slice(
@@ -1092,11 +1118,19 @@ function PrescriptionController() {
               </DropdownMenuTrigger>
 
               <DropdownMenuContent className="text-destructive">
-                <DropdownMenuItem className="cursor-pointer">
+                <DropdownMenuItem
+                  className="cursor-pointer"
+                  onClick={() => {
+                    dispatch({ type: "delete" });
+                  }}
+                >
                   <Trash2 className="text-inherit" />
                   {prescription?.title}
                 </DropdownMenuItem>
-                <DropdownMenuItem className="cursor-pointer">
+                <DropdownMenuItem
+                  className="cursor-pointer"
+                  onClick={() => dispatch({ type: "deleteAll" })}
+                >
                   <Trash2 className="text-inherit" />
                   All
                 </DropdownMenuItem>
