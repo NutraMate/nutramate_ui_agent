@@ -5,6 +5,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   AdjudicationDecisionSchema,
   clearWork,
+  deletePrescription,
   type Doctor,
   extractPrescription,
   loadPrescriptions,
@@ -996,7 +997,7 @@ function MedicineInput() {
         <div className="flex flex-col items-center justify-center gap-4 overflow-x-auto bg-green-300/40 p-4 dark:bg-green-700/40">
           <div className="flex flex-col items-center gap-2">
             <Pill />
-            <span className="text-nowrap font-bold text-xl">No medicines</span>
+            <span className="text-nowrap font-bold text-xl">No Medicines</span>
           </div>
           <Button
             size="lg"
@@ -1047,6 +1048,7 @@ function PrescriptionNavigator() {
         }
       >
         <SelectTrigger
+          disabled={prescription === null}
           className={cn(
             "!bg-background w-full",
             prescription && prescriptionStatusColor[prescription.status],
@@ -1257,6 +1259,12 @@ function PrescriptionController() {
                 <DropdownMenuItem
                   className="cursor-pointer"
                   onClick={() => {
+                    if (prescription === null) {
+                      throw new Error(
+                        "Cannot delete prescription while the first prescription is loading.",
+                      );
+                    }
+                    deletePrescription(prescription);
                     dispatch({ type: "delete" });
                   }}
                 >

@@ -129,6 +129,17 @@ export async function savePrescription(prescription: Prescription) {
 }
 
 /**
+ * Deletes a prescription from storage.
+ *
+ * @param prescription - The prescription to be deleted.
+ */
+
+export async function deletePrescription(prescription: Prescription) {
+  info(`Deleting prescription '${prescription.name}'`);
+  await FileSystem.remove(prescription.path);
+}
+
+/**
  * Loads all prescriptions within the given work.
  *
  * @param workName - The name of the work to load prescriptions from.
