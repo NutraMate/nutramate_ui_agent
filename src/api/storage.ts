@@ -119,7 +119,6 @@ export type Prescription = Readonly<z.infer<typeof PrescriptionSchema>>;
  */
 export async function savePrescription(prescription: Prescription) {
   info(`Saving prescription '${prescription.name}'`);
-
   // TODO: remove
   await new Promise((resolve) => setTimeout(resolve, 1000));
 

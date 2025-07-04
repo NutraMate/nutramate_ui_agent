@@ -1,5 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import PrescriptionDropZone from "@/components/prescription-drop-zone";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+
 import {
   AdjudicationDecisionSchema,
   type Doctor,
@@ -16,7 +18,7 @@ import {
   savePrescription,
 } from "@/api/storage";
 import { toast } from "sonner";
-import { error, warn } from "@tauri-apps/plugin-log";
+import { error, info, warn } from "@tauri-apps/plugin-log";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import {
   type ComponentProps,
@@ -27,6 +29,7 @@ import {
   useMemo,
   useReducer,
   useRef,
+  useState,
 } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -41,6 +44,7 @@ import { Skeleton as BaseSkeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import Toggle from "@/components/toggle";
 import { Progress } from "@/components/ui/progress";
+import { exit } from "@tauri-apps/plugin-process";
 import {
   Check,
   ChevronDown,
@@ -88,6 +92,16 @@ import {
 } from "@/components/ui/hover-card";
 import { Separator } from "@/components/ui/separator";
 import { readBytes } from "@/api/file-system";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 export const Route = createFileRoute("/(authenticated)/workspace/$workName")({
   component: Page,
@@ -1281,12 +1295,47 @@ function WorkSpace() {
   const { workName } = Route.useParams();
   const { state, dispatch } = usePage();
   const prescriptionsRef = useRef<Prescription[]>(state.prescriptions);
+  const [isSaveDialogOpen, setIsSaveDialogOpen] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
 
   // keep track of the latest prescriptions so we can save them when leaving the page
   useEffect(() => {
     prescriptionsRef.current = state.prescriptions;
   }, [state.prescriptions]);
 
+  useEffect(() => {
+    const unlistenPromise = getCurrentWindow().listen(
+      "tauri://close-requested",
+      () => setIsSaveDialogOpen(true),
+    );
+
+    return () => {
+      unlistenPromise.then((unlisten) => unlisten());
+    };
+  }, []);
+
+  // save prescriptions when leaving the page
+  useEffect(() => {
+    return () => {
+      const promises = [];
+      for (const prescription of prescriptionsRef.current) {
+        promises.push(
+          savePrescription(prescription).catch((e) => {
+            error(`Failed to save ${prescription.title}: ${e}`);
+            console.error(e);
+            throw e;
+          }),
+        );
+      }
+
+      toast.promise(Promise.all(promises), {
+        loading: "Saving prescriptions...",
+        error: "Something went wrong while saving prescriptions.",
+      });
+    };
+  }, []);
+
+  // load prescriptions
   useEffect(() => {
     let isCancelled = false;
     dispatch({ type: "setIsAddingPrescriptions", value: true });
@@ -1314,29 +1363,67 @@ function WorkSpace() {
 
     return () => {
       isCancelled = true;
-      for (const prescription of prescriptionsRef.current) {
-        savePrescription(prescription).catch((e) => {
-          error(e);
-          console.error(e);
-        });
-      }
       dispatch({ type: "clear" });
     };
   }, [dispatch, workName]);
 
   return (
     <div className="flex h-full w-full flex-col">
+      <AlertDialog open={isSaveDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Save Changes?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {isSaving
+                ? "Saving..."
+                : "Do you want to save your changes before closing the application? Any unsaved changes will be lost."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {isSaving ? (
+            <AlertDialogFooter>
+              <AlertDialogAction onClick={() => exit(0)} asChild>
+                <Button variant="destructive">Cancel Saving</Button>
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          ) : (
+            <AlertDialogFooter>
+              <AlertDialogCancel onClick={() => setIsSaveDialogOpen(false)}>
+                Cancel
+              </AlertDialogCancel>
+              <AlertDialogAction onClick={() => exit(0)} asChild>
+                <Button variant="destructive">No, Don't Save</Button>
+              </AlertDialogAction>
+              <AlertDialogAction
+                onClick={async () => {
+                  setIsSaving(true);
+                  try {
+                    for (const prescription of prescriptionsRef.current) {
+                      await savePrescription(prescription);
+                    }
+                  } catch (e) {
+                    error(`Failed to save prescription: ${e}`);
+                    exit(1);
+                  }
+                  exit(0);
+                }}
+              >
+                Yes, Save
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          )}
+        </AlertDialogContent>
+      </AlertDialog>
       {!state.isAddingPrescriptions && state.prescriptions.length === 0 ? (
         <PrescriptionDropZone
           onDrop={async (files) => {
             dispatch({ type: "setShowSkeleton", value: true });
-            let showingSkeleton = true;
+            let isShowingSkeleton = true;
             for (const file of files) {
               const prescription = await extractPrescription(file, workName);
               dispatch({ type: "add", prescription });
-              if (showingSkeleton) {
+              if (isShowingSkeleton) {
                 dispatch({ type: "setShowSkeleton", value: false });
-                showingSkeleton = false;
+                isShowingSkeleton = false;
               }
               await savePrescription(prescription);
             }

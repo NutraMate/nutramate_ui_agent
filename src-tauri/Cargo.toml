@@ -36,3 +36,4 @@ chrono = { version = "0", features = ["serde"] }
 tauri-plugin-log = "2"
 log = "0"
 base64="0"
+tauri-plugin-process = "2"
