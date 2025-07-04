@@ -4,6 +4,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 
 import {
   AdjudicationDecisionSchema,
+  clearWork,
   type Doctor,
   extractPrescription,
   loadPrescriptions,
@@ -14,11 +15,12 @@ import {
   MedicineStatusSchema,
   type Patient,
   type Prescription,
+  PrescriptionSchema,
   type PrescriptionStatus,
   savePrescription,
 } from "@/api/storage";
 import { toast } from "sonner";
-import { error, info, warn } from "@tauri-apps/plugin-log";
+import { error, warn } from "@tauri-apps/plugin-log";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import {
   type ComponentProps,
@@ -123,7 +125,7 @@ type Action =
   | { type: "delete" }
   | { type: "deleteAll" }
   | { type: "deleteMedicine"; index: number }
-  | { type: "clear" }
+  | { type: "reset" }
   | { type: "save" }
   | { type: "prev" }
   | { type: "prevMedicine" }
@@ -260,7 +262,7 @@ function reducer(state: State, action: Action): State {
         ),
       };
     }
-    case "clear":
+    case "reset":
       return { ...initialState };
     case "prev": {
       if (state.currentIndex === 0) {
@@ -1032,7 +1034,7 @@ function PrescriptionNavigator() {
     <div className="flex w-full items-center gap-2 overflow-x-auto">
       <Button
         variant={"secondary"}
-        disabled={state.showSkeleton || state.currentIndex === 0}
+        disabled={prescription === null || state.currentIndex === 0}
         onClick={() => dispatch({ type: "prev" })}
       >
         <ChevronLeft className="m-0" />
@@ -1079,7 +1081,7 @@ function PrescriptionNavigator() {
       {state.isAddingPrescriptions && <Loader2 className="animate-spin" />}
       <Button
         disabled={
-          state.showSkeleton ||
+          prescription === null ||
           state.currentIndex === state.prescriptions.length - 1
         }
         onClick={() => dispatch({ type: "next" })}
@@ -1111,20 +1113,27 @@ function PrescriptionController() {
                 <PrescriptionDropZone
                   onDrop={async (files) => {
                     dispatch({ type: "setShowSkeleton", value: true });
+                    dispatch({ type: "setIsAddingPrescriptions", value: true });
                     for (const file of files) {
-                      const prescription = await extractPrescription(
-                        file,
-                        workName,
-                      );
+                      let prescription: Prescription;
+                      try {
+                        prescription = await extractPrescription(
+                          file,
+                          workName,
+                        );
+                      } catch (e) {
+                        error(`Failed to extract prescription: ${e}`);
+                        console.error(e);
+                        return;
+                      }
+
                       dispatch({ type: "add", prescription });
                     }
                     dispatch({ type: "setShowSkeleton", value: false });
-
-                    toast.success(
-                      `Successfully extracted ${files.length} more prescription${
-                        files.length === 1 ? "" : "s"
-                      }.`,
-                    );
+                    dispatch({
+                      type: "setIsAddingPrescriptions",
+                      value: false,
+                    });
                   }}
                 />
               </PopoverContent>
@@ -1176,7 +1185,59 @@ function PrescriptionController() {
                   <RotateCcw className="text-inherit" />
                   {prescription?.title}
                 </DropdownMenuItem>
-                <DropdownMenuItem className="cursor-pointer">
+                <DropdownMenuItem
+                  className="cursor-pointer"
+                  onClick={async () => {
+                    const prescriptions = [...state.prescriptions];
+
+                    dispatch({
+                      type: "setShowSkeleton",
+                      value: true,
+                    });
+
+                    dispatch({
+                      type: "reset",
+                    });
+
+                    let i = 0;
+                    for (const p of prescriptions) {
+                      const bytes = await readBytes(p["Image-Path"]);
+
+                      let newPrescription: Prescription;
+                      try {
+                        newPrescription = {
+                          ...(await extractPrescription(
+                            new File([bytes], p.name),
+                            workName,
+                            { overwrite: true },
+                          )),
+                          status: i === 0 ? "seen" : "notSeen",
+                        };
+                      } catch (e) {
+                        console.error(e);
+                        newPrescription = p;
+                      }
+
+                      dispatch({
+                        type: "add",
+                        prescription: newPrescription,
+                      });
+
+                      if (i === 0) {
+                        dispatch({
+                          type: "setShowSkeleton",
+                          value: false,
+                        });
+                      }
+                      i++;
+                    }
+
+                    dispatch({
+                      type: "setIsAddingPrescriptions",
+                      value: false,
+                    });
+                  }}
+                >
                   <RotateCcw className="text-inherit" />
                   All
                 </DropdownMenuItem>
@@ -1204,7 +1265,11 @@ function PrescriptionController() {
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   className="cursor-pointer"
-                  onClick={() => dispatch({ type: "deleteAll" })}
+                  onClick={async () => {
+                    await clearWork(workName);
+
+                    dispatch({ type: "deleteAll" });
+                  }}
                 >
                   <Trash2 className="text-inherit" />
                   All
@@ -1261,7 +1326,7 @@ function PrescriptionController() {
                 <Checkbox disabled={state.showSkeleton} defaultChecked />
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button disabled={state.showSkeleton}>
+                    <Button disabled={state.isAddingPrescriptions}>
                       <FileUp className="text-inherit" />
                       Submit Multiple
                       <ChevronDown />
@@ -1343,16 +1408,19 @@ function WorkSpace() {
     (async () => {
       let isShowingSkeleton = true;
       for await (const prescription of loadPrescriptions(workName)) {
-        if (isCancelled) break;
+        if (isCancelled) {
+          return;
+        }
+
+        dispatch({
+          type: "add",
+          prescription,
+        });
 
         if (isShowingSkeleton) {
           dispatch({ type: "setShowSkeleton", value: false });
           isShowingSkeleton = false;
         }
-        dispatch({
-          type: "add",
-          prescription,
-        });
       }
       dispatch({ type: "setIsAddingPrescriptions", value: false });
     })().catch((e) => {
@@ -1363,7 +1431,7 @@ function WorkSpace() {
 
     return () => {
       isCancelled = true;
-      dispatch({ type: "clear" });
+      dispatch({ type: "reset" });
     };
   }, [dispatch, workName]);
 
@@ -1417,6 +1485,7 @@ function WorkSpace() {
         <PrescriptionDropZone
           onDrop={async (files) => {
             dispatch({ type: "setShowSkeleton", value: true });
+            dispatch({ type: "setIsAddingPrescriptions", value: true });
             let isShowingSkeleton = true;
             for (const file of files) {
               const prescription = await extractPrescription(file, workName);
@@ -1425,14 +1494,9 @@ function WorkSpace() {
                 dispatch({ type: "setShowSkeleton", value: false });
                 isShowingSkeleton = false;
               }
-              await savePrescription(prescription);
             }
 
-            toast.success(
-              `Successfully extracted ${files.length} prescription${
-                files.length === 1 ? "" : "s"
-              }.`,
-            );
+            dispatch({ type: "setIsAddingPrescriptions", value: false });
           }}
         />
       ) : (

@@ -75,7 +75,7 @@ export const PrescriptionStatusSchema = z.union([
 
 export type PrescriptionStatus = z.infer<typeof PrescriptionStatusSchema>;
 
-const PrescriptionSchema = BasePrescriptionSchema.omit({
+export const PrescriptionSchema = BasePrescriptionSchema.omit({
   PDF: true,
 })
   .extend({
@@ -233,6 +233,7 @@ export async function archiveWork(name: string): Promise<void> {
 }
 
 export async function renameWork(name: string, newName: string): Promise<void> {
+  info(`Renaming work '${name}' to '${newName}'`);
   await FileSystem.rename(await getWorkPath(name), await getWorkPath(newName));
 }
 
@@ -243,7 +244,22 @@ export async function renameWork(name: string, newName: string): Promise<void> {
  * @returns A promise that resolves when the work has been successfully deleted.
  */
 export async function deleteWork(name: string): Promise<void> {
+  info(`Deleting work '${name}'`);
   await FileSystem.remove(await getWorkPath(name));
+}
+
+/**
+ * Clears the prescriptions of a work directory.
+ *
+ * @param name - The name of the work to clear.
+ * @returns A promise that resolves when the work has been successfully cleared.
+ */
+
+export async function clearWork(name: string): Promise<void> {
+  info(`Clearing work '${name}'`);
+  const path = await getWorkPath(name);
+  await FileSystem.remove(path);
+  await FileSystem.mkdir(path, true);
 }
 
 /**
