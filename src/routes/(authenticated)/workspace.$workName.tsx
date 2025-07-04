@@ -105,6 +105,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Tooltip, TooltipContent } from "@/components/ui/tooltip";
+import { TooltipTrigger } from "@radix-ui/react-tooltip";
 
 export const Route = createFileRoute("/(authenticated)/workspace/$workName")({
   component: Page,
@@ -632,25 +634,9 @@ function MedicineTargetInput() {
     }
     dispatch({
       type: "updateMedicine",
-      medicine: {
-        ...medicine,
-        [key]: value,
-      },
-    });
-  }
-
-  function updateNameType(nameType: MedicineNameType) {
-    if (medicine === null) {
-      throw new Error(
-        "Cannot update medicine when the first prescription is loading.",
-      );
-    }
-
-    dispatch({
-      type: "updateMedicine",
       medicine: MedicineSchema.parse({
         ...medicine,
-        nameType,
+        [key]: value,
       }),
     });
   }
@@ -660,7 +646,7 @@ function MedicineTargetInput() {
       <div className="grid grid-cols-[auto_1fr_auto_1fr] items-center gap-2">
         <Toggle
           disabled={medicine === null}
-          onClick={() => updateNameType("Brand Name")}
+          onClick={() => update("nameType", "Brand Name")}
           checked={medicine?.nameType === "Brand Name"}
           type="radio"
         >
@@ -669,14 +655,14 @@ function MedicineTargetInput() {
         <Input
           placeholder="Brand Name"
           value={medicine?.BrandName}
-          required
+          required={medicine?.nameType === "Brand Name"}
           disabled={medicine?.nameType !== "Brand Name"}
           onChange={(e) => update("BrandName", e.target.value)}
         />
         <Toggle
           disabled={medicine === null}
           className="ml-6"
-          onClick={() => updateNameType("Generic Name")}
+          onClick={() => update("nameType", "Generic Name")}
           checked={medicine?.nameType === "Generic Name"}
           type="radio"
         >
@@ -685,7 +671,7 @@ function MedicineTargetInput() {
         <Input
           placeholder="Generic Name"
           value={medicine?.GenericName}
-          required
+          required={medicine?.nameType === "Generic Name"}
           disabled={medicine?.nameType !== "Generic Name"}
           onChange={(e) => update("GenericName", e.target.value)}
         />
@@ -969,13 +955,13 @@ function MedicineInput() {
                         ? undefined
                         : prescription["Medicine-Details"].map((m, i) => (
                             <DropdownMenuItem
-                              className="cursor-pointer text-destructive"
+                              variant="destructive"
                               key={`${m.Name}-${i}`}
                               onClick={() =>
                                 dispatch({ type: "deleteMedicine", index: i })
                               }
                             >
-                              <Trash2 className="text-inherit" />
+                              <Trash2 />
                               {`Rx #${i + 1} - ${m.Name || "Unknown"}`}
                             </DropdownMenuItem>
                           ))}
@@ -1095,6 +1081,125 @@ function PrescriptionNavigator() {
   );
 }
 
+function areRequiredFieldsFilled(prescription: Prescription) {
+  return (
+    !!prescription["Patient-Details"]["First-Name"] &&
+    !!prescription["Patient-Details"]["Last-Name"] &&
+    !!prescription["Patient-Details"]["PHN"] &&
+    !!prescription["Doctor-Details"]["First-Name"] &&
+    !!prescription["Doctor-Details"]["Last-Name"] &&
+    prescription["Medicine-Details"]
+      .map((m) => !!m.Name && !!m["Sig-Instruction"])
+      .every(Boolean)
+  );
+}
+
+function SubmitController() {
+  const { state, dispatch, prescription } = usePage();
+  const [continueOnFailure, setContinueOnFailure] = useState(true);
+
+  const submitDisabledReasons = useMemo(
+    () =>
+      state.prescriptions.map((prescription) =>
+        areRequiredFieldsFilled(prescription)
+          ? null
+          : `Prescription '${prescription.title}' has missing required fields`,
+      ),
+    [state.prescriptions],
+  );
+
+  return (
+    <div className="flex flex-shrink-0 justify-end">
+      <div className="flex items-center gap-2">
+        <span className="text-nowrap">Start Over</span>
+        <Checkbox
+          disabled={state.showSkeleton}
+          checked={prescription?.startOver}
+          onCheckedChange={(value) => {
+            if (prescription === null) {
+              throw new Error(
+                "Cannot update startOver when the first prescription is loading.",
+              );
+            }
+            dispatch({
+              type: "update",
+              prescription: {
+                ...prescription,
+                startOver: !!value,
+              },
+            });
+          }}
+        />
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <span>
+              <Button
+                disabled={
+                  state.showSkeleton ||
+                  !!submitDisabledReasons[state.currentIndex]
+                }
+              >
+                <FileUp />
+                Submit
+              </Button>
+            </span>
+          </TooltipTrigger>
+          {prescription && submitDisabledReasons[state.currentIndex] && (
+            <TooltipContent>
+              {submitDisabledReasons[state.currentIndex]}
+            </TooltipContent>
+          )}
+        </Tooltip>
+
+        {prescription?.agentError && (
+          <HoverCard>
+            <HoverCardTrigger asChild>
+              <CircleAlert className="text-destructive" />
+            </HoverCardTrigger>
+            <HoverCardContent className="w-80">
+              {prescription?.agentError}
+            </HoverCardContent>
+          </HoverCard>
+        )}
+      </div>
+
+      {state.prescriptions.length > 1 && (
+        <div className="ml-8 flex items-center gap-2">
+          <span className="text-nowrap">Continue On Failure</span>
+          <Checkbox
+            disabled={state.showSkeleton}
+            checked={continueOnFailure}
+            onCheckedChange={(value) => setContinueOnFailure(!!value)}
+          />
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button disabled={state.isAddingPrescriptions}>
+                <FileUp className="text-inherit" />
+                Submit Multiple
+                <ChevronDown />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent>
+              <DropdownMenuItem>
+                <FileUp />
+                Not Submitted
+              </DropdownMenuItem>
+              <DropdownMenuItem>
+                <FileUp />
+                Failed
+              </DropdownMenuItem>
+              <DropdownMenuItem>
+                <FileUp />
+                All
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function PrescriptionController() {
   const { workName } = Route.useParams();
   const { state, prescription, dispatch } = usePage();
@@ -1152,7 +1257,6 @@ function PrescriptionController() {
 
               <DropdownMenuContent>
                 <DropdownMenuItem
-                  className="cursor-pointer"
                   onClick={async () => {
                     if (prescription === null) {
                       throw new Error(
@@ -1188,7 +1292,6 @@ function PrescriptionController() {
                   {prescription?.title}
                 </DropdownMenuItem>
                 <DropdownMenuItem
-                  className="cursor-pointer"
                   onClick={async () => {
                     const prescriptions = [...state.prescriptions];
 
@@ -1255,9 +1358,9 @@ function PrescriptionController() {
                 </Button>
               </DropdownMenuTrigger>
 
-              <DropdownMenuContent className="text-destructive">
+              <DropdownMenuContent>
                 <DropdownMenuItem
-                  className="cursor-pointer"
+                  variant="destructive"
                   onClick={() => {
                     if (prescription === null) {
                       throw new Error(
@@ -1268,18 +1371,18 @@ function PrescriptionController() {
                     dispatch({ type: "delete" });
                   }}
                 >
-                  <Trash2 className="text-inherit" />
+                  <Trash2 />
                   {prescription?.title}
                 </DropdownMenuItem>
                 <DropdownMenuItem
-                  className="cursor-pointer"
+                  variant="destructive"
                   onClick={async () => {
                     await clearWork(workName);
 
                     dispatch({ type: "deleteAll" });
                   }}
                 >
-                  <Trash2 className="text-inherit" />
+                  <Trash2 />
                   All
                 </DropdownMenuItem>
               </DropdownMenuContent>
@@ -1304,60 +1407,7 @@ function PrescriptionController() {
           <div className="flex min-w-1/2 flex-shrink-0">
             <PrescriptionNavigator />
           </div>
-
-          <div className="flex flex-shrink-0 justify-end">
-            <div className="flex items-center gap-2">
-              <span className="text-nowrap">Start Over</span>
-              <Checkbox
-                disabled={state.showSkeleton}
-                checked={prescription?.startOver}
-              />
-              <Button disabled={state.showSkeleton}>
-                <FileUp />
-                Submit
-              </Button>
-              {prescription?.agentError && (
-                <HoverCard>
-                  <HoverCardTrigger asChild>
-                    <CircleAlert className="text-destructive" />
-                  </HoverCardTrigger>
-                  <HoverCardContent className="w-80">
-                    {prescription?.agentError}
-                  </HoverCardContent>
-                </HoverCard>
-              )}
-            </div>
-
-            {state.prescriptions.length > 1 && (
-              <div className="ml-8 flex items-center gap-2">
-                <span className="text-nowrap">Continue On Failure</span>
-                <Checkbox disabled={state.showSkeleton} defaultChecked />
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button disabled={state.isAddingPrescriptions}>
-                      <FileUp className="text-inherit" />
-                      Submit Multiple
-                      <ChevronDown />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent>
-                    <DropdownMenuItem>
-                      <FileUp />
-                      Not Submitted
-                    </DropdownMenuItem>
-                    <DropdownMenuItem>
-                      <FileUp />
-                      Failed
-                    </DropdownMenuItem>
-                    <DropdownMenuItem>
-                      <FileUp />
-                      All
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </div>
-            )}
-          </div>
+          <SubmitController />
         </div>
       </div>
     </div>
