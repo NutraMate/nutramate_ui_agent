@@ -21,10 +21,12 @@ import { convertFileSrc } from "@tauri-apps/api/core";
 import {
   type ComponentProps,
   createContext,
+  type Dispatch,
   useContext,
   useEffect,
   useMemo,
   useReducer,
+  useRef,
 } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -48,11 +50,11 @@ import {
   Eye,
   EyeClosed,
   FileUp,
+  Loader2,
   type LucideIcon,
   Pill,
   Plus,
   RotateCcw,
-  ScanText,
   Stethoscope,
   Trash2,
   UserRound,
@@ -85,6 +87,7 @@ import {
   HoverCardTrigger,
 } from "@/components/ui/hover-card";
 import { Separator } from "@/components/ui/separator";
+import { readBytes } from "@/api/file-system";
 
 export const Route = createFileRoute("/(authenticated)/workspace/$workName")({
   component: Page,
@@ -94,7 +97,8 @@ type State = {
   prescriptions: Prescription[];
   currentIndex: number;
   currentMedicineIndex: number;
-  isLoading: boolean;
+  isAddingPrescriptions: boolean;
+  showSkeleton: boolean;
 };
 
 type Action =
@@ -112,13 +116,15 @@ type Action =
   | { type: "next" }
   | { type: "nextMedicine" }
   | { type: "navigate"; index: number }
-  | { type: "setIsLoading"; value: boolean };
+  | { type: "setIsAddingPrescriptions"; value: boolean }
+  | { type: "setShowSkeleton"; value: boolean };
 
 const initialState: State = {
   prescriptions: [],
   currentIndex: 0,
   currentMedicineIndex: 0,
-  isLoading: false,
+  isAddingPrescriptions: true,
+  showSkeleton: true,
 };
 
 function reducer(state: State, action: Action): State {
@@ -208,7 +214,7 @@ function reducer(state: State, action: Action): State {
       };
     }
     case "deleteAll":
-      return { ...initialState };
+      return { ...initialState, isAddingPrescriptions: false };
     case "deleteMedicine": {
       const newMedicines = [
         ...state.prescriptions[state.currentIndex]["Medicine-Details"].slice(
@@ -369,8 +375,10 @@ function reducer(state: State, action: Action): State {
         ],
         currentIndex: action.index,
       };
-    case "setIsLoading":
-      return { ...state, isLoading: action.value };
+    case "setIsAddingPrescriptions":
+      return { ...state, isAddingPrescriptions: action.value };
+    case "setShowSkeleton":
+      return { ...state, showSkeleton: action.value };
   }
   return state;
 }
@@ -379,29 +387,24 @@ const PageContext = createContext<{
   state: State;
   prescription: Prescription | null;
   medicine: Medicine | null;
-  dispatch: React.Dispatch<Action>;
-  isPending: boolean;
+  dispatch: Dispatch<Action>;
 } | null>(null);
 
 function PageProvider({ children }: { children: React.ReactNode }) {
   const [state, dispatch] = useReducer(reducer, initialState);
-  const isPending = useMemo(
-    () => state.isLoading && state.prescriptions.length === 0,
-    [state.isLoading, state.prescriptions.length],
-  );
   const prescription = useMemo(
-    () => (isPending ? null : state.prescriptions[state.currentIndex]),
-    [isPending, state.prescriptions, state.currentIndex],
+    () => (state.showSkeleton ? null : state.prescriptions[state.currentIndex]),
+    [state.showSkeleton, state.prescriptions, state.currentIndex],
   );
   const medicine = useMemo(
     () =>
-      isPending
+      state.showSkeleton
         ? null
         : state.prescriptions[state.currentIndex]?.["Medicine-Details"]?.[
             state.currentMedicineIndex
           ],
     [
-      isPending,
+      state.showSkeleton,
       state.prescriptions,
       state.currentIndex,
       state.currentMedicineIndex,
@@ -412,7 +415,6 @@ function PageProvider({ children }: { children: React.ReactNode }) {
       value={{
         state,
         dispatch,
-        isPending,
         prescription,
         medicine,
       }}
@@ -445,12 +447,12 @@ function Input({
   label,
   ...props
 }: LabelInputProps) {
-  const { isPending } = usePage();
+  const { state } = usePage();
 
   return (
     <div className={cn("flex w-full items-center gap-2", className)}>
       {label && <span className="text-nowrap">{label}</span>}
-      {isPending ? (
+      {state.showSkeleton ? (
         <Skeleton />
       ) : (
         <ErrorInput
@@ -471,12 +473,12 @@ function Page() {
 }
 
 function PdfViewer() {
-  const { state, isPending } = usePage();
+  const { state } = usePage();
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: Only update when current index changes
   const src = useMemo(
     () =>
-      isPending
+      state.showSkeleton
         ? undefined
         : `${convertFileSrc(
             state.prescriptions[state.currentIndex]["Image-Path"],
@@ -688,7 +690,7 @@ function MedicineTargetInput() {
 }
 
 function MedicineDetailsInput() {
-  const { dispatch, isPending, medicine } = usePage();
+  const { state, dispatch, medicine } = usePage();
   const authQuantity = useMemo(() => {
     if (!medicine) {
       return 0;
@@ -791,7 +793,7 @@ function MedicineDetailsInput() {
         onChange={(e) => update("Route", e.target.value)}
       />
       <span className="text-right">Rx Status</span>
-      {isPending ? (
+      {state.showSkeleton ? (
         <Skeleton />
       ) : (
         <Select
@@ -821,6 +823,7 @@ function MedicineDetailsInput() {
       />
       <div className="col-span-2 ml-3 flex gap-2">
         <Toggle
+          disabled={state.showSkeleton}
           checked={medicine?.Special_Case}
           onClick={() => {
             const newSpecialCase = !medicine?.Special_Case;
@@ -835,6 +838,7 @@ function MedicineDetailsInput() {
         </Toggle>
         {medicine?.Special_Case && (
           <Toggle
+            disabled={state.showSkeleton}
             checked={medicine?.Disp_In_Pack_Size}
             onClick={() =>
               update("Disp_In_Pack_Size", !medicine?.Disp_In_Pack_Size)
@@ -855,7 +859,7 @@ function MedicineNavigator() {
     <div className="flex w-full items-center gap-2">
       <Button
         variant="secondary"
-        disabled={state.currentMedicineIndex === 0}
+        disabled={prescription === null || state.currentMedicineIndex === 0}
         onClick={() => dispatch({ type: "prevMedicine" })}
       >
         <ChevronLeft />
@@ -877,7 +881,7 @@ function MedicineNavigator() {
       </span>
       <Button
         disabled={
-          prescription !== null &&
+          prescription === null ||
           state.currentMedicineIndex ===
             prescription["Medicine-Details"].length - 1
         }
@@ -895,7 +899,7 @@ function MedicineInput() {
 
   return (
     <div className="flex flex-col">
-      {prescription !== null && prescription["Medicine-Details"].length > 0 ? (
+      {prescription === null || prescription["Medicine-Details"].length > 0 ? (
         <div className="">
           <div className="overflow-x-auto bg-green-300/40 p-4 dark:bg-green-700/40">
             <div className="mb-2 flex items-center justify-between gap-10">
@@ -921,6 +925,7 @@ function MedicineInput() {
                   />
                   <Button
                     variant="secondary"
+                    disabled={state.showSkeleton}
                     onClick={() =>
                       dispatch({
                         type: "createMedicine",
@@ -932,7 +937,7 @@ function MedicineInput() {
                   </Button>
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      <Button variant="secondary">
+                      <Button disabled={state.showSkeleton} variant="secondary">
                         <Trash2 />
                         Delete
                         <ChevronDown />
@@ -1013,7 +1018,7 @@ function PrescriptionNavigator() {
     <div className="flex w-full items-center gap-2 overflow-x-auto">
       <Button
         variant={"secondary"}
-        disabled={state.currentIndex === 0}
+        disabled={state.showSkeleton || state.currentIndex === 0}
         onClick={() => dispatch({ type: "prev" })}
       >
         <ChevronLeft className="m-0" />
@@ -1054,10 +1059,15 @@ function PrescriptionNavigator() {
         </SelectContent>
       </Select>
       <span className="font-bold text-xl">
-        {state.currentIndex + 1}/{state.prescriptions.length}
+        {Math.min(state.prescriptions.length, state.currentIndex + 1)}/
+        {state.prescriptions.length}
       </span>
+      {state.isAddingPrescriptions && <Loader2 className="animate-spin" />}
       <Button
-        disabled={state.currentIndex === state.prescriptions.length - 1}
+        disabled={
+          state.showSkeleton ||
+          state.currentIndex === state.prescriptions.length - 1
+        }
         onClick={() => dispatch({ type: "next" })}
       >
         Next
@@ -1068,6 +1078,7 @@ function PrescriptionNavigator() {
 }
 
 function PrescriptionController() {
+  const { workName } = Route.useParams();
   const { state, prescription, dispatch } = usePage();
 
   return (
@@ -1077,13 +1088,31 @@ function PrescriptionController() {
           <div className="flex flex-shrink-0 gap-2">
             <Popover>
               <PopoverTrigger asChild>
-                <Button variant="secondary">
+                <Button disabled={state.showSkeleton} variant="secondary">
                   <Plus />
                   <span>Add Prescriptions</span>
                 </Button>
               </PopoverTrigger>
               <PopoverContent className="w-full">
-                <PrescriptionDropZone onDrop={(files) => console.log(files)} />
+                <PrescriptionDropZone
+                  onDrop={async (files) => {
+                    dispatch({ type: "setShowSkeleton", value: true });
+                    for (const file of files) {
+                      const prescription = await extractPrescription(
+                        file,
+                        workName,
+                      );
+                      dispatch({ type: "add", prescription });
+                    }
+                    dispatch({ type: "setShowSkeleton", value: false });
+
+                    toast.success(
+                      `Successfully extracted ${files.length} more prescription${
+                        files.length === 1 ? "" : "s"
+                      }.`,
+                    );
+                  }}
+                />
               </PopoverContent>
             </Popover>
 
@@ -1097,7 +1126,39 @@ function PrescriptionController() {
               </DropdownMenuTrigger>
 
               <DropdownMenuContent>
-                <DropdownMenuItem className="cursor-pointer">
+                <DropdownMenuItem
+                  className="cursor-pointer"
+                  onClick={async () => {
+                    if (prescription === null) {
+                      throw new Error(
+                        "Cannot extract again while the first prescription is loading.",
+                      );
+                    }
+
+                    dispatch({
+                      type: "setShowSkeleton",
+                      value: true,
+                    });
+
+                    const bytes = await readBytes(
+                      state.prescriptions[state.currentIndex]["Image-Path"],
+                    );
+                    const newPrescription = await extractPrescription(
+                      new File([bytes], prescription.name),
+                      workName,
+                      { overwrite: true },
+                    );
+
+                    dispatch({
+                      type: "update",
+                      prescription: { ...newPrescription, status: "seen" },
+                    });
+                    dispatch({
+                      type: "setShowSkeleton",
+                      value: false,
+                    });
+                  }}
+                >
                   <RotateCcw className="text-inherit" />
                   {prescription?.title}
                 </DropdownMenuItem>
@@ -1139,7 +1200,7 @@ function PrescriptionController() {
           </div>
 
           <div className="flex flex-shrink-0 justify-end">
-            <RadioGroup className="flex gap-8">
+            <RadioGroup disabled={state.showSkeleton} className="flex gap-8">
               {AdjudicationDecisionSchema.options.map((option) => (
                 <div key={option.value} className="flex items-center gap-2">
                   <RadioGroupItem value={option.value} id={option.value} />
@@ -1160,8 +1221,11 @@ function PrescriptionController() {
           <div className="flex flex-shrink-0 justify-end">
             <div className="flex items-center gap-2">
               <span className="text-nowrap">Start Over</span>
-              <Checkbox checked={prescription?.startOver} />
-              <Button>
+              <Checkbox
+                disabled={state.showSkeleton}
+                checked={prescription?.startOver}
+              />
+              <Button disabled={state.showSkeleton}>
                 <FileUp />
                 Submit
               </Button>
@@ -1180,10 +1244,10 @@ function PrescriptionController() {
             {state.prescriptions.length > 1 && (
               <div className="ml-8 flex items-center gap-2">
                 <span className="text-nowrap">Continue On Failure</span>
-                <Checkbox defaultChecked />
+                <Checkbox disabled={state.showSkeleton} defaultChecked />
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button>
+                    <Button disabled={state.showSkeleton}>
                       <FileUp className="text-inherit" />
                       Submit Multiple
                       <ChevronDown />
@@ -1216,36 +1280,64 @@ function PrescriptionController() {
 function WorkSpace() {
   const { workName } = Route.useParams();
   const { state, dispatch } = usePage();
+  const prescriptionsRef = useRef<Prescription[]>(state.prescriptions);
+
+  // keep track of the latest prescriptions so we can save them when leaving the page
+  useEffect(() => {
+    prescriptionsRef.current = state.prescriptions;
+  }, [state.prescriptions]);
 
   useEffect(() => {
     let isCancelled = false;
-    dispatch({ type: "setIsLoading", value: true });
+    dispatch({ type: "setIsAddingPrescriptions", value: true });
 
     (async () => {
+      let isShowingSkeleton = true;
       for await (const prescription of loadPrescriptions(workName)) {
         if (isCancelled) break;
+
+        if (isShowingSkeleton) {
+          dispatch({ type: "setShowSkeleton", value: false });
+          isShowingSkeleton = false;
+        }
         dispatch({
           type: "add",
           prescription,
         });
       }
-      dispatch({ type: "setIsLoading", value: false });
-    })();
+      dispatch({ type: "setIsAddingPrescriptions", value: false });
+    })().catch((e) => {
+      error(e);
+      console.error(e);
+      toast.error("Something went wrong while loading prescriptions.");
+    });
 
     return () => {
       isCancelled = true;
+      for (const prescription of prescriptionsRef.current) {
+        savePrescription(prescription).catch((e) => {
+          error(e);
+          console.error(e);
+        });
+      }
       dispatch({ type: "clear" });
     };
-  }, [workName, dispatch]);
+  }, [dispatch, workName]);
 
   return (
     <div className="flex h-full w-full flex-col">
-      {!state.isLoading && state.prescriptions.length === 0 ? (
+      {!state.isAddingPrescriptions && state.prescriptions.length === 0 ? (
         <PrescriptionDropZone
           onDrop={async (files) => {
+            dispatch({ type: "setShowSkeleton", value: true });
+            let showingSkeleton = true;
             for (const file of files) {
               const prescription = await extractPrescription(file, workName);
               dispatch({ type: "add", prescription });
+              if (showingSkeleton) {
+                dispatch({ type: "setShowSkeleton", value: false });
+                showingSkeleton = false;
+              }
               await savePrescription(prescription);
             }
 

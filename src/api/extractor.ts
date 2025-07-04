@@ -108,6 +108,9 @@ const MOCK_PRESCRIPTION: Prescription = {
       Route: "Oral",
       Special_Case: false,
       Additional_Action: "",
+      "Start-Date": DEFAULT_DATE,
+      "End-Date": DEFAULT_DATE,
+      "Sig-Instruction": "Take 1 tablet daily",
     },
   ],
   "Prescription-Date": DEFAULT_DATE,
@@ -125,41 +128,42 @@ const MOCK_PRESCRIPTION: Prescription = {
  */
 export async function extractPrescription(file: File): Promise<Prescription> {
   // TODO: remove mock extraction
+  await new Promise((resolve) => setTimeout(resolve, 3000));
   return PrescriptionSchema.parse({
     ...MOCK_PRESCRIPTION,
     nameType: "Generic Name",
   });
 
-  if (!isAvailable(EXTRACTION_URL)) {
-    throw new NotAvailableError("Extraction API is not available.");
-  }
+  // if (!isAvailable(EXTRACTION_URL)) {
+  //   throw new NotAvailableError("Extraction API is not available.");
+  // }
 
-  const formData = new FormData();
-  formData.append("prescription_file", file);
+  // const formData = new FormData();
+  // formData.append("prescription_file", file);
 
-  let response: Response;
-  try {
-    response = await fetch(EXTRACTION_URL, {
-      method: "POST",
-      body: formData,
-      signal: AbortSignal.timeout(EXTRACTION_TIMEOUT_MS),
-    });
-  } catch (e) {
-    if (e instanceof Error && ["AbortError", "TimeoutError"].includes(e.name)) {
-      throw new NotAvailableError("Extraction API is not available.");
-    }
-    throw e;
-  }
+  // let response: Response;
+  // try {
+  //   response = await fetch(EXTRACTION_URL, {
+  //     method: "POST",
+  //     body: formData,
+  //     signal: AbortSignal.timeout(EXTRACTION_TIMEOUT_MS),
+  //   });
+  // } catch (e) {
+  //   if (e instanceof Error && ["AbortError", "TimeoutError"].includes(e.name)) {
+  //     throw new NotAvailableError("Extraction API is not available.");
+  //   }
+  //   throw e;
+  // }
 
-  raiseForStatus(response);
+  // raiseForStatus(response);
 
-  const json = await response.json();
+  // const json = await response.json();
 
-  return PrescriptionSchema.parse({
-    ...json,
-    nameType:
-      json.GenericName.length > 0 && json.SubstitutionAllowed
-        ? "Generic Name"
-        : "Brand Name",
-  });
+  // return PrescriptionSchema.parse({
+  //   ...json,
+  //   nameType:
+  //     json.GenericName.length > 0 && json.SubstitutionAllowed
+  //       ? "Generic Name"
+  //       : "Brand Name",
+  // });
 }

@@ -10,7 +10,6 @@ import {
   DoctorSchema,
   PrescriptionSchema as BasePrescriptionSchema,
 } from "./extractor";
-import yaml from "yaml";
 import { info } from "@tauri-apps/plugin-log";
 
 const PRESCRIPTION_PDF_FILE_NAME = "sample.pdf";
@@ -120,6 +119,10 @@ export type Prescription = Readonly<z.infer<typeof PrescriptionSchema>>;
  */
 export async function savePrescription(prescription: Prescription) {
   info(`Saving prescription '${prescription.name}'`);
+
+  // TODO: remove
+  await new Promise((resolve) => setTimeout(resolve, 1000));
+
   await FileSystem.writeText(
     await join(prescription.path, "prescription.json"),
     JSON.stringify(prescription, null, 2),
@@ -148,6 +151,9 @@ export async function* loadPrescriptions(
     }
 
     const prescription = await PrescriptionSchema.parseAsync(json);
+
+    // TODO: remove
+    await new Promise((resolve) => setTimeout(resolve, 1000));
 
     yield {
       ...prescription,
