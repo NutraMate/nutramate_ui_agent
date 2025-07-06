@@ -162,9 +162,9 @@ class Patient(RequiredMixin, BaseModel, Replaceable):
         return value.strftime(self._DATETIME_FORMAT)
 
 
-MedicineNameType = Literal[
-    "Brand Name",
-    "Generic Name",
+MedicineSelectBy = Literal[
+    "Generic",
+    "Brand",
 ]
 
 MedicineStatus = Literal[
@@ -180,8 +180,8 @@ class Medicine(RequiredMixin, BaseModel, Replaceable):
 
     brand_name: str = Field(default="", alias="BrandName")
     generic_name: str = Field(default="", alias="GenericName")
-    name_type: MedicineNameType = Field(
-        default=get_args(MedicineNameType)[0], alias="NameType"
+    select_by: MedicineSelectBy = Field(
+        default=get_args(MedicineSelectBy)[0], alias="SelectBy"
     )
     is_substitution_allowed: bool = Field(default=False, alias="SubstitutionAllowed")
 
@@ -228,7 +228,7 @@ class Medicine(RequiredMixin, BaseModel, Replaceable):
     @property
     def name(self) -> str:
         """Medicine name."""
-        return self.brand_name if self.name_type == "Brand Name" else self.generic_name
+        return self.brand_name if self.select_by == "Brand Name" else self.generic_name
 
     @computed_field(alias="Name")
     def _name(self) -> str:
@@ -237,7 +237,7 @@ class Medicine(RequiredMixin, BaseModel, Replaceable):
     @staticmethod
     def get_name_types() -> tuple[str]:
         """Return the name types."""
-        return get_args(MedicineNameType)
+        return get_args(MedicineSelectBy)
 
     @staticmethod
     def get_status_options() -> tuple[str]:

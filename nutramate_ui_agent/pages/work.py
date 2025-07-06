@@ -460,36 +460,36 @@ def Medicines() -> None:  # noqa: C901, PLR0915
 
             with solara.Row(gap=f"calc({Style.gap} * 2)", style=row_style):
                 components.RequiredInputText(
+                    "Drug Name",
+                    label_right_margin="2.0rem",
+                    value=get_item().generic_name,
+                    disabled=is_medicine_disabled or get_item().select_by != "Generic",
+                    outer_label=True,
+                    on_value=lambda value: update_item(generic_name=value),
+                ).meta(ref="medicine_drug_name_text_field")
+
+                components.RequiredInputText(
                     "Brand Name",
-                    label_right_margin="1.8rem",
                     value=get_item().brand_name,
-                    disabled=is_medicine_disabled
-                    or get_item().name_type != "Brand Name",
+                    disabled=is_medicine_disabled or get_item().select_by != "Brand",
                     outer_label=True,
                     on_value=lambda value: update_item(brand_name=value),
                 ).meta(ref="medicine_brand_name_text_field")
-                components.RequiredInputText(
-                    "Generic Name",
-                    value=get_item().generic_name,
-                    disabled=is_medicine_disabled
-                    or get_item().name_type != "Generic Name",
-                    outer_label=True,
-                    on_value=lambda value: update_item(generic_name=value),
-                ).meta(ref="medicine_generic_name_text_field")
 
             with solara.Row(style=row_style):
                 components.Label(
-                    "Search By",
+                    "Select By",
                     right_margin="2.3rem",
                     disabled=is_medicine_disabled,
                 )
                 components.RadioGroup(
                     values=get_item().get_name_types(),
-                    on_value=lambda _, value: update_item(name_type=value),
+                    on_value=lambda _, value: update_item(select_by=value),
                     disabled=is_medicine_disabled,
-                    index=get_item().get_name_types().index(get_item().name_type),
+                    index=get_item().get_name_types().index(get_item().select_by),
                     horizontal=True,
                 ).meta(ref="medicine_search_by_radio_group")
+                rv.Radio(label="Patient's Regular Generic", disabled=True)
 
             with solara.Row(gap=f"calc({Style.gap} * 2)", style=row_style):
                 components.InputText(

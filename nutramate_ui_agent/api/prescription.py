@@ -175,14 +175,14 @@ class Prescription(BaseModel):
             storage.Patient.model_validate(self.patient.model_dump(), by_name=True),
         )
 
-        def get_medicine_name_type(medicine: Medicine) -> storage.MedicineNameType:
+        def get_medicine_select_by(medicine: Medicine) -> storage.MedicineSelectBy:
             if (
                 len(medicine.generic_name.split()) > 0
                 and medicine.is_substitution_allowed
             ):
-                return "Generic Name"
+                return "Generic"
 
-            return "Brand Name"
+            return "Brand"
 
         medicines = changes.pop(
             "medicines",
@@ -191,7 +191,7 @@ class Prescription(BaseModel):
                     m.model_dump(),
                     by_name=True,
                 ).replace(
-                    name_type=get_medicine_name_type(m),
+                    select_by=get_medicine_select_by(m),
                     dispense_in_pack_size=m.is_special_case,
                     is_seen=j == 0,
                 )
