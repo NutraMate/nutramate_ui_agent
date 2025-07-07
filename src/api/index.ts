@@ -1,3 +1,4 @@
+import { fetch } from "@tauri-apps/plugin-http";
 import { APIError, RateLimitError, UnauthorizedError } from "@/api/errors";
 
 export enum HTTP_STATUS {

@@ -20,16 +20,6 @@ export class NotAvailableError extends APIError {
 }
 
 /**
- * Thrown when extracting a prescription from an image failed.
- */
-export class PrescriptionError extends APIError {
-  constructor(message: string) {
-    super(message);
-    this.name = "PrescriptionError";
-  }
-}
-
-/**
  * Thrown when a rate limit is exceeded.
  */
 export class RateLimitError extends APIError {
@@ -40,12 +30,12 @@ export class RateLimitError extends APIError {
 }
 
 /**
- * Thrown when the Kroll automation failed.
+ * Thrown when the agent automation failed.
  */
-export class KrollError extends APIError {
+export class AgentError extends APIError {
   constructor(message: string) {
     super(message);
-    this.name = "KrollError";
+    this.name = "AgentError";
   }
 }
 

@@ -105,6 +105,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Tooltip, TooltipContent } from "@/components/ui/tooltip";
 import { TooltipTrigger } from "@radix-ui/react-tooltip";
+import { upload } from "@/api/agent";
+import { AgentError } from "@/api/errors";
 
 export const Route = createFileRoute("/(authenticated)/workspace/$workName")({
   component: Page,
@@ -1125,6 +1127,34 @@ function SubmitController() {
     return allDisabledReason;
   }, [state.prescriptions, allDisabledReason]);
 
+  async function submit(index: number) {
+    if (prescription === null) {
+      throw new Error("Cannot submit when the first prescription is loading.");
+    }
+
+    if (index < 0 || index > state.prescriptions.length - 1) {
+      throw new Error(
+        `Index out of bounds: ${index} for length ${state.prescriptions.length}`,
+      );
+    }
+
+    try {
+      await upload(state.prescriptions[index]);
+    } catch (e) {
+      console.error(e);
+      if (e instanceof AgentError) {
+        toast.error(e.message);
+        return;
+      }
+      toast.error(
+        `Something went wrong while submitting prescription '${state.prescriptions[index].title}'. Please try again later.`,
+      );
+      error(
+        `Prescription submission failed for '${state.prescriptions[index].title}': ${e}`,
+      );
+    }
+  }
+
   return (
     <div className="flex flex-shrink-0 justify-end">
       <div className="flex items-center gap-2">
@@ -1155,6 +1185,13 @@ function SubmitController() {
                   state.showSkeleton ||
                   !!missingRequiredFieldMessages[state.currentIndex]
                 }
+                onClick={() => {
+                  if (prescription === null) {
+                    throw new Error(
+                      "Cannot submit when the first prescription is loading.",
+                    );
+                  }
+                }}
               >
                 <FileUp />
                 Submit
@@ -1267,22 +1304,21 @@ function PrescriptionController() {
                   onDrop={async (files) => {
                     dispatch({ type: "setShowSkeleton", value: true });
                     dispatch({ type: "setIsAddingPrescriptions", value: true });
+
+                    let i = 0;
                     for (const file of files) {
-                      let prescription: Prescription;
-                      try {
-                        prescription = await extractPrescription(
-                          file,
-                          workName,
-                        );
-                      } catch (e) {
-                        error(`Failed to extract prescription: ${e}`);
-                        console.error(e);
-                        return;
-                      }
+                      const prescription: Prescription = {
+                        ...(await extractPrescription(file, workName)),
+                        status: i === 0 ? "seen" : "notSeen",
+                      };
 
                       dispatch({ type: "add", prescription });
+
+                      if (i === 0) {
+                        dispatch({ type: "setShowSkeleton", value: false });
+                      }
+                      i++;
                     }
-                    dispatch({ type: "setShowSkeleton", value: false });
                     dispatch({
                       type: "setIsAddingPrescriptions",
                       value: false,
@@ -1590,14 +1626,20 @@ function WorkSpace() {
           onDrop={async (files) => {
             dispatch({ type: "setShowSkeleton", value: true });
             dispatch({ type: "setIsAddingPrescriptions", value: true });
-            let isShowingSkeleton = true;
+            let i = 0;
             for (const file of files) {
               const prescription = await extractPrescription(file, workName);
-              dispatch({ type: "add", prescription });
-              if (isShowingSkeleton) {
+              dispatch({
+                type: "add",
+                prescription: {
+                  ...prescription,
+                  status: i === 0 ? "seen" : "notSeen",
+                },
+              });
+              if (i === 0) {
                 dispatch({ type: "setShowSkeleton", value: false });
-                isShowingSkeleton = false;
               }
+              i++;
             }
 
             dispatch({ type: "setIsAddingPrescriptions", value: false });

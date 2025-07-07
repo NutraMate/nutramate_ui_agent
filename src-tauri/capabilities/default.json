@@ -13,6 +13,11 @@
     "fs:allow-appdata-write-recursive",
     "fs:allow-appdata-meta-recursive",
     "log:default",
-    "process:default"
+    "process:default",
+    "http:default",
+    {
+      "identifier": "http:default",
+      "allow": [{ "url": "https://*:*" }, {"url": "http://*:*"}]
+    }
   ]
 }

@@ -9,8 +9,11 @@ import {
   MedicineSchema as BaseMedicineSchema,
   DoctorSchema,
   PrescriptionSchema as BasePrescriptionSchema,
+  Prescription as BasePrescription,
 } from "./extractor";
-import { info } from "@tauri-apps/plugin-log";
+import { error, info } from "@tauri-apps/plugin-log";
+import { NotAvailableError, RateLimitError, UnauthorizedError } from "./errors";
+import { toast } from "sonner";
 
 const PRESCRIPTION_PDF_FILE_NAME = "sample.pdf";
 
@@ -307,7 +310,7 @@ export async function getStoragePath(): Promise<string> {
   return storagePath;
 }
 
-interface ExtractPrescriptionOptions {
+export interface ExtractPrescriptionOptions {
   overwrite?: boolean;
 }
 export async function extractPrescription(
@@ -319,8 +322,39 @@ export async function extractPrescription(
 
   const { overwrite = false } = options ?? {};
 
-  const rawPrescription = await extractRawPrescription(file);
-  const { PDF, ...rawPrescriptionWithoutPdf } = rawPrescription;
+  let rawPrescription: BasePrescription;
+  try {
+    rawPrescription = await extractRawPrescription(file);
+  } catch (e) {
+    if (e instanceof UnauthorizedError) {
+      throw e;
+    }
+
+    rawPrescription = BasePrescriptionSchema.parse({});
+
+    if (e instanceof NotAvailableError) {
+      toast.error(
+        "Our server is currently not available. Please try again later.",
+      );
+    } else if (e instanceof RateLimitError) {
+      toast.error(
+        "You have reached the maximum number of prescriptions per day. Please try again tomorrow.",
+      );
+    } else {
+      toast.error(
+        `Something went wrong while extracting prescription '${file.name}'. Please try again later.`,
+      );
+      error(`Prescription extraction failed for '${file.name}': ${e}`);
+      console.error(e);
+    }
+  }
+  const { PDF, ...rawPrescriptionWithoutPdf } = {
+    ...rawPrescription,
+    nameType:
+      rawPrescription.GenericName && rawPrescription.SubstitutionAllowed
+        ? "Generic Name"
+        : "Brand Name",
+  };
 
   let prescriptionPath = await getPrescriptionPath(workName, file.name);
   if (!overwrite && (await FileSystem.exists(prescriptionPath))) {
