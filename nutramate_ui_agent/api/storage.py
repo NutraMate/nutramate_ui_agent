@@ -228,7 +228,7 @@ class Medicine(RequiredMixin, BaseModel, Replaceable):
     @property
     def name(self) -> str:
         """Medicine name."""
-        return self.brand_name if self.select_by == "Brand Name" else self.generic_name
+        return self.brand_name if self.select_by == "Brand" else self.generic_name
 
     @computed_field(alias="Name")
     def _name(self) -> str:
@@ -441,10 +441,6 @@ class Data(RequiredMixin, BaseModel, Replaceable):
         """Delete data from work."""
         shutil.rmtree(self.path)
         logger.info("Data %s deleted: %s", self.title, self.path)
-
-
-def _is_empty(path: Path) -> bool:
-    return not any(path.glob("*"))
 
 
 def _get_path(name: str) -> Path:
