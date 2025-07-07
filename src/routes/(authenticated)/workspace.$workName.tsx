@@ -10,13 +10,11 @@ import {
   extractPrescription,
   loadPrescriptions,
   type Medicine,
-  type MedicineNameType,
   MedicineSchema,
   type MedicineStatus,
   MedicineStatusSchema,
   type Patient,
   type Prescription,
-  PrescriptionSchema,
   type PrescriptionStatus,
   savePrescription,
 } from "@/api/storage";
@@ -230,6 +228,7 @@ function reducer(state: State, action: Action): State {
         ...state,
         prescriptions: newPrescriptions,
         currentIndex: newCurrentIndex,
+        currentMedicineIndex: 0,
       };
     }
     case "deleteAll":
@@ -287,6 +286,7 @@ function reducer(state: State, action: Action): State {
           ...state.prescriptions.slice(prevIndex + 1),
         ],
         currentIndex: prevIndex,
+        currentMedicineIndex: 0,
       };
     }
     case "prevMedicine": {
@@ -338,6 +338,7 @@ function reducer(state: State, action: Action): State {
           ...state.prescriptions.slice(nextIndex + 1),
         ],
         currentIndex: nextIndex,
+        currentMedicineIndex: 0,
       };
     }
     case "nextMedicine": {
