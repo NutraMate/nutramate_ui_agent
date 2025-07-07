@@ -1138,21 +1138,49 @@ function SubmitController() {
       );
     }
 
+    const p = state.prescriptions[index];
+    const promise = savePrescription(p);
+    toast.promise(promise, {
+      loading: "Saving prescription...",
+      error: `Something went wrong while saving prescription '${state.prescriptions[index].title}'.`,
+    });
+
     try {
-      await upload(state.prescriptions[index]);
+      await promise;
+    } catch (e) {
+      error(`Saving prescription failed: ${e}`);
+      console.error(e);
+      throw e;
+    }
+
+    try {
+      await upload(p);
     } catch (e) {
       console.error(e);
+      dispatch({
+        type: "update",
+        prescription: { ...p, status: "failed", agentError: `${e}` },
+      });
+
       if (e instanceof AgentError) {
         toast.error(e.message);
         return;
       }
       toast.error(
-        `Something went wrong while submitting prescription '${state.prescriptions[index].title}'. Please try again later.`,
+        `Something went wrong while submitting prescription '${state.prescriptions[index].title}'.`,
       );
       error(
         `Prescription submission failed for '${state.prescriptions[index].title}': ${e}`,
       );
+      return;
     }
+    dispatch({
+      type: "update",
+      prescription: { ...p, status: "success", agentError: null },
+    });
+    toast.success(
+      `Successfully submitted prescription '${state.prescriptions[index].title}'.`,
+    );
   }
 
   return (
@@ -1191,6 +1219,7 @@ function SubmitController() {
                       "Cannot submit when the first prescription is loading.",
                     );
                   }
+                  submit(state.currentIndex);
                 }}
               >
                 <FileUp />
