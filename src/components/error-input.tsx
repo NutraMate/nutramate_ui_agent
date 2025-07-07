@@ -1,6 +1,6 @@
 "use client";
 
-import { type ComponentProps, useState, useEffect } from "react";
+import { type ComponentProps, useState, useEffect, useRef } from "react";
 import { Input as ShadcnInput } from "@/components/ui/input";
 import { AlertCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -14,27 +14,32 @@ export default function ErrorInput({
   error,
   preserveErrorSpace,
   required,
+  value,
   onChange,
   onBlur,
   className,
   ...props
 }: ErrorInput) {
-  const [errorText, setErrorText] = useState(error);
-  const [prevErrorText, setPrevErrorText] = useState(error);
+  const [inputValue, setInputValue] = useState<typeof value>(value);
+  const [errorText, setErrorText] = useState<string | undefined>(error);
+  const [prevErrorText, setPrevErrorText] = useState<string | undefined>(
+    undefined,
+  );
 
-  function setRequiredErrorText(target: HTMLInputElement) {
-    if (!required || error || target.value.trim() !== "") {
-      setErrorText(error);
-      return;
-    }
-
-    setErrorText("This field is required.");
-  }
+  // Sync local value with external value prop
+  useEffect(() => {
+    setInputValue(value);
+  }, [value]);
 
   useEffect(() => {
+    if (required && !inputValue) {
+      setErrorText("This field is required.");
+      return;
+    }
     setErrorText(error);
-  }, [error]);
+  }, [error, required, inputValue]);
 
+  // Store previous error for animation fallback
   useEffect(() => {
     if (errorText) {
       setPrevErrorText(errorText);
@@ -45,6 +50,7 @@ export default function ErrorInput({
     <div className="w-full">
       <div className="relative">
         <ShadcnInput
+          value={inputValue}
           className={cn(
             "transition-colors duration-200",
             errorText && "border-destructive focus-visible:ring-destructive",
@@ -52,12 +58,8 @@ export default function ErrorInput({
           )}
           required={required}
           onChange={(e) => {
-            setRequiredErrorText(e.target);
+            setInputValue(e.target.value);
             onChange?.(e);
-          }}
-          onBlur={(e) => {
-            setRequiredErrorText(e.target);
-            onBlur?.(e);
           }}
           {...props}
         />
@@ -77,7 +79,6 @@ export default function ErrorInput({
       >
         <div className="flex transform items-center gap-1 text-destructive text-sm">
           <AlertCircle className="h-3 w-3" />
-          {/* We need prevErrorText so that the text doesn't disappear while showing the animation */}
           {errorText || prevErrorText}
         </div>
       </div>

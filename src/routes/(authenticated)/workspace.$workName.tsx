@@ -751,10 +751,7 @@ function MedicineDetailsInput() {
         min="0"
         value={medicine?.Quantity}
         onChange={(e) =>
-          update(
-            "Quantity",
-            e.target.value === "" ? 0 : parseInt(e.target.value),
-          )
+          update("Quantity", e.target.value === "" ? 0 : e.target.valueAsNumber)
         }
       />
       <div className="ml-3">
@@ -766,12 +763,8 @@ function MedicineDetailsInput() {
         type="number"
         min="0"
         value={medicine?.Refills}
-        required
         onChange={(e) =>
-          update(
-            "Refills",
-            e.target.value === "" ? 0 : parseInt(e.target.value),
-          )
+          update("Refills", e.target.value === "" ? 0 : e.target.valueAsNumber)
         }
       />
       <div className="ml-3 text-nowrap">
