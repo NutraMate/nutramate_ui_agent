@@ -1449,12 +1449,15 @@ def Page(work_name: str) -> None:
 
         is_loading_finished.value = False
 
-        for data in data_loader.value:
+        for i, data in enumerate(data_loader.value):
             if is_loading_finished.value:
                 break
 
             with data_lock:
-                loaded_data.value = [*loaded_data.value, data]
+                loaded_data.value = [
+                    *loaded_data.value,
+                    data.replace(is_seen=data.is_seen or i == 0),
+                ]
 
         is_loading_finished.value = True
 
