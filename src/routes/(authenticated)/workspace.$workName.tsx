@@ -1092,7 +1092,7 @@ function SubmitController() {
   const { state, dispatch, prescription } = usePage();
   const [continueOnFailure, setContinueOnFailure] = useState(true);
 
-  const submitDisabledReasons = useMemo(
+  const missingRequiredFieldMessages = useMemo(
     () =>
       state.prescriptions.map((prescription) =>
         areRequiredFieldsFilled(prescription)
@@ -1101,6 +1101,29 @@ function SubmitController() {
       ),
     [state.prescriptions],
   );
+
+  const allDisabledReason = useMemo(
+    () => missingRequiredFieldMessages.filter(Boolean)[0] || null,
+    [missingRequiredFieldMessages],
+  );
+
+  const notSubmittedDisableReason = useMemo(() => {
+    if (
+      state.prescriptions
+        .map((p) => p.status === "success" || p.status === "failed")
+        .every(Boolean)
+    ) {
+      return "All prescriptions have been submitted.";
+    }
+    return allDisabledReason;
+  }, [state.prescriptions, allDisabledReason]);
+
+  const failedDisabledReason = useMemo(() => {
+    if (state.prescriptions.map((p) => p.status !== "failed").every(Boolean)) {
+      return "There are no prescriptions that have failed to submit.";
+    }
+    return allDisabledReason;
+  }, [state.prescriptions, allDisabledReason]);
 
   return (
     <div className="flex flex-shrink-0 justify-end">
@@ -1130,7 +1153,7 @@ function SubmitController() {
               <Button
                 disabled={
                   state.showSkeleton ||
-                  !!submitDisabledReasons[state.currentIndex]
+                  !!missingRequiredFieldMessages[state.currentIndex]
                 }
               >
                 <FileUp />
@@ -1138,9 +1161,9 @@ function SubmitController() {
               </Button>
             </span>
           </TooltipTrigger>
-          {prescription && submitDisabledReasons[state.currentIndex] && (
+          {prescription && missingRequiredFieldMessages[state.currentIndex] && (
             <TooltipContent>
-              {submitDisabledReasons[state.currentIndex]}
+              {missingRequiredFieldMessages[state.currentIndex]}
             </TooltipContent>
           )}
         </Tooltip>
@@ -1174,18 +1197,47 @@ function SubmitController() {
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent>
-              <DropdownMenuItem>
-                <FileUp />
-                Not Submitted
-              </DropdownMenuItem>
-              <DropdownMenuItem>
-                <FileUp />
-                Failed
-              </DropdownMenuItem>
-              <DropdownMenuItem>
-                <FileUp />
-                All
-              </DropdownMenuItem>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span>
+                    <DropdownMenuItem disabled={!!notSubmittedDisableReason}>
+                      <FileUp />
+                      Not Submitted
+                    </DropdownMenuItem>
+                  </span>
+                </TooltipTrigger>
+                {notSubmittedDisableReason && (
+                  <TooltipContent>{notSubmittedDisableReason}</TooltipContent>
+                )}
+              </Tooltip>
+
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span>
+                    <DropdownMenuItem disabled={!!failedDisabledReason}>
+                      <FileUp />
+                      Failed
+                    </DropdownMenuItem>
+                  </span>
+                </TooltipTrigger>
+                {failedDisabledReason && (
+                  <TooltipContent>{failedDisabledReason}</TooltipContent>
+                )}
+              </Tooltip>
+
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span>
+                    <DropdownMenuItem disabled={!!allDisabledReason}>
+                      <FileUp />
+                      All
+                    </DropdownMenuItem>
+                  </span>
+                </TooltipTrigger>
+                {allDisabledReason && (
+                  <TooltipContent>{allDisabledReason}</TooltipContent>
+                )}
+              </Tooltip>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>

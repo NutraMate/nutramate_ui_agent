@@ -1,6 +1,6 @@
 "use client";
 
-import { type ComponentProps, useState, useEffect, useRef } from "react";
+import { type ComponentProps, useState, useEffect } from "react";
 import { Input as ShadcnInput } from "@/components/ui/input";
 import { AlertCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
