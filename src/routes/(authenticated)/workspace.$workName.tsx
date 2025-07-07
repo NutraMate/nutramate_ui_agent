@@ -1138,6 +1138,8 @@ function SubmitController() {
       );
     }
 
+    dispatch({ type: "navigate", index });
+
     const p = state.prescriptions[index];
     const promise = savePrescription(p);
     toast.promise(promise, {
@@ -1149,14 +1151,12 @@ function SubmitController() {
       await promise;
     } catch (e) {
       error(`Saving prescription failed: ${e}`);
-      console.error(e);
       throw e;
     }
 
     try {
       await upload(p);
     } catch (e) {
-      console.error(e);
       dispatch({
         type: "update",
         prescription: { ...p, status: "failed", agentError: `${e}` },
@@ -1164,7 +1164,7 @@ function SubmitController() {
 
       if (e instanceof AgentError) {
         toast.error(e.message);
-        return;
+        throw e;
       }
       toast.error(
         `Something went wrong while submitting prescription '${state.prescriptions[index].title}'.`,
@@ -1172,7 +1172,7 @@ function SubmitController() {
       error(
         `Prescription submission failed for '${state.prescriptions[index].title}': ${e}`,
       );
-      return;
+      throw e;
     }
     dispatch({
       type: "update",
@@ -1213,13 +1213,13 @@ function SubmitController() {
                   state.showSkeleton ||
                   !!missingRequiredFieldMessages[state.currentIndex]
                 }
-                onClick={() => {
+                onClick={async () => {
                   if (prescription === null) {
                     throw new Error(
                       "Cannot submit when the first prescription is loading.",
                     );
                   }
-                  submit(state.currentIndex);
+                  await submit(state.currentIndex);
                 }}
               >
                 <FileUp />
@@ -1266,7 +1266,25 @@ function SubmitController() {
               <Tooltip>
                 <TooltipTrigger asChild>
                   <span>
-                    <DropdownMenuItem disabled={!!notSubmittedDisableReason}>
+                    <DropdownMenuItem
+                      disabled={!!notSubmittedDisableReason}
+                      onClick={async () => {
+                        for (let i = 0; i < state.prescriptions.length; i++) {
+                          const p = state.prescriptions[i];
+                          if (p.status === "failed" || p.status === "success") {
+                            continue;
+                          }
+                          try {
+                            await submit(i);
+                          } catch (e) {
+                            console.error(e);
+                            if (!continueOnFailure) {
+                              return;
+                            }
+                          }
+                        }
+                      }}
+                    >
                       <FileUp />
                       Not Submitted
                     </DropdownMenuItem>
@@ -1280,7 +1298,25 @@ function SubmitController() {
               <Tooltip>
                 <TooltipTrigger asChild>
                   <span>
-                    <DropdownMenuItem disabled={!!failedDisabledReason}>
+                    <DropdownMenuItem
+                      disabled={!!failedDisabledReason}
+                      onClick={async () => {
+                        for (let i = 0; i < state.prescriptions.length; i++) {
+                          const p = state.prescriptions[i];
+                          if (p.status !== "failed") {
+                            continue;
+                          }
+                          try {
+                            await submit(i);
+                          } catch (e) {
+                            console.error(e);
+                            if (!continueOnFailure) {
+                              return;
+                            }
+                          }
+                        }
+                      }}
+                    >
                       <FileUp />
                       Failed
                     </DropdownMenuItem>
@@ -1294,7 +1330,21 @@ function SubmitController() {
               <Tooltip>
                 <TooltipTrigger asChild>
                   <span>
-                    <DropdownMenuItem disabled={!!allDisabledReason}>
+                    <DropdownMenuItem
+                      disabled={!!allDisabledReason}
+                      onClick={async () => {
+                        for (let i = 0; i < state.prescriptions.length; i++) {
+                          try {
+                            await submit(i);
+                          } catch (e) {
+                            console.error(e);
+                            if (!continueOnFailure) {
+                              return;
+                            }
+                          }
+                        }
+                      }}
+                    >
                       <FileUp />
                       All
                     </DropdownMenuItem>
