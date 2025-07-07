@@ -463,15 +463,15 @@ def Medicines() -> None:  # noqa: C901, PLR0915
                     "Drug Name",
                     label_right_margin="2.0rem",
                     value=get_item().generic_name,
-                    disabled=is_medicine_disabled or get_item().select_by != "Generic",
+                    disabled=is_medicine_disabled,
                     outer_label=True,
                     on_value=lambda value: update_item(generic_name=value),
                 ).meta(ref="medicine_drug_name_text_field")
 
                 components.RequiredInputText(
-                    "Brand Name",
+                    "Rx Name",
                     value=get_item().brand_name,
-                    disabled=is_medicine_disabled or get_item().select_by != "Brand",
+                    disabled=is_medicine_disabled,
                     outer_label=True,
                     on_value=lambda value: update_item(brand_name=value),
                 ).meta(ref="medicine_brand_name_text_field")
