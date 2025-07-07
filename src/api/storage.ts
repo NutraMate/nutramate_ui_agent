@@ -9,7 +9,7 @@ import {
   MedicineSchema as BaseMedicineSchema,
   DoctorSchema,
   PrescriptionSchema as BasePrescriptionSchema,
-  Prescription as BasePrescription,
+  type Prescription as BasePrescription,
 } from "./extractor";
 import { error, info } from "@tauri-apps/plugin-log";
 import { NotAvailableError, RateLimitError, UnauthorizedError } from "./errors";
@@ -311,7 +311,7 @@ export async function getStoragePath(): Promise<string> {
 }
 
 export interface ExtractPrescriptionOptions {
-  overwrite?: boolean;
+  reExtract?: boolean;
 }
 export async function extractPrescription(
   file: File,
@@ -320,11 +320,18 @@ export async function extractPrescription(
 ): Promise<Prescription> {
   info(`Extracting prescription '${file.name}'`);
 
-  const { overwrite = false } = options ?? {};
+  const { reExtract = false } = options ?? {};
+
+  let newFile = file;
+  if (reExtract) {
+    newFile = new File([file], PRESCRIPTION_PDF_FILE_NAME, {
+      type: "application/pdf",
+    });
+  }
 
   let rawPrescription: BasePrescription;
   try {
-    rawPrescription = await extractRawPrescription(file);
+    rawPrescription = await extractRawPrescription(newFile);
   } catch (e) {
     if (e instanceof UnauthorizedError) {
       throw e;
@@ -350,37 +357,41 @@ export async function extractPrescription(
   }
   const { PDF, ...rawPrescriptionWithoutPdf } = {
     ...rawPrescription,
-    nameType:
-      rawPrescription.GenericName && rawPrescription.SubstitutionAllowed
-        ? "Generic Name"
-        : "Brand Name",
+    "Medicine-Details": rawPrescription["Medicine-Details"].map((m, i) => ({
+      ...m,
+      isSeen: i === 0,
+      nameType:
+        m.GenericName && m.SubstitutionAllowed ? "Generic Name" : "Brand Name",
+    })),
   };
 
   let prescriptionPath = await getPrescriptionPath(workName, file.name);
-  if (!overwrite && (await FileSystem.exists(prescriptionPath))) {
+  if (!reExtract && (await FileSystem.exists(prescriptionPath))) {
     prescriptionPath = await invoke("get_unique_path", {
       path: prescriptionPath,
     });
   }
 
-  await FileSystem.mkdir(prescriptionPath, true, true);
-
-  await FileSystem.writeBytes(
-    await join(prescriptionPath, file.name),
-    new Uint8Array(await file.arrayBuffer()),
-  );
-
-  await FileSystem.writeText(
-    await join(prescriptionPath, "extraction.json"),
-    JSON.stringify(rawPrescriptionWithoutPdf, null, 2),
-  );
-
   const imagePath = await join(prescriptionPath, PRESCRIPTION_PDF_FILE_NAME);
 
-  await FileSystem.writeBytes(
-    imagePath,
-    await invoke("decode_base64", { data: PDF }),
-  );
+  if (!reExtract) {
+    await FileSystem.mkdir(prescriptionPath, true, true);
+
+    await FileSystem.writeBytes(
+      await join(prescriptionPath, file.name),
+      new Uint8Array(await file.arrayBuffer()),
+    );
+
+    await FileSystem.writeText(
+      await join(prescriptionPath, "extraction.json"),
+      JSON.stringify(rawPrescriptionWithoutPdf, null, 2),
+    );
+
+    await FileSystem.writeBytes(
+      imagePath,
+      await invoke("decode_base64", { data: PDF }),
+    );
+  }
 
   return PrescriptionSchema.parseAsync({
     ...rawPrescription,

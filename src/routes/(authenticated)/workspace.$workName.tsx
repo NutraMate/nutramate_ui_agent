@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import PrescriptionDropZone from "@/components/prescription-drop-zone";
+import PrescriptionUploader from "@/components/prescription-uploader";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
 import {
@@ -1300,24 +1300,17 @@ function PrescriptionController() {
                 </Button>
               </PopoverTrigger>
               <PopoverContent className="w-full">
-                <PrescriptionDropZone
+                <PrescriptionUploader
                   onDrop={async (files) => {
-                    dispatch({ type: "setShowSkeleton", value: true });
                     dispatch({ type: "setIsAddingPrescriptions", value: true });
 
-                    let i = 0;
                     for (const file of files) {
-                      const prescription: Prescription = {
-                        ...(await extractPrescription(file, workName)),
-                        status: i === 0 ? "seen" : "notSeen",
-                      };
+                      const prescription = await extractPrescription(
+                        file,
+                        workName,
+                      );
 
                       dispatch({ type: "add", prescription });
-
-                      if (i === 0) {
-                        dispatch({ type: "setShowSkeleton", value: false });
-                      }
-                      i++;
                     }
                     dispatch({
                       type: "setIsAddingPrescriptions",
@@ -1357,7 +1350,7 @@ function PrescriptionController() {
                     const newPrescription = await extractPrescription(
                       new File([bytes], prescription.name),
                       workName,
-                      { overwrite: true },
+                      { reExtract: true },
                     );
 
                     dispatch({
@@ -1396,7 +1389,7 @@ function PrescriptionController() {
                           ...(await extractPrescription(
                             new File([bytes], p.name),
                             workName,
-                            { overwrite: true },
+                            { reExtract: true },
                           )),
                           status: i === 0 ? "seen" : "notSeen",
                         };
@@ -1622,7 +1615,7 @@ function WorkSpace() {
         </AlertDialogContent>
       </AlertDialog>
       {!state.isAddingPrescriptions && state.prescriptions.length === 0 ? (
-        <PrescriptionDropZone
+        <PrescriptionUploader
           onDrop={async (files) => {
             dispatch({ type: "setShowSkeleton", value: true });
             dispatch({ type: "setIsAddingPrescriptions", value: true });

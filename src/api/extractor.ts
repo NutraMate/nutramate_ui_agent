@@ -66,7 +66,7 @@ export const PrescriptionSchema = z.object({
   PDF: z.string().default(""),
 });
 
-type Prescription = z.infer<typeof PrescriptionSchema>;
+export type Prescription = z.infer<typeof PrescriptionSchema>;
 
 /**
  * Extracts a prescription from a given image file using the extraction API.
