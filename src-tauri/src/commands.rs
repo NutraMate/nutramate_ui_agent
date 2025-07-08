@@ -1,3 +1,4 @@
+use base64::Engine as _;
 use std::ffi::OsString;
 use std::path::PathBuf;
 use tauri::ipc::Response;
@@ -113,7 +114,7 @@ pub async fn copy_directory(src: String, dst: String) -> Result<(), String> {
 
 #[tauri::command]
 pub fn decode_base64(data: String) -> Result<Response, String> {
-    let data = base64::decode(data);
+    let data = base64::engine::general_purpose::STANDARD.decode(data);
 
     match data {
         Ok(data) => Ok(Response::new(data)),

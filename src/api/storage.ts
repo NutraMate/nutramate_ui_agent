@@ -52,7 +52,7 @@ export const MedicineSchema = BaseMedicineSchema.extend({
     MedicineStatusSchema.options[0].value,
   ),
   Disp_In_Pack_Size: z.boolean().default(false),
-  isSeen: z.boolean().default(false),
+  isReviewed: z.boolean().default(false),
 }).transform((obj) => {
   return {
     ...obj,
@@ -70,8 +70,8 @@ export const AdjudicationDecisionSchema = z.union([
 ]);
 
 export const PrescriptionStatusSchema = z.union([
-  z.literal("notSeen"),
-  z.literal("seen"),
+  z.literal("notReviewed"),
+  z.literal("reviewed"),
   z.literal("failed"),
   z.literal("success"),
 ]);
@@ -105,7 +105,7 @@ export const PrescriptionSchema = BasePrescriptionSchema.omit({
       ...obj,
       "Medicine-Details": obj["Medicine-Details"].map((medicine, i) => ({
         ...medicine,
-        isSeen: medicine.isSeen || i === 0,
+        isReviewed: medicine.isReviewed || i === 0,
       })),
       name,
       title: `${obj["Patient-Details"].fullName()} (${name})`,
@@ -162,18 +162,26 @@ export async function* loadPrescriptions(
       json = JSON.parse(await FileSystem.readText(filePath));
     }
 
-    const prescription = await PrescriptionSchema.parseAsync(json);
+    const prescription = await PrescriptionSchema.parseAsync({
+      ...json,
+      "Image-Path": imagePath,
+    });
 
     // TODO: remove
     await new Promise((resolve) => setTimeout(resolve, 1000));
 
     yield {
       ...prescription,
-      "Image-Path": imagePath,
       status:
-        i === 0 && prescription.status === "notSeen"
-          ? "seen"
+        i === 0 && prescription.status === "notReviewed"
+          ? "reviewed"
           : prescription.status,
+      "Medicine-Details": prescription["Medicine-Details"].map(
+        (medicine, i) => ({
+          ...medicine,
+          isReviewed: medicine.isReviewed || i === 0,
+        }),
+      ),
     };
     i++;
   }

@@ -221,8 +221,8 @@ function reducer(state: State, action: Action): State {
       const updatedPrescription = {
         ...newPrescriptions[newCurrentIndex],
         status:
-          newPrescriptions[newCurrentIndex].status === "notSeen"
-            ? "seen"
+          newPrescriptions[newCurrentIndex].status === "notReviewed"
+            ? "reviewed"
             : newPrescriptions[newCurrentIndex].status,
       };
 
@@ -238,7 +238,7 @@ function reducer(state: State, action: Action): State {
     case "deleteAll":
       return { ...initialState, isAddingPrescriptions: false };
     case "deleteMedicine": {
-      const newMedicines = [
+      const newMedicines: Medicine[] = [
         ...state.prescriptions[state.currentIndex]["Medicine-Details"].slice(
           0,
           action.index,
@@ -283,8 +283,8 @@ function reducer(state: State, action: Action): State {
           {
             ...state.prescriptions[prevIndex],
             status:
-              state.prescriptions[prevIndex].status === "notSeen"
-                ? "seen"
+              state.prescriptions[prevIndex].status === "notReviewed"
+                ? "reviewed"
                 : state.prescriptions[prevIndex].status,
           },
           ...state.prescriptions.slice(prevIndex + 1),
@@ -299,10 +299,10 @@ function reducer(state: State, action: Action): State {
         return state;
       }
       const currentPrescription = state.prescriptions[state.currentIndex];
-      const nextIndex = state.currentMedicineIndex - 1;
-      const nextMedicine = {
-        ...currentPrescription["Medicine-Details"][nextIndex],
-        isSeen: true,
+      const prevIndex = state.currentMedicineIndex - 1;
+      const prevMedicine: Medicine = {
+        ...currentPrescription["Medicine-Details"][prevIndex],
+        isReviewed: true,
       };
       return {
         ...state,
@@ -311,14 +311,14 @@ function reducer(state: State, action: Action): State {
           {
             ...currentPrescription,
             "Medicine-Details": [
-              ...currentPrescription["Medicine-Details"].slice(0, nextIndex),
-              nextMedicine,
-              ...currentPrescription["Medicine-Details"].slice(nextIndex + 1),
+              ...currentPrescription["Medicine-Details"].slice(0, prevIndex),
+              prevMedicine,
+              ...currentPrescription["Medicine-Details"].slice(prevIndex + 1),
             ],
           },
           ...state.prescriptions.slice(state.currentIndex + 1),
         ],
-        currentMedicineIndex: nextIndex,
+        currentMedicineIndex: prevIndex,
       };
     }
     case "next": {
@@ -335,8 +335,8 @@ function reducer(state: State, action: Action): State {
           {
             ...state.prescriptions[nextIndex],
             status:
-              state.prescriptions[nextIndex].status === "notSeen"
-                ? "seen"
+              state.prescriptions[nextIndex].status === "notReviewed"
+                ? "reviewed"
                 : state.prescriptions[nextIndex].status,
           },
           ...state.prescriptions.slice(nextIndex + 1),
@@ -356,9 +356,9 @@ function reducer(state: State, action: Action): State {
         return state;
       }
       const nextIndex = state.currentMedicineIndex + 1;
-      const nextMedicine = {
+      const nextMedicine: Medicine = {
         ...currentPrescription["Medicine-Details"][nextIndex],
-        isSeen: true,
+        isReviewed: true,
       };
       return {
         ...state,
@@ -391,8 +391,8 @@ function reducer(state: State, action: Action): State {
           {
             ...state.prescriptions[action.index],
             status:
-              state.prescriptions[action.index].status === "notSeen"
-                ? "seen"
+              state.prescriptions[action.index].status === "notReviewed"
+                ? "reviewed"
                 : state.prescriptions[action.index].status,
           },
           ...state.prescriptions.slice(action.index + 1),
@@ -1009,17 +1009,17 @@ function MedicineInput() {
 }
 
 const prescriptionStatusColor: Record<PrescriptionStatus, string> = {
-  notSeen:
+  notReviewed:
     "!border-yellow-600 dark:!border-yellow-200 !text-yellow-600 dark:!text-yellow-200",
-  seen: "",
+  reviewed: "",
   success:
     "!border-green-600 dark:!border-green-200 !text-green-600 dark:!text-green-200",
   failed: "!border-destructive !text-destructive",
 };
 
 const prescriptionStatusIcon: Record<PrescriptionStatus, LucideIcon> = {
-  notSeen: EyeClosed,
-  seen: Eye,
+  notReviewed: EyeClosed,
+  reviewed: Eye,
   success: Check,
   failed: X,
 };
@@ -1121,7 +1121,7 @@ function SubmitController() {
   const medicineNotReviewedMessages = useMemo(
     () =>
       state.prescriptions.map((p) => {
-        if (p["Medicine-Details"].some((m) => !m.isSeen)) {
+        if (p["Medicine-Details"].some((m) => !m.isReviewed)) {
           return `Prescription '${p.title}' has medicines that have not been reviewed.`;
         }
         return null;
@@ -1473,7 +1473,7 @@ function PrescriptionController() {
 
                     dispatch({
                       type: "update",
-                      prescription: { ...newPrescription, status: "seen" },
+                      prescription: { ...newPrescription, status: "reviewed" },
                     });
                     dispatch({
                       type: "setShowSkeleton",
@@ -1509,7 +1509,7 @@ function PrescriptionController() {
                             workName,
                             { reExtract: true },
                           )),
-                          status: i === 0 ? "seen" : "notSeen",
+                          status: i === 0 ? "reviewed" : "notReviewed",
                         };
                       } catch (e) {
                         console.error(e);
@@ -1744,7 +1744,7 @@ function WorkSpace() {
                 type: "add",
                 prescription: {
                   ...prescription,
-                  status: i === 0 ? "seen" : "notSeen",
+                  status: i === 0 ? "reviewed" : "notReviewed",
                 },
               });
               if (i === 0) {
