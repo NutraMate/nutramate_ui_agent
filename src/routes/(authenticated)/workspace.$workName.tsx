@@ -3,6 +3,8 @@ import PrescriptionUploader from "@/components/prescription-uploader";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
 import {
+  type AdjudicationDecision,
+  adjudicationDecisionOptions,
   AdjudicationDecisionSchema,
   clearWork,
   deletePrescription,
@@ -26,6 +28,7 @@ import {
   type ComponentProps,
   createContext,
   type Dispatch,
+  useCallback,
   useContext,
   useEffect,
   useId,
@@ -116,6 +119,7 @@ export const Route = createFileRoute("/(authenticated)/workspace/$workName")({
 
 type State = {
   prescriptions: Prescription[];
+  adjudicationDecision: AdjudicationDecision;
   currentIndex: number;
   currentMedicineIndex: number;
   isAddingPrescriptions: boolean;
@@ -137,11 +141,13 @@ type Action =
   | { type: "next" }
   | { type: "nextMedicine" }
   | { type: "navigate"; index: number }
+  | { type: "setAdjudicationDecision"; value: AdjudicationDecision }
   | { type: "setIsAddingPrescriptions"; value: boolean }
   | { type: "setShowSkeleton"; value: boolean };
 
 const initialState: State = {
   prescriptions: [],
+  adjudicationDecision: adjudicationDecisionOptions[0],
   currentIndex: 0,
   currentMedicineIndex: 0,
   isAddingPrescriptions: true,
@@ -399,6 +405,8 @@ function reducer(state: State, action: Action): State {
         ],
         currentIndex: action.index,
       };
+    case "setAdjudicationDecision":
+      return { ...state, adjudicationDecision: action.value };
     case "setIsAddingPrescriptions":
       return { ...state, isAddingPrescriptions: action.value };
     case "setShowSkeleton":
@@ -412,6 +420,7 @@ const PageContext = createContext<{
   prescription: Prescription | null;
   medicine: Medicine | null;
   dispatch: Dispatch<Action>;
+  save: (prescription: Prescription) => Promise<void>;
 } | null>(null);
 
 function PageProvider({ children }: { children: React.ReactNode }) {
@@ -434,6 +443,15 @@ function PageProvider({ children }: { children: React.ReactNode }) {
       state.currentMedicineIndex,
     ],
   );
+  const save = useCallback(
+    async (prescription: Prescription) => {
+      await savePrescription({
+        ...prescription,
+        "Adjudication-Decision": state.adjudicationDecision,
+      });
+    },
+    [state.adjudicationDecision],
+  );
   return (
     <PageContext.Provider
       value={{
@@ -441,6 +459,7 @@ function PageProvider({ children }: { children: React.ReactNode }) {
         dispatch,
         prescription,
         medicine,
+        save,
       }}
     >
       {children}
@@ -820,8 +839,8 @@ function MedicineDetailsInput() {
           </SelectTrigger>
           <SelectContent>
             {MedicineStatusSchema.options.map((option) => (
-              <SelectItem key={option.value} value={option.value}>
-                {option.value}
+              <SelectItem key={option} value={option}>
+                {option}
               </SelectItem>
             ))}
           </SelectContent>
@@ -1104,8 +1123,39 @@ function areRequiredFieldsFilled(prescription: Prescription) {
   );
 }
 
-function SubmitController() {
+function AdjudicationDecisionController() {
   const { state, dispatch, prescription } = usePage();
+
+  if (adjudicationDecisionOptions.length < 2) {
+    return null;
+  }
+
+  return (
+    <RadioGroup
+      disabled={state.showSkeleton}
+      className="flex gap-8"
+      value={prescription?.["Adjudication-Decision"]}
+      onValueChange={(value) =>
+        dispatch({
+          type: "setAdjudicationDecision",
+          value: AdjudicationDecisionSchema.parse(value),
+        })
+      }
+    >
+      {adjudicationDecisionOptions.map((option) => (
+        <div key={option} className="flex items-center gap-2">
+          <RadioGroupItem value={option} id={option} />
+          <Label className="text-nowrap" htmlFor={option}>
+            {option}
+          </Label>
+        </div>
+      ))}
+    </RadioGroup>
+  );
+}
+
+function SubmitController() {
+  const { state, dispatch, prescription, save } = usePage();
   const [continueOnFailure, setContinueOnFailure] = useState(true);
 
   const missingRequiredFieldMessages = useMemo(
@@ -1181,7 +1231,7 @@ function SubmitController() {
     dispatch({ type: "navigate", index });
 
     const p = state.prescriptions[index];
-    const promise = savePrescription(p);
+    const promise = save(p);
     toast.promise(promise, {
       loading: "Saving prescription...",
       error: `Something went wrong while saving prescription '${state.prescriptions[index].title}'.`,
@@ -1583,16 +1633,7 @@ function PrescriptionController() {
           </div>
 
           <div className="flex flex-shrink-0 justify-end">
-            <RadioGroup disabled={state.showSkeleton} className="flex gap-8">
-              {AdjudicationDecisionSchema.options.map((option) => (
-                <div key={option.value} className="flex items-center gap-2">
-                  <RadioGroupItem value={option.value} id={option.value} />
-                  <Label className="text-nowrap" htmlFor={option.value}>
-                    {option.value}
-                  </Label>
-                </div>
-              ))}
-            </RadioGroup>
+            <AdjudicationDecisionController />
           </div>
         </div>
 
@@ -1609,7 +1650,7 @@ function PrescriptionController() {
 
 function WorkSpace() {
   const { workName } = Route.useParams();
-  const { state, dispatch } = usePage();
+  const { state, dispatch, save } = usePage();
   const prescriptionsRef = useRef<Prescription[]>(state.prescriptions);
   const [isSaveDialogOpen, setIsSaveDialogOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -1636,7 +1677,7 @@ function WorkSpace() {
       const promises = [];
       for (const prescription of prescriptionsRef.current) {
         promises.push(
-          savePrescription(prescription).catch((e) => {
+          save(prescription).catch((e) => {
             error(`Failed to save ${prescription.title}: ${e}`);
             console.error(e);
             throw e;
@@ -1649,7 +1690,7 @@ function WorkSpace() {
         error: "Something went wrong while saving prescriptions.",
       });
     };
-  }, []);
+  }, [save]);
 
   // load prescriptions
   useEffect(() => {
@@ -1675,7 +1716,7 @@ function WorkSpace() {
       }
       dispatch({ type: "setIsAddingPrescriptions", value: false });
     })().catch((e) => {
-      error(e);
+      error(`Failed to load prescriptions: ${e}`);
       console.error(e);
       toast.error("Something went wrong while loading prescriptions.");
     });
@@ -1717,7 +1758,7 @@ function WorkSpace() {
                   setIsSaving(true);
                   try {
                     for (const prescription of prescriptionsRef.current) {
-                      await savePrescription(prescription);
+                      await save(prescription);
                     }
                   } catch (e) {
                     error(`Failed to save prescription: ${e}`);

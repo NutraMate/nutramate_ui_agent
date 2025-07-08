@@ -63,6 +63,14 @@ interface Version {
   minor: number;
 }
 
+/**
+ * Detects the Windows version.
+ *
+ * Note: If the major version is 10 and the build number is 22000 or greater, this function will return 11 as the major version.
+ *
+ * @returns A promise that resolves to the detected Windows version.
+ * @throws {Error} If the version cannot be detected.
+ */
 export async function detectWindowsVersion(): Promise<Version> {
   try {
     return await invoke<Version>("detect_windows_version");

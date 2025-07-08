@@ -1,6 +1,6 @@
 import * as FileSystem from "@/api/file-system";
 import { basename, join, normalize } from "@tauri-apps/api/path";
-import { z } from "zod";
+import { z, ZodError } from "zod";
 
 import {
   extractPrescription as extractRawPrescription,
@@ -10,11 +10,12 @@ import {
   PrescriptionSchema as BasePrescriptionSchema,
   type Prescription as BasePrescription,
 } from "./extractor";
-import { error, info } from "@tauri-apps/plugin-log";
+import { error, info, warn } from "@tauri-apps/plugin-log";
 import { NotAvailableError, RateLimitError, UnauthorizedError } from "./errors";
 import { toast } from "sonner";
 import { decodeBase64, getUniquePath } from "./commands";
 import { invoke } from "@tauri-apps/api/core";
+import { WINDOWS_VERSION } from "@/utils/constants";
 
 const PRESCRIPTION_PDF_FILE_NAME = "sample.pdf";
 
@@ -29,29 +30,22 @@ export const PatientSchema = BasePatientSchema.transform((obj) => ({
 
 export type Patient = Readonly<z.infer<typeof PatientSchema>>;
 
-export const MedicineSelectionSchema = z.union([
-  z.literal("Generic"),
-  z.literal("Brand"),
-]);
+export const MedicineSelectionSchema = z.enum(["Generic", "Brand"]);
 
 export type MedicineSelection = z.infer<typeof MedicineSelectionSchema>;
 
-export const MedicineStatusSchema = z.union([
-  z.literal("Fill"),
-  z.literal("Unfill"),
-  z.literal("Not Disp"),
-  z.literal("Stock Trans"),
+export const MedicineStatusSchema = z.enum([
+  "Fill",
+  "Unfill",
+  "Not Disp",
+  "Stock Trans",
 ]);
 
 export type MedicineStatus = z.infer<typeof MedicineStatusSchema>;
 
 export const MedicineSchema = BaseMedicineSchema.extend({
-  SelectBy: MedicineSelectionSchema.default(
-    MedicineSelectionSchema.options[0].value,
-  ),
-  "Rx-Status": MedicineStatusSchema.default(
-    MedicineStatusSchema.options[0].value,
-  ),
+  SelectBy: MedicineSelectionSchema.default(MedicineSelectionSchema.options[0]),
+  "Rx-Status": MedicineStatusSchema.default(MedicineStatusSchema.options[0]),
   Disp_In_Pack_Size: z.boolean().default(false),
   isReviewed: z.boolean().default(false),
 }).transform((obj) => {
@@ -63,18 +57,27 @@ export const MedicineSchema = BaseMedicineSchema.extend({
 
 export type Medicine = Readonly<z.infer<typeof MedicineSchema>>;
 
-export const AdjudicationDecisionSchema = z.union([
-  z.literal("Ignore"),
-  z.literal("Fill Later"),
-  z.literal("Fill Now"),
-  z.literal("Finalize Work Order"),
-]);
+function getAdjudicationOptions() {
+  if (WINDOWS_VERSION.major === 10) {
+    return ["Fill Later", "Fill Now"] as const;
+  }
+  if (WINDOWS_VERSION.major === 11) {
+    return ["Finalize Work Order"] as const;
+  }
+  return ["Ignore", "Fill Later", "Fill Now", "Finalize Work Order"] as const;
+}
 
-export const PrescriptionStatusSchema = z.union([
-  z.literal("notReviewed"),
-  z.literal("reviewed"),
-  z.literal("failed"),
-  z.literal("success"),
+export const adjudicationDecisionOptions = getAdjudicationOptions();
+
+export const AdjudicationDecisionSchema = z.enum(adjudicationDecisionOptions);
+
+export type AdjudicationDecision = z.infer<typeof AdjudicationDecisionSchema>;
+
+export const PrescriptionStatusSchema = z.enum([
+  "notReviewed",
+  "reviewed",
+  "failed",
+  "success",
 ]);
 
 export type PrescriptionStatus = z.infer<typeof PrescriptionStatusSchema>;
@@ -87,12 +90,12 @@ export const PrescriptionSchema = BasePrescriptionSchema.omit({
     "Patient-Details": PatientSchema.default({}),
     "Medicine-Details": z.array(MedicineSchema).default([]),
     "Adjudication-Decision": AdjudicationDecisionSchema.default(
-      AdjudicationDecisionSchema.options[0].value,
+      AdjudicationDecisionSchema.options[0],
     ),
     "Image-Path": z.string(),
     startOver: z.boolean().default(true),
     status: PrescriptionStatusSchema.default(
-      PrescriptionStatusSchema.options[0].value,
+      PrescriptionStatusSchema.options[0],
     ),
     agentError: z.union([z.string(), z.null()]).default(null),
   })
@@ -163,10 +166,23 @@ export async function* loadPrescriptions(
       json = JSON.parse(await FileSystem.readText(filePath));
     }
 
-    const prescription = await PrescriptionSchema.parseAsync({
+    let prescription = await PrescriptionSchema.parseAsync({
       ...json,
       "Image-Path": imagePath,
+      "Adjudication-Decision": AdjudicationDecisionSchema.options[0],
     });
+
+    try {
+      prescription = await PrescriptionSchema.parseAsync({
+        ...json,
+        "Image-Path": imagePath,
+      });
+    } catch (e) {
+      console.error(e);
+      warn(
+        `Parsing prescription '${prescription.name}' for work '${workName}' failed. Using default 'Adjudication-Decision' value.`,
+      );
+    }
 
     // TODO: remove
     await new Promise((resolve) => setTimeout(resolve, 1000));
