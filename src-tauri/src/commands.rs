@@ -64,6 +64,19 @@ pub async fn get_unique_path(path: String) -> Result<String, String> {
     Ok(candidate.to_string_lossy().into_owned())
 }
 
+/// Copies a directory recursively.
+///
+/// # Errors
+///
+/// * If the source is not a directory or does not exist.
+/// * If the destination directory already exists.
+/// * If there is an error reading the source or writing the destination.
+///
+/// # Examples
+///
+/// ```rust
+/// copy_directory("/path/to/src", "/path/to/dst").await.unwrap();
+/// ```
 #[tauri::command]
 pub async fn copy_directory(src: String, dst: String) -> Result<(), String> {
     let src_path = PathBuf::from(&src);
@@ -112,6 +125,21 @@ pub async fn copy_directory(src: String, dst: String) -> Result<(), String> {
     Ok(())
 }
 
+/// Decodes a base64 string to a raw binary response.
+///
+/// This command decodes a base64 string given as a parameter and returns a raw binary response.
+///
+/// # Errors
+///
+/// If the base64 decoding fails, an error is returned.
+///
+/// # Examples
+///
+/// ```rust
+/// let base64_string = "SGVsbG8sIHdvcmxkIQ==";
+/// let response = decode_base64(base64_string).unwrap();
+/// assert_eq!(response.payload(), b"Hello, world!");
+/// ```
 #[tauri::command]
 pub fn decode_base64(data: String) -> Result<Response, String> {
     let data = base64::engine::general_purpose::STANDARD.decode(data);

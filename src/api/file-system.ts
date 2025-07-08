@@ -13,6 +13,7 @@ import {
 } from "@tauri-apps/plugin-fs";
 import { appDataDir, join } from "@tauri-apps/api/path";
 import { invoke } from "@tauri-apps/api/core";
+import { copyDirectory } from "./commands";
 
 const DEFAULT_DATE = new Date(2000, 0, 1);
 
@@ -178,7 +179,7 @@ export async function copy(
   }
 
   if ((await stat(src)).isDirectory) {
-    await invoke("copy_directory", { src, dst });
+    await copyDirectory(src, dst);
   } else {
     await copyFile(src, dst);
   }

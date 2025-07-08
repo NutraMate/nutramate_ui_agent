@@ -68,7 +68,7 @@ pub async fn load_works(
 
     let mut works = Vec::new();
     for path in work_paths {
-        works.push(create_work(&path).await.map_err(|e| e.to_string())?);
+        works.push(load_work(&path).await.map_err(|e| e.to_string())?);
     }
 
     works.sort_by(|a, b| {
@@ -89,7 +89,7 @@ pub async fn load_works(
     Ok(works)
 }
 
-async fn create_work(work_path: &Path) -> Result<Work, Error> {
+async fn load_work(work_path: &Path) -> Result<Work, Error> {
     #[derive(Debug, Deserialize)]
     struct Progress {
         doc_status: bool,

@@ -1,6 +1,5 @@
 import * as FileSystem from "@/api/file-system";
 import { basename, join, normalize } from "@tauri-apps/api/path";
-import { invoke } from "@tauri-apps/api/core";
 import { z } from "zod";
 
 import {
@@ -14,6 +13,8 @@ import {
 import { error, info } from "@tauri-apps/plugin-log";
 import { NotAvailableError, RateLimitError, UnauthorizedError } from "./errors";
 import { toast } from "sonner";
+import { decodeBase64, getUniquePath } from "./commands";
+import { invoke } from "@tauri-apps/api/core";
 
 const PRESCRIPTION_PDF_FILE_NAME = "sample.pdf";
 
@@ -216,10 +217,14 @@ export interface Work {
  * @returns A promise that resolves to the list of work names.
  */
 export async function loadWorks(options?: loadWorksOptions): Promise<Work[]> {
-  return invoke("load_works", {
-    storagePath: await getStoragePath(),
-    ...options,
-  });
+  try {
+    return await invoke("load_works", {
+      storagePath: await getStoragePath(),
+      ...options,
+    });
+  } catch (e) {
+    throw new Error(`Failed to load works: ${e}`);
+  }
 }
 
 /**
@@ -374,9 +379,7 @@ export async function extractPrescription(
 
   let prescriptionPath = await getPrescriptionPath(workName, file.name);
   if (!reExtract && (await FileSystem.exists(prescriptionPath))) {
-    prescriptionPath = await invoke("get_unique_path", {
-      path: prescriptionPath,
-    });
+    prescriptionPath = await getUniquePath(prescriptionPath);
   }
 
   const imagePath = await join(prescriptionPath, PRESCRIPTION_PDF_FILE_NAME);
@@ -394,10 +397,7 @@ export async function extractPrescription(
       JSON.stringify(rawPrescriptionWithoutPdf, null, 2),
     );
 
-    await FileSystem.writeBytes(
-      imagePath,
-      await invoke("decode_base64", { data: PDF }),
-    );
+    await FileSystem.writeBytes(imagePath, await decodeBase64(PDF));
   }
 
   return PrescriptionSchema.parseAsync({
