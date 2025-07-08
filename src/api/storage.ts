@@ -1,6 +1,6 @@
 import * as FileSystem from "@/api/file-system";
 import { basename, join, normalize } from "@tauri-apps/api/path";
-import { z, ZodError } from "zod";
+import { z } from "zod";
 
 import {
   extractPrescription as extractRawPrescription,
