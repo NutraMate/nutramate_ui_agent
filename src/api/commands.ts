@@ -1,0 +1,72 @@
+import { invoke } from "@tauri-apps/api/core";
+
+/**
+ * Generates a unique path by appending a number to the file name if the file already exists.
+ *
+ * If the file already exists, the function will append a number starting from 1 to the file name
+ * until it finds a name that does not exist. The number is appended right before the file extension
+ * (if any).
+ *
+ * If the file does not exist, the function will return the original path.
+ *
+ * @throws {Error} If the path is invalid or if there's an error while checking the file existence.
+ *
+ * @param  path - The path of the file or directory.
+ * @returns A promise that resolves to the unique path.
+ */
+export async function getUniquePath(path: string): Promise<string> {
+  try {
+    return await invoke<string>("get_unique_path", { path });
+  } catch (e) {
+    throw new Error(`Failed to get unique path: ${e}`);
+  }
+}
+
+/**
+ * Copies a directory from the source path to the destination path.
+ *
+ * This function invokes a Tauri command to perform the directory copy operation.
+ *
+ * @param src - The path of the source directory to copy.
+ * @param dst - The path of the destination directory.
+ * @returns A promise that resolves when the directory has been successfully copied.
+ * @throws {Error} If the directory copy operation fails.
+ */
+export async function copyDirectory(src: string, dst: string): Promise<void> {
+  try {
+    await invoke("copy_directory", { src, dst });
+  } catch (e) {
+    throw new Error(`Failed to copy directory: ${e}`);
+  }
+}
+
+/**
+ * Decodes a base64 string to a Uint8Array.
+ *
+ * This function calls a Tauri command to decode a base64 string provided as input
+ * and returns the decoded data as a Uint8Array.
+ *
+ * @param data - The base64 encoded string to decode.
+ * @returns A promise that resolves to the decoded data as a Uint8Array.
+ * @throws {Error} If the decoding process fails.
+ */
+export async function decodeBase64(data: string): Promise<Uint8Array> {
+  try {
+    return await invoke<Uint8Array>("decode_base64", { data });
+  } catch (e) {
+    throw new Error(`Failed to decode base64: ${e}`);
+  }
+}
+
+interface Version {
+  major: number;
+  minor: number;
+}
+
+export async function detectWindowsVersion(): Promise<Version> {
+  try {
+    return await invoke<Version>("detect_windows_version");
+  } catch (e) {
+    throw new Error(`Failed to detect windows version: ${e}`);
+  }
+}

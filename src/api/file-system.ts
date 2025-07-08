@@ -12,7 +12,6 @@ import {
   copyFile,
 } from "@tauri-apps/plugin-fs";
 import { appDataDir, join } from "@tauri-apps/api/path";
-import { invoke } from "@tauri-apps/api/core";
 import { copyDirectory } from "./commands";
 
 const DEFAULT_DATE = new Date(2000, 0, 1);
