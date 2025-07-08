@@ -1104,9 +1104,35 @@ function SubmitController() {
     [state.prescriptions],
   );
 
+  const medicineNotReviewedMessages = useMemo(
+    () =>
+      state.prescriptions.map((p) => {
+        if (p["Medicine-Details"].some((m) => !m.isSeen)) {
+          return `Prescription '${p.title}' has medicines that have not been reviewed.`;
+        }
+        return null;
+      }),
+    [state.prescriptions],
+  );
+
+  const disabledReasons = useMemo(
+    () =>
+      state.prescriptions.map(
+        (_, i) =>
+          missingRequiredFieldMessages[i] ||
+          medicineNotReviewedMessages[i] ||
+          null,
+      ),
+    [
+      missingRequiredFieldMessages,
+      medicineNotReviewedMessages,
+      state.prescriptions,
+    ],
+  );
+
   const allDisabledReason = useMemo(
-    () => missingRequiredFieldMessages.filter(Boolean)[0] || null,
-    [missingRequiredFieldMessages],
+    () => disabledReasons.find(Boolean) || null,
+    [disabledReasons],
   );
 
   const notSubmittedDisableReason = useMemo(() => {
@@ -1210,8 +1236,7 @@ function SubmitController() {
             <span>
               <Button
                 disabled={
-                  state.showSkeleton ||
-                  !!missingRequiredFieldMessages[state.currentIndex]
+                  state.showSkeleton || !!disabledReasons?.[state.currentIndex]
                 }
                 onClick={async () => {
                   if (prescription === null) {
@@ -1227,9 +1252,9 @@ function SubmitController() {
               </Button>
             </span>
           </TooltipTrigger>
-          {prescription && missingRequiredFieldMessages[state.currentIndex] && (
+          {prescription && disabledReasons?.[state.currentIndex] && (
             <TooltipContent>
-              {missingRequiredFieldMessages[state.currentIndex]}
+              {disabledReasons[state.currentIndex]}
             </TooltipContent>
           )}
         </Tooltip>
