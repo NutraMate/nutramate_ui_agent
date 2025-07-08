@@ -1099,7 +1099,7 @@ function areRequiredFieldsFilled(prescription: Prescription) {
     !!prescription["Doctor-Details"]["First-Name"] &&
     !!prescription["Doctor-Details"]["Last-Name"] &&
     prescription["Medicine-Details"]
-      .map((m) => !!m.Name && !!m["Sig-Instruction"])
+      .map((m) => !!m["Sig-Instruction"])
       .every(Boolean)
   );
 }
