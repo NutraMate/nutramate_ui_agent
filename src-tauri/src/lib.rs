@@ -4,7 +4,7 @@ pub mod storage;
 
 use commands::{copy_directory, decode_base64, get_unique_path};
 use os::detect_windows_version;
-use storage::load_works;
+use storage::{get_prescription_paths, load_works};
 
 // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
 
@@ -20,6 +20,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             get_unique_path,
             copy_directory,
+            get_prescription_paths,
             load_works,
             decode_base64,
             detect_windows_version,

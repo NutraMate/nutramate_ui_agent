@@ -7,6 +7,46 @@ use tokio::fs;
 
 const AUTOMATION_PROGRESS_FILE_NAME: &str = "automation_flow_config.yml";
 
+#[command]
+pub async fn get_prescription_paths(work_path: String) -> Result<Vec<String>, String> {
+    let mut read_prescription = fs::read_dir(&work_path)
+        .await
+        .map_err(|e| format!("Failed to read work path '{work_path}': {e}"))?;
+
+    let mut paths_with_keys = Vec::new();
+    loop {
+        match read_prescription.next_entry().await {
+            Ok(Some(entry)) => {
+                let path = entry.path();
+                if path.is_dir() {
+                    paths_with_keys.push((
+                        path,
+                        entry
+                            .metadata()
+                            .await
+                            .map_err(|e| {
+                                format!("Failed to read metadata for prescription path: {e}")
+                            })?
+                            .created()
+                            .map_err(|e| {
+                                format!("Failed to read creation time for prescription path: {e}")
+                            })?,
+                    ));
+                }
+            }
+            Ok(None) => break,
+            Err(e) => return Err(format!("Failed to read work path '{work_path}': {e}")),
+        }
+    }
+
+    paths_with_keys.sort_by_key(|p| p.1);
+
+    Ok(paths_with_keys
+        .into_iter()
+        .map(|p| p.0.to_string_lossy().to_string())
+        .collect())
+}
+
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Work {

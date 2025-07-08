@@ -154,12 +154,21 @@ export async function deletePrescription(prescription: Prescription) {
 export async function* loadPrescriptions(
   workName: string,
 ): AsyncGenerator<Prescription> {
+  let prescriptionPaths: string[];
+  try {
+    prescriptionPaths = await invoke<string[]>("get_prescription_paths", {
+      workPath: await getWorkPath(workName),
+    });
+  } catch (e) {
+    throw new Error(
+      `Failed to get prescription paths for work '${workName}': ${e}`,
+    );
+  }
+
   let i = 0;
-  for (const prescriptionDir of await FileSystem.listDir(
-    await getWorkPath(workName),
-  )) {
-    const imagePath = await join(prescriptionDir, PRESCRIPTION_PDF_FILE_NAME);
-    const filePath = await join(prescriptionDir, "prescription.json");
+  for (const path of prescriptionPaths) {
+    const imagePath = await join(path, PRESCRIPTION_PDF_FILE_NAME);
+    const filePath = await join(path, "prescription.json");
 
     let json = {};
     if (await FileSystem.exists(filePath)) {
