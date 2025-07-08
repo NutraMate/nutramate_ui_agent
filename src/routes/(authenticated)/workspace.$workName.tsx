@@ -1095,7 +1095,7 @@ function areRequiredFieldsFilled(prescription: Prescription) {
   return (
     !!prescription["Patient-Details"]["First-Name"] &&
     !!prescription["Patient-Details"]["Last-Name"] &&
-    !!prescription["Patient-Details"]["PHN"] &&
+    !!prescription["Patient-Details"].PHN &&
     !!prescription["Doctor-Details"]["First-Name"] &&
     !!prescription["Doctor-Details"]["Last-Name"] &&
     prescription["Medicine-Details"]
