@@ -483,13 +483,17 @@ def Medicines() -> None:  # noqa: C901, PLR0915
                     disabled=is_medicine_disabled,
                 )
                 components.RadioGroup(
-                    values=get_item().get_name_types(),
-                    on_value=lambda _, value: update_item(select_by=value),
+                    values=["Generic", "Brand (Highest Cost)"],
+                    on_value=lambda _, value: update_item(
+                        select_by="Brand"
+                        if value == "Brand (Highest Cost)"
+                        else "Generic"
+                    ),
                     disabled=is_medicine_disabled,
                     index=get_item().get_name_types().index(get_item().select_by),
                     horizontal=True,
                 ).meta(ref="medicine_search_by_radio_group")
-                rv.Radio(label="Patient's Regular Generic", disabled=True)
+                rv.Radio(label="Patient's Regular Brand", disabled=True)
 
             with solara.Row(gap=f"calc({Style.gap} * 2)", style=row_style):
                 components.InputText(
