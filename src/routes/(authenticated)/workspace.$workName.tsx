@@ -11,6 +11,7 @@ import {
   loadPrescriptions,
   type Medicine,
   MedicineSchema,
+  MedicineSelectionSchema,
   type MedicineStatus,
   MedicineStatusSchema,
   type Patient,
@@ -27,6 +28,7 @@ import {
   type Dispatch,
   useContext,
   useEffect,
+  useId,
   useMemo,
   useReducer,
   useRef,
@@ -628,6 +630,9 @@ function DoctorInput() {
 
 function MedicineTargetInput() {
   const { dispatch, medicine } = usePage();
+  const genericId = useId();
+  const brandId = useId();
+  const patientRegularBrandId = useId();
 
   function update<K extends keyof Medicine>(key: K, value: Medicine[K]) {
     if (medicine === null) {
@@ -647,37 +652,46 @@ function MedicineTargetInput() {
   return (
     <div className="flex flex-col gap-2">
       <div className="grid grid-cols-[auto_1fr_auto_1fr] items-center gap-2">
-        <Toggle
-          disabled={medicine === null}
-          onClick={() => update("nameType", "Brand Name")}
-          checked={medicine?.nameType === "Brand Name"}
-          type="radio"
-        >
-          Brand Name
-        </Toggle>
+        <span>Drug Name</span>
         <Input
-          placeholder="Brand Name"
-          value={medicine?.BrandName}
-          required={medicine?.nameType === "Brand Name"}
-          disabled={medicine?.nameType !== "Brand Name"}
-          onChange={(e) => update("BrandName", e.target.value)}
-        />
-        <Toggle
-          disabled={medicine === null}
-          className="ml-6"
-          onClick={() => update("nameType", "Generic Name")}
-          checked={medicine?.nameType === "Generic Name"}
-          type="radio"
-        >
-          Generic Name
-        </Toggle>
-        <Input
-          placeholder="Generic Name"
+          placeholder="Drug Name"
           value={medicine?.GenericName}
-          required={medicine?.nameType === "Generic Name"}
-          disabled={medicine?.nameType !== "Generic Name"}
           onChange={(e) => update("GenericName", e.target.value)}
         />
+        <span className="ml-6">Rx Name</span>
+        <Input
+          placeholder="Rx Name"
+          value={medicine?.BrandName}
+          onChange={(e) => update("BrandName", e.target.value)}
+        />
+        <span>Select By</span>
+        <RadioGroup
+          className="col-span-3 flex gap-4"
+          value={medicine?.SelectBy}
+          disabled={!medicine}
+          onValueChange={(value) =>
+            update("SelectBy", MedicineSelectionSchema.parse(value))
+          }
+        >
+          <div className="flex gap-2">
+            <RadioGroupItem value="Generic" id={genericId} />
+            <Label htmlFor={genericId}>Generic</Label>
+          </div>
+          <div className="flex gap-2">
+            <RadioGroupItem value="Brand" id={brandId} />
+            <Label htmlFor={brandId}>Brand (Highest Cost)</Label>
+          </div>
+          <div className="flex gap-2">
+            <RadioGroupItem
+              value="Patient's Regular Brand"
+              disabled
+              id={patientRegularBrandId}
+            />
+            <Label htmlFor={patientRegularBrandId}>
+              Patient's Regular Brand
+            </Label>
+          </div>
+        </RadioGroup>
         <span>Strength</span>
         <Input
           placeholder="Strength"
@@ -774,7 +788,7 @@ function MedicineDetailsInput() {
         <span>Auth Qty</span>
       </div>
       <Input placeholder="Auth Qty" value={authQuantity} readOnly />
-      <span>Days</span>
+      <span>Days Supply</span>
       <Input
         placeholder="Days"
         type="number"

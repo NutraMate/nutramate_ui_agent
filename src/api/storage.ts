@@ -28,12 +28,12 @@ export const PatientSchema = BasePatientSchema.transform((obj) => ({
 
 export type Patient = Readonly<z.infer<typeof PatientSchema>>;
 
-export const MedicineNameTypeSchema = z.union([
-  z.literal("Brand Name"),
-  z.literal("Generic Name"),
+export const MedicineSelectionSchema = z.union([
+  z.literal("Generic"),
+  z.literal("Brand"),
 ]);
 
-export type MedicineNameType = z.infer<typeof MedicineNameTypeSchema>;
+export type MedicineSelection = z.infer<typeof MedicineSelectionSchema>;
 
 export const MedicineStatusSchema = z.union([
   z.literal("Fill"),
@@ -45,8 +45,8 @@ export const MedicineStatusSchema = z.union([
 export type MedicineStatus = z.infer<typeof MedicineStatusSchema>;
 
 export const MedicineSchema = BaseMedicineSchema.extend({
-  nameType: MedicineNameTypeSchema.default(
-    MedicineNameTypeSchema.options[0].value,
+  SelectBy: MedicineSelectionSchema.default(
+    MedicineSelectionSchema.options[0].value,
   ),
   "Rx-Status": MedicineStatusSchema.default(
     MedicineStatusSchema.options[0].value,
@@ -56,7 +56,7 @@ export const MedicineSchema = BaseMedicineSchema.extend({
 }).transform((obj) => {
   return {
     ...obj,
-    Name: obj.nameType === "Brand Name" ? obj.BrandName : obj.GenericName,
+    Name: obj.SelectBy === "Generic" ? obj.GenericName : obj.BrandName,
   };
 });
 
@@ -136,7 +136,6 @@ export async function savePrescription(prescription: Prescription) {
  *
  * @param prescription - The prescription to be deleted.
  */
-
 export async function deletePrescription(prescription: Prescription) {
   info(`Deleting prescription '${prescription.name}'`);
   await FileSystem.remove(prescription.path);
