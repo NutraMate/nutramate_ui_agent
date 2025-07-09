@@ -708,7 +708,7 @@ function MedicineTargetInput() {
         <span className="text-nowrap">Select By</span>
         <RadioGroup
           className="col-span-3 flex gap-4 text-nowrap"
-          value={medicine?.SelectBy}
+          value={medicine?.SelectBy ?? "Generic"}
           disabled={!medicine}
           onValueChange={(value) =>
             update("SelectBy", MedicineSelectionSchema.parse(value))
@@ -1316,7 +1316,7 @@ function SubmitController() {
         <span className="text-nowrap">Start Over</span>
         <Checkbox
           disabled={state.showSkeleton}
-          checked={prescription?.startOver}
+          checked={!!prescription?.startOver}
           onCheckedChange={(value) => {
             if (prescription === null) {
               throw new Error(
