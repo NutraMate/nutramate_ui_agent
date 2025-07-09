@@ -15,7 +15,7 @@ import {
 import logo from "@/assets/logo-icon.webp";
 
 import { Moon, Sun, Send, Menu, X } from "lucide-react";
-import { useTheme } from "next-themes";
+import { useTheme } from "@/components/theme-provider";
 import { useMemo, useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 
