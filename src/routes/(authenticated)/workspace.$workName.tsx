@@ -112,6 +112,7 @@ import { Tooltip, TooltipContent } from "@/components/ui/tooltip";
 import { TooltipTrigger } from "@radix-ui/react-tooltip";
 import { upload } from "@/api/agent";
 import { AgentError } from "@/api/errors";
+import { usePendingOverlay } from "@/components/pending-overlay";
 
 export const Route = createFileRoute("/(authenticated)/workspace/$workName")({
   component: Page,
@@ -1156,6 +1157,7 @@ function AdjudicationDecisionController() {
 
 function SubmitController() {
   const { state, dispatch, prescription, save } = usePage();
+  const { dispatch: overlayDispatch } = usePendingOverlay();
   const [continueOnFailure, setContinueOnFailure] = useState(true);
 
   const missingRequiredFieldMessages = useMemo(
@@ -1228,6 +1230,11 @@ function SubmitController() {
       );
     }
 
+    overlayDispatch({
+      type: "setShowPendingOverlay",
+      value: true,
+    });
+
     dispatch({ type: "navigate", index });
 
     const p = state.prescriptions[index];
@@ -1240,6 +1247,10 @@ function SubmitController() {
     try {
       await promise;
     } catch (e) {
+      overlayDispatch({
+        type: "setShowPendingOverlay",
+        value: false,
+      });
       error(`Saving prescription failed: ${e}`);
       throw e;
     }
@@ -1263,6 +1274,11 @@ function SubmitController() {
         `Prescription submission failed for '${state.prescriptions[index].title}': ${e}`,
       );
       throw e;
+    } finally {
+      overlayDispatch({
+        type: "setShowPendingOverlay",
+        value: false,
+      });
     }
     dispatch({
       type: "update",
