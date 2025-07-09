@@ -39,7 +39,6 @@ export async function downloadWork() {
  * @throws {AgentError} If the agent process fails to upload the prescription.
  */
 export async function upload(prescription: Prescription) {
-  console.log(prescription.path);
   const args = ["upload", "--folder", prescription.path];
   if (!prescription.startOver) {
     args.push("--no-start-over");
@@ -47,7 +46,6 @@ export async function upload(prescription: Prescription) {
 
   const output = await Command.sidecar("bin/agent", args).execute();
   if (output.code !== 0) {
-    console.log(output);
     const errorMessage =
       output.stdout.trimEnd().split(/\r?\n/).pop()?.split(":").pop() ??
       "Unknown error";

@@ -282,17 +282,19 @@ function reducer(state: State, action: Action): State {
         return state;
       }
       const prevIndex = state.currentIndex - 1;
+      const prescription = {
+        ...state.prescriptions[prevIndex],
+        status:
+          state.prescriptions[prevIndex].status === "notReviewed"
+            ? "reviewed"
+            : state.prescriptions[prevIndex].status,
+      };
+
       return {
         ...state,
         prescriptions: [
           ...state.prescriptions.slice(0, prevIndex),
-          {
-            ...state.prescriptions[prevIndex],
-            status:
-              state.prescriptions[prevIndex].status === "notReviewed"
-                ? "reviewed"
-                : state.prescriptions[prevIndex].status,
-          },
+          prescription,
           ...state.prescriptions.slice(prevIndex + 1),
         ],
         currentIndex: prevIndex,
@@ -333,18 +335,19 @@ function reducer(state: State, action: Action): State {
         return state;
       }
       const nextIndex = state.currentIndex + 1;
+      const prescription = {
+        ...state.prescriptions[nextIndex],
+        status:
+          state.prescriptions[nextIndex].status === "notReviewed"
+            ? "reviewed"
+            : state.prescriptions[nextIndex].status,
+      };
 
       return {
         ...state,
         prescriptions: [
           ...state.prescriptions.slice(0, nextIndex),
-          {
-            ...state.prescriptions[nextIndex],
-            status:
-              state.prescriptions[nextIndex].status === "notReviewed"
-                ? "reviewed"
-                : state.prescriptions[nextIndex].status,
-          },
+          prescription,
           ...state.prescriptions.slice(nextIndex + 1),
         ],
         currentIndex: nextIndex,
@@ -516,11 +519,12 @@ function Page() {
 }
 
 function PdfViewer() {
-  const { state, prescription } = usePage();
+  const { prescription } = usePage();
   const [src, setSrc] = useState<string | undefined>(undefined);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Only re-execute when Image-Path changes
   useEffect(() => {
-    if (state.showSkeleton || prescription === null) {
+    if (prescription === null) {
       setSrc(undefined);
       return;
     }
@@ -545,7 +549,7 @@ function PdfViewer() {
         URL.revokeObjectURL(url);
       }
     };
-  }, [prescription, state.showSkeleton]);
+  }, [prescription?.["Image-Path"]]);
 
   return (
     <iframe title="PDF Viewer" src={src} className="h-full w-full rounded" />
