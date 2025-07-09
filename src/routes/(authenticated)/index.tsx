@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
 import {
   Card,
@@ -81,6 +81,10 @@ import {
 } from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
 import { Link } from "@tanstack/react-router";
+import { downloadWork } from "@/api/agent";
+import { AgentError } from "@/api/errors";
+import { error } from "@tauri-apps/plugin-log";
+import { usePendingOverlay } from "@/components/pending-overlay";
 
 export const Route = createFileRoute("/(authenticated)/")({
   component: Page,
@@ -576,6 +580,8 @@ function WorkItemAdder() {
 }
 
 export default function Page() {
+  const { dispatch } = usePendingOverlay();
+
   return (
     <PageProvider>
       <div className="flex min-h-full flex-col gap-y-4">
@@ -588,7 +594,36 @@ export default function Page() {
               <Printer />
               <span>Scan Prescriptions</span>
             </Button>
-            <Button variant="outline">
+            <Button
+              variant="outline"
+              onClick={async () => {
+                dispatch({ type: "setShowPendingOverlay", value: true });
+
+                try {
+                  const workName = await downloadWork();
+
+                  toast.success(
+                    `Inbound prescriptions has been loaded successfully.`,
+                  );
+                  redirect({
+                    to: "/workspace/$workName",
+                    params: { workName },
+                  });
+                } catch (e) {
+                  if (e instanceof AgentError) {
+                    toast.error(e.message);
+                    throw e;
+                  }
+                  toast.error(
+                    `Something went wrong while loading inbound prescriptions.`,
+                  );
+                  error(`Downloading inbound prescriptions failed: ${e}`);
+                  throw e;
+                } finally {
+                  dispatch({ type: "setShowPendingOverlay", value: false });
+                }
+              }}
+            >
               <FolderUp />
               <span>Load Inbound Prescriptions</span>
             </Button>

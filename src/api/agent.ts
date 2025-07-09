@@ -25,7 +25,7 @@ export async function downloadWork() {
   }
 
   if (output.code !== 0) {
-    throw new AgentError(lastLine);
+    throw new AgentError(lastLine.split(":").pop() ?? lastLine);
   }
 
   return lastLine;
