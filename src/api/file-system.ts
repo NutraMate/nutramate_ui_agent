@@ -1,18 +1,18 @@
 import {
-  writeFile,
-  writeTextFile,
+  copyFile,
+  exists as tauriExists,
   readFile,
   readTextFile,
-  exists as tauriExists,
   stat,
   readDir,
   mkdir as tauriMkdir,
   remove as tauriRemove,
   rename as tauriRename,
-  copyFile,
+  writeFile,
 } from "@tauri-apps/plugin-fs";
 import { appDataDir, join } from "@tauri-apps/api/path";
 import { copyDirectory } from "./commands";
+import { decrypt, encrypt, isEncrypted, toEncryptedPath } from "./crypto";
 
 const DEFAULT_DATE = new Date(2000, 0, 1);
 
@@ -30,7 +30,13 @@ export async function rootDir(): Promise<string> {
  * @returns The content of the file.
  */
 export async function readText(path: string): Promise<string> {
-  return readTextFile(path);
+  if (!isEncrypted(path)) {
+    return await readTextFile(path);
+  }
+
+  const decrypted = await decrypt(path);
+
+  return new TextDecoder().decode(decrypted);
 }
 
 /**
@@ -39,7 +45,11 @@ export async function readText(path: string): Promise<string> {
  * @returns The content of the file as a Uint8Array.
  */
 export async function readBytes(path: string): Promise<Uint8Array> {
-  return readFile(path);
+  if (!isEncrypted(path)) {
+    return await readFile(path);
+  }
+
+  return await decrypt(path);
 }
 
 /**
@@ -48,19 +58,21 @@ export async function readBytes(path: string): Promise<Uint8Array> {
  * @param text - The text to write to the file.
  */
 export async function writeText(path: string, text: string): Promise<void> {
-  await writeTextFile(path, text);
+  const encrypted = await encrypt(new TextEncoder().encode(text));
+  await writeFile(toEncryptedPath(path), encrypted);
 }
 
 /**
- * Writes a Buffer to a file.
+ * Writes bytes to a file.
  * @param path - The path of the file to write.
- * @param bytes - The Buffer to write to the file.
+ * @param bytes - The bytes to write to the file.
  */
 export async function writeBytes(
   path: string,
   bytes: Uint8Array,
 ): Promise<void> {
-  await writeFile(path, bytes);
+  const encrypted = await encrypt(bytes);
+  await writeFile(toEncryptedPath(path), encrypted);
 }
 
 /**

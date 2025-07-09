@@ -23,7 +23,6 @@ import {
 } from "@/api/storage";
 import { toast } from "sonner";
 import { error, warn } from "@tauri-apps/plugin-log";
-import { convertFileSrc } from "@tauri-apps/api/core";
 import {
   type ComponentProps,
   createContext,
@@ -517,18 +516,36 @@ function Page() {
 }
 
 function PdfViewer() {
-  const { state } = usePage();
+  const { state, prescription } = usePage();
+  const [src, setSrc] = useState<string | undefined>(undefined);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: Only update when current index changes
-  const src = useMemo(
-    () =>
-      state.showSkeleton
-        ? undefined
-        : `${convertFileSrc(
-            state.prescriptions[state.currentIndex]["Image-Path"],
-          )}#view=FitH`,
-    [state.currentIndex, state.prescriptions.length],
-  );
+  useEffect(() => {
+    if (state.showSkeleton || prescription === null) {
+      setSrc(undefined);
+      return;
+    }
+
+    let url: string | null = null;
+    let cancelled = false;
+
+    (async () => {
+      url = URL.createObjectURL(
+        new Blob([await readBytes(prescription["Image-Path"])], {
+          type: "application/pdf",
+        }),
+      );
+      if (!cancelled) {
+        setSrc(`${url}#view=FitH`);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      if (url !== null) {
+        URL.revokeObjectURL(url);
+      }
+    };
+  }, [prescription, state.showSkeleton]);
 
   return (
     <iframe title="PDF Viewer" src={src} className="h-full w-full rounded" />
@@ -684,9 +701,9 @@ function MedicineTargetInput() {
           value={medicine?.BrandName}
           onChange={(e) => update("BrandName", e.target.value)}
         />
-        <span>Select By</span>
+        <span className="text-nowrap">Select By</span>
         <RadioGroup
-          className="col-span-3 flex gap-4"
+          className="col-span-3 flex gap-4 text-nowrap"
           value={medicine?.SelectBy}
           disabled={!medicine}
           onValueChange={(value) =>

@@ -1,5 +1,5 @@
 import { fetch } from "@tauri-apps/plugin-http";
-import { BASE_URL, isAvailable, raiseForStatus } from ".";
+import { BASE_URL, raiseIfNotAvailable, raiseForStatus } from ".";
 import { NotAvailableError } from "./errors";
 import { z } from "zod";
 
@@ -76,9 +76,7 @@ export type Prescription = z.infer<typeof PrescriptionSchema>;
  * @returns The extracted prescription as a {@link Prescription} object.
  */
 export async function extractPrescription(file: File): Promise<Prescription> {
-  if (!isAvailable(EXTRACTION_URL)) {
-    throw new NotAvailableError("Extraction API is not available.");
-  }
+  raiseIfNotAvailable(EXTRACTION_URL);
 
   const formData = new FormData();
   formData.append("prescription_file", file);

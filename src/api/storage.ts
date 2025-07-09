@@ -16,8 +16,10 @@ import { toast } from "sonner";
 import { decodeBase64, getUniquePath } from "./commands";
 import { invoke } from "@tauri-apps/api/core";
 import { WINDOWS_VERSION } from "@/utils/constants";
+import { toEncryptedPath } from "./crypto";
 
-const PRESCRIPTION_PDF_FILE_NAME = "sample.pdf";
+const PRESCRIPTION_JSON_FILE_NAME = toEncryptedPath("prescription.json");
+const PRESCRIPTION_PDF_FILE_NAME = toEncryptedPath("sample.pdf");
 
 export type Doctor = Readonly<z.infer<typeof DoctorSchema>>;
 
@@ -125,12 +127,8 @@ export type Prescription = Readonly<z.infer<typeof PrescriptionSchema>>;
  * @param prescription - The prescription to save.
  */
 export async function savePrescription(prescription: Prescription) {
-  info(`Saving prescription '${prescription.name}'`);
-  // TODO: remove
-  await new Promise((resolve) => setTimeout(resolve, 1000));
-
   await FileSystem.writeText(
-    await join(prescription.path, "prescription.json"),
+    await join(prescription.path, PRESCRIPTION_JSON_FILE_NAME),
     JSON.stringify(prescription, null, 2),
   );
 }
@@ -168,7 +166,7 @@ export async function* loadPrescriptions(
   let i = 0;
   for (const path of prescriptionPaths) {
     const imagePath = await join(path, PRESCRIPTION_PDF_FILE_NAME);
-    const filePath = await join(path, "prescription.json");
+    const filePath = await join(path, PRESCRIPTION_JSON_FILE_NAME);
 
     let json = {};
     if (await FileSystem.exists(filePath)) {
@@ -192,9 +190,6 @@ export async function* loadPrescriptions(
         `Parsing prescription '${prescription.name}' for work '${workName}' failed. Using default 'Adjudication-Decision' value.`,
       );
     }
-
-    // TODO: remove
-    await new Promise((resolve) => setTimeout(resolve, 1000));
 
     yield {
       ...prescription,
