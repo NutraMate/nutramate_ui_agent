@@ -50,9 +50,9 @@ import {
   useEffect,
   useId,
   useMemo,
+  useReducer,
   useRef,
   useState,
-  useTransition,
 } from "react";
 import {
   Popover,
@@ -86,51 +86,82 @@ export const Route = createFileRoute("/(authenticated)/")({
   component: Page,
 });
 
-const PageContext = createContext<{
+type State = {
   works: Map<string, Work>;
-  setWorks: React.Dispatch<React.SetStateAction<Map<string, Work>>>;
   searchTerm: string;
-  setSearchTerm: React.Dispatch<React.SetStateAction<string>>;
   sortBy: keyof Work;
-  setSortBy: React.Dispatch<React.SetStateAction<keyof Work>>;
   sortOrder: "asc" | "desc";
-  setSortOrder: React.Dispatch<React.SetStateAction<"asc" | "desc">>;
-  isFetchingWorks: boolean;
-  fetchWorks: () => Promise<Map<string, Work>>;
+  isLoadingWorks: boolean;
+};
+
+type Action =
+  | { type: "setWorks"; works: Map<string, Work> }
+  | { type: "setSearchTerm"; searchTerm: string }
+  | { type: "setSortBy"; sortBy: keyof Work }
+  | { type: "setSortOrder"; sortOrder: "asc" | "desc" }
+  | { type: "setIsLoadingWorks"; value: boolean };
+
+function reducer(state: State, action: Action): State {
+  switch (action.type) {
+    case "setWorks":
+      return { ...state, works: action.works };
+    case "setSearchTerm":
+      return { ...state, searchTerm: action.searchTerm };
+    case "setSortBy":
+      return { ...state, sortBy: action.sortBy };
+    case "setSortOrder":
+      return { ...state, sortOrder: action.sortOrder };
+    case "setIsLoadingWorks":
+      return { ...state, isLoadingWorks: action.value };
+    default:
+      return state;
+  }
+}
+const PageContext = createContext<{
+  state: State;
+  dispatch: React.Dispatch<Action>;
+  refreshWorks: () => Promise<void>;
 } | null>(null);
 
 function PageProvider({ children }: { children: React.ReactNode }) {
-  const [works, setWorks] = useState(new Map<string, Work>());
+  const [state, dispatch] = useReducer(reducer, {
+    works: new Map<string, Work>(),
+    searchTerm: "",
+    sortBy: "name",
+    sortOrder: "asc",
+    isLoadingWorks: false,
+  });
 
-  const [searchTerm, setSearchTerm] = useState("");
-  const [sortBy, setSortBy] = useState<keyof Work>("name");
-  const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
-  const [isFetchingWorks, startFetchingWorks] = useTransition();
+  const refreshWorks = useCallback(async () => {
+    dispatch({ type: "setIsLoadingWorks", value: true });
 
-  const fetchWorks = useCallback(async () => {
-    const works = await loadWorks({ searchTerm, sortBy, sortOrder });
-    return new Map(Array.from(works).map((w) => [w.name, w]));
-  }, [searchTerm, sortBy, sortOrder]);
+    try {
+      const works = await loadWorks({
+        searchTerm: state.searchTerm,
+        sortBy: state.sortBy,
+        sortOrder: state.sortOrder,
+      });
+      dispatch({
+        type: "setWorks",
+        works: new Map(Array.from(works).map((w) => [w.name, w])),
+      });
+    } finally {
+      dispatch({ type: "setIsLoadingWorks", value: false });
+    }
+  }, [state.searchTerm, state.sortBy, state.sortOrder]);
 
   useEffect(() => {
-    startFetchingWorks(async () => {
-      setWorks(await fetchWorks());
-    });
-  }, [fetchWorks]);
+    (async () => {
+      await refreshWorks();
+    })();
+  }, [refreshWorks]);
 
   return (
     <PageContext.Provider
       value={{
-        works,
-        setWorks,
-        searchTerm,
-        setSearchTerm,
-        sortBy,
-        setSortBy,
-        sortOrder,
-        setSortOrder,
-        isFetchingWorks,
-        fetchWorks,
+        state,
+        dispatch,
+        refreshWorks,
       }}
     >
       {children}
@@ -147,8 +178,7 @@ function usePage() {
 }
 
 function SearchToolBar() {
-  const { searchTerm, setSearchTerm, sortBy, setSortBy, setSortOrder } =
-    usePage();
+  const { state, dispatch } = usePage();
 
   const switchId = useId();
 
@@ -163,16 +193,20 @@ function SearchToolBar() {
             type="search"
             placeholder="Search..."
             className="w-full pl-10"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
+            value={state.searchTerm}
+            onChange={(e) =>
+              dispatch({ type: "setSearchTerm", searchTerm: e.target.value })
+            }
           />
         </div>
 
         <div className="flex items-center gap-2 whitespace-nowrap">
           <Label className="text-muted-foreground">Sort By</Label>
           <Select
-            value={sortBy}
-            onValueChange={(value) => setSortBy(value as typeof sortBy)}
+            value={state.sortBy}
+            onValueChange={(value) =>
+              dispatch({ type: "setSortBy", sortBy: value as keyof Work })
+            }
           >
             <SelectTrigger className="cursor-pointer">
               <SelectValue />
@@ -200,7 +234,10 @@ function SearchToolBar() {
             id={switchId}
             className="cursor-pointer"
             onCheckedChange={(checked) =>
-              setSortOrder(checked ? "desc" : "asc")
+              dispatch({
+                type: "setSortOrder",
+                sortOrder: checked ? "desc" : "asc",
+              })
             }
           />
         </div>
@@ -215,7 +252,7 @@ function WorkItem({
   numCompletedPrescriptions,
   timeUpdated,
 }: Work) {
-  const { works, setWorks, fetchWorks } = usePage();
+  const { state, refreshWorks } = usePage();
 
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [newName, setNewName] = useState("");
@@ -225,11 +262,11 @@ function WorkItem({
     if (newName === name) {
       return "New name cannot be the same as the old name.";
     }
-    if (works.has(newName)) {
+    if (state.works.has(newName)) {
       return "A work with this name already exists.";
     }
     return "";
-  }, [name, newName, works]);
+  }, [name, newName, state.works]);
 
   const disableSubmit = useMemo(() => {
     return isPending || newName === "" || error !== "";
@@ -238,7 +275,7 @@ function WorkItem({
   async function onSubmit() {
     setIsPending(true);
 
-    const promise = renameWork(name, newName).then(fetchWorks).then(setWorks);
+    const promise = renameWork(name, newName).then(refreshWorks);
 
     toast.promise(promise, {
       loading: `Renaming work from '${name}' to '${newName}'...`,
@@ -335,9 +372,7 @@ function WorkItem({
               <DropdownMenuItem
                 className="cursor-pointer text-destructive"
                 onClick={async () => {
-                  const promise = deleteWork(name)
-                    .then(fetchWorks)
-                    .then(setWorks);
+                  const promise = deleteWork(name).then(refreshWorks);
 
                   toast.promise(promise, {
                     loading: `Deleting work '${name}'...`,
@@ -400,7 +435,7 @@ function WorkItem({
 }
 
 function WorkItemContainer() {
-  const { works, isFetchingWorks } = usePage();
+  const { state } = usePage();
 
   const ref = useRef<HTMLDivElement>(null);
   const [showScrollTop, setShowScrollTop] = useState(false);
@@ -429,20 +464,20 @@ function WorkItemContainer() {
       ref={ref}
       className="flex-grow overflow-y-auto rounded-md border bg-sidebar p-4"
     >
-      {works.size === 0 && !isFetchingWorks ? (
+      {state.works.size === 0 && !state.isLoadingWorks ? (
         <div className={pendingClassName}>
           <FileText className="size-20" />
           No works found. <br />
           Create a new work to get started.
         </div>
-      ) : isFetchingWorks ? (
+      ) : state.isLoadingWorks ? (
         <div className={cn(pendingClassName, "gap-y-0")}>
           <Loader2 className="size-10 animate-spin" />
           Loading works...
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
-          {Array.from(works.values()).map((work) => (
+          {Array.from(state.works.values()).map((work) => (
             <WorkItem key={work.name} {...work} />
           ))}
         </div>
@@ -462,17 +497,17 @@ function WorkItemContainer() {
 }
 
 function WorkItemAdder() {
-  const { works, setWorks, fetchWorks } = usePage();
+  const { state, refreshWorks } = usePage();
 
   const [workName, setWorkName] = useState("");
   const [isPending, setIsPending] = useState(false);
 
   const error = useMemo(() => {
-    if (works.has(workName)) {
+    if (state.works.has(workName)) {
       return "Work name already exists.";
     }
     return "";
-  }, [workName, works]);
+  }, [workName, state.works]);
 
   const disableSubmit = useMemo(() => {
     return isPending || workName === "" || error !== "";
@@ -480,7 +515,7 @@ function WorkItemAdder() {
 
   async function onSubmit() {
     setIsPending(true);
-    const promise = createWork(workName).then(fetchWorks).then(setWorks);
+    const promise = createWork(workName).then(refreshWorks);
 
     toast.promise(promise, {
       loading: `Creating work '${workName}'...`,
@@ -549,10 +584,7 @@ export default function Page() {
 
         <div className="shrink-0 bg-background">
           <div className="flex justify-end gap-x-4">
-            <Button
-              variant="outline"
-              onClick={() => toast.error("This feature is not implemented yet")}
-            >
+            <Button variant="outline" disabled>
               <Printer />
               <span>Scan Prescriptions</span>
             </Button>
