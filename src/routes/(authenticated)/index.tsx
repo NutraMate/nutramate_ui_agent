@@ -1,4 +1,4 @@
-import { createFileRoute, redirect } from "@tanstack/react-router";
+import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 
 import {
   Card,
@@ -480,7 +480,7 @@ function WorkItemContainer() {
           Loading works...
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
           {Array.from(state.works.values()).map((work) => (
             <WorkItem key={work.name} {...work} />
           ))}
@@ -581,6 +581,7 @@ function WorkItemAdder() {
 
 export default function Page() {
   const { dispatch } = usePendingOverlay();
+  const navigate = useNavigate();
 
   return (
     <PageProvider>
@@ -605,7 +606,7 @@ export default function Page() {
                   toast.success(
                     `Inbound prescriptions has been loaded successfully.`,
                   );
-                  redirect({
+                  navigate({
                     to: "/workspace/$workName",
                     params: { workName },
                   });

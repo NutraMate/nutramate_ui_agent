@@ -24,8 +24,8 @@ export default function Navbar({ className }: NavbarProps) {
         />
       </Link>
 
-      <div className="flex w-1/3 justify-end">
-        <h3 className="text-right font-bold text-primary">
+      <div className="hidden w-1/3 justify-end lg:flex">
+        <h3 className="text-nowrap text-right font-bold text-primary">
           Empowering pharmacies with AI
         </h3>
       </div>
