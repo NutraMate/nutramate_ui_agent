@@ -1744,7 +1744,7 @@ function WorkSpace() {
   }, [dispatch, workName]);
 
   return (
-    <div className="flex h-full w-full flex-col">
+    <div className="flex h-full w-full flex-col transition-colors duration-300">
       <AlertDialog open={isSaveDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
