@@ -28,6 +28,9 @@
     "icon": [
       "icons/icon.ico"
     ],
-    "externalBin": ["bin/agent"]
+    "externalBin": ["bin/agent"],
+    "resources": [
+      "resources/**/*"
+    ]
   }
 }
