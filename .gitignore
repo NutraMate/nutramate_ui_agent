@@ -207,3 +207,5 @@ next-env.d.ts
 public
 src
 .flowbite-react
+
+src-tauri
