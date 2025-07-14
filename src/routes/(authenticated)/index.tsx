@@ -85,6 +85,7 @@ import { downloadWork } from "@/api/agent";
 import { AgentError } from "@/api/errors";
 import { error } from "@tauri-apps/plugin-log";
 import { usePendingOverlay } from "@/components/pending-overlay";
+import { invoke } from "@tauri-apps/api/core";
 
 export const Route = createFileRoute("/(authenticated)/")({
   component: Page,
@@ -591,7 +592,13 @@ export default function Page() {
 
         <div className="shrink-0 bg-background">
           <div className="flex justify-end gap-x-4">
-            <Button variant="outline" disabled>
+            <Button
+              variant="outline"
+              onClick={async () => {
+                // TODO: This is for testing purposes. Update this in the future
+                await invoke("scan_images");
+              }}
+            >
               <Printer />
               <span>Scan Prescriptions</span>
             </Button>
