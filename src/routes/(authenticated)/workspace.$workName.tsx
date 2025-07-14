@@ -172,7 +172,9 @@ function reducer(state: State, action: Action): State {
               ...state.prescriptions[state.currentIndex]["Medicine-Details"],
               MedicineSchema.parse({
                 BrandName: "New Rx",
-                isReviewed: state.currentMedicineIndex === 0,
+                isReviewed:
+                  state.prescriptions[state.currentIndex]["Medicine-Details"]
+                    .length === 0,
               }),
             ],
           },
