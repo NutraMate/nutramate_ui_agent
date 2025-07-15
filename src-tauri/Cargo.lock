@@ -27,6 +27,7 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.12",
  "tokio",
+ "windows 0.61.3",
  "winver",
 ]
 

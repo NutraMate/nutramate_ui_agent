@@ -2,13 +2,21 @@ mod twain_windows;
 
 use anyhow::{anyhow, Result};
 use libloading::{Library, Symbol};
-use std::mem::transmute;
+use std::{any, mem::transmute};
 use tauri::{path::BaseDirectory, AppHandle, Manager, WebviewWindow};
 use twain_windows::{
     pTW_IDENTITY, TW_STATUS__bindgen_ty_1, DAT_PARENT, DAT_STATUS, DG_CONTROL, DG_IMAGE, MSG_GET,
     MSG_OPENDSM, TWCY_CANADA, TWLG_ENGLISH_CANADIAN, TWON_PROTOCOLMAJOR, TWON_PROTOCOLMINOR,
     TWRC_SUCCESS, TW_IDENTITY, TW_MEMREF, TW_STATUS, TW_UINT16, TW_UINT32, TW_VERSION,
 };
+
+use crate::twain::twain_windows::{
+    CAP_XFERCOUNT, DAT_CAPABILITY, DAT_IDENTITY, MSG_ENABLEDS, MSG_GETDEFAULT, MSG_GETFIRST,
+    MSG_OPENDS, MSG_SET, MSG_USERSELECT, TWON_ONEVALUE, TWRC_ENDOFLIST, TWTY_INT16, TWTY_INT32,
+    TW_CAPABILITY, TW_ONEVALUE, TW_USERINTERFACE,
+};
+
+use windows::Win32::Foundation::HWND;
 
 type DsmEntryFn = unsafe extern "C" fn(
     p_origin: pTW_IDENTITY,
@@ -20,9 +28,11 @@ type DsmEntryFn = unsafe extern "C" fn(
 ) -> TW_UINT16;
 
 pub struct Twain {
+    hwnd: Option<HWND>,
     _library: Box<Library>,
     func: Symbol<'static, DsmEntryFn>,
-    app_id: Box<TW_IDENTITY>,
+    app_id: TW_IDENTITY,
+    source: Option<TW_IDENTITY>,
 }
 
 impl Twain {
@@ -30,6 +40,18 @@ impl Twain {
         let resource_path = app_handle
             .path()
             .resolve("resources", BaseDirectory::Resource)?;
+
+        #[cfg(target_os = "windows")]
+        let hwnd = Some(
+            app_handle
+                .get_webview_window("main")
+                .ok_or(anyhow!("Failed to get webview main window"))?
+                .hwnd()?,
+        );
+
+        #[cfg(not(target_os = "windows"))]
+        let hwnd = None;
+
         #[cfg(target_os = "windows")]
         let dll_path = resource_path.join("TWAINDSM.dll");
 
@@ -52,7 +74,7 @@ impl Twain {
             b"NutraMate\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0".map(|c| c as i8);
         let version = app_handle.package_info().version.clone();
 
-        let app_id = Box::new(TW_IDENTITY {
+        let app_id = TW_IDENTITY {
             Id: 0,
             Version: TW_VERSION {
                 MajorNum: version.major as u16,
@@ -67,12 +89,14 @@ impl Twain {
             Manufacturer: manufacturer,
             ProductFamily: manufacturer,
             ProductName: manufacturer,
-        });
+        };
 
         Ok(Twain {
+            hwnd,
             _library: library,
             func: dsm_entry,
             app_id,
+            source: None,
         })
     }
 
@@ -86,7 +110,7 @@ impl Twain {
     ) -> TW_UINT16 {
         unsafe {
             (self.func)(
-                self.app_id.as_mut() as pTW_IDENTITY,
+                &mut self.app_id as pTW_IDENTITY,
                 p_dest,
                 dg,
                 dat,
@@ -116,19 +140,144 @@ impl Twain {
         Ok(tw_status.ConditionCode)
     }
 
-    fn open_dsm(&mut self) -> Result<TW_UINT16> {
+    fn open_dsm(&mut self) -> Result<()> {
         let rc = self.dsm_entry(
             std::ptr::null_mut(),
             DG_CONTROL,
             DAT_PARENT as u16,
             MSG_OPENDSM as u16,
-            std::ptr::null_mut() as TW_MEMREF,
+            match self.hwnd {
+                Some(hwnd) => &hwnd.0 as *const _ as TW_MEMREF,
+                None => std::ptr::null_mut(),
+            },
+        ) as u32;
+        if rc == TWRC_SUCCESS {
+            return Ok(());
+        }
+        log::error!(
+            "Failed to open DSM. Return code: {}, status: {}",
+            rc,
+            self.get_status()?
         );
-        if (rc as u32) != TWRC_SUCCESS {
-            return self.get_status();
+        Err(anyhow!("Unable to open TWAIN Data Source Manager"))
+    }
+
+    fn select_default_source(&mut self, source: &mut TW_IDENTITY) -> Result<()> {
+        let rc = self.dsm_entry(
+            std::ptr::null_mut(),
+            DG_CONTROL,
+            DAT_IDENTITY as u16,
+            MSG_GETDEFAULT as u16,
+            source as *mut TW_IDENTITY as TW_MEMREF,
+        ) as u32;
+        if rc == TWRC_SUCCESS {
+            return Ok(());
+        }
+        if (rc as u32) == TWRC_ENDOFLIST {
+            return Err(anyhow!("Could not find a connected scanner"));
         }
 
-        Ok(rc)
+        log::error!(
+            "Failed to get the default source. Return code: {}, status: {}",
+            rc,
+            self.get_status()?
+        );
+        Err(anyhow!(
+            "Failed to get the default source due to an unknown error"
+        ))
+    }
+
+    fn open_source(&mut self, mut source: TW_IDENTITY) -> Result<()> {
+        if self.source.is_some() {
+            log::error!("Source is already open");
+            return Err(anyhow!("Something went wrong on our end"));
+        }
+
+        let rc = self.dsm_entry(
+            std::ptr::null_mut(),
+            DG_CONTROL,
+            DAT_IDENTITY as u16,
+            MSG_OPENDS as u16,
+            &mut source as *mut TW_IDENTITY as TW_MEMREF,
+        ) as u32;
+        if rc == TWRC_SUCCESS {
+            self.source = Some(source);
+            return Ok(());
+        }
+        log::error!(
+            "Failed to open source. Return code: {}, status: {}",
+            rc,
+            self.get_status()?
+        );
+        Err(anyhow!(
+            "Something went wrong while connecting to the scanner"
+        ))
+    }
+    fn set_capabilities(&mut self) -> Result<()> {
+        if self.source.is_none() {
+            log::error!("Cannot set capabilities before opening a source");
+            return Err(anyhow!("Something went wrong on our end"));
+        }
+
+        let container = TW_ONEVALUE {
+            ItemType: TWTY_INT16 as u16,
+            Item: 1,
+        };
+
+        let mut capability = TW_CAPABILITY {
+            Cap: CAP_XFERCOUNT as u16,
+            ConType: TWON_ONEVALUE as u16,
+            hContainer: &container as *const _ as TW_MEMREF,
+        };
+
+        let rc = self.dsm_entry(
+            &mut self.source.unwrap() as *mut TW_IDENTITY,
+            DG_CONTROL,
+            DAT_CAPABILITY as u16,
+            MSG_SET as u16,
+            &mut capability as *mut TW_CAPABILITY as TW_MEMREF,
+        ) as u32;
+        if rc == TWRC_SUCCESS {
+            return Ok(());
+        }
+        log::error!(
+            "Failed to set capabilities. Return code: {}, status: {}",
+            rc,
+            self.get_status()?
+        );
+        Err(anyhow!(
+            "Something went wrong while configuring the scanner"
+        ))
+    }
+
+    fn enable_source(&mut self) -> Result<()> {
+        if self.source.is_none() {
+            log::error!("Cannot enable source before opening a source");
+            return Err(anyhow!("Something went wrong on our end"));
+        }
+
+        let mut user_interface = TW_USERINTERFACE {
+            ShowUI: 0,
+            ModalUI: 0,
+            hParent: std::ptr::null_mut(),
+        };
+
+        let rc = self.dsm_entry(
+            &mut self.source.unwrap() as *mut TW_IDENTITY,
+            DG_CONTROL,
+            DAT_IDENTITY as u16,
+            MSG_ENABLEDS as u16,
+            std::ptr::null_mut(),
+        ) as u32;
+        if rc == TWRC_SUCCESS {
+            return Ok(());
+        }
+        log::error!(
+            "Failed to enable source. Return code: {}, status: {}",
+            rc,
+            self.get_status()?
+        );
+        Err(anyhow!("Something went wrong while enabling the scanner"))
     }
 }
 
@@ -136,7 +285,27 @@ impl Twain {
 pub fn scan_images(app_handle: AppHandle) -> Result<String, String> {
     let mut twain = Twain::new(&app_handle).map_err(|e| e.to_string())?;
 
-    let rc = twain.open_dsm().map_err(|e| e.to_string()).unwrap();
-    println!("{}", rc);
+    twain.open_dsm().unwrap();
+    let mut source = TW_IDENTITY {
+        Id: 0,
+        Version: TW_VERSION {
+            MajorNum: 0,
+            MinorNum: 0,
+            Language: 0,
+            Country: 0,
+            Info: [0; 34],
+        },
+        ProtocolMajor: 0,
+        ProtocolMinor: 0,
+        SupportedGroups: 0,
+        Manufacturer: [0; 34],
+        ProductFamily: [0; 34],
+        ProductName: [0; 34],
+    };
+    twain.select_default_source(&mut source).unwrap();
+    println!("Selected source: {:?}", source);
+    twain.open_source(source).unwrap();
+    twain.set_capabilities().unwrap();
+
     Ok("".to_string())
 }

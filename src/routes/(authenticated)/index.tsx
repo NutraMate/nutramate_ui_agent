@@ -594,7 +594,6 @@ export default function Page() {
           <div className="flex justify-end gap-x-4">
             <Button
               variant="outline"
-              disabled
               onClick={async () => {
                 // TODO: This is for testing purposes. Update this in the future
                 await invoke("scan_images");
