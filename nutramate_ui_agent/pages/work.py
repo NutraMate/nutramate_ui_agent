@@ -493,7 +493,7 @@ def Medicines() -> None:  # noqa: C901, PLR0915
                     index=get_item().get_name_types().index(get_item().select_by),
                     horizontal=True,
                 ).meta(ref="medicine_search_by_radio_group")
-                # rv.Radio(label="Patient's Regular Brand", disabled=True)
+                rv.Radio(lagbel="Patient's Regular Brand", disabled=True)
 
             with solara.Row(gap=f"calc({Style.gap} * 2)", style=row_style):
                 components.InputText(
