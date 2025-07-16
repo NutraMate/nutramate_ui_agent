@@ -2,8 +2,8 @@ mod twain_windows;
 
 use anyhow::{anyhow, Result};
 use libloading::{Library, Symbol};
-use std::{any, mem::transmute};
-use tauri::{path::BaseDirectory, AppHandle, Manager, WebviewWindow};
+use std::mem::transmute;
+use tauri::{path::BaseDirectory, AppHandle, Manager};
 use twain_windows::{
     pTW_IDENTITY, TW_STATUS__bindgen_ty_1, DAT_PARENT, DAT_STATUS, DG_CONTROL, DG_IMAGE, MSG_GET,
     MSG_OPENDSM, TWCY_CANADA, TWLG_ENGLISH_CANADIAN, TWON_PROTOCOLMAJOR, TWON_PROTOCOLMINOR,
@@ -11,12 +11,20 @@ use twain_windows::{
 };
 
 use crate::twain::twain_windows::{
-    CAP_XFERCOUNT, DAT_CAPABILITY, DAT_IDENTITY, MSG_ENABLEDS, MSG_GETDEFAULT, MSG_GETFIRST,
-    MSG_OPENDS, MSG_SET, MSG_USERSELECT, TWON_ONEVALUE, TWRC_ENDOFLIST, TWTY_INT16, TWTY_INT32,
-    TW_CAPABILITY, TW_ONEVALUE, TW_USERINTERFACE,
+    pTW_CAPABILITY, pTW_STATUS, pTW_USERINTERFACE, CAP_XFERCOUNT, DAT_CAPABILITY, DAT_EVENT,
+    DAT_IDENTITY, DAT_USERINTERFACE, MSG_CLOSEDSREQ, MSG_DEVICEEVENT, MSG_ENABLEDS, MSG_GETDEFAULT,
+    MSG_GETFIRST, MSG_OPENDS, MSG_PROCESSEVENT, MSG_SET, MSG_USERSELECT, MSG_XFERREADY,
+    TWON_ONEVALUE, TWRC_ENDOFLIST, TWRC_NOTDSEVENT, TWTY_INT16, TWTY_INT32, TW_CAPABILITY,
+    TW_EVENT, TW_ONEVALUE, TW_USERINTERFACE,
 };
 
-use windows::Win32::Foundation::HWND;
+use windows::{
+    core::BOOL,
+    Win32::{
+        Foundation::HWND,
+        UI::WindowsAndMessaging::{DispatchMessageA, GetMessageA, TranslateMessage, MSG},
+    },
+};
 
 type DsmEntryFn = unsafe extern "C" fn(
     p_origin: pTW_IDENTITY,
@@ -130,7 +138,7 @@ impl Twain {
             DG_CONTROL,
             DAT_STATUS as u16,
             MSG_GET as u16,
-            &mut tw_status as *mut TW_STATUS as TW_MEMREF,
+            &mut tw_status as pTW_STATUS as TW_MEMREF,
         );
 
         if (rc as u32) != TWRC_SUCCESS {
@@ -168,7 +176,7 @@ impl Twain {
             DG_CONTROL,
             DAT_IDENTITY as u16,
             MSG_GETDEFAULT as u16,
-            source as *mut TW_IDENTITY as TW_MEMREF,
+            source as pTW_IDENTITY as TW_MEMREF,
         ) as u32;
         if rc == TWRC_SUCCESS {
             return Ok(());
@@ -198,7 +206,7 @@ impl Twain {
             DG_CONTROL,
             DAT_IDENTITY as u16,
             MSG_OPENDS as u16,
-            &mut source as *mut TW_IDENTITY as TW_MEMREF,
+            &mut source as pTW_IDENTITY as TW_MEMREF,
         ) as u32;
         if rc == TWRC_SUCCESS {
             self.source = Some(source);
@@ -231,11 +239,11 @@ impl Twain {
         };
 
         let rc = self.dsm_entry(
-            &mut self.source.unwrap() as *mut TW_IDENTITY,
+            &mut self.source.unwrap() as pTW_IDENTITY,
             DG_CONTROL,
             DAT_CAPABILITY as u16,
             MSG_SET as u16,
-            &mut capability as *mut TW_CAPABILITY as TW_MEMREF,
+            &mut capability as pTW_CAPABILITY as TW_MEMREF,
         ) as u32;
         if rc == TWRC_SUCCESS {
             return Ok(());
@@ -259,16 +267,20 @@ impl Twain {
         let mut user_interface = TW_USERINTERFACE {
             ShowUI: 0,
             ModalUI: 0,
-            hParent: std::ptr::null_mut(),
+            hParent: match self.hwnd {
+                Some(hwnd) => &hwnd.0 as *const _ as TW_MEMREF,
+                None => std::ptr::null_mut(),
+            },
         };
 
         let rc = self.dsm_entry(
-            &mut self.source.unwrap() as *mut TW_IDENTITY,
+            &mut self.source.unwrap() as pTW_IDENTITY,
             DG_CONTROL,
-            DAT_IDENTITY as u16,
+            DAT_USERINTERFACE as u16,
             MSG_ENABLEDS as u16,
-            std::ptr::null_mut(),
+            &mut user_interface as pTW_USERINTERFACE as TW_MEMREF,
         ) as u32;
+
         if rc == TWRC_SUCCESS {
             return Ok(());
         }
@@ -278,6 +290,73 @@ impl Twain {
             self.get_status()?
         );
         Err(anyhow!("Something went wrong while enabling the scanner"))
+    }
+
+    fn receive_messages(&mut self) -> Result<()> {
+        let mut message = MSG::default();
+        loop {
+            unsafe {
+                let result = GetMessageA(&mut message, self.hwnd, 0, 0);
+                if result == BOOL::from(false) {
+                    // WM_QUIT
+                    break;
+                } else if result.0 == -1 {
+                    return Err(anyhow!("GetMessageA failed"));
+                }
+                if !self.process_twain_message(&message)? {
+                    // The message wasn't for twain. So process it normally
+                    TranslateMessage(&message);
+                    DispatchMessageA(&message);
+                }
+            }
+        }
+
+        Ok(())
+    }
+
+    fn process_twain_message(&mut self, msg: &MSG) -> Result<bool> {
+        if self.source.is_none() {
+            return Err(anyhow!("Something went wrong on our end"));
+        }
+
+        let mut twain_msg = TW_EVENT {
+            pEvent: msg as *const _ as TW_MEMREF,
+            TWMessage: 0,
+        };
+
+        let rc = self.dsm_entry(
+            &mut self.source.unwrap() as pTW_IDENTITY,
+            DG_CONTROL,
+            DAT_EVENT as u16,
+            MSG_PROCESSEVENT as u16,
+            &mut twain_msg as *mut _ as TW_MEMREF,
+        ) as u32;
+
+        match rc {
+            TWRC_DSEVENT => {
+                log::info!("Received twain message: {}", twain_msg.TWMessage);
+
+                match twain_msg.TWMessage as u32 {
+                    MSG_XFERREADY => {}
+                    MSG_CLOSEDSREQ => {}
+                    MSG_CLOSEDSOK => {}
+                    MSG_DEVICEEVENT => {}
+                    _ => {}
+                }
+                Ok(true)
+            }
+            TWRC_NOTDSEVENT => Ok(false),
+            _ => {
+                log::error!(
+                    "Failed to process twain message. Return code: {}, status: {}",
+                    rc,
+                    self.get_status()?
+                );
+                Err(anyhow!(
+                    "Something went wrong while receiving messages from the scanner"
+                ))
+            }
+        }
     }
 }
 
@@ -303,9 +382,9 @@ pub fn scan_images(app_handle: AppHandle) -> Result<String, String> {
         ProductName: [0; 34],
     };
     twain.select_default_source(&mut source).unwrap();
-    println!("Selected source: {:?}", source);
     twain.open_source(source).unwrap();
     twain.set_capabilities().unwrap();
+    twain.enable_source().unwrap();
 
     Ok("".to_string())
 }
