@@ -699,29 +699,28 @@ function MedicineTargetInput() {
         <span className="text-nowrap">Select By</span>
         <RadioGroup
           className="col-span-3 flex gap-4 text-nowrap"
-          value={medicine?.SelectBy ?? "Generic"}
+          value={medicine?.SelectBy ?? "Patient's Regular Brand"}
           disabled={!medicine}
           onValueChange={(value) =>
             update("SelectBy", MedicineSelectionSchema.parse(value))
           }
         >
           <div className="flex gap-2">
-            <RadioGroupItem value="Generic" id={genericId} />
-            <Label htmlFor={genericId}>Generic</Label>
-          </div>
-          <div className="flex gap-2">
-            <RadioGroupItem value="Brand" id={brandId} />
-            <Label htmlFor={brandId}>Brand (Highest Cost)</Label>
-          </div>
-          <div className="flex gap-2">
             <RadioGroupItem
               value="Patient's Regular Brand"
-              disabled
               id={patientRegularBrandId}
             />
             <Label htmlFor={patientRegularBrandId}>
               Patient's Regular Brand
             </Label>
+          </div>
+          <div className="flex gap-2">
+            <RadioGroupItem value="Generic" id={genericId} />
+            <Label htmlFor={genericId}>Generic</Label>
+          </div>
+          <div className="flex gap-2">
+            <RadioGroupItem value="Brand (Highest Cost)" id={brandId} />
+            <Label htmlFor={brandId}>Brand (Highest Cost)</Label>
           </div>
         </RadioGroup>
         <span>Strength</span>
@@ -1373,7 +1372,9 @@ function SubmitController() {
           />
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button disabled={state.isAddingPrescriptions}>
+              <Button
+                disabled={state.showSkeleton || state.isAddingPrescriptions}
+              >
                 <FileUp className="text-inherit" />
                 Submit Multiple
                 <ChevronDown />

@@ -32,11 +32,16 @@ export const PatientSchema = BasePatientSchema.transform((obj) => ({
 
 export type Patient = Readonly<z.infer<typeof PatientSchema>>;
 
-export const MedicineSelectionSchema = z.enum(["Generic", "Brand"]);
+export const MedicineSelectionSchema = z.enum([
+  "Patient's Regular Brand",
+  "Generic",
+  "Brand (Highest Cost)",
+]);
 
 export type MedicineSelection = z.infer<typeof MedicineSelectionSchema>;
 
 export const MedicineStatusSchema = z.enum([
+  "Auto",
   "Fill",
   "Unfill",
   "Not Disp",
@@ -53,7 +58,8 @@ export const MedicineSchema = BaseMedicineSchema.extend({
 }).transform((obj) => {
   return {
     ...obj,
-    Name: obj.SelectBy === "Generic" ? obj.GenericName : obj.BrandName,
+    Name:
+      obj.SelectBy === "Brand (Highest Cost)" ? obj.BrandName : obj.GenericName,
   };
 });
 
@@ -389,12 +395,6 @@ export async function extractPrescription(
   }
   const { PDF, ...rawPrescriptionWithoutPdf } = {
     ...rawPrescription,
-    "Medicine-Details": rawPrescription["Medicine-Details"].map((m, i) => ({
-      ...m,
-      isSeen: i === 0,
-      nameType:
-        m.GenericName && m.SubstitutionAllowed ? "Generic Name" : "Brand Name",
-    })),
   };
 
   let prescriptionPath = await getPrescriptionPath(workName, file.name);
@@ -421,7 +421,16 @@ export async function extractPrescription(
   }
 
   return PrescriptionSchema.parseAsync({
-    ...rawPrescription,
+    ...rawPrescriptionWithoutPdf,
     "Image-Path": imagePath,
+    "Medicine-Details": rawPrescriptionWithoutPdf["Medicine-Details"].map(
+      (m, i) => ({
+        ...m,
+        isReviewed: i === 0,
+        SelectBy: m.SubstitutionAllowed
+          ? "Patient's Regular Brand"
+          : "Brand (Highest Cost)",
+      }),
+    ),
   });
 }
