@@ -1034,7 +1034,7 @@ function PrescriptionNavigator() {
   const { state, dispatch, prescription } = usePage();
 
   return (
-    <div className="flex w-full items-center gap-2 overflow-x-auto">
+    <div className="flex h-full w-full items-center gap-2 overflow-x-auto">
       <Button
         variant={"secondary"}
         disabled={prescription === null || state.currentIndex === 0}
@@ -1276,7 +1276,7 @@ function SubmitController() {
   }
 
   return (
-    <div className="flex flex-shrink-0 justify-end">
+    <div className="flex flex-shrink-0">
       <div className="flex items-center gap-2">
         <span className="text-nowrap">Start Over</span>
         <Checkbox
@@ -1460,194 +1460,187 @@ function PrescriptionController() {
   const { state, prescription, dispatch } = usePage();
 
   return (
-    <div className="overflow-x-auto">
-      <div className="flex min-w-max flex-col gap-4">
-        <div className="flex w-full justify-between gap-4">
-          <div className="flex flex-shrink-0 gap-2">
-            <Popover>
-              <PopoverTrigger asChild>
-                <Button disabled={state.showSkeleton} variant="secondary">
-                  <Plus />
-                  <span>Add Prescriptions</span>
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-full">
-                <PrescriptionUploader
-                  onDrop={async (files) => {
-                    dispatch({ type: "setIsAddingPrescriptions", value: true });
+    <div className="flex justify-between gap-2 overflow-x-auto">
+      <div className="flex gap-2">
+        <Popover>
+          <PopoverTrigger asChild>
+            <Button disabled={state.showSkeleton} variant="secondary">
+              <Plus />
+              <span>Add Prescriptions</span>
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent className="w-full">
+            <PrescriptionUploader
+              onDrop={async (files) => {
+                dispatch({ type: "setIsAddingPrescriptions", value: true });
 
-                    for (const file of files) {
-                      const prescription = await extractPrescription(
-                        file,
-                        workName,
-                      );
+                for (const file of files) {
+                  const prescription = await extractPrescription(
+                    file,
+                    workName,
+                  );
 
-                      dispatch({ type: "add", prescription });
+                  dispatch({ type: "add", prescription });
+                }
+                dispatch({
+                  type: "setIsAddingPrescriptions",
+                  value: false,
+                });
+              }}
+            />
+          </PopoverContent>
+        </Popover>
+
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild disabled={prescription === null}>
+            <Button variant="secondary">
+              <RotateCcw />
+              <span>Extract Again</span>
+              <ChevronDown />
+            </Button>
+          </DropdownMenuTrigger>
+
+          <DropdownMenuContent>
+            <DropdownMenuItem
+              onClick={async () => {
+                if (prescription === null) {
+                  throw new Error(
+                    "Cannot extract again while the first prescription is loading.",
+                  );
+                }
+
+                dispatch({
+                  type: "setShowSkeleton",
+                  value: true,
+                });
+
+                const bytes = await readBytes(
+                  state.prescriptions[state.currentIndex]["Image-Path"],
+                );
+                const newPrescription = await extractPrescription(
+                  new File([bytes], prescription.name),
+                  workName,
+                  { reExtract: true },
+                );
+
+                dispatch({
+                  type: "update",
+                  prescription: { ...newPrescription, status: "reviewed" },
+                });
+                dispatch({
+                  type: "setShowSkeleton",
+                  value: false,
+                });
+              }}
+            >
+              <RotateCcw className="text-inherit" />
+              {prescription?.title}
+            </DropdownMenuItem>
+            {state.prescriptions.length > 1 && (
+              <DropdownMenuItem
+                onClick={async () => {
+                  const prescriptions = [...state.prescriptions];
+
+                  dispatch({
+                    type: "setShowSkeleton",
+                    value: true,
+                  });
+
+                  dispatch({
+                    type: "reset",
+                  });
+
+                  let i = 0;
+                  for (const p of prescriptions) {
+                    const bytes = await readBytes(p["Image-Path"]);
+
+                    let newPrescription: Prescription;
+                    try {
+                      newPrescription = {
+                        ...(await extractPrescription(
+                          new File([bytes], p.name),
+                          workName,
+                          { reExtract: true },
+                        )),
+                        status: i === 0 ? "reviewed" : "notReviewed",
+                      };
+                    } catch (e) {
+                      console.error(e);
+                      newPrescription = p;
                     }
-                    dispatch({
-                      type: "setIsAddingPrescriptions",
-                      value: false,
-                    });
-                  }}
-                />
-              </PopoverContent>
-            </Popover>
-
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild disabled={prescription === null}>
-                <Button variant="secondary">
-                  <RotateCcw />
-                  <span>Extract Again</span>
-                  <ChevronDown />
-                </Button>
-              </DropdownMenuTrigger>
-
-              <DropdownMenuContent>
-                <DropdownMenuItem
-                  onClick={async () => {
-                    if (prescription === null) {
-                      throw new Error(
-                        "Cannot extract again while the first prescription is loading.",
-                      );
-                    }
 
                     dispatch({
-                      type: "setShowSkeleton",
-                      value: true,
+                      type: "add",
+                      prescription: newPrescription,
                     });
 
-                    const bytes = await readBytes(
-                      state.prescriptions[state.currentIndex]["Image-Path"],
-                    );
-                    const newPrescription = await extractPrescription(
-                      new File([bytes], prescription.name),
-                      workName,
-                      { reExtract: true },
-                    );
-
-                    dispatch({
-                      type: "update",
-                      prescription: { ...newPrescription, status: "reviewed" },
-                    });
-                    dispatch({
-                      type: "setShowSkeleton",
-                      value: false,
-                    });
-                  }}
-                >
-                  <RotateCcw className="text-inherit" />
-                  {prescription?.title}
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={async () => {
-                    const prescriptions = [...state.prescriptions];
-
-                    dispatch({
-                      type: "setShowSkeleton",
-                      value: true,
-                    });
-
-                    dispatch({
-                      type: "reset",
-                    });
-
-                    let i = 0;
-                    for (const p of prescriptions) {
-                      const bytes = await readBytes(p["Image-Path"]);
-
-                      let newPrescription: Prescription;
-                      try {
-                        newPrescription = {
-                          ...(await extractPrescription(
-                            new File([bytes], p.name),
-                            workName,
-                            { reExtract: true },
-                          )),
-                          status: i === 0 ? "reviewed" : "notReviewed",
-                        };
-                      } catch (e) {
-                        console.error(e);
-                        newPrescription = p;
-                      }
-
+                    if (i === 0) {
                       dispatch({
-                        type: "add",
-                        prescription: newPrescription,
+                        type: "setShowSkeleton",
+                        value: false,
                       });
-
-                      if (i === 0) {
-                        dispatch({
-                          type: "setShowSkeleton",
-                          value: false,
-                        });
-                      }
-                      i++;
                     }
+                    i++;
+                  }
 
-                    dispatch({
-                      type: "setIsAddingPrescriptions",
-                      value: false,
-                    });
-                  }}
-                >
-                  <RotateCcw className="text-inherit" />
-                  All
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+                  dispatch({
+                    type: "setIsAddingPrescriptions",
+                    value: false,
+                  });
+                }}
+              >
+                <RotateCcw className="text-inherit" />
+                All
+              </DropdownMenuItem>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
 
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild disabled={prescription === null}>
-                <Button variant="secondary">
-                  <Trash2 />
-                  <span>Delete Prescription</span>
-                  <ChevronDown />
-                </Button>
-              </DropdownMenuTrigger>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild disabled={prescription === null}>
+            <Button variant="secondary">
+              <Trash2 />
+              <span>Delete Prescription</span>
+              <ChevronDown />
+            </Button>
+          </DropdownMenuTrigger>
 
-              <DropdownMenuContent>
-                <DropdownMenuItem
-                  variant="destructive"
-                  onClick={() => {
-                    if (prescription === null) {
-                      throw new Error(
-                        "Cannot delete prescription while the first prescription is loading.",
-                      );
-                    }
-                    deletePrescription(prescription);
-                    dispatch({ type: "delete" });
-                  }}
-                >
-                  <Trash2 />
-                  {prescription?.title}
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  variant="destructive"
-                  onClick={async () => {
-                    await clearWork(workName);
+          <DropdownMenuContent>
+            <DropdownMenuItem
+              variant="destructive"
+              onClick={() => {
+                if (prescription === null) {
+                  throw new Error(
+                    "Cannot delete prescription while the first prescription is loading.",
+                  );
+                }
+                deletePrescription(prescription);
+                dispatch({ type: "delete" });
+              }}
+            >
+              <Trash2 />
+              {prescription?.title}
+            </DropdownMenuItem>
+            {state.prescriptions.length > 1 && (
+              <DropdownMenuItem
+                variant="destructive"
+                onClick={async () => {
+                  await clearWork(workName);
 
-                    dispatch({ type: "deleteAll" });
-                  }}
-                >
-                  <Trash2 />
-                  All
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-
-          <div className="flex flex-shrink-0 justify-end">
-            <AdjudicationDecisionController />
-          </div>
-        </div>
-
-        <div className="flex w-full justify-between gap-4">
-          <div className="flex min-w-1/2 flex-shrink-0">
-            <PrescriptionNavigator />
-          </div>
-          <SubmitController />
-        </div>
+                  dispatch({ type: "deleteAll" });
+                }}
+              >
+                <Trash2 />
+                All
+              </DropdownMenuItem>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
+
+      <AdjudicationDecisionController />
+
+      <SubmitController />
     </div>
   );
 }
@@ -1808,7 +1801,12 @@ function WorkSpace() {
             direction="horizontal"
           >
             <ResizablePanel className="mr-2 flex flex-col gap-4 overflow-x-auto rounded">
-              <PdfViewer />
+              <div className="flex-shrink-0">
+                <PrescriptionNavigator />
+              </div>
+              <div className="min-h-0 flex-1">
+                <PdfViewer />
+              </div>
             </ResizablePanel>
             <ResizableHandle />
             <ResizablePanel className="ml-2 flex flex-col gap-2">

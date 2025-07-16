@@ -33,7 +33,7 @@ export default function ErrorInput({
 
   useEffect(() => {
     if (required && !inputValue) {
-      setErrorText("This field is required.");
+      setErrorText("Required");
       return;
     }
     setErrorText(error);
