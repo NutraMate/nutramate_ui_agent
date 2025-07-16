@@ -184,22 +184,22 @@ class TwainScanner(Scanner):
     def is_available(self) -> bool:
         import twain
 
-        with twain.SourceManager() as sm:
-            source_names = sm.source_list
+        try:
+            with twain.SourceManager() as sm:
+                source_names = sm.source_list
 
-            if len(source_names) == 0:
-                return False
+                if len(source_names) == 0:
+                    return False
 
-            try:
                 sm.open_source(source_names[0])
-            except (
-                twain.exceptions.CheckDeviceOnlineError,
-                twain.exceptions.SMLoadFileFailed,
-            ):
-                return False
-            except Exception:
-                self.logger.exception("Failed to open TWAIN source")
-                return False
+        except (
+            twain.exceptions.CheckDeviceOnlineError,
+            twain.exceptions.SMLoadFileFailed,
+        ):
+            return False
+        except Exception:
+            self.logger.exception("Failed to open TWAIN source")
+            return False
 
         return True
 

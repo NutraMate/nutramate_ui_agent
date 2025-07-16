@@ -284,6 +284,7 @@ def Page() -> None:  # noqa: C901, PLR0915
         )
 
         overlay_message.value = "Scanning the 1st document..."
+        count = 0
 
         try:
             for i, doc in enumerate(scanner.scan()):
@@ -334,6 +335,7 @@ def Page() -> None:  # noqa: C901, PLR0915
                     p = prescription.get_empty(file, work_name=work["name"])
 
                 p.to_data(work_name=work["name"]).save()  # pyright: ignore[reportPossiblyUnboundVariable]
+                count += 1
 
                 overlay_message.value = f"Scanning the {to_ordinal(i + 2)} document..."
         except ScannerNotFoundError:
@@ -351,7 +353,7 @@ def Page() -> None:  # noqa: C901, PLR0915
 
         works.value = list(storage.load_all())
         alert.success(
-            f"Created a work '{work['name']}' with {len(work)} scanned prescriptions."
+            f"Created a work '{work['name']}' with {count} scanned prescriptions."
         )
 
         router.push(f"/work/{work['name']}")
