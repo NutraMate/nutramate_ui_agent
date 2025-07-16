@@ -765,22 +765,6 @@ function MedicineDetailsInput() {
     });
   }
 
-  function updateMultiple(changes: Partial<Medicine>) {
-    if (medicine === null) {
-      throw new Error(
-        "Cannot update medicine when the first prescription is loading.",
-      );
-    }
-
-    dispatch({
-      type: "updateMedicine",
-      medicine: {
-        ...medicine,
-        ...changes,
-      },
-    });
-  }
-
   return (
     <div className="grid grid-cols-[auto_1fr_auto_1fr_auto_1fr] items-center gap-2">
       <span>Sig</span>
@@ -869,28 +853,19 @@ function MedicineDetailsInput() {
         <Toggle
           disabled={state.showSkeleton}
           checked={medicine?.Special_Case}
-          onClick={() => {
-            const newSpecialCase = !medicine?.Special_Case;
-            updateMultiple({
-              Special_Case: newSpecialCase,
-              Disp_In_Pack_Size:
-                (newSpecialCase && medicine?.Disp_In_Pack_Size) || false,
-            });
-          }}
+          onClick={() => update("Special_Case", !medicine?.Special_Case)}
         >
           Special Case
         </Toggle>
-        {medicine?.Special_Case && (
-          <Toggle
-            disabled={state.showSkeleton}
-            checked={medicine?.Disp_In_Pack_Size}
-            onClick={() =>
-              update("Disp_In_Pack_Size", !medicine?.Disp_In_Pack_Size)
-            }
-          >
-            Pack Size
-          </Toggle>
-        )}
+        <Toggle
+          disabled={state.showSkeleton}
+          checked={medicine?.Disp_In_Pack_Size}
+          onClick={() =>
+            update("Disp_In_Pack_Size", !medicine?.Disp_In_Pack_Size)
+          }
+        >
+          Pack Size
+        </Toggle>
       </div>
     </div>
   );
