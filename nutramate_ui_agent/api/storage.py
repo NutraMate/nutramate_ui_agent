@@ -168,6 +168,7 @@ MedicineSelectBy = Literal[
 ]
 
 MedicineStatus = Literal[
+    "Auto",
     "Fill",
     "Unfill",
     "Not Disp",
