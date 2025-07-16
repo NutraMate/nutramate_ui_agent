@@ -176,13 +176,10 @@ class Prescription(BaseModel):
         )
 
         def get_medicine_select_by(medicine: Medicine) -> storage.MedicineSelectBy:
-            if (
-                len(medicine.generic_name.split()) > 0
-                and medicine.is_substitution_allowed
-            ):
-                return "Generic"
+            if medicine.is_substitution_allowed:
+                return "Patient's Regular Brand"
 
-            return "Brand"
+            return "Brand (Highest Cost)"
 
         medicines = changes.pop(
             "medicines",
