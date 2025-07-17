@@ -163,9 +163,9 @@ class Patient(RequiredMixin, BaseModel, Replaceable):
 
 
 MedicineSelectBy = Literal[
-    "Patient's Regular Brand",
+    "Regular Brand",
     "Generic",
-    "Brand (Highest Cost)",
+    "Brand",
 ]
 
 MedicineStatus = Literal[
@@ -230,11 +230,7 @@ class Medicine(RequiredMixin, BaseModel, Replaceable):
     @property
     def name(self) -> str:
         """Medicine name."""
-        return (
-            self.brand_name
-            if self.select_by == "Brand (Highest Cost)"
-            else self.generic_name
-        )
+        return self.brand_name if self.select_by == "Brand" else self.generic_name
 
     @computed_field(alias="Name")
     def _name(self) -> str:

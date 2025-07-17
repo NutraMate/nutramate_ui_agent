@@ -177,9 +177,9 @@ class Prescription(BaseModel):
 
         def get_medicine_select_by(medicine: Medicine) -> storage.MedicineSelectBy:
             if medicine.is_substitution_allowed:
-                return "Patient's Regular Brand"
+                return "Regular Brand"
 
-            return "Brand (Highest Cost)"
+            return "Brand"
 
         medicines = changes.pop(
             "medicines",
