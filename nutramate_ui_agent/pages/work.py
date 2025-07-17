@@ -482,27 +482,11 @@ def Medicines() -> None:  # noqa: C901, PLR0915
                     right_margin="2.3rem",
                     disabled=is_medicine_disabled,
                 )
-
-                def on_value(_: int, value: str) -> None:
-                    if value == "Brand (Highest Cost)":
-                        select_by = "Brand"
-                    elif value == "Generic":
-                        select_by = "Generic"
-                    else:
-                        select_by = "Regular Brand"
-                    update_item(select_by=select_by)
-
-                label_value_map: dict[str, storage.MedicineSelectBy] = {
-                    "Patient's Regular Brand": "Regular Brand",
-                    "Generic": "Generic",
-                    "Brand (Highest Cost)": "Brand",
-                }
-
                 components.RadioGroup(
-                    values=list(label_value_map.keys()),
-                    on_value=on_value,
+                    values=get_item().get_name_types(),
+                    on_value=lambda _, value: update_item(select_by=value),
                     disabled=is_medicine_disabled,
-                    index=list(label_value_map.values()).index(get_item().select_by),
+                    index=get_item().get_name_types().index(get_item().select_by),
                     horizontal=True,
                 ).meta(ref="medicine_search_by_radio_group")
 
