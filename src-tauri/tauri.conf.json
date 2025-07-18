@@ -31,6 +31,16 @@
     "externalBin": ["bin/agent"],
     "resources": [
       "resources/**/*"
-    ]
+    ],
+    "createUpdaterArtifacts": true
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDY4RjE5QTRGREI0NkI0MEMKUldRTXRFYmJUNXJ4YUNETVorbVdBMEppYUd5MEhhQnpCSy9aUEJUNWVvdm0vNEtBUTdlMU00WXIK",
+      "endpoints": [
+        "http://localhost:8000/"
+      ],
+      "dangerousInsecureTransportProtocol": true
+    }
   }
 }
