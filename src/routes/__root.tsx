@@ -2,7 +2,7 @@ import PendingOverlay, {
   PendingOverlayProvider,
 } from "@/components/pending-overlay";
 import { ThemeProvider } from "@/components/theme-provider";
-import Updater from "@/scripts/updater";
+import Updater from "@/components/updater";
 import { createRootRoute, Outlet } from "@tanstack/react-router";
 import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
 
