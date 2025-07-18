@@ -161,9 +161,12 @@ class Token:
         :raises RuntimeError: If the verification response is not OK
         """
         logger.info("Verifying refresh token")
+        if self._refresh is None:
+            return False
+
         response = httpx.post(
             str(VERIFY_URL),
-            json={"token": self._refresh or ""},
+            json={"token": self._refresh},
         )
 
         if response.status_code == HTTPStatus.UNAUTHORIZED:
