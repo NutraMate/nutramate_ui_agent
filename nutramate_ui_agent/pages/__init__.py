@@ -41,6 +41,12 @@ def Header() -> None:
         lambda: is_button_disabled.set(not feedback.value.strip()), [feedback.value]
     )
 
+    def effect() -> None:
+        if router.path != SIGN_IN_URL and not Token().is_refresh_token_valid():
+            router.push(SIGN_IN_URL)
+
+    solara.use_effect(effect, [])
+
     @handle_error(router=router)
     def send_feedback() -> None:
         is_loading.value = True

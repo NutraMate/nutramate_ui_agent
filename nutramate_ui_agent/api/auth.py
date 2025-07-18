@@ -20,6 +20,7 @@ from nutramate_ui_agent.utils.constants import ROOT_DIR
 
 URL = BASE_URL / "token"
 REFRESH_URL = URL / "refresh"
+VERIFY_URL = URL / "verify"
 
 TOKEN_PATH = ROOT_DIR / "token.json"
 
@@ -152,6 +153,27 @@ class Token:
         self._access = response.json()["access"]
 
         self._save()
+
+    def is_refresh_token_valid(self) -> bool:
+        """Check if the refresh token is valid by verifying it with the API.
+
+        :return: True if the refresh token is valid, False otherwise
+        :raises RuntimeError: If the verification response is not OK
+        """
+        logger.info("Verifying refresh token")
+        response = httpx.post(
+            str(VERIFY_URL),
+            json={"token": self._refresh or ""},
+        )
+
+        if response.status_code == HTTPStatus.UNAUTHORIZED:
+            self.logout()
+            return False
+
+        if response.status_code != HTTPStatus.OK:
+            raise RuntimeError(response.text)
+
+        return True
 
     @override
     def __str__(self) -> str:
