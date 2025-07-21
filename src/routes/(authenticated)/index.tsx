@@ -89,7 +89,6 @@ import { error } from "@tauri-apps/plugin-log";
 import { usePendingOverlay } from "@/components/pending-overlay";
 import { useScanner } from "@/hooks/use-scanner";
 import { v4 as uuidv4 } from "uuid";
-import { SourceDetails } from "dwt/dist/types/WebTwain.Acquire";
 
 export const Route = createFileRoute("/(authenticated)/")({
   component: Page,

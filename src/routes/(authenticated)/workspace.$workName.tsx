@@ -1652,7 +1652,7 @@ function PrescriptionController() {
 
 function WorkSpace() {
   const { workName } = Route.useParams();
-  const search = Route.useSearch();
+  // const search = Route.useSearch();
 
   const { state, dispatch, save } = usePage();
   const prescriptionsRef = useRef<Prescription[]>(state.prescriptions);
