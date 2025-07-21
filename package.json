@@ -10,7 +10,8 @@
     "tauri": "tauri",
     "lint": "npx @biomejs/biome lint --error-on-warnings --write ./src && cargo clippy --manifest-path src-tauri/Cargo.toml",
     "format": "npx @biomejs/biome format --write ./src && cargo fmt --manifest-path=src-tauri/Cargo.toml",
-    "prepare": "husky"
+    "prepare": "husky",
+    "init-scanner": "shx mkdir -p public/dwt-resources && shx mkdir -p src-tauri/dist && shx cp -r node_modules/dwt/dist/* public/dwt-resources && shx cp -r public/dwt-resources/dist/* src-tauri/dist && shx rm -rf public/dwt-resources/dist"
   },
   "dependencies": {
     "@radix-ui/react-alert-dialog": "^1.1.14",
@@ -35,13 +36,14 @@
     "@tauri-apps/plugin-fs": "^2.3.0",
     "@tauri-apps/plugin-http": "^2.5.0",
     "@tauri-apps/plugin-log": "^2.5.1",
-    "@tauri-apps/plugin-opener": "^2",
+    "@tauri-apps/plugin-opener": "^2.4.0",
     "@tauri-apps/plugin-process": "^2.3.0",
     "@tauri-apps/plugin-shell": "^2.3.0",
     "@tauri-apps/plugin-updater": "^2.9.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "date-fns": "^4.1.0",
+    "dwt": "^19.1.0",
     "lucide-react": "^0.516.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
@@ -49,7 +51,8 @@
     "react-resizable-panels": "^3.0.3",
     "sonner": "^2.0.5",
     "tailwind-merge": "^3.3.1",
-    "tailwindcss": "^4.1.10"
+    "tailwindcss": "^4.1.10",
+    "uuid": "^11.1.0"
   },
   "devDependencies": {
     "@biomejs/biome": "2.0.0",
@@ -62,6 +65,7 @@
     "@vitejs/plugin-react": "^4.3.4",
     "husky": "^9.1.7",
     "react-devtools": "^6.1.5",
+    "shx": "^0.4.0",
     "tw-animate-css": "^1.3.4",
     "typescript": "~5.6.2",
     "vite": "^6.0.3"

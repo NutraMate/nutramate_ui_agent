@@ -41,7 +41,9 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuTrigger,
+  DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import {
   createContext,
@@ -85,7 +87,9 @@ import { downloadWork } from "@/api/agent";
 import { AgentError } from "@/api/errors";
 import { error } from "@tauri-apps/plugin-log";
 import { usePendingOverlay } from "@/components/pending-overlay";
-import { invoke } from "@tauri-apps/api/core";
+import { useScanner } from "@/hooks/use-scanner";
+import { v4 as uuidv4 } from "uuid";
+import { SourceDetails } from "dwt/dist/types/WebTwain.Acquire";
 
 export const Route = createFileRoute("/(authenticated)/")({
   component: Page,
@@ -583,6 +587,29 @@ function WorkItemAdder() {
 export default function Page() {
   const { dispatch } = usePendingOverlay();
   const navigate = useNavigate();
+  const { scanner } = useScanner();
+
+  const sourceNames = useMemo(
+    () => scanner?.GetSourceNames(false) ?? [],
+    [scanner],
+  ) as string[];
+
+  async function scan(sourceName: string) {
+    const workName = `Scanned_${uuidv4().slice(0, 8)}`;
+
+    const promise = createWork(workName);
+    toast.promise(createWork(workName), {
+      loading: `Creating work '${workName}'...`,
+    });
+
+    await promise;
+
+    navigate({
+      to: "/workspace/$workName",
+      params: { workName },
+      search: { scannerSourceName: sourceName },
+    });
+  }
 
   return (
     <PageProvider>
@@ -592,17 +619,28 @@ export default function Page() {
 
         <div className="shrink-0 bg-background">
           <div className="flex justify-end gap-x-4">
-            <Button
-              variant="outline"
-              disabled
-              onClick={async () => {
-                // TODO: This is for testing purposes. Update this in the future
-                await invoke("scan_images");
-              }}
-            >
-              <Printer />
-              <span>Scan Prescriptions</span>
-            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" disabled={!scanner}>
+                  <Printer />
+                  <span>Scan Prescriptions</span>
+                </Button>
+              </DropdownMenuTrigger>
+
+              <DropdownMenuContent>
+                <DropdownMenuLabel>Select Scanner</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                {sourceNames?.map((sourceName) => (
+                  <DropdownMenuItem
+                    key={sourceName}
+                    onClick={() => scan(sourceName)}
+                  >
+                    {sourceName}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+
             <Button
               variant="outline"
               onClick={async () => {

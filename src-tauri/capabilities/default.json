@@ -26,14 +26,11 @@
         }
       ]
     },
-    "shell:default",
-        {
-      "identifier": "shell:allow-execute",
+    {
+      "identifier": "opener:allow-open-path",
       "allow": [
         {
-          "name": "bin/agent",
-          "args": true,
-          "sidecar": true
+          "path": "$RESOURCE/dist"
         }
       ]
     }

@@ -111,8 +111,13 @@ import { upload } from "@/api/agent";
 import { AgentError } from "@/api/errors";
 import { usePendingOverlay } from "@/components/pending-overlay";
 
+type WorkspaceSearch = {
+  scannerSourceName?: string;
+};
+
 export const Route = createFileRoute("/(authenticated)/workspace/$workName")({
   component: Page,
+  validateSearch: (search): WorkspaceSearch => search,
 });
 
 type State = {
@@ -1647,6 +1652,8 @@ function PrescriptionController() {
 
 function WorkSpace() {
   const { workName } = Route.useParams();
+  const search = Route.useSearch();
+
   const { state, dispatch, save } = usePage();
   const prescriptionsRef = useRef<Prescription[]>(state.prescriptions);
   const [isSaveDialogOpen, setIsSaveDialogOpen] = useState(false);

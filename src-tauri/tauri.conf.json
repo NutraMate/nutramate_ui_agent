@@ -30,7 +30,8 @@
     ],
     "externalBin": ["bin/agent"],
     "resources": [
-      "resources/**/*"
+      "resources/**/*",
+      "dist"
     ],
     "createUpdaterArtifacts": true
   },

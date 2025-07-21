@@ -1,7 +1,19 @@
-# Tauri + React + Typescript
+# NutraMate Desktop Application
 
-This template should help get you started developing with Tauri, React and Typescript in Vite.
+Install the dependencies with:
 
-## Recommended IDE Setup
+```bash
+npm install
+```
 
-- [VS Code](https://code.visualstudio.com/) + [Tauri](https://marketplace.visualstudio.com/items?itemName=tauri-apps.tauri-vscode) + [rust-analyzer](https://marketplace.visualstudio.com/items?itemName=rust-lang.rust-analyzer)
+Setup dependencies for Dynamsoft Web Twain with:
+
+```bash
+npm run init-scanner
+```
+
+Run the application in dev mode with:
+
+```bash
+npm run tauri dev
+```

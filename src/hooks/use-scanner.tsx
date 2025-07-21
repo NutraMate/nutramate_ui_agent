@@ -1,0 +1,112 @@
+import {
+  createContext,
+  type RefObject,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
+import Dynamsoft from "dwt";
+import type { WebTwain } from "dwt/dist/types/WebTwain";
+import { error } from "@tauri-apps/plugin-log";
+import { join, resourceDir } from "@tauri-apps/api/path";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
+import { openPath } from "@tauri-apps/plugin-opener";
+import { exit } from "@tauri-apps/plugin-process";
+
+const ScannerContext = createContext<{
+  scanner: WebTwain | null;
+  viewer: RefObject<HTMLDivElement | null>;
+} | null>(null);
+
+export function ScannerProvider({ children }: { children: React.ReactNode }) {
+  const containerId = useId();
+  const [scanner, setScanner] = useState<WebTwain | null>(null);
+  const container = useRef<HTMLDivElement>(null);
+  const [isAlertOpen, setIsAlertOpen] = useState(false);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Only run for initial rendering
+  useEffect(() => {
+    async function onNotFound() {
+      error("Dynamsoft Service not installed");
+      console.error("Dynamsoft Service not installed");
+
+      setIsAlertOpen(true);
+    }
+
+    Dynamsoft.OnWebTwainNotFoundOnWindowsCallback = onNotFound;
+    Dynamsoft.OnWebTwainNotFoundOnMacCallback = onNotFound;
+    Dynamsoft.OnWebTwainNotFoundOnLinuxCallback = onNotFound;
+
+    Dynamsoft.DWT.ResourcesPath = "/dwt-resources";
+    Dynamsoft.DWT.Containers = [
+      {
+        WebTwainId: "dwtObject",
+        ContainerId: containerId,
+      },
+    ];
+
+    // Hide loading spinner
+    Dynamsoft.DWT.OnWebTwainPreExecute = () => {};
+    Dynamsoft.DWT.OnWebTwainPostExecute = () => {};
+
+    (async () => {
+      await Dynamsoft.DWT.Load();
+
+      setScanner(Dynamsoft.DWT.GetWebTwain(containerId));
+    })();
+  }, []);
+
+  return (
+    <ScannerContext.Provider value={{ scanner, viewer: container }}>
+      <AlertDialog open={isAlertOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Dynamsoft Service Not Installed</AlertDialogTitle>
+          </AlertDialogHeader>
+          <AlertDialogDescription>
+            Dynamsoft Service is required for scanner functionality. Please
+            install it and restart the application.
+          </AlertDialogDescription>
+          <AlertDialogFooter>
+            <AlertDialogAction asChild>
+              <Button
+                onClick={async () => {
+                  setIsAlertOpen(false);
+
+                  const resourceDirPath = await resourceDir();
+                  const distPath = await join(resourceDirPath, "dist");
+                  await openPath(distPath);
+
+                  await exit(0);
+                }}
+              >
+                OK
+              </Button>
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      <div className="hidden" id={containerId} ref={container} />
+      {children}
+    </ScannerContext.Provider>
+  );
+}
+
+export function useScanner() {
+  const context = useContext(ScannerContext);
+  if (context === null) {
+    throw new Error("useScanner must be used inside ScannerProvider");
+  }
+  return context;
+}
