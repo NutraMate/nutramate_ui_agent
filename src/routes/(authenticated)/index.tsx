@@ -100,23 +100,23 @@ type State = {
 };
 
 type Action =
-  | { type: "setWorks"; works: Map<string, Work> }
-  | { type: "setSearchTerm"; searchTerm: string }
-  | { type: "setSortBy"; sortBy: keyof Work }
-  | { type: "setSortOrder"; sortOrder: "asc" | "desc" }
-  | { type: "setIsLoadingWorks"; value: boolean };
+  | { type: "SET_WORKS"; works: Map<string, Work> }
+  | { type: "SET_SEARCH_TERM"; searchTerm: string }
+  | { type: "SET_SORT_BY"; sortBy: keyof Work }
+  | { type: "SET_SORT_ORDER"; sortOrder: "asc" | "desc" }
+  | { type: "SET_IS_LOADING_WORKS"; value: boolean };
 
 function reducer(state: State, action: Action): State {
   switch (action.type) {
-    case "setWorks":
+    case "SET_WORKS":
       return { ...state, works: action.works };
-    case "setSearchTerm":
+    case "SET_SEARCH_TERM":
       return { ...state, searchTerm: action.searchTerm };
-    case "setSortBy":
+    case "SET_SORT_BY":
       return { ...state, sortBy: action.sortBy };
-    case "setSortOrder":
+    case "SET_SORT_ORDER":
       return { ...state, sortOrder: action.sortOrder };
-    case "setIsLoadingWorks":
+    case "SET_IS_LOADING_WORKS":
       return { ...state, isLoadingWorks: action.value };
     default:
       return state;
@@ -138,7 +138,7 @@ function PageProvider({ children }: { children: React.ReactNode }) {
   });
 
   const refreshWorks = useCallback(async () => {
-    dispatch({ type: "setIsLoadingWorks", value: true });
+    dispatch({ type: "SET_IS_LOADING_WORKS", value: true });
 
     try {
       const works = await loadWorks({
@@ -147,11 +147,11 @@ function PageProvider({ children }: { children: React.ReactNode }) {
         sortOrder: state.sortOrder,
       });
       dispatch({
-        type: "setWorks",
+        type: "SET_WORKS",
         works: new Map(Array.from(works).map((w) => [w.name, w])),
       });
     } finally {
-      dispatch({ type: "setIsLoadingWorks", value: false });
+      dispatch({ type: "SET_IS_LOADING_WORKS", value: false });
     }
   }, [state.searchTerm, state.sortBy, state.sortOrder]);
 
@@ -200,7 +200,7 @@ function SearchToolBar() {
             className="w-full pl-10"
             value={state.searchTerm}
             onChange={(e) =>
-              dispatch({ type: "setSearchTerm", searchTerm: e.target.value })
+              dispatch({ type: "SET_SEARCH_TERM", searchTerm: e.target.value })
             }
           />
         </div>
@@ -210,7 +210,7 @@ function SearchToolBar() {
           <Select
             value={state.sortBy}
             onValueChange={(value) =>
-              dispatch({ type: "setSortBy", sortBy: value as keyof Work })
+              dispatch({ type: "SET_SORT_BY", sortBy: value as keyof Work })
             }
           >
             <SelectTrigger className="cursor-pointer">
@@ -240,7 +240,7 @@ function SearchToolBar() {
             className="cursor-pointer"
             onCheckedChange={(checked) =>
               dispatch({
-                type: "setSortOrder",
+                type: "SET_SORT_ORDER",
                 sortOrder: checked ? "desc" : "asc",
               })
             }

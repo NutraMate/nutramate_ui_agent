@@ -125,23 +125,23 @@ type State = {
 };
 
 type Action =
-  | { type: "add"; prescription: Prescription }
-  | { type: "createMedicine" }
-  | { type: "update"; prescription: Prescription }
-  | { type: "updateMedicine"; medicine: Medicine }
-  | { type: "delete" }
-  | { type: "deleteAll" }
-  | { type: "deleteMedicine"; index: number }
-  | { type: "reset" }
-  | { type: "save" }
-  | { type: "prev" }
-  | { type: "prevMedicine" }
-  | { type: "next" }
-  | { type: "nextMedicine" }
-  | { type: "navigate"; index: number }
-  | { type: "setAdjudicationDecision"; value: AdjudicationDecision }
-  | { type: "setIsAddingPrescriptions"; value: boolean }
-  | { type: "setShowSkeleton"; value: boolean };
+  | { type: "ADD"; prescription: Prescription }
+  | { type: "CREATE_MEDICINE" }
+  | { type: "UPDATE"; prescription: Prescription }
+  | { type: "UPDATE_MEDICINE"; medicine: Medicine }
+  | { type: "DELETE" }
+  | { type: "DELETE_ALL" }
+  | { type: "DELETE_MEDICINE"; index: number }
+  | { type: "RESET" }
+  | { type: "SAVE" }
+  | { type: "PREV" }
+  | { type: "PREV_MEDICINE" }
+  | { type: "NEXT" }
+  | { type: "NEXT_MEDICINE" }
+  | { type: "NAVIGATE"; index: number }
+  | { type: "SET_ADJUDICATION_DECISION"; value: AdjudicationDecision }
+  | { type: "SET_IS_ADDING_PRESCRIPTIONS"; value: boolean }
+  | { type: "SET_SHOW_SKELETON"; value: boolean };
 
 const initialState: State = {
   prescriptions: [],
@@ -154,12 +154,12 @@ const initialState: State = {
 
 function reducer(state: State, action: Action): State {
   switch (action.type) {
-    case "add":
+    case "ADD":
       return {
         ...state,
         prescriptions: [...state.prescriptions, action.prescription],
       };
-    case "createMedicine":
+    case "CREATE_MEDICINE":
       return {
         ...state,
         prescriptions: [
@@ -179,7 +179,7 @@ function reducer(state: State, action: Action): State {
           ...state.prescriptions.slice(state.currentIndex + 1),
         ],
       };
-    case "update":
+    case "UPDATE":
       return {
         ...state,
         prescriptions: [
@@ -188,7 +188,7 @@ function reducer(state: State, action: Action): State {
           ...state.prescriptions.slice(state.currentIndex + 1),
         ],
       };
-    case "updateMedicine":
+    case "UPDATE_MEDICINE":
       return {
         ...state,
         prescriptions: [
@@ -208,7 +208,7 @@ function reducer(state: State, action: Action): State {
           ...state.prescriptions.slice(state.currentIndex + 1),
         ],
       };
-    case "delete": {
+    case "DELETE": {
       const newPrescriptions = [
         ...state.prescriptions.slice(0, state.currentIndex),
         ...state.prescriptions.slice(state.currentIndex + 1),
@@ -244,9 +244,9 @@ function reducer(state: State, action: Action): State {
         currentMedicineIndex: 0,
       };
     }
-    case "deleteAll":
+    case "DELETE_ALL":
       return { ...initialState, isAddingPrescriptions: false };
-    case "deleteMedicine": {
+    case "DELETE_MEDICINE": {
       const newMedicines: Medicine[] = [
         ...state.prescriptions[state.currentIndex]["Medicine-Details"].slice(
           0,
@@ -277,9 +277,9 @@ function reducer(state: State, action: Action): State {
         ),
       };
     }
-    case "reset":
+    case "RESET":
       return { ...initialState };
-    case "prev": {
+    case "PREV": {
       if (state.currentIndex === 0) {
         warn("Cannot navigate before the first prescription");
         return state;
@@ -304,7 +304,7 @@ function reducer(state: State, action: Action): State {
         currentMedicineIndex: 0,
       };
     }
-    case "prevMedicine": {
+    case "PREV_MEDICINE": {
       if (state.currentMedicineIndex === 0) {
         warn("Cannot navigate before the first medicine");
         return state;
@@ -332,7 +332,7 @@ function reducer(state: State, action: Action): State {
         currentMedicineIndex: prevIndex,
       };
     }
-    case "next": {
+    case "NEXT": {
       if (state.currentIndex === state.prescriptions.length - 1) {
         warn("Cannot navigate past the last prescription");
         return state;
@@ -357,7 +357,7 @@ function reducer(state: State, action: Action): State {
         currentMedicineIndex: 0,
       };
     }
-    case "nextMedicine": {
+    case "NEXT_MEDICINE": {
       const currentPrescription = state.prescriptions[state.currentIndex];
 
       if (
@@ -389,7 +389,7 @@ function reducer(state: State, action: Action): State {
         currentMedicineIndex: nextIndex,
       };
     }
-    case "navigate":
+    case "NAVIGATE":
       if (action.index < 0 || action.index >= state.prescriptions.length) {
         error(
           `Cannot navigate to index '${action.index}' for '${state.prescriptions.length}' prescriptions`,
@@ -411,11 +411,11 @@ function reducer(state: State, action: Action): State {
         ],
         currentIndex: action.index,
       };
-    case "setAdjudicationDecision":
+    case "SET_ADJUDICATION_DECISION":
       return { ...state, adjudicationDecision: action.value };
-    case "setIsAddingPrescriptions":
+    case "SET_IS_ADDING_PRESCRIPTIONS":
       return { ...state, isAddingPrescriptions: action.value };
-    case "setShowSkeleton":
+    case "SET_SHOW_SKELETON":
       return { ...state, showSkeleton: action.value };
   }
   return state;
@@ -572,7 +572,7 @@ function PatientInput() {
     }
 
     dispatch({
-      type: "update",
+      type: "UPDATE",
       prescription: {
         ...prescription,
         "Patient-Details": {
@@ -627,7 +627,7 @@ function DoctorInput() {
       );
     }
     dispatch({
-      type: "update",
+      type: "UPDATE",
       prescription: {
         ...state.prescriptions[state.currentIndex],
         "Doctor-Details": {
@@ -673,7 +673,7 @@ function MedicineTargetInput() {
       );
     }
     dispatch({
-      type: "updateMedicine",
+      type: "UPDATE_MEDICINE",
       medicine: MedicineSchema.parse({
         ...medicine,
         [key]: value,
@@ -757,7 +757,7 @@ function MedicineDetailsInput() {
     }
 
     dispatch({
-      type: "updateMedicine",
+      type: "UPDATE_MEDICINE",
       medicine: {
         ...medicine,
         [key]: value,
@@ -879,7 +879,7 @@ function MedicineNavigator() {
       <Button
         variant="secondary"
         disabled={prescription === null || state.currentMedicineIndex === 0}
-        onClick={() => dispatch({ type: "prevMedicine" })}
+        onClick={() => dispatch({ type: "PREV_MEDICINE" })}
       >
         <ChevronLeft />
         Previous
@@ -904,7 +904,7 @@ function MedicineNavigator() {
           state.currentMedicineIndex ===
             prescription["Medicine-Details"].length - 1
         }
-        onClick={() => dispatch({ type: "nextMedicine" })}
+        onClick={() => dispatch({ type: "NEXT_MEDICINE" })}
       >
         Next
         <ChevronRight />
@@ -947,7 +947,7 @@ function MedicineInput() {
                     disabled={state.showSkeleton}
                     onClick={() =>
                       dispatch({
-                        type: "createMedicine",
+                        type: "CREATE_MEDICINE",
                       })
                     }
                   >
@@ -974,7 +974,7 @@ function MedicineInput() {
                               variant="destructive"
                               key={`${m.Name}-${i}`}
                               onClick={() =>
-                                dispatch({ type: "deleteMedicine", index: i })
+                                dispatch({ type: "DELETE_MEDICINE", index: i })
                               }
                             >
                               <Trash2 />
@@ -1004,7 +1004,7 @@ function MedicineInput() {
           <Button
             size="lg"
             variant="secondary"
-            onClick={() => dispatch({ type: "createMedicine" })}
+            onClick={() => dispatch({ type: "CREATE_MEDICINE" })}
           >
             <Plus /> <span>Add First Medicine</span>
           </Button>
@@ -1038,7 +1038,7 @@ function PrescriptionNavigator() {
       <Button
         variant={"secondary"}
         disabled={prescription === null || state.currentIndex === 0}
-        onClick={() => dispatch({ type: "prev" })}
+        onClick={() => dispatch({ type: "PREV" })}
       >
         <ChevronLeft className="m-0" />
         Previous
@@ -1046,7 +1046,7 @@ function PrescriptionNavigator() {
       <Select
         value={state.currentIndex.toString()}
         onValueChange={(value) =>
-          dispatch({ type: "navigate", index: parseInt(value) })
+          dispatch({ type: "NAVIGATE", index: parseInt(value) })
         }
       >
         <SelectTrigger
@@ -1088,7 +1088,7 @@ function PrescriptionNavigator() {
           prescription === null ||
           state.currentIndex === state.prescriptions.length - 1
         }
-        onClick={() => dispatch({ type: "next" })}
+        onClick={() => dispatch({ type: "NEXT" })}
       >
         Next
         <ChevronRight />
@@ -1124,7 +1124,7 @@ function AdjudicationDecisionController() {
       value={prescription?.["Adjudication-Decision"]}
       onValueChange={(value) =>
         dispatch({
-          type: "setAdjudicationDecision",
+          type: "SET_ADJUDICATION_DECISION",
           value: AdjudicationDecisionSchema.parse(value),
         })
       }
@@ -1221,7 +1221,7 @@ function SubmitController() {
       value: true,
     });
 
-    dispatch({ type: "navigate", index });
+    dispatch({ type: "NAVIGATE", index });
 
     const p = state.prescriptions[index];
     const promise = save(p);
@@ -1245,7 +1245,7 @@ function SubmitController() {
       await upload(p);
     } catch (e) {
       dispatch({
-        type: "update",
+        type: "UPDATE",
         prescription: { ...p, status: "failed", agentError: `${e}` },
       });
 
@@ -1267,7 +1267,7 @@ function SubmitController() {
       });
     }
     dispatch({
-      type: "update",
+      type: "UPDATE",
       prescription: { ...p, status: "success", agentError: null },
     });
     toast.success(
@@ -1289,7 +1289,7 @@ function SubmitController() {
               );
             }
             dispatch({
-              type: "update",
+              type: "UPDATE",
               prescription: {
                 ...prescription,
                 startOver: !!value,
@@ -1472,7 +1472,7 @@ function PrescriptionController() {
           <PopoverContent className="w-full">
             <PrescriptionUploader
               onDrop={async (files) => {
-                dispatch({ type: "setIsAddingPrescriptions", value: true });
+                dispatch({ type: "SET_IS_ADDING_PRESCRIPTIONS", value: true });
 
                 for (const file of files) {
                   const prescription = await extractPrescription(
@@ -1480,10 +1480,10 @@ function PrescriptionController() {
                     workName,
                   );
 
-                  dispatch({ type: "add", prescription });
+                  dispatch({ type: "ADD", prescription });
                 }
                 dispatch({
-                  type: "setIsAddingPrescriptions",
+                  type: "SET_IS_ADDING_PRESCRIPTIONS",
                   value: false,
                 });
               }}
@@ -1510,7 +1510,7 @@ function PrescriptionController() {
                 }
 
                 dispatch({
-                  type: "setShowSkeleton",
+                  type: "SET_SHOW_SKELETON",
                   value: true,
                 });
 
@@ -1524,11 +1524,11 @@ function PrescriptionController() {
                 );
 
                 dispatch({
-                  type: "update",
+                  type: "UPDATE",
                   prescription: { ...newPrescription, status: "reviewed" },
                 });
                 dispatch({
-                  type: "setShowSkeleton",
+                  type: "SET_SHOW_SKELETON",
                   value: false,
                 });
               }}
@@ -1542,12 +1542,12 @@ function PrescriptionController() {
                   const prescriptions = [...state.prescriptions];
 
                   dispatch({
-                    type: "setShowSkeleton",
+                    type: "SET_SHOW_SKELETON",
                     value: true,
                   });
 
                   dispatch({
-                    type: "reset",
+                    type: "RESET",
                   });
 
                   let i = 0;
@@ -1570,13 +1570,13 @@ function PrescriptionController() {
                     }
 
                     dispatch({
-                      type: "add",
+                      type: "ADD",
                       prescription: newPrescription,
                     });
 
                     if (i === 0) {
                       dispatch({
-                        type: "setShowSkeleton",
+                        type: "SET_SHOW_SKELETON",
                         value: false,
                       });
                     }
@@ -1584,7 +1584,7 @@ function PrescriptionController() {
                   }
 
                   dispatch({
-                    type: "setIsAddingPrescriptions",
+                    type: "SET_IS_ADDING_PRESCRIPTIONS",
                     value: false,
                   });
                 }}
@@ -1615,7 +1615,7 @@ function PrescriptionController() {
                   );
                 }
                 deletePrescription(prescription);
-                dispatch({ type: "delete" });
+                dispatch({ type: "DELETE" });
               }}
             >
               <Trash2 />
@@ -1627,7 +1627,7 @@ function PrescriptionController() {
                 onClick={async () => {
                   await clearWork(workName);
 
-                  dispatch({ type: "deleteAll" });
+                  dispatch({ type: "DELETE_ALL" });
                 }}
               >
                 <Trash2 />
@@ -1692,7 +1692,7 @@ function WorkSpace() {
   // load prescriptions
   useEffect(() => {
     let isCancelled = false;
-    dispatch({ type: "setIsAddingPrescriptions", value: true });
+    dispatch({ type: "SET_IS_ADDING_PRESCRIPTIONS", value: true });
 
     (async () => {
       let isShowingSkeleton = true;
@@ -1702,16 +1702,16 @@ function WorkSpace() {
         }
 
         dispatch({
-          type: "add",
+          type: "ADD",
           prescription,
         });
 
         if (isShowingSkeleton) {
-          dispatch({ type: "setShowSkeleton", value: false });
+          dispatch({ type: "SET_SHOW_SKELETON", value: false });
           isShowingSkeleton = false;
         }
       }
-      dispatch({ type: "setIsAddingPrescriptions", value: false });
+      dispatch({ type: "SET_IS_ADDING_PRESCRIPTIONS", value: false });
     })().catch((e) => {
       error(`Failed to load prescriptions: ${e}`);
       console.error(e);
@@ -1720,7 +1720,7 @@ function WorkSpace() {
 
     return () => {
       isCancelled = true;
-      dispatch({ type: "reset" });
+      dispatch({ type: "RESET" });
     };
   }, [dispatch, workName]);
 
@@ -1773,25 +1773,25 @@ function WorkSpace() {
       {!state.isAddingPrescriptions && state.prescriptions.length === 0 ? (
         <PrescriptionUploader
           onDrop={async (files) => {
-            dispatch({ type: "setShowSkeleton", value: true });
-            dispatch({ type: "setIsAddingPrescriptions", value: true });
+            dispatch({ type: "SET_SHOW_SKELETON", value: true });
+            dispatch({ type: "SET_IS_ADDING_PRESCRIPTIONS", value: true });
             let i = 0;
             for (const file of files) {
               const prescription = await extractPrescription(file, workName);
               dispatch({
-                type: "add",
+                type: "ADD",
                 prescription: {
                   ...prescription,
                   status: i === 0 ? "reviewed" : "notReviewed",
                 },
               });
               if (i === 0) {
-                dispatch({ type: "setShowSkeleton", value: false });
+                dispatch({ type: "SET_SHOW_SKELETON", value: false });
               }
               i++;
             }
 
-            dispatch({ type: "setIsAddingPrescriptions", value: false });
+            dispatch({ type: "SET_IS_ADDING_PRESCRIPTIONS", value: false });
           }}
         />
       ) : (
