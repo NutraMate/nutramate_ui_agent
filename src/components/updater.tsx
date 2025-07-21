@@ -113,14 +113,14 @@ export default function Updater() {
         dispatch({ type: "SET_NO_UPDATE" });
       }
     } catch (err) {
-      handleError(
-        err instanceof Error ? err.message : "Failed to check for updates",
-      );
+      error(`Failed to check for updates: ${err}`);
+      console.error(err);
     }
   }
 
   async function downloadUpdate() {
     if (!state.update) {
+      error("Update object cannot be null while downloading");
       handleError("Update object cannot be null while downloading");
       return;
     }
