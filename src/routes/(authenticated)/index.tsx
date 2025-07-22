@@ -23,6 +23,7 @@ import {
   FolderPen,
   ArrowUp,
   Loader2,
+  ChevronDown,
 } from "lucide-react";
 import ErrorInput from "@/components/error-input";
 import {
@@ -593,7 +594,7 @@ export default function Page() {
     [scanner],
   ) as string[];
 
-  async function scan(sourceName: string) {
+  async function scan(sourceIndex: number) {
     const workName = `Scanned_${uuidv4().slice(0, 8)}`;
 
     const promise = createWork(workName);
@@ -606,7 +607,7 @@ export default function Page() {
     navigate({
       to: "/workspace/$workName",
       params: { workName },
-      search: { scannerSourceName: sourceName },
+      search: { scannerSourceIndex: sourceIndex },
     });
   }
 
@@ -623,17 +624,15 @@ export default function Page() {
                 <Button variant="outline" disabled={!scanner}>
                   <Printer />
                   <span>Scan Prescriptions</span>
+                  <ChevronDown />
                 </Button>
               </DropdownMenuTrigger>
 
               <DropdownMenuContent>
                 <DropdownMenuLabel>Select Scanner</DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                {sourceNames?.map((sourceName) => (
-                  <DropdownMenuItem
-                    key={sourceName}
-                    onClick={() => scan(sourceName)}
-                  >
+                {sourceNames?.map((sourceName, i) => (
+                  <DropdownMenuItem key={sourceName} onClick={() => scan(i)}>
                     {sourceName}
                   </DropdownMenuItem>
                 ))}

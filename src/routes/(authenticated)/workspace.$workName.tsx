@@ -22,7 +22,7 @@ import {
   savePrescription,
 } from "@/api/storage";
 import { toast } from "sonner";
-import { error, warn } from "@tauri-apps/plugin-log";
+import { error, info, warn } from "@tauri-apps/plugin-log";
 import {
   type ComponentProps,
   createContext,
@@ -111,9 +111,11 @@ import { TooltipTrigger } from "@radix-ui/react-tooltip";
 import { upload } from "@/api/agent";
 import { AgentError } from "@/api/errors";
 import { usePendingOverlay } from "@/components/pending-overlay";
+import { useScanner } from "@/hooks/use-scanner";
+import Dynamsoft from "dwt";
 
 type WorkspaceSearch = {
-  scannerSourceName?: string;
+  scannerSourceIndex?: number;
 };
 
 export const Route = createFileRoute("/(authenticated)/workspace/$workName")({
@@ -257,7 +259,7 @@ function reducer(state: State, action: Action): State {
       };
     }
     case "DELETE_ALL":
-      return { ...initialState, isAddingPrescriptions: false };
+      return { ...initialState, isLoadingPrescriptions: false };
     case "DELETE_MEDICINE": {
       const newMedicines: Medicine[] = [
         ...state.prescriptions[state.currentIndex]["Medicine-Details"].slice(
@@ -443,14 +445,19 @@ const PageContext = createContext<{
   medicine: Medicine | null;
   dispatch: Dispatch<Action>;
   save: (prescription: Prescription) => Promise<void>;
+  scan: (sourceIndex: number) => Promise<void>;
 } | null>(null);
 
 function PageProvider({ children }: { children: React.ReactNode }) {
   const [state, dispatch] = useReducer(reducer, initialState);
+  const { scanner } = useScanner();
+  const { workName } = Route.useParams();
+
   const prescription = useMemo(
     () => (state.showSkeleton ? null : state.prescriptions[state.currentIndex]),
     [state.showSkeleton, state.prescriptions, state.currentIndex],
   );
+
   const medicine = useMemo(
     () =>
       state.showSkeleton
@@ -465,6 +472,7 @@ function PageProvider({ children }: { children: React.ReactNode }) {
       state.currentMedicineIndex,
     ],
   );
+
   const save = useCallback(
     async (prescription: Prescription) => {
       await savePrescription({
@@ -474,6 +482,77 @@ function PageProvider({ children }: { children: React.ReactNode }) {
     },
     [state.adjudicationDecision],
   );
+
+  const scan = useCallback(
+    async (sourceIndex: number) => {
+      if (!scanner) {
+        throw new Error("Cannot scan when the scanner is not initialized.");
+      }
+
+      dispatch({ type: "SET_SHOW_SKELETON", value: true });
+      dispatch({ type: "SET_IS_SCANNING_PRESCRIPTIONS", value: true });
+
+      try {
+        info(`Acquiring images from scanner '${sourceIndex}'...`);
+        await scanner.AcquireImageAsync({
+          IfShowUI: false,
+          SelectSourceByIndex: sourceIndex,
+        });
+        if (scanner.HowManyImagesInBuffer === 0) {
+          toast.warning(
+            "There were no papers in the scanner's automatic document feeder.",
+          );
+          return;
+        }
+        for (let i = 0; i < scanner.HowManyImagesInBuffer; i++) {
+          const imageBlob: Blob = await new Promise((resolve, reject) => {
+            scanner.ConvertToBlob(
+              [i],
+              Dynamsoft.DWT.EnumDWT_ImageType.IT_JPG,
+              (result) => {
+                resolve(result);
+              },
+              (errorCode, errorString) => {
+                reject(
+                  new Error(
+                    `Failed to convert scanned image to blob. ${errorCode}: ${errorString}`,
+                  ),
+                );
+              },
+            );
+          });
+          const imageFile = new File([imageBlob], `scanned-${i}.jpg`, {
+            type: imageBlob.type,
+          });
+          const prescription = await extractPrescription(imageFile, workName);
+          dispatch({
+            type: "ADD",
+            prescription: {
+              ...prescription,
+              status:
+                state.prescriptions.length === 0 && i === 0
+                  ? "reviewed"
+                  : "notReviewed",
+            },
+          });
+          dispatch({ type: "SET_SHOW_SKELETON", value: false });
+        }
+      } catch (e) {
+        toast.error(`Something went wrong while scanning prescriptions`);
+        error(`Error while scanning prescriptions: ${e}`);
+        console.error(e);
+      } finally {
+        scanner.RemoveAllImages();
+        dispatch({ type: "SET_SHOW_SKELETON", value: false });
+        dispatch({
+          type: "SET_IS_SCANNING_PRESCRIPTIONS",
+          value: false,
+        });
+      }
+    },
+    [scanner, workName, state.prescriptions.length],
+  );
+
   return (
     <PageContext.Provider
       value={{
@@ -482,6 +561,7 @@ function PageProvider({ children }: { children: React.ReactNode }) {
         prescription,
         medicine,
         save,
+        scan,
       }}
     >
       {children}
@@ -542,14 +622,38 @@ interface PrescriptionAdderProps {
 }
 
 function PrescriptionAdder({ onFiles }: PrescriptionAdderProps) {
+  const { state, scan } = usePage();
+  const { scanner } = useScanner();
+
+  const sourceNames = useMemo(
+    () => scanner?.GetSourceNames(false) ?? [],
+    [scanner],
+  ) as string[];
+
   return (
     <div className="flex h-full w-full flex-col gap-2">
       <PrescriptionUploader onFiles={onFiles} />
-      <Button variant="secondary">
-        <Printer />
-        Scan Prescriptions
-        <ChevronDown />
-      </Button>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            variant="secondary"
+            disabled={!scanner || state.isScanningPrescriptions}
+          >
+            <Printer />
+            Scan Prescriptions
+            <ChevronDown />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent>
+          <DropdownMenuLabel>Select Scanner</DropdownMenuLabel>
+          <DropdownMenuSeparator />
+          {sourceNames.map((sourceName, i) => (
+            <DropdownMenuItem key={sourceName} onClick={() => scan(i)}>
+              {sourceName}
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
     </div>
   );
 }
@@ -1811,7 +1915,10 @@ function WorkSpace() {
           )}
         </AlertDialogContent>
       </AlertDialog>
-      {!state.isAddingPrescriptions && state.prescriptions.length === 0 ? (
+      {!state.isAddingPrescriptions &&
+      !state.isScanningPrescriptions &&
+      !state.isLoadingPrescriptions &&
+      state.prescriptions.length === 0 ? (
         <PrescriptionAdder
           onFiles={async (files) => {
             dispatch({ type: "SET_SHOW_SKELETON", value: true });
