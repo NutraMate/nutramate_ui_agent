@@ -489,7 +489,9 @@ function PageProvider({ children }: { children: React.ReactNode }) {
         throw new Error("Cannot scan when the scanner is not initialized.");
       }
 
-      dispatch({ type: "SET_SHOW_SKELETON", value: true });
+      if (state.prescriptions.length === 0) {
+        dispatch({ type: "SET_SHOW_SKELETON", value: true });
+      }
       dispatch({ type: "SET_IS_SCANNING_PRESCRIPTIONS", value: true });
 
       try {
