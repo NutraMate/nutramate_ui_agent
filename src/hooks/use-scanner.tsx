@@ -23,6 +23,14 @@ import {
 import { Button } from "@/components/ui/button";
 import { openPath } from "@tauri-apps/plugin-opener";
 import { exit } from "@tauri-apps/plugin-process";
+import { z } from "zod";
+
+export const ScannerErrorSchema = z.object({
+  code: z.number(),
+  message: z.string(),
+});
+
+export type ScannerError = z.infer<typeof ScannerErrorSchema>;
 
 const ScannerContext = createContext<{
   scanner: WebTwain | null;

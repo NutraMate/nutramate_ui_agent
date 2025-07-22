@@ -95,6 +95,8 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import type { Device } from "dwt/dist/types/WebTwain.Acquire";
+import Dynamsoft from "dwt";
 
 export const Route = createFileRoute("/(authenticated)/")({
   component: Page,
@@ -602,15 +604,20 @@ export default function Page() {
   const { dispatch } = usePendingOverlay();
   const navigate = useNavigate();
   const { scanner } = useScanner();
-  const [sourceNames, setSourceNames] = useState<string[]>([]);
+  const [devices, setDevices] = useState<Device[]>([]);
 
   useEffect(() => {
-    setTimeout(() => {
-      setSourceNames((scanner?.GetSourceNames(false) as string[]) ?? []);
-    }, 0);
+    (async () => {
+      setDevices(
+        (await scanner?.GetDevicesAsync(
+          Dynamsoft.DWT.EnumDWT_DeviceType.TWAINSCANNER |
+            Dynamsoft.DWT.EnumDWT_DeviceType.WIASCANNER,
+        )) ?? [],
+      );
+    })();
   }, [scanner]);
 
-  async function scan(sourceIndex: number) {
+  async function scan(device: Device) {
     const workName = `Scanned_${uuidv4().slice(0, 8)}`;
 
     const promise = createWork(workName);
@@ -623,7 +630,7 @@ export default function Page() {
     navigate({
       to: "/workspace/$workName",
       params: { workName },
-      search: { scannerSourceIndex: sourceIndex },
+      search: { scannerDevice: device },
     });
   }
 
@@ -647,9 +654,12 @@ export default function Page() {
               <DropdownMenuContent>
                 <DropdownMenuLabel>Select Scanner</DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                {sourceNames?.map((sourceName, i) => (
-                  <DropdownMenuItem key={sourceName} onClick={() => scan(i)}>
-                    {sourceName}
+                {devices?.map((device) => (
+                  <DropdownMenuItem
+                    key={device.displayName}
+                    onClick={() => scan(device)}
+                  >
+                    {device.displayName}
                   </DropdownMenuItem>
                 ))}
               </DropdownMenuContent>
