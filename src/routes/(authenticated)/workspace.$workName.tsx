@@ -625,10 +625,14 @@ function PrescriptionAdder({ onFiles }: PrescriptionAdderProps) {
   const { state, scan } = usePage();
   const { scanner } = useScanner();
 
-  const sourceNames = useMemo(
-    () => scanner?.GetSourceNames(false) ?? [],
-    [scanner],
-  ) as string[];
+  const [sourceNames, setSourceNames] = useState<string[]>([]);
+
+  useEffect(() => {
+    // run it setTimeout because GetSourceNames is blocking and slow
+    setTimeout(() => {
+      setSourceNames((scanner?.GetSourceNames(false) as string[]) ?? []);
+    }, 0);
+  }, [scanner]);
 
   return (
     <div className="flex h-full w-full flex-col gap-2">
