@@ -63,6 +63,7 @@ import {
   type LucideIcon,
   Pill,
   Plus,
+  Printer,
   RotateCcw,
   Trash2,
   X,
@@ -125,7 +126,9 @@ type State = {
   adjudicationDecision: AdjudicationDecision;
   currentIndex: number;
   currentMedicineIndex: number;
+  isLoadingPrescriptions: boolean;
   isAddingPrescriptions: boolean;
+  isScanningPrescriptions: boolean;
   showSkeleton: boolean;
 };
 
@@ -145,7 +148,9 @@ type Action =
   | { type: "NEXT_MEDICINE" }
   | { type: "NAVIGATE"; index: number }
   | { type: "SET_ADJUDICATION_DECISION"; value: AdjudicationDecision }
+  | { type: "SET_IS_LOADING_PRESCRIPTIONS"; value: boolean }
   | { type: "SET_IS_ADDING_PRESCRIPTIONS"; value: boolean }
+  | { type: "SET_IS_SCANNING_PRESCRIPTIONS"; value: boolean }
   | { type: "SET_SHOW_SKELETON"; value: boolean };
 
 const initialState: State = {
@@ -153,7 +158,9 @@ const initialState: State = {
   adjudicationDecision: adjudicationDecisionOptions[0],
   currentIndex: 0,
   currentMedicineIndex: 0,
-  isAddingPrescriptions: true,
+  isLoadingPrescriptions: true,
+  isAddingPrescriptions: false,
+  isScanningPrescriptions: false,
   showSkeleton: true,
 };
 
@@ -418,8 +425,12 @@ function reducer(state: State, action: Action): State {
       };
     case "SET_ADJUDICATION_DECISION":
       return { ...state, adjudicationDecision: action.value };
+    case "SET_IS_LOADING_PRESCRIPTIONS":
+      return { ...state, isLoadingPrescriptions: action.value };
     case "SET_IS_ADDING_PRESCRIPTIONS":
       return { ...state, isAddingPrescriptions: action.value };
+    case "SET_IS_SCANNING_PRESCRIPTIONS":
+      return { ...state, isScanningPrescriptions: action.value };
     case "SET_SHOW_SKELETON":
       return { ...state, showSkeleton: action.value };
   }
@@ -523,6 +534,23 @@ function Page() {
     <PageProvider>
       <WorkSpace />
     </PageProvider>
+  );
+}
+
+interface PrescriptionAdderProps {
+  onFiles: (files: File[]) => Promise<void>;
+}
+
+function PrescriptionAdder({ onFiles }: PrescriptionAdderProps) {
+  return (
+    <div className="flex h-full w-full flex-col gap-2">
+      <PrescriptionUploader onFiles={onFiles} />
+      <Button variant="secondary">
+        <Printer />
+        Scan Prescriptions
+        <ChevronDown />
+      </Button>
+    </div>
   );
 }
 
@@ -1087,7 +1115,9 @@ function PrescriptionNavigator() {
         {Math.min(state.prescriptions.length, state.currentIndex + 1)}/
         {state.prescriptions.length}
       </span>
-      {state.isAddingPrescriptions && <Loader2 className="animate-spin" />}
+      {(state.isLoadingPrescriptions ||
+        state.isAddingPrescriptions ||
+        state.isScanningPrescriptions) && <Loader2 className="animate-spin" />}
       <Button
         disabled={
           prescription === null ||
@@ -1126,7 +1156,10 @@ function AdjudicationDecisionController() {
     <RadioGroup
       disabled={state.showSkeleton}
       className="flex gap-8"
-      value={prescription?.["Adjudication-Decision"]}
+      value={
+        prescription?.["Adjudication-Decision"] ??
+        adjudicationDecisionOptions[0]
+      }
       onValueChange={(value) =>
         dispatch({
           type: "SET_ADJUDICATION_DECISION",
@@ -1471,12 +1504,13 @@ function PrescriptionController() {
           <PopoverTrigger asChild>
             <Button disabled={state.showSkeleton} variant="secondary">
               <Plus />
-              <span>Add Prescriptions</span>
+              Add Prescriptions
+              <ChevronDown />
             </Button>
           </PopoverTrigger>
           <PopoverContent className="w-full">
-            <PrescriptionUploader
-              onDrop={async (files) => {
+            <PrescriptionAdder
+              onFiles={async (files) => {
                 dispatch({ type: "SET_IS_ADDING_PRESCRIPTIONS", value: true });
 
                 for (const file of files) {
@@ -1699,7 +1733,7 @@ function WorkSpace() {
   // load prescriptions
   useEffect(() => {
     let isCancelled = false;
-    dispatch({ type: "SET_IS_ADDING_PRESCRIPTIONS", value: true });
+    dispatch({ type: "SET_IS_LOADING_PRESCRIPTIONS", value: true });
 
     (async () => {
       let isShowingSkeleton = true;
@@ -1718,7 +1752,7 @@ function WorkSpace() {
           isShowingSkeleton = false;
         }
       }
-      dispatch({ type: "SET_IS_ADDING_PRESCRIPTIONS", value: false });
+      dispatch({ type: "SET_IS_LOADING_PRESCRIPTIONS", value: false });
     })().catch((e) => {
       error(`Failed to load prescriptions: ${e}`);
       console.error(e);
@@ -1778,8 +1812,8 @@ function WorkSpace() {
         </AlertDialogContent>
       </AlertDialog>
       {!state.isAddingPrescriptions && state.prescriptions.length === 0 ? (
-        <PrescriptionUploader
-          onDrop={async (files) => {
+        <PrescriptionAdder
+          onFiles={async (files) => {
             dispatch({ type: "SET_SHOW_SKELETON", value: true });
             dispatch({ type: "SET_IS_ADDING_PRESCRIPTIONS", value: true });
             let i = 0;

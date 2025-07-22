@@ -3,28 +3,25 @@ import { Upload } from "lucide-react";
 import { useCallback } from "react";
 import { useDropzone } from "react-dropzone";
 import { FileText } from "lucide-react";
-import { ACCEPTED_PRESCRIPTION_IMAGE_FORMATS } from "@/utils/constants";
 
 interface PrescriptionUploaderProps {
-  onDrop: (acceptedFiles: File[]) => void;
+  onFiles: (files: File[]) => void;
   accept?: string[];
   className?: string;
 }
 
 export default function PrescriptionUploader({
-  onDrop,
-  accept = ACCEPTED_PRESCRIPTION_IMAGE_FORMATS,
+  onFiles,
+  accept = [".jpeg", ".png", ".tiff", ".pdf"],
   className,
 }: PrescriptionUploaderProps) {
-  const handleDrop = useCallback(
-    (acceptedFiles: File[]) => {
-      onDrop(acceptedFiles);
-    },
-    [onDrop],
+  const onDrop = useCallback(
+    (acceptedFiles: File[]) => onFiles(acceptedFiles),
+    [onFiles],
   );
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
-    onDrop: handleDrop,
+    onDrop,
   });
 
   return (
