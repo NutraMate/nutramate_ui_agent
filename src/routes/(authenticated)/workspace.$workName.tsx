@@ -1795,9 +1795,9 @@ function PrescriptionController() {
 
 function WorkSpace() {
   const { workName } = Route.useParams();
-  // const search = Route.useSearch();
+  const { scannerSourceIndex } = Route.useSearch();
 
-  const { state, dispatch, save } = usePage();
+  const { state, dispatch, save, scan } = usePage();
   const prescriptionsRef = useRef<Prescription[]>(state.prescriptions);
   const [isSaveDialogOpen, setIsSaveDialogOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -1839,7 +1839,8 @@ function WorkSpace() {
     };
   }, [save]);
 
-  // load prescriptions
+  // load prescriptions or start scanning
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only run at initial render
   useEffect(() => {
     let isCancelled = false;
     dispatch({ type: "SET_IS_LOADING_PRESCRIPTIONS", value: true });
@@ -1862,6 +1863,11 @@ function WorkSpace() {
         }
       }
       dispatch({ type: "SET_IS_LOADING_PRESCRIPTIONS", value: false });
+
+      if (isCancelled || scannerSourceIndex === undefined) {
+        return;
+      }
+      await scan(scannerSourceIndex);
     })().catch((e) => {
       error(`Failed to load prescriptions: ${e}`);
       console.error(e);
@@ -1872,7 +1878,7 @@ function WorkSpace() {
       isCancelled = true;
       dispatch({ type: "RESET" });
     };
-  }, [dispatch, workName]);
+  }, []);
 
   return (
     <div className="flex h-full w-full flex-col transition-colors duration-300">
