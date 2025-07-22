@@ -588,11 +588,13 @@ export default function Page() {
   const { dispatch } = usePendingOverlay();
   const navigate = useNavigate();
   const { scanner } = useScanner();
+  const [sourceNames, setSourceNames] = useState<string[]>([]);
 
-  const sourceNames = useMemo(
-    () => scanner?.GetSourceNames(false) ?? [],
-    [scanner],
-  ) as string[];
+  useEffect(() => {
+    setTimeout(() => {
+      setSourceNames((scanner?.GetSourceNames(false) as string[]) ?? []);
+    }, 0);
+  }, [scanner]);
 
   async function scan(sourceIndex: number) {
     const workName = `Scanned_${uuidv4().slice(0, 8)}`;

@@ -628,7 +628,6 @@ function PrescriptionAdder({ onFiles }: PrescriptionAdderProps) {
   const [sourceNames, setSourceNames] = useState<string[]>([]);
 
   useEffect(() => {
-    // run it setTimeout because GetSourceNames is blocking and slow
     setTimeout(() => {
       setSourceNames((scanner?.GetSourceNames(false) as string[]) ?? []);
     }, 0);
