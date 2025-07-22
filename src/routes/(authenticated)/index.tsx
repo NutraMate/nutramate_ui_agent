@@ -90,6 +90,11 @@ import { error } from "@tauri-apps/plugin-log";
 import { usePendingOverlay } from "@/components/pending-overlay";
 import { useScanner } from "@/hooks/use-scanner";
 import { v4 as uuidv4 } from "uuid";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 
 export const Route = createFileRoute("/(authenticated)/")({
   component: Page,
@@ -331,7 +336,16 @@ function WorkItem({
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
-        <CardTitle className="text-2xl">{name}</CardTitle>
+
+        <Tooltip delayDuration={500}>
+          <TooltipTrigger asChild>
+            <CardTitle className="overflow-hidden truncate whitespace-nowrap text-2xl">
+              {name}
+            </CardTitle>
+          </TooltipTrigger>
+          <TooltipContent>{name}</TooltipContent>
+        </Tooltip>
+
         <CardAction className="flex items-center gap-x-2">
           <Button className="bg-primary" disabled={isPending} asChild>
             <Link to={"/workspace/$workName"} params={{ workName: name }}>
