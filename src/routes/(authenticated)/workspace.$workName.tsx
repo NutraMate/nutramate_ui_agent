@@ -111,12 +111,16 @@ import { TooltipTrigger } from "@radix-ui/react-tooltip";
 import { upload } from "@/api/agent";
 import { AgentError } from "@/api/errors";
 import { usePendingOverlay } from "@/components/pending-overlay";
-import { ScannerErrorSchema, useScanner } from "@/hooks/use-scanner";
+import {
+  scannerDeviceType,
+  ScannerErrorSchema,
+  useScanner,
+} from "@/hooks/use-scanner";
 import Dynamsoft from "dwt";
 import type { Device } from "dwt/dist/types/WebTwain.Acquire";
 
 type WorkspaceSearch = {
-  scannerDevice?: Device;
+  scannerDeviceIndex?: number;
 };
 
 export const Route = createFileRoute("/(authenticated)/workspace/$workName")({
@@ -446,7 +450,7 @@ const PageContext = createContext<{
   medicine: Medicine | null;
   dispatch: Dispatch<Action>;
   save: (prescription: Prescription) => Promise<void>;
-  scan: (device: Device) => Promise<void>;
+  scan: (device: Device | number) => Promise<void>;
 } | null>(null);
 
 function PageProvider({ children }: { children: React.ReactNode }) {
@@ -485,7 +489,7 @@ function PageProvider({ children }: { children: React.ReactNode }) {
   );
 
   const scan = useCallback(
-    async (device: Device) => {
+    async (device: Device | number) => {
       if (!scanner) {
         throw new Error("Cannot scan when the scanner is not initialized.");
       }
@@ -497,6 +501,10 @@ function PageProvider({ children }: { children: React.ReactNode }) {
 
       try {
         scanner.RemoveAllImages();
+
+        if (typeof device === "number") {
+          device = (await scanner.GetDevicesAsync(scannerDeviceType))[device];
+        }
 
         info(`Selecting scanner '${device.displayName}'...`);
         await scanner.SelectDeviceAsync(device);
@@ -518,6 +526,7 @@ function PageProvider({ children }: { children: React.ReactNode }) {
         }
 
         for (let i = 0; i < numImages; i++) {
+          info(`Converting scanned image ${i} to blob...`);
           const imageBlob: Blob = await new Promise((resolve, reject) => {
             scanner.ConvertToBlob(
               [i],
@@ -660,12 +669,7 @@ function PrescriptionAdder({ onFiles }: PrescriptionAdderProps) {
 
   useEffect(() => {
     (async () => {
-      setDevices(
-        (await scanner?.GetDevicesAsync(
-          Dynamsoft.DWT.EnumDWT_DeviceType.TWAINSCANNER |
-            Dynamsoft.DWT.EnumDWT_DeviceType.WIASCANNER,
-        )) ?? [],
-      );
+      setDevices((await scanner?.GetDevicesAsync(scannerDeviceType)) ?? []);
     })();
   }, [scanner]);
 
@@ -1832,7 +1836,7 @@ function PrescriptionController() {
 
 function WorkSpace() {
   const { workName } = Route.useParams();
-  const { scannerDevice } = Route.useSearch();
+  const { scannerDeviceIndex } = Route.useSearch();
 
   const { state, dispatch, save, scan } = usePage();
   const prescriptionsRef = useRef<Prescription[]>(state.prescriptions);
@@ -1901,10 +1905,10 @@ function WorkSpace() {
       }
       dispatch({ type: "SET_IS_LOADING_PRESCRIPTIONS", value: false });
 
-      if (isCancelled || scannerDevice === undefined) {
+      if (isCancelled || scannerDeviceIndex === undefined) {
         return;
       }
-      await scan(scannerDevice);
+      await scan(scannerDeviceIndex);
     })().catch((e) => {
       error(`Failed to load prescriptions: ${e}`);
       console.error(e);

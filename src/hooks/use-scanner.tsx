@@ -32,6 +32,10 @@ export const ScannerErrorSchema = z.object({
 
 export type ScannerError = z.infer<typeof ScannerErrorSchema>;
 
+export const scannerDeviceType =
+  Dynamsoft.DWT.EnumDWT_DeviceType.TWAINSCANNER |
+  Dynamsoft.DWT.EnumDWT_DeviceType.WIASCANNER;
+
 const ScannerContext = createContext<{
   scanner: WebTwain | null;
   viewer: RefObject<HTMLDivElement | null>;
@@ -71,7 +75,9 @@ export function ScannerProvider({ children }: { children: React.ReactNode }) {
     (async () => {
       await Dynamsoft.DWT.Load();
 
-      setScanner(Dynamsoft.DWT.GetWebTwain(containerId));
+      const scanner = Dynamsoft.DWT.GetWebTwain(containerId);
+      scanner.IfShowProgressBar = false;
+      setScanner(scanner);
     })();
   }, []);
 

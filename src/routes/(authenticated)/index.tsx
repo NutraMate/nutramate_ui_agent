@@ -88,7 +88,7 @@ import { downloadWork } from "@/api/agent";
 import { AgentError } from "@/api/errors";
 import { error } from "@tauri-apps/plugin-log";
 import { usePendingOverlay } from "@/components/pending-overlay";
-import { useScanner } from "@/hooks/use-scanner";
+import { scannerDeviceType, useScanner } from "@/hooks/use-scanner";
 import { v4 as uuidv4 } from "uuid";
 import {
   Tooltip,
@@ -96,7 +96,6 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import type { Device } from "dwt/dist/types/WebTwain.Acquire";
-import Dynamsoft from "dwt";
 
 export const Route = createFileRoute("/(authenticated)/")({
   component: Page,
@@ -608,16 +607,11 @@ export default function Page() {
 
   useEffect(() => {
     (async () => {
-      setDevices(
-        (await scanner?.GetDevicesAsync(
-          Dynamsoft.DWT.EnumDWT_DeviceType.TWAINSCANNER |
-            Dynamsoft.DWT.EnumDWT_DeviceType.WIASCANNER,
-        )) ?? [],
-      );
+      setDevices((await scanner?.GetDevicesAsync(scannerDeviceType)) ?? []);
     })();
   }, [scanner]);
 
-  async function scan(device: Device) {
+  async function scan(deviceIndex: number) {
     const workName = `Scanned_${uuidv4().slice(0, 8)}`;
 
     const promise = createWork(workName);
@@ -630,7 +624,7 @@ export default function Page() {
     navigate({
       to: "/workspace/$workName",
       params: { workName },
-      search: { scannerDevice: device },
+      search: { scannerDeviceIndex: deviceIndex },
     });
   }
 
@@ -654,10 +648,10 @@ export default function Page() {
               <DropdownMenuContent>
                 <DropdownMenuLabel>Select Scanner</DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                {devices?.map((device) => (
+                {devices?.map((device, i) => (
                   <DropdownMenuItem
                     key={device.displayName}
-                    onClick={() => scan(device)}
+                    onClick={() => scan(i)}
                   >
                     {device.displayName}
                   </DropdownMenuItem>
