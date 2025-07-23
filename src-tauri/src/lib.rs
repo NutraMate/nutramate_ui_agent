@@ -1,12 +1,10 @@
 pub mod commands;
 pub mod os;
 pub mod storage;
-pub mod twain;
 
 use commands::{copy_directory, decode_base64, get_unique_path};
 use os::detect_windows_version;
 use storage::{get_prescription_paths, load_works};
-use twain::scan_images;
 
 // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
 
@@ -31,7 +29,6 @@ pub fn run() {
             load_works,
             decode_base64,
             detect_windows_version,
-            scan_images,
         ])
         .run(tauri::generate_context!())
         .expect("error while running application");
