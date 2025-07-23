@@ -8,8 +8,8 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "tauri": "tauri",
-    "lint": "npx @biomejs/biome lint --error-on-warnings --write ./src && cargo clippy --manifest-path src-tauri/Cargo.toml",
-    "format": "npx @biomejs/biome format --write ./src && cargo fmt --manifest-path=src-tauri/Cargo.toml",
+    "lint": "npx @biomejs/biome lint --error-on-warnings --write . && cargo clippy --manifest-path src-tauri/Cargo.toml",
+    "format": "npx @biomejs/biome format --write . && cargo fmt --manifest-path=src-tauri/Cargo.toml",
     "prepare": "husky",
     "init-scanner": "shx mkdir -p public/dwt-resources && shx mkdir -p src-tauri/dist && shx cp -r node_modules/dwt/dist/* public/dwt-resources && shx cp -r public/dwt-resources/dist/* src-tauri/dist && shx rm -rf public/dwt-resources/dist"
   },

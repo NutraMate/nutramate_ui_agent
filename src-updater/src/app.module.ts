@@ -1,5 +1,5 @@
-import { Module } from '@nestjs/common';
-import { UpdateController } from './update/update.controller';
+import { Module } from "@nestjs/common";
+import { UpdateController } from "./update/update.controller";
 
 @Module({
   imports: [],
