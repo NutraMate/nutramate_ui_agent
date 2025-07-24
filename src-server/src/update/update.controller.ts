@@ -7,7 +7,7 @@ import {
 } from "@nestjs/common";
 import { createReadStream } from "node:fs";
 import { access, constants } from "node:fs/promises";
-import path, { join, resolve } from "node:path";
+import { join, resolve, sep } from "node:path";
 
 @Controller("update")
 export class UpdateController {
@@ -18,7 +18,7 @@ export class UpdateController {
     const fullPath = resolve(this.updatesRoot, filePath);
 
     // Prevent path traversal attacks
-    if (!fullPath.startsWith(this.updatesRoot + path.sep)) {
+    if (!fullPath.startsWith(this.updatesRoot + sep)) {
       throw new NotFoundException(`File not found: ${filePath}`);
     }
 
