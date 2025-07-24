@@ -1,9 +1,18 @@
 import { fetch } from "@tauri-apps/plugin-http";
-import { BASE_URL, raiseIfNotAvailable, raiseForStatus } from ".";
+import { raiseIfNotAvailable, raiseForStatus } from ".";
 import { NotAvailableError } from "./errors";
 import { z } from "zod";
 
-const EXTRACTION_URL = new URL("/rxs_extractor/upload-prescription", BASE_URL);
+if (import.meta.env.VITE_EXTRACTOR_HOST === undefined) {
+  throw new Error("Missing VITE_EXTRACTOR_HOST environment variable.");
+}
+
+const EXTRACTOR_HOST = new URL(import.meta.env.VITE_EXTRACTOR_HOST);
+
+const EXTRACTOR_URL = new URL(
+  "/rxs_extractor/upload-prescription",
+  EXTRACTOR_HOST,
+);
 const EXTRACTION_TIMEOUT_MS = 60_000;
 
 function removeEmptyFields(arg: unknown): unknown {
@@ -76,14 +85,14 @@ export type Prescription = z.infer<typeof PrescriptionSchema>;
  * @returns The extracted prescription as a {@link Prescription} object.
  */
 export async function extractPrescription(file: File): Promise<Prescription> {
-  raiseIfNotAvailable(EXTRACTION_URL);
+  raiseIfNotAvailable(EXTRACTOR_URL);
 
   const formData = new FormData();
   formData.append("prescription_file", file);
 
   let response: Response;
   try {
-    response = await fetch(EXTRACTION_URL, {
+    response = await fetch(EXTRACTOR_URL, {
       method: "POST",
       body: formData,
       signal: AbortSignal.timeout(EXTRACTION_TIMEOUT_MS),

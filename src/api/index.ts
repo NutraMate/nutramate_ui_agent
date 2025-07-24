@@ -13,12 +13,6 @@ export enum HTTP_STATUS {
   TOO_MANY_REQUESTS = 429,
 }
 
-if (import.meta.env.VITE_BASE_URL === undefined) {
-  throw new Error("Missing VITE_BASE_URL environment variable.");
-}
-
-export const BASE_URL = new URL(import.meta.env.VITE_BASE_URL);
-
 /**
  * Throws a NotAvailableError if the given URL is not available.
  *
@@ -26,9 +20,9 @@ export const BASE_URL = new URL(import.meta.env.VITE_BASE_URL);
  * is OK. If the request times out or the response is not OK, a
  * NotAvailableError is thrown.
  *
- * @param url The URL to check. Defaults to the VITE_BASE_URL environment variable.
+ * @param url The URL to check.
  */
-export async function raiseIfNotAvailable(url: string | URL = BASE_URL) {
+export async function raiseIfNotAvailable(url: string | URL) {
   let response: Response | null = null;
   try {
     response = await fetch(url, {
