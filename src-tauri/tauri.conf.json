@@ -15,7 +15,8 @@
         "title": "NutraMate AI",
         "minWidth": 1280,
         "minHeight": 800,
-        "dragDropEnabled": false
+        "dragDropEnabled": false,
+        "maximized": true
       }
     ],
     "security": {
@@ -24,7 +25,7 @@
   },
   "bundle": {
     "active": true,
-    "targets": "all",
+    "targets": "msi",
     "icon": [
       "icons/icon.ico"
     ],
