@@ -1,6 +1,5 @@
 [package]
 name = "NutraMate"
-version = "0.1.0"
 description = "NutraMate Desktop App"
 authors = ["Peter Kim"]
 edition = "2021"
@@ -35,7 +34,7 @@ thiserror = "2"
 chrono = { version = "0", features = ["serde"] }
 tauri-plugin-log = "2"
 log = "0"
-base64="0"
+base64="0.22"
 tauri-plugin-process = "2"
 tauri-plugin-http = "2"
 winver = "1.0.0"
