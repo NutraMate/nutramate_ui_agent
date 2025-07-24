@@ -9,7 +9,7 @@ import {
 } from "react";
 import Dynamsoft from "dwt";
 import type { WebTwain } from "dwt/dist/types/WebTwain";
-import { error } from "@tauri-apps/plugin-log";
+import { error, info } from "@tauri-apps/plugin-log";
 import { join, resourceDir } from "@tauri-apps/api/path";
 import {
   AlertDialog,
@@ -24,6 +24,7 @@ import { Button } from "@/components/ui/button";
 import { openPath } from "@tauri-apps/plugin-opener";
 import { exit } from "@tauri-apps/plugin-process";
 import { z } from "zod";
+import { fetch } from "@tauri-apps/plugin-http";
 
 export const ScannerErrorSchema = z.object({
   code: z.number(),
@@ -40,6 +41,26 @@ const ScannerContext = createContext<{
   scanner: WebTwain | null;
   viewer: RefObject<HTMLDivElement | null>;
 } | null>(null);
+
+async function getLicenseKey() {
+  const licenseHost = import.meta.env.VITE_LICENSE_PROVIDER_HOST;
+  if (!licenseHost) {
+    throw new Error("Missing VITE_LICENSE_PROVIDER_HOST environment variable.");
+  }
+
+  const url = new URL("/license/web-twain", new URL(licenseHost));
+  info(`Fetching Web TWAIN license key from ${url}...`);
+
+  const response = await fetch(
+    new URL("/license/web-twain", new URL(licenseHost)),
+  );
+
+  if (!response.ok) {
+    throw new Error("Failed to fetch Web TWAIN license key.");
+  }
+
+  return await response.text();
+}
 
 export function ScannerProvider({ children }: { children: React.ReactNode }) {
   const containerId = useId();
@@ -73,10 +94,13 @@ export function ScannerProvider({ children }: { children: React.ReactNode }) {
     Dynamsoft.DWT.OnWebTwainPostExecute = () => {};
 
     (async () => {
+      Dynamsoft.DWT.ProductKey = await getLicenseKey();
+
       await Dynamsoft.DWT.Load();
 
       const scanner = Dynamsoft.DWT.GetWebTwain(containerId);
       scanner.IfShowProgressBar = false;
+
       setScanner(scanner);
     })();
   }, []);
