@@ -25,6 +25,7 @@ import { openPath } from "@tauri-apps/plugin-opener";
 import { exit } from "@tauri-apps/plugin-process";
 import { z } from "zod";
 import { authFetch } from "@/api";
+import { useAuthStore } from "@/store/authStore";
 
 export const ScannerErrorSchema = z.object({
   code: z.number(),
@@ -60,13 +61,17 @@ async function getLicenseKey() {
 }
 
 export function ScannerProvider({ children }: { children: React.ReactNode }) {
+  const isLoggedIn = useAuthStore((state) => state.isLoggedIn);
   const containerId = useId();
   const [scanner, setScanner] = useState<WebTwain | null>(null);
   const container = useRef<HTMLDivElement>(null);
   const [isAlertOpen, setIsAlertOpen] = useState(false);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: Only run for initial rendering
   useEffect(() => {
+    if (!isLoggedIn) {
+      return;
+    }
+
     async function onNotFound() {
       error("Dynamsoft Service not installed");
       console.error("Dynamsoft Service not installed");
@@ -105,7 +110,11 @@ export function ScannerProvider({ children }: { children: React.ReactNode }) {
 
       setScanner(scanner);
     })();
-  }, []);
+
+    return () => {
+      Dynamsoft.DWT.Unload();
+    };
+  }, [isLoggedIn, containerId]);
 
   return (
     <ScannerContext.Provider value={{ scanner, viewer: container }}>

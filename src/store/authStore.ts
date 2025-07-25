@@ -53,9 +53,9 @@ interface AuthState {
   user: User | null;
   accessToken: string | null;
   refreshToken: string | null;
+  isLoggedIn: boolean;
 
   load: () => Promise<void>;
-  isLoggedIn: () => boolean;
   logout: () => Promise<void>;
   login: (username: string, password: string) => Promise<void>;
   refresh: () => Promise<void>;
@@ -107,6 +107,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   user: null,
   accessToken: null,
   refreshToken: null,
+  isLoggedIn: false,
 
   async load() {
     info("Loading auth store...");
@@ -124,11 +125,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
     set({
       ...authStore,
+      isLoggedIn: true,
     });
-  },
-
-  isLoggedIn() {
-    return !!get().user && !!get().accessToken && !!get().refreshToken;
   },
 
   async logout() {
@@ -138,6 +136,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     const store = await getStore();
     await store.clear();
     await store.save();
+
+    set({ isLoggedIn: false });
     info("Logout successful");
   },
 
@@ -174,6 +174,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       user,
       accessToken: access,
       refreshToken: refresh,
+      isLoggedIn: true,
     });
 
     info("Saving auth store...");
@@ -225,7 +226,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         raiseForStatus(response);
 
         const { access } = RefreshSchema.parse(await response.json());
-        set({ accessToken: access });
+        set({ accessToken: access, isLoggedIn: true });
 
         info("Refreshed access token successfully");
       } finally {
