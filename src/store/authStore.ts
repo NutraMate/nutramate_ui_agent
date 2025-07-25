@@ -13,7 +13,7 @@ if (import.meta.env.VITE_EXTRACTOR_HOST === undefined) {
 }
 
 const AUTH_HOST = new URL(import.meta.env.VITE_EXTRACTOR_HOST);
-const LOGIN_URL = new URL("/token/", AUTH_HOST);
+const LOGIN_URL = new URL("/token", AUTH_HOST);
 const REFRESH_URL = new URL("/token/refresh", AUTH_HOST);
 
 export class RefreshTokenExpiredError extends UnauthorizedError {
@@ -138,7 +138,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   async login(username, password) {
-    info(`Logging in as ${username}...`);
+    info(`Sending login request to ${LOGIN_URL}...`);
     const response = await fetch(LOGIN_URL, {
       method: "POST",
       headers: {
@@ -146,6 +146,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       },
       body: JSON.stringify({ username, password }),
     });
+
+    info(`Response status from ${LOGIN_URL}: ${response.status}`);
 
     if (response.status === HTTP_STATUS.UNAUTHORIZED) {
       throw new InvalidCredentialsError("Invalid username or password.");
@@ -264,6 +266,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       },
     });
 
+    info(`Response status from ${input}: ${response.status}`);
+
     if (response.status === HTTP_STATUS.UNAUTHORIZED) {
       info("Access token expired");
       await get().refresh();
@@ -275,6 +279,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         );
       }
 
+      info(`Sending ${init?.method ?? "GET"} request to ${input}...`);
+
       response = await fetch(input, {
         ...init,
         headers: {
@@ -282,6 +288,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
           Authorization: `Bearer ${accessToken}`,
         },
       });
+
+      info(`Response status from ${input}: ${response.status}`);
     }
 
     return response;

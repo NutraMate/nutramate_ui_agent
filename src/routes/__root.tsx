@@ -2,6 +2,7 @@ import PendingOverlay, {
   PendingOverlayProvider,
 } from "@/components/pending-overlay";
 import { ThemeProvider } from "@/components/theme-provider";
+import { Toaster } from "@/components/ui/sonner";
 import Updater from "@/components/updater";
 import { ScannerProvider } from "@/hooks/use-scanner";
 import { createRootRoute, Outlet } from "@tanstack/react-router";
@@ -18,6 +19,7 @@ export const Route = createRootRoute({
           <TanStackRouterDevtools />
         </ScannerProvider>
       </PendingOverlayProvider>
+      <Toaster position="top-right" richColors closeButton />
     </ThemeProvider>
   ),
 });

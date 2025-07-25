@@ -1,14 +1,30 @@
 import Navbar from "@/components/navbar";
 import Sidebar from "@/components/sidebar";
 import { SidebarProvider } from "@/components/ui/sidebar";
-import { Toaster } from "@/components/ui/sonner";
-import { Outlet, createFileRoute } from "@tanstack/react-router";
+import { useAuthStore } from "@/store/authStore";
+import { Outlet, createFileRoute, useNavigate } from "@tanstack/react-router";
+import { info } from "@tauri-apps/plugin-log";
+import { useEffect } from "react";
 
 export const Route = createFileRoute("/(authenticated)")({
   component: Layout,
 });
 
 function Layout() {
+  const user = useAuthStore((state) => state.user);
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!user) {
+      const message = "User not logged in. Redirecting to the sign in page...";
+      info(message);
+      console.info(message);
+      navigate({
+        to: "/sign-in",
+      });
+    }
+  }, [user, navigate]);
+
   return (
     <SidebarProvider defaultOpen={false}>
       <Sidebar />
@@ -18,7 +34,6 @@ function Layout() {
           <Outlet />
         </div>
       </div>
-      <Toaster position="top-right" richColors closeButton />
     </SidebarProvider>
   );
 }

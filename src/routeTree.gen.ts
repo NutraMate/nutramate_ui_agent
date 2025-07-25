@@ -9,10 +9,16 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as authenticatedRouteRouteImport } from './routes/(authenticated)/route'
 import { Route as authenticatedIndexRouteImport } from './routes/(authenticated)/index'
 import { Route as authenticatedWorkspaceWorkNameRouteImport } from './routes/(authenticated)/workspace.$workName'
 
+const SignInRoute = SignInRouteImport.update({
+  id: '/sign-in',
+  path: '/sign-in',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const authenticatedRouteRoute = authenticatedRouteRouteImport.update({
   id: '/(authenticated)',
   getParentRoute: () => rootRouteImport,
@@ -31,36 +37,48 @@ const authenticatedWorkspaceWorkNameRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof authenticatedIndexRoute
+  '/sign-in': typeof SignInRoute
   '/workspace/$workName': typeof authenticatedWorkspaceWorkNameRoute
 }
 export interface FileRoutesByTo {
+  '/sign-in': typeof SignInRoute
   '/': typeof authenticatedIndexRoute
   '/workspace/$workName': typeof authenticatedWorkspaceWorkNameRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/(authenticated)': typeof authenticatedRouteRouteWithChildren
+  '/sign-in': typeof SignInRoute
   '/(authenticated)/': typeof authenticatedIndexRoute
   '/(authenticated)/workspace/$workName': typeof authenticatedWorkspaceWorkNameRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/workspace/$workName'
+  fullPaths: '/' | '/sign-in' | '/workspace/$workName'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/workspace/$workName'
+  to: '/sign-in' | '/' | '/workspace/$workName'
   id:
     | '__root__'
     | '/(authenticated)'
+    | '/sign-in'
     | '/(authenticated)/'
     | '/(authenticated)/workspace/$workName'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   authenticatedRouteRoute: typeof authenticatedRouteRouteWithChildren
+  SignInRoute: typeof SignInRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/sign-in': {
+      id: '/sign-in'
+      path: '/sign-in'
+      fullPath: '/sign-in'
+      preLoaderRoute: typeof SignInRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/(authenticated)': {
       id: '/(authenticated)'
       path: '/'
@@ -100,6 +118,7 @@ const authenticatedRouteRouteWithChildren =
 
 const rootRouteChildren: RootRouteChildren = {
   authenticatedRouteRoute: authenticatedRouteRouteWithChildren,
+  SignInRoute: SignInRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

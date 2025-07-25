@@ -14,6 +14,7 @@
     "fs:allow-appdata-meta-recursive",
     "log:default",
     "process:default",
+    "store:default",
     "http:default",
     {
       "identifier": "http:default",
