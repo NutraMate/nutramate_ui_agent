@@ -1,0 +1,289 @@
+import { HTTP_STATUS, raiseForStatus } from "@/api";
+import { info } from "@tauri-apps/plugin-log";
+import { create } from "zustand";
+import { z } from "zod";
+import { fetch } from "@tauri-apps/plugin-http";
+import { jwtDecode } from "jwt-decode";
+import { fromUnixTime, isBefore } from "date-fns";
+import { UnauthorizedError } from "@/api/errors";
+import { load, type Store } from "@tauri-apps/plugin-store";
+
+if (import.meta.env.VITE_EXTRACTOR_HOST === undefined) {
+  throw new Error("Missing VITE_EXTRACTOR_HOST environment variable.");
+}
+
+const AUTH_HOST = new URL(import.meta.env.VITE_EXTRACTOR_HOST);
+const LOGIN_URL = new URL("/token/", AUTH_HOST);
+const REFRESH_URL = new URL("/token/refresh", AUTH_HOST);
+
+export class RefreshTokenExpiredError extends UnauthorizedError {
+  constructor(message: string) {
+    super(message);
+    this.name = "RefreshTokenExpiredError";
+  }
+}
+
+export class InvalidCredentialsError extends UnauthorizedError {
+  constructor(message: string) {
+    super(message);
+    this.name = "InvalidCredentialsError";
+  }
+}
+
+const UserSchema = z.object({
+  id: z.string(),
+  permitNumber: z.string(),
+  name: z.string(),
+  contactPerson: z.string(),
+  phone: z.string(),
+  email: z.string(),
+  address: z.string(),
+});
+
+type User = z.infer<typeof UserSchema>;
+
+const AuthStoreSchema = z.object({
+  user: UserSchema,
+  refreshToken: z.string(),
+});
+
+type AuthStore = z.infer<typeof AuthStoreSchema>;
+
+interface AuthState {
+  user: User | null;
+  accessToken: string | null;
+  refreshToken: string | null;
+
+  load: () => Promise<void>;
+  isLoggedIn: () => boolean;
+  logout: () => Promise<void>;
+  login: (username: string, password: string) => Promise<void>;
+  refresh: () => Promise<void>;
+  isAccessTokenExpired: () => boolean;
+  isRefreshTokenExpired: () => boolean;
+  authFetch: (...args: Parameters<typeof fetch>) => ReturnType<typeof fetch>;
+}
+
+const LoginSchema = z.object({
+  access: z.string(),
+  refresh: z.string(),
+});
+
+const RefreshSchema = z.object({
+  access: z.string(),
+});
+
+const EXPIRY_BUFFER_SECONDS = 30;
+
+/**
+ * Checks if the given token is expired.
+ * @throws {Error} If the token has no expiration date.
+ * @param token The token to check.
+ * @returns If the token is expired.
+ */
+function isTokenExpired(token: string) {
+  try {
+    const { exp } = jwtDecode(token);
+    if (exp === undefined) {
+      throw new Error("Token has no expiration date.");
+    }
+    return isBefore(fromUnixTime(exp - EXPIRY_BUFFER_SECONDS), new Date());
+  } catch {
+    return true;
+  }
+}
+
+let store: Store | null = null;
+let refreshPromise: Promise<void> | null = null;
+
+async function getStore() {
+  if (store === null) {
+    store = await load("auth.json");
+  }
+  return store;
+}
+
+export const useAuthStore = create<AuthState>((set, get) => ({
+  user: null,
+  accessToken: null,
+  refreshToken: null,
+
+  async load() {
+    const store = await getStore();
+
+    const authStore = await store.get<AuthStore>("store");
+    if (authStore === undefined) {
+      info("No auth store found in the file system");
+      get().logout();
+      throw new UnauthorizedError("No auth store found in the file system");
+    }
+
+    set({
+      ...authStore,
+    });
+  },
+
+  isLoggedIn() {
+    return !!get().user && !!get().accessToken && !!get().refreshToken;
+  },
+
+  async logout() {
+    info("Logging out...");
+    set({ user: null, accessToken: null, refreshToken: null });
+
+    const store = await getStore();
+    await store.clear();
+    await store.save();
+    info("Logout successful");
+  },
+
+  async login(username, password) {
+    info(`Logging in as ${username}...`);
+    const response = await fetch(LOGIN_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ username, password }),
+    });
+
+    if (response.status === HTTP_STATUS.UNAUTHORIZED) {
+      throw new InvalidCredentialsError("Invalid username or password.");
+    }
+
+    raiseForStatus(response);
+
+    const { access, refresh } = LoginSchema.parse(await response.json());
+    const user: User = {
+      id: "",
+      permitNumber: "",
+      name: username,
+      contactPerson: "",
+      phone: "",
+      email: "",
+      address: "",
+    };
+
+    set({
+      user,
+      accessToken: access,
+      refreshToken: refresh,
+    });
+
+    info("Saving auth store...");
+
+    const store = await getStore();
+    await store.set("store", {
+      user,
+      refreshToken: refresh,
+    });
+    await store.save();
+
+    info("Login successful");
+  },
+
+  async refresh() {
+    if (refreshPromise !== null) {
+      return refreshPromise;
+    }
+
+    refreshPromise = (async () => {
+      try {
+        if (!get().isLoggedIn()) {
+          info("Could not refresh access token due to missing refresh token");
+          await get().logout();
+          throw new UnauthorizedError("No refresh token found");
+        }
+
+        info("Refreshing access token...");
+
+        const response = await fetch(REFRESH_URL, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ refresh: get().refreshToken }),
+        });
+
+        if (response.status === HTTP_STATUS.UNAUTHORIZED) {
+          info("Refresh token expired");
+          await get().logout();
+          throw new RefreshTokenExpiredError("Refresh token expired.");
+        }
+
+        raiseForStatus(response);
+
+        const { access } = RefreshSchema.parse(await response.json());
+        set({ accessToken: access });
+
+        info("Refreshed access token successfully");
+      } finally {
+        refreshPromise = null;
+      }
+    })();
+
+    return refreshPromise;
+  },
+
+  isAccessTokenExpired() {
+    info("Checking if access token is expired...");
+
+    const accessToken = get().accessToken;
+    if (!accessToken) {
+      return true;
+    }
+
+    return isTokenExpired(accessToken);
+  },
+
+  isRefreshTokenExpired() {
+    info("Checking if refresh token is expired...");
+
+    const refreshToken = get().refreshToken;
+    if (!refreshToken) {
+      return true;
+    }
+
+    return isTokenExpired(refreshToken);
+  },
+
+  async authFetch(input, init) {
+    let accessToken = get().accessToken;
+    if (!accessToken || get().isAccessTokenExpired()) {
+      await get().refresh();
+      accessToken = get().accessToken;
+    }
+
+    info(`Sending ${init?.method ?? "GET"} request to ${input}...`);
+
+    let response = await fetch(input, {
+      ...init,
+      headers: {
+        ...init?.headers,
+        Authorization: `Bearer ${accessToken}`,
+      },
+    });
+
+    if (response.status === HTTP_STATUS.UNAUTHORIZED) {
+      info("Access token expired");
+      await get().refresh();
+
+      const accessToken = get().accessToken;
+      if (!accessToken) {
+        throw new UnauthorizedError(
+          "Access token shouldn't be null after refreshing",
+        );
+      }
+
+      response = await fetch(input, {
+        ...init,
+        headers: {
+          ...init?.headers,
+          Authorization: `Bearer ${accessToken}`,
+        },
+      });
+    }
+
+    return response;
+  },
+}));

@@ -38,8 +38,8 @@ base64="0.22"
 tauri-plugin-process = "2"
 tauri-plugin-http = "2"
 winver = "1.0.0"
-libloading = "0.8.8"
 tauri-plugin-shell = "2"
+tauri-plugin-store = "2"
 
 [target.'cfg(windows)'.dependencies]
 windows = "0.61.3"
