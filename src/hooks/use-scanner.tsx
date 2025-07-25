@@ -56,7 +56,7 @@ async function getLicenseKey() {
   );
 
   if (!response.ok) {
-    throw new Error("Failed to fetch Web TWAIN license key.");
+    throw new Error("Server for the Web TWAIN license key didn't respond ok.");
   }
 
   return await response.text();
@@ -94,7 +94,12 @@ export function ScannerProvider({ children }: { children: React.ReactNode }) {
     Dynamsoft.DWT.OnWebTwainPostExecute = () => {};
 
     (async () => {
-      Dynamsoft.DWT.ProductKey = await getLicenseKey();
+      try {
+        Dynamsoft.DWT.ProductKey = await getLicenseKey();
+      } catch (e) {
+        console.error(e);
+        error(`Failed to fetch Web TWAIN license key: ${JSON.stringify(e)}`);
+      }
 
       await Dynamsoft.DWT.Load();
 
