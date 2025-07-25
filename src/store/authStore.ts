@@ -109,6 +109,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   refreshToken: null,
 
   async load() {
+    info("Loading auth store...");
+
     const store = await getStore();
 
     const authStore = await store.get<AuthStore>("store");
