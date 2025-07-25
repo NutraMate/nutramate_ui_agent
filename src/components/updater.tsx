@@ -180,9 +180,7 @@ export default function Updater() {
   }
 
   async function handleRetry() {
-    // dispatch({ type: "RESET" });
     downloadUpdate();
-    // checkForUpdates();
   }
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: Only run on mount
