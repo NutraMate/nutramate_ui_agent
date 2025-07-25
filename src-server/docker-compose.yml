@@ -9,6 +9,7 @@ services:
     restart: unless-stopped
     volumes:
       - ./updates:/app/updates
+      - ./licenses:/app/licenses
 
   nginx:
     image: nginx:latest
