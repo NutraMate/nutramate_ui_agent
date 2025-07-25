@@ -2,15 +2,17 @@ import {
   Controller,
   Get,
 } from "@nestjs/common";
+import { readFile } from "node:fs/promises";
+import { join, resolve } from "node:path";
 
 @Controller("license")
 export class LicenseController {
 
+  private licensesRoot = join(__dirname, "../../licenses");
+  
   @Get("/web-twain")
   async getWebTwainLicenseKey() {
-    if (process.env.WEB_TWAIN_LICENSE_KEY === undefined) {
-      throw new Error("Missing WEB_TWAIN_LICENSE_KEY environment variable.");
-    }
-    return process.env.WEB_TWAIN_LICENSE_KEY;
+    const fullPath = resolve(this.licensesRoot, "web-twain.lic");
+    return await readFile(fullPath, "utf-8");
   }
 }
