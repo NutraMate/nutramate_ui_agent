@@ -5,6 +5,21 @@ import {
   RateLimitError,
   UnauthorizedError,
 } from "@/api/errors";
+import { useAuthStore } from "@/store/authStore";
+
+/**
+ * Makes a request to the given URL using the current access token.
+ *
+ * If the access token is expired, this method will
+ * first call the refresh endpoint to obtain a new access token and then
+ * make the original request again.
+ *
+ * @param args The arguments to pass to the fetch function.
+ * @returns A promise that resolves to the response of the request.
+ */
+export async function authFetch(...args: Parameters<typeof fetch>) {
+  return useAuthStore.getState().authFetch(...args);
+}
 
 export enum HTTP_STATUS {
   OK = 200,

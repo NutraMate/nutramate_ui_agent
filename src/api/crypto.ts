@@ -1,6 +1,5 @@
-import { raiseForStatus } from ".";
+import { authFetch, raiseForStatus } from ".";
 import { readFile } from "@tauri-apps/plugin-fs";
-import { fetch } from "@tauri-apps/plugin-http";
 
 if (import.meta.env.VITE_EXTRACTOR_HOST === undefined) {
   throw new Error("Missing VITE_EXTRACTOR_HOST environment variable.");
@@ -74,7 +73,7 @@ export async function encrypt(
     new Blob([dataOrPath], { type: "application/octet-stream" }),
   );
 
-  const response = await fetch(new URL("encrypt/", ENCRYPTOR_URL), {
+  const response = await authFetch(new URL("encrypt/", ENCRYPTOR_URL), {
     method: "POST",
     body: formData,
     signal: AbortSignal.timeout(ENCRYPTION_TIMEOUT_MS),
@@ -107,7 +106,7 @@ export async function decrypt(
     new Blob([dataOrPath], { type: "application/octet-stream" }),
   );
 
-  const response = await fetch(new URL("decrypt/", ENCRYPTOR_URL), {
+  const response = await authFetch(new URL("decrypt/", ENCRYPTOR_URL), {
     method: "POST",
     body: formData,
     signal: AbortSignal.timeout(ENCRYPTION_TIMEOUT_MS),

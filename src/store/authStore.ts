@@ -1,5 +1,5 @@
 import { HTTP_STATUS, raiseForStatus } from "@/api";
-import { info } from "@tauri-apps/plugin-log";
+import { error, info } from "@tauri-apps/plugin-log";
 import { create } from "zustand";
 import { z } from "zod";
 import { fetch } from "@tauri-apps/plugin-http";
@@ -120,6 +120,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       throw new UnauthorizedError("No auth store found in the file system");
     }
 
+    info("Auth store loaded successfully");
+
     set({
       ...authStore,
     });
@@ -193,12 +195,17 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
     refreshPromise = (async () => {
       try {
-        if (!get().isLoggedIn()) {
-          info("Could not refresh access token due to missing refresh token");
-          await get().logout();
-          throw new UnauthorizedError("No refresh token found");
-        }
+        if (!get().refreshToken) {
+          await get().load();
 
+          if (!get().refreshToken) {
+            error(
+              "Could not refresh access token due to missing refresh token",
+            );
+            await get().logout();
+            throw new UnauthorizedError("No refresh token found");
+          }
+        }
         info("Refreshing access token...");
 
         const response = await fetch(REFRESH_URL, {
@@ -210,7 +217,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         });
 
         if (response.status === HTTP_STATUS.UNAUTHORIZED) {
-          info("Refresh token expired");
+          error("Refresh token expired");
           await get().logout();
           throw new RefreshTokenExpiredError("Refresh token expired.");
         }
@@ -230,8 +237,6 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   isAccessTokenExpired() {
-    info("Checking if access token is expired...");
-
     const accessToken = get().accessToken;
     if (!accessToken) {
       return true;
@@ -241,8 +246,6 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   isRefreshTokenExpired() {
-    info("Checking if refresh token is expired...");
-
     const refreshToken = get().refreshToken;
     if (!refreshToken) {
       return true;

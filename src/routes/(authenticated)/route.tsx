@@ -18,7 +18,6 @@ function Layout() {
 
   useEffect(() => {
     (async () => {
-      console.log(user);
       if (user) {
         return;
       }

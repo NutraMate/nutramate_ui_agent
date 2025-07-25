@@ -9,7 +9,7 @@ import {
 } from "react";
 import Dynamsoft from "dwt";
 import type { WebTwain } from "dwt/dist/types/WebTwain";
-import { error, info } from "@tauri-apps/plugin-log";
+import { error } from "@tauri-apps/plugin-log";
 import { join, resourceDir } from "@tauri-apps/api/path";
 import {
   AlertDialog,
@@ -24,7 +24,7 @@ import { Button } from "@/components/ui/button";
 import { openPath } from "@tauri-apps/plugin-opener";
 import { exit } from "@tauri-apps/plugin-process";
 import { z } from "zod";
-import { fetch } from "@tauri-apps/plugin-http";
+import { authFetch } from "@/api";
 
 export const ScannerErrorSchema = z.object({
   code: z.number(),
@@ -48,10 +48,7 @@ async function getLicenseKey() {
     throw new Error("Missing VITE_LICENSE_PROVIDER_HOST environment variable.");
   }
 
-  const url = new URL("/license/web-twain", new URL(licenseHost));
-  info(`Fetching Web TWAIN license key from ${url}...`);
-
-  const response = await fetch(
+  const response = await authFetch(
     new URL("/license/web-twain", new URL(licenseHost)),
   );
 

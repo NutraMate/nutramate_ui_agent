@@ -621,7 +621,7 @@ export default function Page() {
 
     await promise;
 
-    navigate({
+    await navigate({
       to: "/workspace/$workName",
       params: { workName },
       search: { scannerDeviceIndex: deviceIndex },
@@ -670,7 +670,7 @@ export default function Page() {
                   toast.success(
                     `Inbound prescriptions has been loaded successfully.`,
                   );
-                  navigate({
+                  await navigate({
                     to: "/workspace/$workName",
                     params: { workName },
                   });

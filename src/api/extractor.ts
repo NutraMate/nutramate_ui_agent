@@ -1,5 +1,4 @@
-import { fetch } from "@tauri-apps/plugin-http";
-import { raiseIfNotAvailable, raiseForStatus } from ".";
+import { raiseIfNotAvailable, raiseForStatus, authFetch } from ".";
 import { NotAvailableError } from "./errors";
 import { z } from "zod";
 
@@ -92,7 +91,7 @@ export async function extractPrescription(file: File): Promise<Prescription> {
 
   let response: Response;
   try {
-    response = await fetch(EXTRACTOR_URL, {
+    response = await authFetch(EXTRACTOR_URL, {
       method: "POST",
       body: formData,
       signal: AbortSignal.timeout(EXTRACTION_TIMEOUT_MS),
