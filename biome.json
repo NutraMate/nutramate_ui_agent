@@ -9,7 +9,7 @@
     "ignoreUnknown": false,
     "includes": [
       "src/**/*.{js,jsx,ts,tsx}",
-      "src-updater/**/*.{js,jsx,ts,tsx}",
+      "src-server/**/*.{js,jsx,ts,tsx}",
       "!**/node_modules/**",
       "!**/dist/**",
       "!src/routeTree.gen.ts"
