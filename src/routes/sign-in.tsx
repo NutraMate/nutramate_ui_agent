@@ -164,14 +164,14 @@ export default function Page() {
                     password.trim() === "" ||
                     isPending
                   }
-                  className="flex w-full transform items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-500 to-blue-600 font-semibold text-white transition-all duration-300 hover:scale-105 hover:from-emerald-600 hover:to-blue-700 hover:shadow-lg disabled:transform-none disabled:cursor-not-allowed disabled:opacity-50"
+                  className="group flex w-full transform items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-500 to-blue-600 font-semibold text-white transition-all duration-300 hover:scale-105 hover:from-emerald-600 hover:to-blue-700 hover:shadow-lg disabled:transform-none disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {isPending ? (
                     <LoaderCircle className="animate-spin" />
                   ) : (
                     <>
                       <span>Sign In</span>
-                      <ArrowRight className="translate-y-px" />
+                      <ArrowRight className="translate-y-px transition-transform duration-200 group-hover:translate-x-1" />
                     </>
                   )}
                 </Button>
