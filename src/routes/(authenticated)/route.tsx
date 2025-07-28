@@ -16,17 +16,33 @@ import { redirect } from "@tanstack/react-router";
 export const Route = createFileRoute("/(authenticated)")({
   component: Layout,
   beforeLoad: async () => {
-    const { isRefreshTokenExpired } = useAuthStore.getState();
-    if (isRefreshTokenExpired()) {
-      console.info("Refresh token expired. Redirecting to the sign in page...");
-      throw redirect({ to: "/sign-in" });
+    const { isRefreshTokenExpired, load } = useAuthStore.getState();
+    if (!isRefreshTokenExpired()) {
+      return;
+    }
+
+    try {
+      await load();
+    } catch (e) {
+      if (e instanceof UnauthorizedError) {
+        const message =
+          "User not logged in. Redirecting to the sign in page...";
+        info(message);
+        console.info(message);
+        throw redirect({
+          to: "/sign-in",
+        });
+      }
+
+      error(`Something went wrong while loading the auth store: ${e}`);
+      console.error(e);
+      throw e;
     }
   },
 });
 
 function Layout() {
   const isLoggedIn = useAuthStore((state) => state.isLoggedIn);
-  const load = useAuthStore((state) => state.load);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -34,27 +50,13 @@ function Layout() {
       return;
     }
 
-    (async () => {
-      try {
-        await load();
-      } catch (e) {
-        if (e instanceof UnauthorizedError) {
-          const message =
-            "User not logged in. Redirecting to the sign in page...";
-          info(message);
-          console.info(message);
-          await navigate({
-            to: "/sign-in",
-          });
-          return;
-        }
-
-        error(`Something went wrong while loading the auth store: ${e}`);
-        console.error(e);
-        throw e;
-      }
-    })();
-  }, [isLoggedIn, navigate, load]);
+    const message = "User logged out. Redirecting to the sign in page...";
+    info(message);
+    console.info(message);
+    navigate({
+      to: "/sign-in",
+    });
+  }, [isLoggedIn, navigate]);
 
   return (
     <PendingOverlayProvider>
