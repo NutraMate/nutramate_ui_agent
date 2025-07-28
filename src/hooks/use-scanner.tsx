@@ -67,6 +67,8 @@ export function ScannerProvider({ children }: { children: React.ReactNode }) {
   const container = useRef<HTMLDivElement>(null);
   const [isAlertOpen, setIsAlertOpen] = useState(false);
 
+  let isCancelled = false;
+
   useEffect(() => {
     if (!isLoggedIn) {
       return;
@@ -96,6 +98,10 @@ export function ScannerProvider({ children }: { children: React.ReactNode }) {
     Dynamsoft.DWT.OnWebTwainPostExecute = () => {};
 
     (async () => {
+      if (isCancelled) {
+        return;
+      }
+
       try {
         Dynamsoft.DWT.ProductKey = await getLicenseKey();
       } catch (e) {
@@ -125,9 +131,10 @@ export function ScannerProvider({ children }: { children: React.ReactNode }) {
     })();
 
     return () => {
+      isCancelled = true;
       Dynamsoft.DWT.Unload();
     };
-  }, [isLoggedIn, containerId]);
+  }, [isLoggedIn, containerId, isCancelled]);
 
   return (
     <ScannerContext.Provider value={{ scanner, viewer: container }}>
