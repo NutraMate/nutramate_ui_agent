@@ -103,11 +103,24 @@ export function ScannerProvider({ children }: { children: React.ReactNode }) {
         error(`Failed to fetch Web TWAIN license key: ${JSON.stringify(e)}`);
       }
 
-      await Dynamsoft.DWT.Load();
+      try {
+        await Dynamsoft.DWT.Load();
+      } catch (e) {
+        console.error(e);
+        error(`Failed to load Dynamsoft Service: ${JSON.stringify(e)}`);
+        return;
+      }
 
       const scanner = Dynamsoft.DWT.GetWebTwain(containerId);
-      scanner.IfShowProgressBar = false;
+      if (!scanner) {
+        console.error(
+          "Failed to get Web TWAIN scanner due to an unknown error",
+        );
+        error("Failed to get Web TWAIN scanner due to an unknown error");
+        return;
+      }
 
+      scanner.IfShowProgressBar = false;
       setScanner(scanner);
     })();
 

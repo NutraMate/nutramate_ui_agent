@@ -11,9 +11,17 @@ import { useAuthStore } from "@/store/authStore";
 import { Outlet, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { error, info } from "@tauri-apps/plugin-log";
 import { useEffect } from "react";
+import { redirect } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/(authenticated)")({
   component: Layout,
+  beforeLoad: async () => {
+    const { isRefreshTokenExpired } = useAuthStore.getState();
+    if (isRefreshTokenExpired()) {
+      console.info("Refresh token expired. Redirecting to the sign in page...");
+      throw redirect({ to: "/sign-in" });
+    }
+  },
 });
 
 function Layout() {
