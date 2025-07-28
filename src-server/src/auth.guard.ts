@@ -4,7 +4,9 @@ import {
   Injectable,
   UnauthorizedException,
 } from "@nestjs/common";
-import type { ConfigService } from "@nestjs/config";
+
+// biome-ignore lint/style/useImportType: It won't work if we only import its type
+import { ConfigService } from "@nestjs/config";
 import type { Request } from "express";
 
 @Injectable()
