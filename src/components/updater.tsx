@@ -13,6 +13,7 @@ import {
 import { AlertDialogAction } from "@radix-ui/react-alert-dialog";
 import { Progress } from "@/components/ui/progress";
 import { Button } from "@/components/ui/button";
+import { useAuthStore } from "@/store/authStore";
 
 interface State {
   update: Update | null;
@@ -87,6 +88,7 @@ function reducer(state: State, action: Action): State {
 
 export default function Updater() {
   const [state, dispatch] = useReducer(reducer, initialState);
+  const accessToken = useAuthStore((state) => state.accessToken);
 
   const downloadProgress = useMemo(
     () => (state.downloaded / (state.contentLength ?? 1)) * 100,
@@ -103,7 +105,9 @@ export default function Updater() {
       dispatch({ type: "SET_CHECKING" });
       info("Checking for updates...");
 
-      const update = await check();
+      const update = await check({
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
 
       if (update) {
         info(`Update found: ${update.version} (${update.date})`);
