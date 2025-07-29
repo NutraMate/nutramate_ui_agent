@@ -34,6 +34,17 @@
           "path": "$RESOURCE/dist"
         }
       ]
+    },
+    "shell:default",
+    {
+      "identifier": "shell:allow-execute",
+      "allow": [
+        {
+          "name": "bin/agent",
+          "args": true,
+          "sidecar": true
+        }
+      ]
     }
   ]
 }
