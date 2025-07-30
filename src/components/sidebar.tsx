@@ -84,7 +84,11 @@ export default function Sidebar() {
               <SidebarMenuButton
                 className="cursor-pointer"
                 onClick={toggleTheme}
-                onKeyDown={toggleTheme}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    toggleTheme();
+                  }
+                }}
               >
                 <ThemeIcon />
                 <span>{themeLabel}</span>
