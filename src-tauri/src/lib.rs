@@ -5,12 +5,20 @@ pub mod storage;
 use commands::{copy_directory, decode_base64, get_unique_path};
 use os::detect_windows_version;
 use storage::{get_prescription_paths, load_works};
+use tauri::Manager;
 
 // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            // When the user runs the second instance of the app, focus on the main window of the already running first instance
+            let _ = app
+                .get_webview_window("main")
+                .expect("no main window")
+                .set_focus();
+        }))
         .plugin(tauri_plugin_store::Builder::new().build())
         .plugin(tauri_plugin_shell::init())
         .plugin(

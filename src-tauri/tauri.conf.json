@@ -16,7 +16,21 @@
         "minWidth": 1280,
         "minHeight": 800,
         "dragDropEnabled": false,
-        "maximized": true
+        "maximized": true,
+        "visible": false
+      },
+      {
+        "label": "splash",
+        "url": "splash.html",
+        "width": 400,
+        "height": 100,
+        "center": true,
+        "resizable": false,
+        "fullscreen": false,
+        "decorations": false,
+        "shadow": false,
+        "transparent": true,
+        "alwaysOnTop": true
       }
     ],
     "security": {

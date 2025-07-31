@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState } from "react";
+import { setTheme as tauriSetTheme } from "@tauri-apps/api/app";
 
 type Theme = "dark" | "light" | "system";
 
@@ -53,6 +54,7 @@ export function ThemeProvider({
     setTheme: (theme: Theme) => {
       localStorage.setItem(storageKey, theme);
       setTheme(theme);
+      tauriSetTheme(theme === "system" ? null : theme);
     },
   };
 
