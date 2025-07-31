@@ -1,6 +1,7 @@
 import path from "path";
 
-import { defineConfig } from "vite";
+import { defineConfig, type PluginOption  } from "vite";
+import { visualizer } from "rollup-plugin-visualizer";
 import react from "@vitejs/plugin-react";
 import tailwindcss from '@tailwindcss/vite'
 import { tanstackRouter } from '@tanstack/router-plugin/vite'
@@ -15,7 +16,8 @@ export default defineConfig(async () => ({
       autoCodeSplitting: true,
     }),
     react(),
-    tailwindcss()
+    tailwindcss(),
+    visualizer() as PluginOption
   ],
 
   resolve: {

@@ -17,6 +17,7 @@
 /dist
 public/dwt-resources
 src-tauri/dist
+stats.html
 
 # misc
 .DS_Store
