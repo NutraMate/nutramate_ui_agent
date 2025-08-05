@@ -1,12 +1,9 @@
 import { raiseIfNotAvailable, raiseForStatus, authFetch } from ".";
 import { NotAvailableError } from "./errors";
 import { z } from "zod";
+import { VITE_EXTRACTOR_HOST } from "@/utils/env";
 
-if (import.meta.env.VITE_EXTRACTOR_HOST === undefined) {
-  throw new Error("Missing VITE_EXTRACTOR_HOST environment variable.");
-}
-
-const EXTRACTOR_HOST = new URL(import.meta.env.VITE_EXTRACTOR_HOST);
+const EXTRACTOR_HOST = new URL(VITE_EXTRACTOR_HOST);
 
 const EXTRACTOR_URL = new URL(
   "/rxs_extractor/upload-prescription",

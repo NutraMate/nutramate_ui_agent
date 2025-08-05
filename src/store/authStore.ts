@@ -7,12 +7,9 @@ import { jwtDecode } from "jwt-decode";
 import { fromUnixTime, isBefore } from "date-fns";
 import { UnauthorizedError } from "@/api/errors";
 import { load, type Store } from "@tauri-apps/plugin-store";
+import { VITE_AUTH_HOST } from "@/utils/env";
 
-if (import.meta.env.VITE_EXTRACTOR_HOST === undefined) {
-  throw new Error("Missing VITE_EXTRACTOR_HOST environment variable.");
-}
-
-const AUTH_HOST = new URL(import.meta.env.VITE_EXTRACTOR_HOST);
+const AUTH_HOST = new URL(VITE_AUTH_HOST);
 const LOGIN_URL = new URL("/token", AUTH_HOST);
 const REFRESH_URL = new URL("/token/refresh", AUTH_HOST);
 

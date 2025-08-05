@@ -1,11 +1,8 @@
 import { authFetch, raiseForStatus } from ".";
 import { readFile } from "@tauri-apps/plugin-fs";
+import { VITE_ENCRYPTOR_HOST } from "@/utils/env";
 
-if (import.meta.env.VITE_EXTRACTOR_HOST === undefined) {
-  throw new Error("Missing VITE_EXTRACTOR_HOST environment variable.");
-}
-
-export const ENCRYPTOR_HOST = new URL(import.meta.env.VITE_EXTRACTOR_HOST);
+export const ENCRYPTOR_HOST = new URL(VITE_ENCRYPTOR_HOST);
 
 const ENCRYPTOR_URL = new URL("crypto/", ENCRYPTOR_HOST);
 const ENCRYPTION_TIMEOUT_MS = 60_000;

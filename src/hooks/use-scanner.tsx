@@ -26,6 +26,7 @@ import { exit } from "@tauri-apps/plugin-process";
 import { z } from "zod";
 import { authFetch } from "@/api";
 import { useAuthStore } from "@/store/authStore";
+import { VITE_LICENSE_PROVIDER_HOST } from "@/utils/env";
 
 export const ScannerErrorSchema = z.object({
   code: z.number(),
@@ -44,17 +45,14 @@ const ScannerContext = createContext<{
 } | null>(null);
 
 async function getLicenseKey() {
-  const licenseHost = import.meta.env.VITE_LICENSE_PROVIDER_HOST;
-  if (!licenseHost) {
-    throw new Error("Missing VITE_LICENSE_PROVIDER_HOST environment variable.");
-  }
-
   const response = await authFetch(
-    new URL("/license/web-twain", new URL(licenseHost)),
+    new URL("/license/web-twain", new URL(VITE_LICENSE_PROVIDER_HOST)),
   );
 
   if (!response.ok) {
-    throw new Error("Server for the Web TWAIN license key didn't respond ok.");
+    throw new Error(
+      `Server for the Web TWAIN license key didn't respond ok: ${response.status} ${response.statusText}}`,
+    );
   }
 
   return await response.text();
@@ -123,6 +121,7 @@ export function ScannerProvider({ children }: { children: React.ReactNode }) {
           "Failed to get Web TWAIN scanner due to an unknown error",
         );
         error("Failed to get Web TWAIN scanner due to an unknown error");
+        Dynamsoft.DWT.Unload();
         return;
       }
 
