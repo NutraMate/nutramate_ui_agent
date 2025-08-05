@@ -29,12 +29,18 @@ export class InvalidCredentialsError extends UnauthorizedError {
 
 const UserSchema = z.object({
   id: z.string(),
-  permitNumber: z.string(),
-  name: z.string(),
-  contactPerson: z.string(),
-  phone: z.string(),
   email: z.string(),
-  address: z.string(),
+  name: z.string(),
+  permitNumber: z.string(),
+  phone: z.string(),
+  contactPerson: z.string(),
+  address: z.object({
+    street: z.string(),
+    city: z.string(),
+    province: z.string(),
+    postalCode: z.string(),
+    country: z.string(),
+  }),
 });
 
 type User = z.infer<typeof UserSchema>;
@@ -164,7 +170,13 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       contactPerson: "",
       phone: "",
       email: "",
-      address: "",
+      address: {
+        street: "",
+        city: "",
+        province: "",
+        postalCode: "",
+        country: "",
+      },
     };
 
     set({

@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import PrescriptionUploader from "@/components/prescription-uploader";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { send as sendTelemetry } from "@/api/telemetry";
 
 import {
   type AdjudicationDecision,
@@ -10,6 +11,7 @@ import {
   deletePrescription,
   type Doctor,
   extractPrescription,
+  getExtraction,
   loadPrescriptions,
   type Medicine,
   MedicineSchema,
@@ -1330,6 +1332,7 @@ function AdjudicationDecisionController() {
 }
 
 function SubmitController() {
+  const { workName } = Route.useParams();
   const { state, dispatch, prescription, save } = usePage();
   const { dispatch: overlayDispatch } = usePendingOverlay();
   const [continueOnFailure, setContinueOnFailure] = useState(true);
@@ -1429,6 +1432,9 @@ function SubmitController() {
       throw e;
     }
 
+    const extracted = getExtraction(p);
+    let agentReturnCode = 0;
+
     try {
       await upload(p);
     } catch (e) {
@@ -1439,6 +1445,7 @@ function SubmitController() {
 
       if (e instanceof AgentError) {
         toast.error(e.message);
+        agentReturnCode = e.returnCode;
         throw e;
       }
       toast.error(
@@ -1453,6 +1460,8 @@ function SubmitController() {
         type: "setShowPendingOverlay",
         value: false,
       });
+
+      sendTelemetry(workName, await extracted, p, agentReturnCode);
     }
     dispatch({
       type: "UPDATE",

@@ -3,6 +3,8 @@ import { getStoragePath, type Prescription } from "./storage";
 import { Command } from "@tauri-apps/plugin-shell";
 import { tempDir } from "@tauri-apps/api/path";
 
+const INTERRUPTED_ERROR_CODE = -1;
+
 /**
  * Downloads the inbound prescriptions from the PMS
  *
@@ -25,7 +27,10 @@ export async function downloadWork() {
   }
 
   if (output.code !== 0) {
-    throw new AgentError(lastLine.split(":").pop() ?? lastLine);
+    throw new AgentError(
+      lastLine.split(":").pop() ?? lastLine,
+      output.code || INTERRUPTED_ERROR_CODE,
+    );
   }
 
   return lastLine;
@@ -49,6 +54,6 @@ export async function upload(prescription: Prescription) {
     const errorMessage =
       output.stdout.trimEnd().split(/\r?\n/).pop()?.split(":").pop() ??
       "Unknown error";
-    throw new AgentError(errorMessage);
+    throw new AgentError(errorMessage, output.code || INTERRUPTED_ERROR_CODE);
   }
 }

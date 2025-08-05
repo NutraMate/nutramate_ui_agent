@@ -33,9 +33,12 @@ export class RateLimitError extends APIError {
  * Thrown when the agent automation failed.
  */
 export class AgentError extends APIError {
-  constructor(message: string) {
+  returnCode: number;
+
+  constructor(message: string, returnCode: number) {
     super(message);
     this.name = "AgentError";
+    this.returnCode = returnCode;
   }
 }
 

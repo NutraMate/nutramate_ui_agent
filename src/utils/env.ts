@@ -29,3 +29,10 @@ if (VITE_AUTH_HOST === undefined) {
   error("Missing VITE_AUTH_HOST environment variable.");
   exit(1);
 }
+
+export const VITE_TELEMETRY_HOST: string = import.meta.env.VITE_TELEMETRY_HOST;
+
+if (VITE_TELEMETRY_HOST === undefined) {
+  error("Missing VITE_TELEMETRY_HOST environment variable.");
+  exit(1);
+}

@@ -18,6 +18,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { WINDOWS_VERSION } from "@/utils/constants";
 import { toEncryptedPath } from "./crypto";
 
+const PRESCRIPTION_EXTRACTED_FILE_NAME = toEncryptedPath("extraction.json");
 const PRESCRIPTION_JSON_FILE_NAME = toEncryptedPath("prescription.json");
 const PRESCRIPTION_PDF_FILE_NAME = toEncryptedPath("sample.pdf");
 
@@ -126,6 +127,23 @@ export const PrescriptionSchema = BasePrescriptionSchema.omit({
   });
 
 export type Prescription = Readonly<z.infer<typeof PrescriptionSchema>>;
+
+/**
+ * Retrieves the original extracted prescription from a given
+ * {@link Prescription} object.
+ *
+ * @param prescription - The prescription to retrieve the extraction from.
+ * @returns The extracted prescription as a {@link BasePrescription} object.
+ */
+export async function getExtraction(prescription: Prescription) {
+  return BasePrescriptionSchema.omit({ PDF: true }).parse(
+    JSON.parse(
+      await FileSystem.readText(
+        await join(prescription.path, PRESCRIPTION_EXTRACTED_FILE_NAME),
+      ),
+    ),
+  );
+}
 
 /**
  * Saves the given prescription to disk.
@@ -351,6 +369,22 @@ export async function getStoragePath(): Promise<string> {
 export interface ExtractPrescriptionOptions {
   reExtract?: boolean;
 }
+
+/**
+ * Extracts a prescription from a given image file using the extraction API.
+ * The extracted prescription is saved to disk and a {@link Prescription}
+ * object is returned.
+ *
+ * @param file - The image file to extract the prescription from.
+ * @param workName - The name of the work to save the prescription under.
+ * @param options - Options to customize the extraction behavior.
+ * @throws {UnauthorizedError} If the extraction API is not available.
+ * @throws {RateLimitError} If the rate limit for the extraction API has been
+ *   exceeded.
+ * @throws {NotAvailableError} If the extraction API is currently not
+ *   available.
+ * @returns The extracted prescription as a {@link Prescription} object.
+ */
 export async function extractPrescription(
   file: File,
   workName: string,
@@ -413,7 +447,7 @@ export async function extractPrescription(
     );
 
     await FileSystem.writeText(
-      await join(prescriptionPath, "extraction.json"),
+      await join(prescriptionPath, PRESCRIPTION_EXTRACTED_FILE_NAME),
       JSON.stringify(rawPrescriptionWithoutPdf, null, 2),
     );
 
