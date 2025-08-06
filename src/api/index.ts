@@ -5,7 +5,7 @@ import {
   RateLimitError,
   UnauthorizedError,
 } from "@/api/errors";
-import { useAuthStore } from "@/store/authStore";
+import { useAuthStore } from "@/store/auth-store";
 
 /**
  * Makes a request to the given URL using the current access token.
@@ -72,6 +72,7 @@ export function raiseForStatus(response: Response) {
   }
 
   if (![HTTP_STATUS.OK, HTTP_STATUS.CREATED].includes(response.status)) {
+    response.text().then((text) => console.error(text));
     throw new APIError(`${response.status} ${response.statusText}`);
   }
 }

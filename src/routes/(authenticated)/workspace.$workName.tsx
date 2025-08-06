@@ -120,6 +120,7 @@ import {
 } from "@/hooks/use-scanner";
 import Dynamsoft from "dwt";
 import type { Device } from "dwt/dist/types/WebTwain.Acquire";
+import { usePrescriptionStore } from "@/store/prescription-store";
 
 type WorkspaceSearch = {
   scannerDeviceIndex?: number;
@@ -128,6 +129,12 @@ type WorkspaceSearch = {
 export const Route = createFileRoute("/(authenticated)/workspace/$workName")({
   component: Page,
   validateSearch: (search): WorkspaceSearch => search,
+  beforeLoad: ({ params }) => {
+    usePrescriptionStore.getState().setWorkName(params.workName);
+  },
+  onLeave: () => {
+    usePrescriptionStore.getState().clear();
+  },
 });
 
 type State = {
@@ -1846,11 +1853,22 @@ function PrescriptionController() {
 function WorkSpace() {
   const { workName } = Route.useParams();
   const { scannerDeviceIndex } = Route.useSearch();
+  const setPrescriptionName = usePrescriptionStore(
+    (state) => state.setPrescriptionName,
+  );
 
-  const { state, dispatch, save, scan } = usePage();
+  const { state, prescription, dispatch, save, scan } = usePage();
   const prescriptionsRef = useRef<Prescription[]>(state.prescriptions);
   const [isSaveDialogOpen, setIsSaveDialogOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+
+  useEffect(() => {
+    if (prescription === null) {
+      return;
+    }
+
+    setPrescriptionName(prescription.name);
+  }, [prescription, setPrescriptionName]);
 
   // keep track of the latest prescriptions so we can save them when leaving the page
   useEffect(() => {

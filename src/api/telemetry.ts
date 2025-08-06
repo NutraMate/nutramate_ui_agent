@@ -1,7 +1,7 @@
 import type { Prescription as ExtractorPrescription } from "@/api/extractor";
 import type { Prescription as StoragePrescription } from "@/api/storage";
 import { authFetch, raiseForStatus } from ".";
-import { useAuthStore } from "@/store/authStore";
+import { useAuthStore } from "@/store/auth-store";
 import snakecaseKeys from "snakecase-keys";
 import { UnauthorizedError } from "./errors";
 import { VITE_TELEMETRY_HOST } from "@/utils/env";

@@ -13,7 +13,7 @@ import {
 import { AlertDialogAction } from "@radix-ui/react-alert-dialog";
 import { Progress } from "@/components/ui/progress";
 import { Button } from "@/components/ui/button";
-import { useAuthStore } from "@/store/authStore";
+import { useAuthStore } from "@/store/auth-store";
 
 interface State {
   update: Update | null;

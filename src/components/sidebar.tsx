@@ -13,11 +13,20 @@ import {
 import logo from "@/assets/logo-icon.webp";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
-import { Moon, Sun, Menu, X, EllipsisVertical, LogOut } from "lucide-react";
+import {
+  Moon,
+  Sun,
+  Menu,
+  X,
+  EllipsisVertical,
+  LogOut,
+  Send,
+  SendHorizonal,
+} from "lucide-react";
 import { useTheme } from "@/components/theme-provider";
-import { useMemo, useState, useEffect } from "react";
+import { useMemo, useState, useEffect, useId } from "react";
 import { Button } from "@/components/ui/button";
-import { useAuthStore } from "@/store/authStore";
+import { useAuthStore } from "@/store/auth-store";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -26,6 +35,14 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "./ui/dropdown-menu";
+import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
+import { Input } from "./ui/input";
+import { Textarea } from "./ui/textarea";
+import { Label } from "./ui/label";
+import { usePrescriptionStore } from "@/store/prescription-store";
+import { send as sendEmail } from "@/api/email";
+import { info } from "@tauri-apps/plugin-log";
+import { toast } from "sonner";
 
 export function SidebarTrigger() {
   const { toggleSidebar, open } = useSidebar();
@@ -46,7 +63,26 @@ export function SidebarTrigger() {
 export default function Sidebar() {
   const user = useAuthStore((state) => state.user);
   const logout = useAuthStore((state) => state.logout);
+  const { workName, prescriptionName } = usePrescriptionStore();
   const { isMobile } = useSidebar();
+
+  const workNameId = useId();
+  const prescriptionNameId = useId();
+  const feedbackMessageId = useId();
+
+  const [feedbackWorkName, setFeedbackWorkName] = useState("");
+  const [feedbackPrescriptionName, setFeedbackPrescriptionName] = useState("");
+  const [feedbackMessage, setFeedbackMessage] = useState("");
+  const [sendingFeedback, setSendingFeedback] = useState(false);
+
+  useEffect(() => {
+    if (workName === null || prescriptionName === null) {
+      return;
+    }
+
+    setFeedbackWorkName(workName);
+    setFeedbackPrescriptionName(prescriptionName);
+  }, [workName, prescriptionName]);
 
   const [isMounted, setIsMounted] = useState(false);
   const { theme, setTheme } = useTheme();
@@ -69,6 +105,36 @@ export default function Sidebar() {
 
   if (!isMounted) {
     return null;
+  }
+
+  async function sendFeedBack() {
+    if (!feedbackMessage.trim()) {
+      return;
+    }
+
+    setSendingFeedback(true);
+
+    info("Sending feedback...");
+    const promise = sendEmail({
+      to: "kim@nutramate.com",
+      subject: `Feedback from Pharmacy '${user?.name} (${user?.id})'`,
+      message: `Work Name: ${feedbackWorkName}\n\nPrescription Name: ${feedbackPrescriptionName}\n\nMessage:\n${feedbackMessage}`,
+    });
+
+    toast.promise(promise, {
+      loading: "Sending feedback...",
+      success: "Feedback sent successfully.",
+      error:
+        "Something went wrong while sending feedback. Please try again later.",
+    });
+
+    try {
+      await promise;
+
+      setFeedbackMessage("");
+    } finally {
+      setSendingFeedback(false);
+    }
   }
 
   return (
@@ -96,6 +162,72 @@ export default function Sidebar() {
             </SidebarMenuItem>
           </SidebarMenu>
         </SidebarGroup>
+        <SidebarGroup>
+          <SidebarGroupLabel>Supports</SidebarGroupLabel>
+          <SidebarMenu>
+            <SidebarMenuItem key="Send Feedback">
+              <Popover>
+                <PopoverTrigger asChild>
+                  <SidebarMenuButton className="cursor-pointer">
+                    <Send />
+                    Send Feedback
+                  </SidebarMenuButton>
+                </PopoverTrigger>
+                <PopoverContent className="flex flex-col gap-4">
+                  {workName && (
+                    <div className="flex flex-col gap-2">
+                      <Label htmlFor={workNameId}>Work Name</Label>
+                      <Input
+                        id={workNameId}
+                        disabled={sendingFeedback}
+                        value={feedbackWorkName}
+                        onChange={(e) => setFeedbackWorkName(e.target.value)}
+                        placeholder="Work Name"
+                      />
+                    </div>
+                  )}
+
+                  {prescriptionName && (
+                    <div className="flex flex-col gap-2">
+                      <Label htmlFor={prescriptionNameId}>
+                        Prescription Name
+                      </Label>
+                      <Input
+                        id={prescriptionNameId}
+                        disabled={sendingFeedback}
+                        value={feedbackPrescriptionName}
+                        onChange={(e) =>
+                          setFeedbackPrescriptionName(e.target.value)
+                        }
+                        placeholder="Prescription Name"
+                      />
+                    </div>
+                  )}
+
+                  <div className="flex flex-col gap-2">
+                    <Label htmlFor={feedbackMessageId}>Message</Label>
+                    <Textarea
+                      id={feedbackMessageId}
+                      disabled={sendingFeedback}
+                      value={feedbackMessage}
+                      required
+                      onChange={(e) => setFeedbackMessage(e.target.value)}
+                      placeholder="Message"
+                    />
+                  </div>
+
+                  <Button
+                    disabled={!feedbackMessage.trim() || sendingFeedback}
+                    onClick={sendFeedBack}
+                  >
+                    Send
+                    <SendHorizonal />
+                  </Button>
+                </PopoverContent>
+              </Popover>
+            </SidebarMenuItem>
+          </SidebarMenu>
+        </SidebarGroup>
       </SidebarContent>
       <SidebarFooter>
         <SidebarMenu>
@@ -115,7 +247,7 @@ export default function Sidebar() {
                   <div className="grid flex-1 text-left text-sm leading-tight">
                     <span className="truncate font-medium">{user?.name}</span>
                     <span className="truncate text-muted-foreground text-xs">
-                      {"user@example.com"}
+                      {user?.email}
                     </span>
                   </div>
                   <EllipsisVertical className="ml-auto size-4" />
@@ -141,7 +273,7 @@ export default function Sidebar() {
                     <div className="grid flex-1 text-left text-sm leading-tight">
                       <span className="truncate font-medium">{user?.name}</span>
                       <span className="truncate text-muted-foreground text-xs">
-                        {"user@example.com"}
+                        {user?.email}
                       </span>
                     </div>
                   </div>
