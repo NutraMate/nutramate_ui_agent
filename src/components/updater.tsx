@@ -9,8 +9,8 @@ import {
   AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogTitle,
+  AlertDialogAction,
 } from "@/components/ui/alert-dialog";
-import { AlertDialogAction } from "@radix-ui/react-alert-dialog";
 import { Progress } from "@/components/ui/progress";
 import { Button } from "@/components/ui/button";
 import { useAuthStore } from "@/store/auth-store";
@@ -199,7 +199,7 @@ export default function Updater() {
         <AlertDialogContent>
           <AlertDialogTitle>Update Available</AlertDialogTitle>
 
-          <AlertDialogDescription>
+          <AlertDialogDescription asChild>
             <div className="space-y-2">
               <p>
                 A new version ({state.update?.version}) is available. Would you
@@ -241,7 +241,7 @@ export default function Updater() {
               : "Ready to Install"}
           </AlertDialogTitle>
 
-          <AlertDialogDescription>
+          <AlertDialogDescription asChild>
             <div className="space-y-4">
               {state.status === "downloading" && (
                 <>
