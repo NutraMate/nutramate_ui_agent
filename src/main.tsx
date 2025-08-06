@@ -6,6 +6,7 @@ import "./globals.css";
 
 // Import the generated route tree
 import { routeTree } from "./routeTree.gen";
+import { error } from "@tauri-apps/plugin-log";
 
 // Create a new router instance
 const router = createRouter({ routeTree });
@@ -45,6 +46,20 @@ function SplashWindowHandler() {
   }, []);
   return null;
 }
+
+function errorHandler(event: ErrorEvent) {
+  error(`${event.message}`);
+}
+
+window.addEventListener("error", errorHandler, { once: true });
+
+function unhandledRejectionHandler(event: PromiseRejectionEvent) {
+  error(`Uncaught (in promise) ${event.reason}`);
+}
+
+window.addEventListener("unhandledrejection", unhandledRejectionHandler, {
+  once: true,
+});
 
 // Render the app
 const rootElement = document.getElementById("root") as HTMLElement;
