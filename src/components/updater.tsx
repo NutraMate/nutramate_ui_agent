@@ -246,7 +246,7 @@ export default function Updater() {
               {state.status === "downloading" && (
                 <>
                   <p>Downloading update... Please wait.</p>
-                  {state.contentLength && (
+                  {state.contentLength !== null && state.contentLength > 0 && (
                     <>
                       <Progress value={downloadProgress} />
                       <p className="mt-1 text-muted-foreground text-sm">
@@ -270,10 +270,8 @@ export default function Updater() {
 
           {state.status === "downloaded" && (
             <AlertDialogFooter>
-              <AlertDialogAction>
-                <AlertDialogAction asChild>
-                  <Button onClick={installUpdate}>OK</Button>
-                </AlertDialogAction>
+              <AlertDialogAction asChild>
+                <Button onClick={installUpdate}>OK</Button>
               </AlertDialogAction>
             </AlertDialogFooter>
           )}
