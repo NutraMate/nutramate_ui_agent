@@ -54,8 +54,7 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEY4QjQ3NjYxNTdGRjMyNDIKUldSQ012OVhZWGEwK01xckd2aGVZMlJ4bHFFWXF4RjN6dmthSHI5aUlxR040dW1QcjhkUkxjUVoK",
       "endpoints": [
-        "http://3.98.136.54/update/latest.json",
-        "http://localhost:3000/update/latest.json"
+        "http://3.98.136.54/update/latest.json"
       ],
       "dangerousInsecureTransportProtocol": true
     }
