@@ -16,10 +16,10 @@ if (VITE_LICENSE_PROVIDER_HOST === undefined) {
   exit(1);
 }
 
-export const VITE_ENCRYPTOR_HOST: string = import.meta.env.VITE_ENCRYPTOR_HOST;
+export const VITE_CRYPTO_HOST: string = import.meta.env.VITE_CRYPTO_HOST;
 
-if (VITE_ENCRYPTOR_HOST === undefined) {
-  error("Missing VITE_ENCRYPTOR_HOST environment variable.");
+if (VITE_CRYPTO_HOST === undefined) {
+  error("Missing VITE_CRYPTO_HOST environment variable.");
   exit(1);
 }
 
@@ -41,5 +41,13 @@ export const VITE_EMAIL_HOST: string = import.meta.env.VITE_EMAIL_HOST;
 
 if (VITE_EMAIL_HOST === undefined) {
   error("Missing VITE_EMAIL_HOST environment variable.");
+  exit(1);
+}
+
+export const VITE_FEEDBACK_EMAIL_ADDRESS: string = import.meta.env
+  .VITE_FEEDBACK_EMAIL_ADDRESS;
+
+if (VITE_FEEDBACK_EMAIL_ADDRESS === undefined) {
+  error("Missing VITE_FEEDBACK_EMAIL_ADDRESS environment variable.");
   exit(1);
 }

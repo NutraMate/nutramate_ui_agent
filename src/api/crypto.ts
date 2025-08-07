@@ -1,14 +1,14 @@
 import { authFetch, raiseForStatus } from ".";
 import { readFile } from "@tauri-apps/plugin-fs";
-import { VITE_ENCRYPTOR_HOST } from "@/utils/env";
+import { VITE_CRYPTO_HOST } from "@/utils/env";
 import { z } from "zod";
 import { decodeBase64 } from "./commands";
 import { APIError } from "./errors";
 
-export const ENCRYPTOR_HOST = new URL(VITE_ENCRYPTOR_HOST);
+export const CRYPTO_HOST = new URL(VITE_CRYPTO_HOST);
 
-const ENCRYPTOR_URL = new URL("api/cryptographic/", ENCRYPTOR_HOST);
-const ENCRYPTION_TIMEOUT_MS = 60_000;
+const CRYPTO_URL = new URL("api/cryptographic/", CRYPTO_HOST);
+const CRYPTO_TIMEOUT_MS = 60_000;
 const SUFFIX = ".enc";
 
 const EncryptionSchema = z.array(
@@ -88,14 +88,11 @@ export async function encrypt(
     new Blob([dataOrPath], { type: "application/octet-stream" }),
   );
 
-  const response = await authFetch(
-    new URL("files-encryption/", ENCRYPTOR_URL),
-    {
-      method: "POST",
-      body: formData,
-      signal: AbortSignal.timeout(ENCRYPTION_TIMEOUT_MS),
-    },
-  );
+  const response = await authFetch(new URL("files-encryption/", CRYPTO_URL), {
+    method: "POST",
+    body: formData,
+    signal: AbortSignal.timeout(CRYPTO_TIMEOUT_MS),
+  });
 
   raiseForStatus(response);
 
@@ -127,14 +124,11 @@ export async function decrypt(
     new Blob([dataOrPath], { type: "application/octet-stream" }),
   );
 
-  const response = await authFetch(
-    new URL("files-decryption/", ENCRYPTOR_URL),
-    {
-      method: "POST",
-      body: formData,
-      signal: AbortSignal.timeout(ENCRYPTION_TIMEOUT_MS),
-    },
-  );
+  const response = await authFetch(new URL("files-decryption/", CRYPTO_URL), {
+    method: "POST",
+    body: formData,
+    signal: AbortSignal.timeout(CRYPTO_TIMEOUT_MS),
+  });
 
   raiseForStatus(response);
 

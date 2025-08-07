@@ -43,6 +43,7 @@ import { usePrescriptionStore } from "@/store/prescription-store";
 import { send as sendEmail } from "@/api/email";
 import { info } from "@tauri-apps/plugin-log";
 import { toast } from "sonner";
+import { VITE_FEEDBACK_EMAIL_ADDRESS } from "@/utils/env";
 
 export function SidebarTrigger() {
   const { toggleSidebar, open } = useSidebar();
@@ -116,7 +117,7 @@ export default function Sidebar() {
 
     info("Sending feedback...");
     const promise = sendEmail({
-      to: "kim@nutramate.com",
+      to: VITE_FEEDBACK_EMAIL_ADDRESS,
       subject: `Feedback from Pharmacy '${user?.name} (${user?.id})'`,
       message: `Work Name: ${feedbackWorkName}\n\nPrescription Name: ${feedbackPrescriptionName}\n\nMessage:\n${feedbackMessage}`,
     });
