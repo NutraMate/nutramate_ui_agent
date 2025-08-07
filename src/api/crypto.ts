@@ -1,12 +1,30 @@
 import { authFetch, raiseForStatus } from ".";
 import { readFile } from "@tauri-apps/plugin-fs";
 import { VITE_ENCRYPTOR_HOST } from "@/utils/env";
+import { z } from "zod";
+import { decodeBase64 } from "./commands";
+import { APIError } from "./errors";
 
 export const ENCRYPTOR_HOST = new URL(VITE_ENCRYPTOR_HOST);
 
-const ENCRYPTOR_URL = new URL("crypto/", ENCRYPTOR_HOST);
+const ENCRYPTOR_URL = new URL("api/cryptographic/", ENCRYPTOR_HOST);
 const ENCRYPTION_TIMEOUT_MS = 60_000;
 const SUFFIX = ".enc";
+
+const EncryptionSchema = z.array(
+  z.object({
+    filename: z.string(),
+    encrypted: z.string(),
+  }),
+);
+
+const DecryptionSchema = z.array(
+  z.object({
+    filename: z.string(),
+    decrypted: z.string().optional(),
+    error: z.string().optional(),
+  }),
+);
 
 /**
  * Adds the encryption suffix to the file name if not present.
@@ -66,19 +84,25 @@ export async function encrypt(
 
   const formData = new FormData();
   formData.append(
-    "file",
+    "files",
     new Blob([dataOrPath], { type: "application/octet-stream" }),
   );
 
-  const response = await authFetch(new URL("encrypt/", ENCRYPTOR_URL), {
-    method: "POST",
-    body: formData,
-    signal: AbortSignal.timeout(ENCRYPTION_TIMEOUT_MS),
-  });
+  const response = await authFetch(
+    new URL("files-encryption/", ENCRYPTOR_URL),
+    {
+      method: "POST",
+      body: formData,
+      signal: AbortSignal.timeout(ENCRYPTION_TIMEOUT_MS),
+    },
+  );
 
   raiseForStatus(response);
 
-  return new Uint8Array(await response.arrayBuffer());
+  const json = EncryptionSchema.parse(await response.json());
+  const { encrypted } = json[0];
+
+  return new Uint8Array(await decodeBase64(encrypted));
 }
 
 /**
@@ -99,17 +123,30 @@ export async function decrypt(
 
   const formData = new FormData();
   formData.append(
-    "file",
+    "files",
     new Blob([dataOrPath], { type: "application/octet-stream" }),
   );
 
-  const response = await authFetch(new URL("decrypt/", ENCRYPTOR_URL), {
-    method: "POST",
-    body: formData,
-    signal: AbortSignal.timeout(ENCRYPTION_TIMEOUT_MS),
-  });
+  const response = await authFetch(
+    new URL("files-decryption/", ENCRYPTOR_URL),
+    {
+      method: "POST",
+      body: formData,
+      signal: AbortSignal.timeout(ENCRYPTION_TIMEOUT_MS),
+    },
+  );
 
   raiseForStatus(response);
 
-  return new Uint8Array(await response.arrayBuffer());
+  const json = DecryptionSchema.parse(await response.json());
+  const { decrypted, error } = json[0];
+  if (error) {
+    throw new APIError(error);
+  }
+
+  if (decrypted === undefined) {
+    throw new APIError("Key 'decrypted' not found in the response");
+  }
+
+  return new Uint8Array(await decodeBase64(decrypted));
 }

@@ -6,6 +6,7 @@ import {
   UnauthorizedError,
 } from "@/api/errors";
 import { useAuthStore } from "@/store/auth-store";
+import { error } from "@tauri-apps/plugin-log";
 
 /**
  * Makes a request to the given URL using the current access token.
@@ -72,7 +73,10 @@ export function raiseForStatus(response: Response) {
   }
 
   if (![HTTP_STATUS.OK, HTTP_STATUS.CREATED].includes(response.status)) {
-    response.text().then((text) => console.error(text));
+    response.text().then((text) => {
+      console.error(text);
+      error(text);
+    });
     throw new APIError(`${response.status} ${response.statusText}`);
   }
 }

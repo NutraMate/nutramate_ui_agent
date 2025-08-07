@@ -17,6 +17,7 @@
     "store:default",
     "core:window:allow-show",
     "core:window:allow-close",
+    "core:app:allow-set-app-theme",
     "http:default",
     {
       "identifier": "http:default",
