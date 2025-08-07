@@ -16,7 +16,6 @@ export default function ErrorInput({
   required,
   value,
   onChange,
-  onBlur,
   className,
   ...props
 }: ErrorInput) {

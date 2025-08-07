@@ -468,7 +468,10 @@ function PageProvider({ children }: { children: React.ReactNode }) {
   const { workName } = Route.useParams();
 
   const prescription = useMemo(
-    () => (state.showSkeleton ? null : state.prescriptions[state.currentIndex]),
+    () =>
+      state.showSkeleton
+        ? null
+        : state.prescriptions[state.currentIndex] || null,
     [state.showSkeleton, state.prescriptions, state.currentIndex],
   );
 
@@ -478,7 +481,7 @@ function PageProvider({ children }: { children: React.ReactNode }) {
         ? null
         : state.prescriptions[state.currentIndex]?.["Medicine-Details"]?.[
             state.currentMedicineIndex
-          ],
+          ] || null,
     [
       state.showSkeleton,
       state.prescriptions,
@@ -2003,22 +2006,30 @@ function WorkSpace() {
             dispatch({ type: "SET_SHOW_SKELETON", value: true });
             dispatch({ type: "SET_IS_ADDING_PRESCRIPTIONS", value: true });
             let i = 0;
-            for (const file of files) {
-              const prescription = await extractPrescription(file, workName);
-              dispatch({
-                type: "ADD",
-                prescription: {
-                  ...prescription,
-                  status: i === 0 ? "reviewed" : "notReviewed",
-                },
-              });
-              if (i === 0) {
-                dispatch({ type: "SET_SHOW_SKELETON", value: false });
+            try {
+              for (const file of files) {
+                const prescription = await extractPrescription(file, workName);
+                dispatch({
+                  type: "ADD",
+                  prescription: {
+                    ...prescription,
+                    status: i === 0 ? "reviewed" : "notReviewed",
+                  },
+                });
+                if (i === 0) {
+                  dispatch({ type: "SET_SHOW_SKELETON", value: false });
+                }
+                i++;
               }
-              i++;
+            } catch (e) {
+              toast.error(
+                "Something went wrong while extracting prescriptions. Please try again later.",
+              );
+              console.error(e);
+            } finally {
+              dispatch({ type: "SET_SHOW_SKELETON", value: false });
+              dispatch({ type: "SET_IS_ADDING_PRESCRIPTIONS", value: false });
             }
-
-            dispatch({ type: "SET_IS_ADDING_PRESCRIPTIONS", value: false });
           }}
         />
       ) : (
