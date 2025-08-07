@@ -1,5 +1,4 @@
-import type { Prescription as ExtractorPrescription } from "@/api/extractor";
-import type { Prescription as StoragePrescription } from "@/api/storage";
+import { type Prescription, MedicineSchema } from "@/api/extractor";
 import { authFetch, raiseForStatus } from ".";
 import { useAuthStore } from "@/store/auth-store";
 import snakecaseKeys from "snakecase-keys";
@@ -19,8 +18,9 @@ const TELEMETRY_URL = new URL("/api/prescription", VITE_TELEMETRY_HOST);
  */
 export async function send(
   workName: string,
-  extracted: Omit<ExtractorPrescription, "PDF">,
-  modified: StoragePrescription,
+  prescriptionName: string,
+  extracted: Omit<Prescription, "PDF">,
+  modified: Omit<Prescription, "PDF">,
   agentReturnCode: number,
 ) {
   const user = useAuthStore.getState().user;
@@ -31,13 +31,13 @@ export async function send(
   }
 
   info(
-    `Sending telemetry for prescription '${modified.name}' in work '${workName}'...`,
+    `Sending telemetry for prescription '${prescriptionName}' in work '${workName}'...`,
   );
 
   const body = {
-    pharmacyId: user.id,
+    pharmacyId: user.accountId,
     workName,
-    prescriptionName: modified.name,
+    prescriptionName,
     patient: {
       firstName:
         extracted["Patient-Details"]["First-Name"] ===
@@ -69,7 +69,7 @@ export async function send(
       route: m.Route === extracted["Medicine-Details"][i].Route,
     })),
     drugsExtracted: extracted["Medicine-Details"],
-    drugsModified: modified["Medicine-Details"],
+    drugsModified: MedicineSchema.array().parse(modified["Medicine-Details"]),
     agentReturnCode,
   };
 

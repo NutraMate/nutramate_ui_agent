@@ -1468,7 +1468,7 @@ function SubmitController() {
         value: false,
       });
 
-      sendTelemetry(workName, await extracted, p, agentReturnCode);
+      sendTelemetry(workName, p.name, await extracted, p, agentReturnCode);
     }
     dispatch({
       type: "UPDATE",

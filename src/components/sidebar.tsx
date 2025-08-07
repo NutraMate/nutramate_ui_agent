@@ -118,7 +118,7 @@ export default function Sidebar() {
     info("Sending feedback...");
     const promise = sendEmail({
       to: VITE_FEEDBACK_EMAIL_ADDRESS,
-      subject: `Feedback from Pharmacy '${user?.name} (${user?.id})'`,
+      subject: `Feedback from Pharmacy '${user?.name} (${user?.accountId})'`,
       message: `Work Name: ${feedbackWorkName}\n\nPrescription Name: ${feedbackPrescriptionName}\n\nMessage:\n${feedbackMessage}`,
     });
 
@@ -242,11 +242,13 @@ export default function Sidebar() {
                   <Avatar className="h-8 w-8 rounded-lg grayscale">
                     <AvatarImage src={"https://example.com"} alt={user?.name} />
                     <AvatarFallback className="rounded-lg">
-                      {user?.name?.charAt(0).toUpperCase()}
+                      {user?.name?.charAt(0).toUpperCase() || "N"}
                     </AvatarFallback>
                   </Avatar>
                   <div className="grid flex-1 text-left text-sm leading-tight">
-                    <span className="truncate font-medium">{user?.name}</span>
+                    <span className="truncate font-medium">
+                      {user?.name || "No Name"}
+                    </span>
                     <span className="truncate text-muted-foreground text-xs">
                       {user?.email}
                     </span>
@@ -268,11 +270,13 @@ export default function Sidebar() {
                         alt={user?.name}
                       />
                       <AvatarFallback className="rounded-lg">
-                        {user?.name?.charAt(0).toUpperCase()}
+                        {user?.name?.charAt(0).toUpperCase() || "N"}
                       </AvatarFallback>
                     </Avatar>
                     <div className="grid flex-1 text-left text-sm leading-tight">
-                      <span className="truncate font-medium">{user?.name}</span>
+                      <span className="truncate font-medium">
+                        {user?.name || "No Name"}
+                      </span>
                       <span className="truncate text-muted-foreground text-xs">
                         {user?.email}
                       </span>

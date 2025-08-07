@@ -8,10 +8,12 @@ import { fromUnixTime, isBefore } from "date-fns";
 import { UnauthorizedError } from "@/api/errors";
 import { load, type Store } from "@tauri-apps/plugin-store";
 import { VITE_AUTH_HOST } from "@/utils/env";
+import camelcaseKeys from "camelcase-keys";
 
 const AUTH_HOST = new URL(VITE_AUTH_HOST);
-const LOGIN_URL = new URL("/token", AUTH_HOST);
-const REFRESH_URL = new URL("/token/refresh", AUTH_HOST);
+const LOGIN_URL = new URL("/api/token", AUTH_HOST);
+const USER_URL = new URL("/api/pharmacy", AUTH_HOST);
+const REFRESH_URL = new URL("/api/token/refresh", AUTH_HOST);
 
 export class RefreshTokenExpiredError extends UnauthorizedError {
   constructor(message: string) {
@@ -28,19 +30,21 @@ export class InvalidCredentialsError extends UnauthorizedError {
 }
 
 const UserSchema = z.object({
-  id: z.string(),
+  accountId: z.string(),
   email: z.string(),
   name: z.string(),
   permitNumber: z.string(),
   phone: z.string(),
   contactPerson: z.string(),
-  address: z.object({
-    street: z.string(),
-    city: z.string(),
-    province: z.string(),
-    postalCode: z.string(),
-    country: z.string(),
-  }),
+  address: z
+    .object({
+      street: z.string(),
+      city: z.string(),
+      province: z.string(),
+      postalCode: z.string(),
+      country: z.string(),
+    })
+    .nullable(),
 });
 
 type User = z.infer<typeof UserSchema>;
@@ -146,7 +150,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   async login(username, password) {
     info(`Sending login request to ${LOGIN_URL}...`);
-    const response = await fetch(LOGIN_URL, {
+    let response = await fetch(LOGIN_URL, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -163,21 +167,18 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     raiseForStatus(response);
 
     const { access, refresh } = LoginSchema.parse(await response.json());
-    const user: User = {
-      id: "",
-      permitNumber: "",
-      name: username,
-      contactPerson: "",
-      phone: "",
-      email: "",
-      address: {
-        street: "",
-        city: "",
-        province: "",
-        postalCode: "",
-        country: "",
+
+    info(`Sending pharmacy information request to ${USER_URL}...`);
+
+    response = await fetch(USER_URL, {
+      headers: {
+        Authorization: `Bearer ${access}`,
       },
-    };
+    });
+
+    raiseForStatus(response);
+
+    const user = UserSchema.parse(camelcaseKeys(await response.json()));
 
     set({
       user,
