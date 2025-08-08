@@ -48,6 +48,7 @@
           "sidecar": true
         }
       ]
-    }
+    },
+    "dialog:default"
   ]
 }

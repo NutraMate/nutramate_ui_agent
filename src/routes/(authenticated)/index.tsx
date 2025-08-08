@@ -1,4 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { open } from "@tauri-apps/plugin-dialog";
 
 import {
   Card,
@@ -24,6 +25,7 @@ import {
   ArrowUp,
   Loader2,
   ChevronDown,
+  FileUp,
 } from "lucide-react";
 import ErrorInput from "@/components/error-input";
 import {
@@ -84,9 +86,9 @@ import {
 } from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
 import { Link } from "@tanstack/react-router";
-import { downloadWork } from "@/api/agent";
+import { downloadWork, upload } from "@/api/agent";
 import { AgentError } from "@/api/errors";
-import { error } from "@tauri-apps/plugin-log";
+import { error, info } from "@tauri-apps/plugin-log";
 import { usePendingOverlay } from "@/components/pending-overlay";
 import { scannerDeviceType, useScanner } from "@/hooks/use-scanner";
 import { v4 as uuidv4 } from "uuid";
@@ -96,10 +98,17 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import type { Device } from "dwt/dist/types/WebTwain.Acquire";
+import * as FileSystem from "@/api/file-system";
+import { useAuthStore } from "@/store/auth-store";
+import { authFetch, raiseForStatus } from "@/api";
+import { VITE_DOCTOR_HOST } from "@/utils/env";
 
 export const Route = createFileRoute("/(authenticated)/")({
   component: Page,
 });
+
+const DOCTOR_UPLOAD_URL = new URL("/api/doctors/upload/", VITE_DOCTOR_HOST);
+const DOCTOR_UPLOAD_TIMEOUT_MS = 60_000;
 
 type State = {
   works: Map<string, Work>;
@@ -604,6 +613,8 @@ export default function Page() {
   const navigate = useNavigate();
   const { scanner } = useScanner();
   const [devices, setDevices] = useState<Device[]>([]);
+  const user = useAuthStore((state) => state.user);
+  const [uploadingDoctor, setUploadingDoctor] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -636,11 +647,75 @@ export default function Page() {
 
         <div className="shrink-0 bg-background">
           <div className="flex justify-end gap-x-4">
+            <Button
+              disabled={uploadingDoctor}
+              variant="outline"
+              onClick={async () => {
+                if (!user) {
+                  throw new Error(
+                    "Cannot upload doctor data while the user is not logged in.",
+                  );
+                }
+
+                const path = await open({
+                  filters: [
+                    {
+                      name: "CSV",
+                      extensions: ["csv"],
+                    },
+                  ],
+                  directory: false,
+                });
+
+                if (!path) {
+                  return;
+                }
+
+                const content = await FileSystem.readText(path);
+                const file = new Blob([content], { type: "text/csv" });
+
+                const formData = new FormData();
+                formData.append("pharmacy_id", user.accountId);
+                formData.append("file", file);
+
+                async function send() {
+                  await new Promise((resolve) => setTimeout(resolve, 3000));
+                  const response = await authFetch(DOCTOR_UPLOAD_URL, {
+                    method: "POST",
+                    body: formData,
+                    signal: AbortSignal.timeout(DOCTOR_UPLOAD_TIMEOUT_MS),
+                  });
+
+                  raiseForStatus(response);
+                }
+
+                setUploadingDoctor(true);
+                info("Uploading doctor data...");
+
+                const promise = send();
+                toast.promise(promise, {
+                  loading: "Uploading doctor data...",
+                  success: "Doctor data has been uploaded successfully.",
+                  error:
+                    "Something went wrong while uploading doctor data. Please try again later.",
+                });
+
+                try {
+                  await promise;
+                } finally {
+                  setUploadingDoctor(false);
+                }
+              }}
+            >
+              <FileUp />
+              Upload Doctor Data
+            </Button>
+
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="outline" disabled={!scanner}>
                   <Printer />
-                  <span>Scan Prescriptions</span>
+                  Scan Prescriptions
                   <ChevronDown />
                 </Button>
               </DropdownMenuTrigger>

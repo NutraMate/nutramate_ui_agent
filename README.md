@@ -116,7 +116,7 @@ Example:
   "platforms": {
     "windows-x86_64": {
       "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTXRFYmJUNXJ4YUZSNHIvOE5GNUtRV3ZaRmFBUVNpM3pRNVk4NWwyc1gzVCt1dUFzN2NmTjVTYnpDVmU1a3Q3WGp5QU04MGhGVXBudncwYytNTENqS3J2aFhpNjg5Q0FJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzUyODcxMDQ2CWZpbGU6TnV0cmFNYXRlXzAuMS4wX3g2NF9lbi1VUy5tc2kKYnVHOVN1ZGhSWUM2dXNTUitPVkptelBaRG9QR01sVVVsMzhBTWtpME15Ykk2TzRzaTBJMTYwKzVMQU5MQlB4MDdWMFFRcUE5aE85SWJUanRkYzc2QXc9PQo=",
-      "url": "http://localhost:3000/updates/NutraMate_0.1.1_x64_en-US.msi"
+      "url": "http://localhost:3000/update/NutraMate_0.1.1_x64_en-US.msi"
     }
   }
 }
@@ -124,6 +124,6 @@ Example:
 
 The server codebase for the application update is located at `src-server`.
 
-When the server receives `GET` request to `https://<ip-address>/update/<file-name>`, it will serve the file located at `src-server/updates/<file-name>`. The application will send `GET` request to `https://<ip-address>/updates/latest.json` to get the latest update information.
+When the server receives `GET` request to `https://<ip-address>/update/<file-name>`, it will serve the file located at `src-server/updates/<file-name>`. The application will send `GET` request to `https://<ip-address>/update/latest.json` to get the latest update information. NOTE: the endpoint is `update/` for the url, NOT `updates/`
 
 Therefore, you can update the content of the `src-server/updates/latest.json` file to reflect the latest update information.

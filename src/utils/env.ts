@@ -44,6 +44,13 @@ if (VITE_EMAIL_HOST === undefined) {
   exit(1);
 }
 
+export const VITE_DOCTOR_HOST: string = import.meta.env.VITE_DOCTOR_HOST;
+
+if (VITE_DOCTOR_HOST === undefined) {
+  error("Missing VITE_DOCTOR_HOST environment variable.");
+  exit(1);
+}
+
 export const VITE_FEEDBACK_EMAIL_ADDRESS: string = import.meta.env
   .VITE_FEEDBACK_EMAIL_ADDRESS;
 
