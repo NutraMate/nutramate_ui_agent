@@ -79,7 +79,7 @@ export async function encrypt(
   dataOrPath: Uint8Array<ArrayBuffer> | string,
 ): Promise<Uint8Array<ArrayBuffer>> {
   if (typeof dataOrPath === "string") {
-    dataOrPath = await readFile(dataOrPath) as Uint8Array<ArrayBuffer>;
+    dataOrPath = (await readFile(dataOrPath)) as Uint8Array<ArrayBuffer>;
   }
 
   const formData = new FormData();
@@ -115,7 +115,9 @@ export async function decrypt(
   dataOrPath: Uint8Array<ArrayBuffer> | string,
 ): Promise<Uint8Array<ArrayBuffer>> {
   if (typeof dataOrPath === "string") {
-    dataOrPath = await readFile(toEncryptedPath(dataOrPath)) as Uint8Array<ArrayBuffer>;
+    dataOrPath = (await readFile(
+      toEncryptedPath(dataOrPath),
+    )) as Uint8Array<ArrayBuffer>;
   }
 
   const formData = new FormData();
