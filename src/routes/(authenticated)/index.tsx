@@ -86,7 +86,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
 import { Link } from "@tanstack/react-router";
-import { downloadWork, upload } from "@/api/agent";
+import { downloadWork } from "@/api/agent";
 import { AgentError } from "@/api/errors";
 import { error, info } from "@tauri-apps/plugin-log";
 import { usePendingOverlay } from "@/components/pending-overlay";
