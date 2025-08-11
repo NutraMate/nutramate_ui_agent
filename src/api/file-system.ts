@@ -44,11 +44,9 @@ export async function readText(path: string): Promise<string> {
  * @param path - The path of the file to read.
  * @returns The content of the file as a Uint8Array.
  */
-export async function readBytes(
-  path: string,
-): Promise<Uint8Array<ArrayBuffer>> {
+export async function readBytes(path: string): Promise<Uint8Array> {
   if (!isEncrypted(path)) {
-    return (await readFile(path)) as Uint8Array<ArrayBuffer>;
+    return await readFile(path);
   }
 
   return await decrypt(path);
@@ -71,7 +69,7 @@ export async function writeText(path: string, text: string): Promise<void> {
  */
 export async function writeBytes(
   path: string,
-  bytes: Uint8Array<ArrayBuffer>,
+  bytes: Uint8Array,
 ): Promise<void> {
   const encrypted = await encrypt(bytes);
   await writeFile(toEncryptedPath(path), encrypted);

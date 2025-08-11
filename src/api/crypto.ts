@@ -76,10 +76,10 @@ export function isEncrypted(path: string) {
  * @throws {NotAvailableError} If the encryption API is not available.
  */
 export async function encrypt(
-  dataOrPath: Uint8Array<ArrayBuffer> | string,
-): Promise<Uint8Array<ArrayBuffer>> {
+  dataOrPath: Uint8Array | string,
+): Promise<Uint8Array> {
   if (typeof dataOrPath === "string") {
-    dataOrPath = (await readFile(dataOrPath)) as Uint8Array<ArrayBuffer>;
+    dataOrPath = await readFile(dataOrPath);
   }
 
   const formData = new FormData();
@@ -112,12 +112,10 @@ export async function encrypt(
  * @throws {NotAvailableError} If the decryption API is not available.
  */
 export async function decrypt(
-  dataOrPath: Uint8Array<ArrayBuffer> | string,
-): Promise<Uint8Array<ArrayBuffer>> {
+  dataOrPath: Uint8Array | string,
+): Promise<Uint8Array> {
   if (typeof dataOrPath === "string") {
-    dataOrPath = (await readFile(
-      toEncryptedPath(dataOrPath),
-    )) as Uint8Array<ArrayBuffer>;
+    dataOrPath = await readFile(toEncryptedPath(dataOrPath));
   }
 
   const formData = new FormData();

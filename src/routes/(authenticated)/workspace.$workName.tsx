@@ -1957,10 +1957,15 @@ function WorkSpace() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Save Changes?</AlertDialogTitle>
-            <AlertDialogDescription>
-              {isSaving
-                ? "Saving..."
-                : "Do you want to save your changes before closing the application? Any unsaved changes will be lost."}
+            <AlertDialogDescription asChild>
+              {isSaving ? (
+                "Saving..."
+              ) : (
+                <p>
+                  "Do you want to save your changes before closing the
+                  application? Any unsaved changes will be lost."
+                </p>
+              )}
             </AlertDialogDescription>
           </AlertDialogHeader>
           {isSaving ? (
@@ -1980,12 +1985,16 @@ function WorkSpace() {
               <AlertDialogAction
                 onClick={async () => {
                   setIsSaving(true);
+                  const promises = [];
+                  for (const prescription of prescriptionsRef.current) {
+                    promises.push(save(prescription));
+                  }
                   try {
-                    for (const prescription of prescriptionsRef.current) {
-                      await save(prescription);
-                    }
+                    await Promise.all(promises);
                   } catch (e) {
-                    error(`Failed to save prescription: ${e}`);
+                    error(
+                      `Failed to save prescriptions while closing the application: ${e}`,
+                    );
                     exit(1);
                   }
                   exit(0);
