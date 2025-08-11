@@ -967,7 +967,6 @@ function MedicineDetailsInput() {
         className="col-span-5"
         placeholder="Sig"
         value={medicine?.["Sig-Instruction"]}
-        required
         onChange={(e) => update("Sig-Instruction", e.target.value)}
       />
       <span>Disp Qty</span>
@@ -975,10 +974,13 @@ function MedicineDetailsInput() {
         placeholder="Disp Qty"
         type="number"
         min="0"
-        value={medicine?.Quantity}
-        onChange={(e) =>
-          update("Quantity", e.target.value === "" ? 0 : e.target.valueAsNumber)
-        }
+        value={medicine?.Quantity.toString()}
+        onInput={(e) => {
+          if (e.currentTarget.value.trim() === "") {
+            e.currentTarget.value = "0";
+          }
+          update("Quantity", e.currentTarget.valueAsNumber || 0);
+        }}
       />
       <div className="ml-3">
         <span className="mr-5 font-bold">+</span>
@@ -989,9 +991,12 @@ function MedicineDetailsInput() {
         type="number"
         min="0"
         value={medicine?.Refills}
-        onChange={(e) =>
-          update("Refills", e.target.value === "" ? 0 : e.target.valueAsNumber)
-        }
+        onInput={(e) => {
+          if (e.currentTarget.value.trim() === "") {
+            e.currentTarget.value = "0";
+          }
+          update("Refills", e.currentTarget.valueAsNumber || 0);
+        }}
       />
       <div className="ml-3 text-nowrap">
         <span className="mr-5 font-bold">=</span>
@@ -1004,10 +1009,12 @@ function MedicineDetailsInput() {
         type="number"
         min="0"
         value={medicine?.Days}
-        required
-        onChange={(e) =>
-          update("Days", e.target.value === "" ? 0 : parseInt(e.target.value))
-        }
+        onInput={(e) => {
+          if (e.currentTarget.value.trim() === "") {
+            e.currentTarget.value = "0";
+          }
+          update("Days", e.currentTarget.valueAsNumber || 0);
+        }}
       />
       <span className="text-right">Route</span>
       <Input
@@ -1300,10 +1307,7 @@ function areRequiredFieldsFilled(prescription: Prescription) {
     !!prescription["Patient-Details"]["Last-Name"] &&
     !!prescription["Patient-Details"].PHN &&
     !!prescription["Doctor-Details"]["First-Name"] &&
-    !!prescription["Doctor-Details"]["Last-Name"] &&
-    prescription["Medicine-Details"]
-      .map((m) => !!m["Sig-Instruction"])
-      .every(Boolean)
+    !!prescription["Doctor-Details"]["Last-Name"]
   );
 }
 
