@@ -446,13 +446,13 @@ export async function extractPrescription(
       new Uint8Array(await file.arrayBuffer()),
     );
 
-    await FileSystem.writeText(
-      await join(prescriptionPath, PRESCRIPTION_EXTRACTED_FILE_NAME),
-      JSON.stringify(rawPrescriptionWithoutPdf, null, 2),
-    );
-
     await FileSystem.writeBytes(imagePath, await decodeBase64(PDF));
   }
+
+  await FileSystem.writeText(
+    await join(prescriptionPath, PRESCRIPTION_EXTRACTED_FILE_NAME),
+    JSON.stringify(rawPrescriptionWithoutPdf, null, 2),
+  );
 
   return PrescriptionSchema.parseAsync({
     ...rawPrescriptionWithoutPdf,
