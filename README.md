@@ -2,6 +2,8 @@
 
 ## How to Set Up the Development Environment
 
+Install [Node.js](https://nodejs.org/en) and [Rust](https://www.rust-lang.org/tools/install).
+
 Copy `.env.example` to `.env` and update the required environment variables.
 
 ```bash
@@ -34,27 +36,7 @@ npm run tauri dev
 
 For the detailed instructions, please refer to the [Tauri documentation](https://v2.tauri.app/plugin/updater/).
 
-Copy `.env.example` to `.env` and update the required environment variables.
-
-```bash
-# Linux/macOS
-cp .env.example .env
-
-# Windows
-Copy-Item .env.example .env
-```
-
-Install the dependencies with:
-
-```bash
-npm install
-```
-
-Setup dependencies for Dynamsoft Web Twain with:
-
-```bash
-npm run init-scanner
-```
+First, set up the development environment as described above.
 
 Generate a public and private key with:
 

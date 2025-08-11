@@ -96,7 +96,8 @@ export function ScannerProvider({ children }: { children: React.ReactNode }) {
     Dynamsoft.DWT.OnWebTwainPostExecute = () => {};
 
     (async () => {
-      if (isCancelled) {
+      if (isCancelled || !isLoggedIn) {
+        setScanner(null);
         return;
       }
 
