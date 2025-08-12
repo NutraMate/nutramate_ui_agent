@@ -8,7 +8,7 @@ const EXTRACTOR_HOST = new URL(VITE_EXTRACTOR_HOST);
 
 const EXTRACTOR_URL = new URL(
   "/rxs_extractor/upload-prescription",
-  EXTRACTOR_HOST,
+  EXTRACTOR_HOST
 );
 const EXTRACTION_TIMEOUT_MS = 60_000;
 

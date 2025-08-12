@@ -918,7 +918,7 @@ function MedicineTargetInput() {
             <Label htmlFor={brandId}>Brand (Highest Cost)</Label>
           </div>
         </RadioGroup>
-        <div className="col-span-4·flex·items-center·gap-2">
+        <div className="col-span-4 flex items-center gap-2">
           <span className="text-nowrap">Substitutions Allowed</span>
           <Checkbox
             checked={medicine?.SubstitutionAllowed}
