@@ -921,6 +921,7 @@ function MedicineTargetInput() {
         <div className="col-span-4 flex items-center gap-2">
           <span className="text-nowrap">Substitutions Allowed</span>
           <Checkbox
+            disabled={!medicine}
             checked={medicine?.SubstitutionAllowed}
             onCheckedChange={(value) => update("SubstitutionAllowed", !!value)}
           />
