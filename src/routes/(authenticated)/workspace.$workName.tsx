@@ -1320,7 +1320,7 @@ function areRequiredFieldsFilled(prescription: Prescription) {
 }
 
 function AdjudicationDecisionController() {
-  const { state, dispatch, prescription } = usePage();
+  const { state, dispatch } = usePage();
 
   if (adjudicationDecisionOptions.length < 2) {
     return null;
@@ -1330,16 +1330,13 @@ function AdjudicationDecisionController() {
     <RadioGroup
       disabled={state.showSkeleton}
       className="flex gap-8"
-      value={
-        prescription?.["Adjudication-Decision"] ??
-        adjudicationDecisionOptions[0]
-      }
-      onValueChange={(value) =>
+      value={state.adjudicationDecision ?? adjudicationDecisionOptions[0]}
+      onValueChange={(value) => {
         dispatch({
           type: "SET_ADJUDICATION_DECISION",
           value: AdjudicationDecisionSchema.parse(value),
-        })
-      }
+        });
+      }}
     >
       {adjudicationDecisionOptions.map((option) => (
         <div key={option} className="flex items-center gap-2">
@@ -1938,6 +1935,11 @@ function WorkSpace() {
         dispatch({
           type: "ADD",
           prescription,
+        });
+
+        dispatch({
+          type: "SET_ADJUDICATION_DECISION",
+          value: prescription["Adjudication-Decision"],
         });
 
         if (isShowingSkeleton) {

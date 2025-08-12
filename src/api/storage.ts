@@ -15,7 +15,7 @@ import { NotAvailableError, RateLimitError, UnauthorizedError } from "./errors";
 import { toast } from "sonner";
 import { decodeBase64, getUniquePath } from "./commands";
 import { invoke } from "@tauri-apps/api/core";
-import { WINDOWS_VERSION } from "@/utils/constants";
+// import { WINDOWS_VERSION } from "@/utils/constants";
 import { toEncryptedPath } from "./crypto";
 
 const PRESCRIPTION_EXTRACTED_FILE_NAME = toEncryptedPath("extraction.json");
@@ -67,13 +67,13 @@ export const MedicineSchema = BaseMedicineSchema.extend({
 export type Medicine = Readonly<z.infer<typeof MedicineSchema>>;
 
 function getAdjudicationOptions() {
-  if (WINDOWS_VERSION.major === 10) {
-    return ["Fill Later", "Fill Now"] as const;
-  }
-  if (WINDOWS_VERSION.major === 11) {
-    return ["Finalize Work Order"] as const;
-  }
-  return ["Ignore", "Fill Later", "Fill Now", "Finalize Work Order"] as const;
+  // if (WINDOWS_VERSION.major === 10) {
+  //   return ["Fill Later", "Fill Now"] as const;
+  // }
+  // if (WINDOWS_VERSION.major === 11) {
+  //   return ["Finalize Work Order"] as const;
+  // }
+  return ["Fill Later", "Fill Now", "Finalize Work Order"] as const;
 }
 
 export const adjudicationDecisionOptions = getAdjudicationOptions();
