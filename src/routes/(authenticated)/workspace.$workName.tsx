@@ -918,6 +918,13 @@ function MedicineTargetInput() {
             <Label htmlFor={brandId}>Brand (Highest Cost)</Label>
           </div>
         </RadioGroup>
+        <div className="col-span-4·flex·items-center·gap-2">
+          <span className="text-nowrap">Substitutions Allowed</span>
+          <Checkbox
+            checked={medicine?.SubstitutionAllowed}
+            onCheckedChange={(value) => update("SubstitutionAllowed", !!value)}
+          />
+        </div>
         <span>Strength</span>
         <Input
           placeholder="Strength"
