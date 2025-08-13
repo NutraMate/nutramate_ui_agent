@@ -1,7 +1,7 @@
 import { AgentError } from "./errors";
 import { getStoragePath, type Prescription } from "./storage";
 import { Command } from "@tauri-apps/plugin-shell";
-import { tempDir } from "@tauri-apps/api/path";
+import { join } from "@tauri-apps/api/path";
 import { info } from "@tauri-apps/plugin-log";
 
 const INTERRUPTED_ERROR_CODE = -1;
@@ -22,14 +22,14 @@ interface DownloadWorkOptions {
 export async function downloadWork(options?: DownloadWorkOptions) {
   const { inboundCount = null, deleteInbound = false } = options ?? {};
 
-  info(`Downloading work with options: ${JSON.stringify(options)}`);
+  const storagePath = await getStoragePath();
 
   const args = [
     "collect",
     "--inbound",
-    await tempDir(),
+    await join(storagePath, "..", "inbound_storage"),
     "--work",
-    await getStoragePath(),
+    storagePath,
   ];
 
   if (inboundCount !== null) {
@@ -39,6 +39,8 @@ export async function downloadWork(options?: DownloadWorkOptions) {
   if (deleteInbound) {
     args.push("--delete-inbound");
   }
+
+  info(`Downloading work with arguments: ${args}`);
 
   const output = await Command.sidecar("bin/agent", args).execute();
 
@@ -69,6 +71,8 @@ export async function upload(prescription: Prescription) {
   if (!prescription.startOver) {
     args.push("--no-start-over");
   }
+
+  info(`Uploading prescription with arguments: ${args}`);
 
   const output = await Command.sidecar("bin/agent", args).execute();
   if (output.code !== 0) {

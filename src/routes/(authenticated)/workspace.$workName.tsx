@@ -1369,7 +1369,7 @@ function SubmitController() {
   const medicineNotReviewedMessages = useMemo(
     () =>
       state.prescriptions.map((p) => {
-        if (p["Medicine-Details"].some((m) => !m.isReviewed)) {
+        if (p["Medicine-Details"].slice(1).some((m) => !m.isReviewed)) {
           return `Prescription '${p.title}' has medicines that have not been reviewed.`;
         }
         return null;
