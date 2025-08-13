@@ -2,24 +2,45 @@ import { AgentError } from "./errors";
 import { getStoragePath, type Prescription } from "./storage";
 import { Command } from "@tauri-apps/plugin-shell";
 import { tempDir } from "@tauri-apps/api/path";
+import { info } from "@tauri-apps/plugin-log";
 
 const INTERRUPTED_ERROR_CODE = -1;
+
+interface DownloadWorkOptions {
+  inboundCount?: number;
+  deleteInbound?: boolean;
+}
 
 /**
  * Downloads the inbound prescriptions from the PMS
  *
+ * @param options - The options for the download
  * @throws If the agent process fails to download the work.
  *
  * @returns The name of the newly created work by the agent
  */
-export async function downloadWork() {
-  const output = await Command.sidecar("bin/agent", [
+export async function downloadWork(options?: DownloadWorkOptions) {
+  const { inboundCount = null, deleteInbound = false } = options ?? {};
+
+  info(`Downloading work with options: ${JSON.stringify(options)}`);
+
+  const args = [
     "collect",
     "--inbound",
     await tempDir(),
     "--work",
     await getStoragePath(),
-  ]).execute();
+  ];
+
+  if (inboundCount !== null) {
+    args.push("--inbound-count", inboundCount.toString());
+  }
+
+  if (deleteInbound) {
+    args.push("--delete-inbound");
+  }
+
+  const output = await Command.sidecar("bin/agent", args).execute();
 
   const lastLine = output.stdout.trimEnd().split(/\r?\n/).pop()?.trim();
   if (!lastLine) {
