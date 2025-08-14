@@ -22,7 +22,7 @@ import {
   LogOut,
   Send,
   SendHorizonal,
-  // Settings2,
+  Settings2,
 } from "lucide-react";
 import { useTheme } from "@/components/theme-provider";
 import { useMemo, useState, useEffect, useId } from "react";
@@ -45,15 +45,21 @@ import { send as sendEmail } from "@/api/email";
 import { info } from "@tauri-apps/plugin-log";
 import { toast } from "sonner";
 import { VITE_FEEDBACK_EMAIL_ADDRESS } from "@/utils/env";
-// import { Separator } from "./ui/separator";
-// import {
-//   Select,
-//   SelectContent,
-//   SelectItem,
-//   SelectTrigger,
-//   SelectValue,
-// } from "./ui/select";
-// import { MedicineStatusSchema } from "@/api/storage";
+import { Separator } from "./ui/separator";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "./ui/select";
+import {
+  AdjudicationDecisionSchema,
+  MedicineStatusSchema,
+} from "@/api/storage";
+import { useSettingsStore } from "@/store/settings-store";
+import { Checkbox } from "./ui/checkbox";
+import { RadioGroup, RadioGroupItem } from "./ui/radio-group";
 
 export function SidebarTrigger() {
   const { toggleSidebar, open } = useSidebar();
@@ -76,6 +82,7 @@ export default function Sidebar() {
   const logout = useAuthStore((state) => state.logout);
   const { workName, prescriptionName } = usePrescriptionStore();
   const { isMobile } = useSidebar();
+  const { defaultValues, updateDefaultValues } = useSettingsStore();
 
   const workNameId = useId();
   const prescriptionNameId = useId();
@@ -171,7 +178,7 @@ export default function Sidebar() {
                 <span>{themeLabel}</span>
               </SidebarMenuButton>
             </SidebarMenuItem>
-            {/* <SidebarMenuItem key="Default Options">
+            <SidebarMenuItem key="Default Options">
               <Popover>
                 <PopoverTrigger asChild>
                   <SidebarMenuButton className="cursor-pointer">
@@ -179,16 +186,30 @@ export default function Sidebar() {
                     Preferences
                   </SidebarMenuButton>
                 </PopoverTrigger>
-                <PopoverContent className="flex flex-col gap-2">
+                <PopoverContent className="flex w-full flex-col gap-4">
                   <div>
-                    <span className="text-sm">Default Values</span>
+                    <span>Default Values</span>
                     <Separator />
                   </div>
-
+                  <div className="flex items-center gap-2">
+                    <span className="text-nowrap">Delete Inbound</span>
+                    <Checkbox
+                      checked={defaultValues.deleteInbound}
+                      onCheckedChange={(value) =>
+                        updateDefaultValues({ deleteInbound: !!value })
+                      }
+                    />
+                  </div>
                   <div className="flex items-center gap-2">
                     <span className="text-nowrap">Rx Status</span>
-
-                    <Select>
+                    <Select
+                      value={defaultValues.medicineStatus}
+                      onValueChange={(value) =>
+                        updateDefaultValues({
+                          medicineStatus: MedicineStatusSchema.parse(value),
+                        })
+                      }
+                    >
                       <SelectTrigger>
                         <SelectValue placeholder="Rx Status" />
                       </SelectTrigger>
@@ -201,9 +222,28 @@ export default function Sidebar() {
                       </SelectContent>
                     </Select>
                   </div>
+                  <RadioGroup
+                    className="flex gap-8"
+                    value={defaultValues.adjudicationDecision}
+                    onValueChange={(value) =>
+                      updateDefaultValues({
+                        adjudicationDecision:
+                          AdjudicationDecisionSchema.parse(value),
+                      })
+                    }
+                  >
+                    {AdjudicationDecisionSchema.options.map((option) => (
+                      <div key={option} className="flex items-center gap-2">
+                        <RadioGroupItem value={option} id={option} />
+                        <Label className="text-nowrap" htmlFor={option}>
+                          {option}
+                        </Label>
+                      </div>
+                    ))}
+                  </RadioGroup>
                 </PopoverContent>
               </Popover>
-            </SidebarMenuItem> */}
+            </SidebarMenuItem>
           </SidebarMenu>
         </SidebarGroup>
         <SidebarGroup>

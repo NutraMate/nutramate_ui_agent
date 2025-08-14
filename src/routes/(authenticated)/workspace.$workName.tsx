@@ -122,6 +122,7 @@ import {
 import Dynamsoft from "dwt";
 import type { Device } from "dwt/dist/types/WebTwain.Acquire";
 import { usePrescriptionStore } from "@/store/prescription-store";
+import { useSettingsStore } from "@/store/settings-store";
 
 type WorkspaceSearch = {
   scannerDeviceIndex?: number;
@@ -158,7 +159,6 @@ type Action =
   | { type: "DELETE_ALL" }
   | { type: "DELETE_MEDICINE"; index: number }
   | { type: "RESET" }
-  | { type: "SAVE" }
   | { type: "PREV" }
   | { type: "PREV_MEDICINE" }
   | { type: "NEXT" }
@@ -182,11 +182,14 @@ const initialState: State = {
 };
 
 function reducer(state: State, action: Action): State {
+  const { defaultValues } = useSettingsStore.getState();
+
   switch (action.type) {
     case "ADD":
       return {
         ...state,
         prescriptions: [...state.prescriptions, action.prescription],
+        adjudicationDecision: defaultValues.adjudicationDecision,
       };
     case "CREATE_MEDICINE":
       return {
@@ -216,6 +219,7 @@ function reducer(state: State, action: Action): State {
           action.prescription,
           ...state.prescriptions.slice(state.currentIndex + 1),
         ],
+        adjudicationDecision: defaultValues.adjudicationDecision,
       };
     case "UPDATE_MEDICINE":
       return {
@@ -1697,6 +1701,7 @@ function SubmitController() {
 
 function PrescriptionController() {
   const { workName } = Route.useParams();
+  const defaultValues = useSettingsStore((state) => state.defaultValues);
   const { state, prescription, dispatch } = usePage();
 
   return (
@@ -1768,6 +1773,12 @@ function PrescriptionController() {
                   type: "UPDATE",
                   prescription: { ...newPrescription, status: "reviewed" },
                 });
+
+                dispatch({
+                  type: "SET_ADJUDICATION_DECISION",
+                  value: defaultValues.adjudicationDecision,
+                });
+
                 dispatch({
                   type: "SET_SHOW_SKELETON",
                   value: false,
@@ -1823,6 +1834,11 @@ function PrescriptionController() {
                     }
                     i++;
                   }
+
+                  dispatch({
+                    type: "SET_ADJUDICATION_DECISION",
+                    value: defaultValues.adjudicationDecision,
+                  });
 
                   dispatch({
                     type: "SET_IS_ADDING_PRESCRIPTIONS",
@@ -1888,6 +1904,7 @@ function PrescriptionController() {
 
 function WorkSpace() {
   const { workName } = Route.useParams();
+  const defaultValues = useSettingsStore((state) => state.defaultValues);
   const { scannerDeviceIndex } = Route.useSearch();
   const setPrescriptionName = usePrescriptionStore(
     (state) => state.setPrescriptionName,
@@ -2063,6 +2080,12 @@ function WorkSpace() {
                     status: i === 0 ? "reviewed" : "notReviewed",
                   },
                 });
+
+                dispatch({
+                  type: "SET_ADJUDICATION_DECISION",
+                  value: defaultValues.adjudicationDecision,
+                });
+
                 if (i === 0) {
                   dispatch({ type: "SET_SHOW_SKELETON", value: false });
                 }

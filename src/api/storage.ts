@@ -54,11 +54,16 @@ export type MedicineStatus = z.infer<typeof MedicineStatusSchema>;
 
 export const MedicineSchema = BaseMedicineSchema.extend({
   SelectBy: MedicineSelectionSchema.default(MedicineSelectionSchema.options[0]),
-  "Rx-Status": MedicineStatusSchema.default(MedicineStatusSchema.options[2]),
+  "Rx-Status": MedicineStatusSchema.default(MedicineStatusSchema.options[0]),
   Disp_In_Pack_Size: z.boolean().default(false),
   isReviewed: z.boolean().default(false),
+}).transform((obj) => {
+  return {
+    ...obj,
+    Name:
+      obj.SelectBy === "Brand (highest cost)" ? obj.BrandName : obj.GenericName,
+  };
 });
-
 export type Medicine = Readonly<z.infer<typeof MedicineSchema>>;
 
 function getAdjudicationOptions() {
@@ -387,6 +392,11 @@ export async function extractPrescription(
 ): Promise<Prescription> {
   info(`Extracting prescription '${file.name}'`);
 
+  // We need to import this module dynamically due to circular import
+  const { useSettingsStore } = await import("@/store/settings-store");
+
+  const { defaultValues } = useSettingsStore.getState();
+
   const { reExtract = false } = options ?? {};
 
   let newFile = file;
@@ -455,8 +465,10 @@ export async function extractPrescription(
     "Medicine-Details": rawPrescriptionWithoutPdf["Medicine-Details"].map(
       (m, i) => ({
         ...m,
+        "Rx-Status": defaultValues.medicineStatus,
         isReviewed: i === 0,
       }),
     ),
+    "Adjudication-Decision": defaultValues.adjudicationDecision,
   });
 }

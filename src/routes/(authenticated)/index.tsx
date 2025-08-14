@@ -103,6 +103,7 @@ import { useAuthStore } from "@/store/auth-store";
 import { authFetch, raiseForStatus } from "@/api";
 import { VITE_DOCTOR_HOST } from "@/utils/env";
 import { Checkbox } from "@/components/ui/checkbox";
+import { useSettingsStore } from "@/store/settings-store";
 
 export const Route = createFileRoute("/(authenticated)/")({
   component: Page,
@@ -110,7 +111,6 @@ export const Route = createFileRoute("/(authenticated)/")({
 
 const DOCTOR_UPLOAD_URL = new URL("/api/doctors/upload/", VITE_DOCTOR_HOST);
 const DOCTOR_UPLOAD_TIMEOUT_MS = 60_000;
-const DEFAULT_DELETE_INBOUND = true;
 
 type State = {
   works: Map<string, Work>;
@@ -617,10 +617,17 @@ export default function Page() {
   const [devices, setDevices] = useState<Device[]>([]);
   const user = useAuthStore((state) => state.user);
   const [uploadingDoctor, setUploadingDoctor] = useState(false);
+  const defaultDeleteInbound = useSettingsStore(
+    (store) => store.defaultValues.deleteInbound,
+  );
 
   const [inboundCount, setInboundCount] = useState(1);
-  const [deleteInbound, setDeleteInbound] = useState(DEFAULT_DELETE_INBOUND);
+  const [deleteInbound, setDeleteInbound] = useState(defaultDeleteInbound);
   const deleteInboundId = useId();
+
+  useEffect(() => {
+    setDeleteInbound(defaultDeleteInbound);
+  }, [defaultDeleteInbound]);
 
   useEffect(() => {
     (async () => {
@@ -777,7 +784,7 @@ export default function Page() {
 
             <Popover
               onOpenChange={(open) =>
-                !open && setDeleteInbound(DEFAULT_DELETE_INBOUND)
+                !open && setDeleteInbound(defaultDeleteInbound)
               }
             >
               <PopoverTrigger asChild>

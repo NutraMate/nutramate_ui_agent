@@ -7,16 +7,23 @@ import { z } from "zod";
 import { load, type Store } from "@tauri-apps/plugin-store";
 import { info } from "@tauri-apps/plugin-log";
 
-const SettingsStoreSchema = z.object({
+const DefaultValuesSchema = z.object({
   deleteInbound: z.boolean(),
   medicineStatus: MedicineStatusSchema,
   adjudicationDecision: AdjudicationDecisionSchema,
+});
+
+type DefaultValues = z.infer<typeof DefaultValuesSchema>;
+
+const SettingsStoreSchema = z.object({
+  defaultValues: DefaultValuesSchema,
 });
 
 type SettingsStore = z.infer<typeof SettingsStoreSchema>;
 
 interface SettingState extends SettingsStore {
   load: () => Promise<void>;
+  updateDefaultValues: (updates: Partial<DefaultValues>) => Promise<void>;
   update: (updates: Partial<SettingsStore>) => Promise<void>;
 }
 
@@ -30,9 +37,11 @@ async function getStore() {
 }
 
 export const useSettingsStore = create<SettingState>((set, get) => ({
-  deleteInbound: false,
-  medicineStatus: MedicineStatusSchema.options[0],
-  adjudicationDecision: AdjudicationDecisionSchema.options[0],
+  defaultValues: {
+    deleteInbound: false,
+    medicineStatus: MedicineStatusSchema.options[0],
+    adjudicationDecision: AdjudicationDecisionSchema.options[0],
+  },
 
   /**
    * Loads the settings store from the disk.
@@ -52,16 +61,21 @@ export const useSettingsStore = create<SettingState>((set, get) => ({
     set(settings);
   },
 
+  async updateDefaultValues(updates: Partial<DefaultValues>) {
+    await get().update({
+      defaultValues: { ...get().defaultValues, ...updates },
+    });
+  },
+
   /**
    * Updates the specified key in the settings store with the provided value.
    * Persists the updated settings to the storage.
    *
-   * @param key - The key of the setting to update.
-   * @param value - The new value to assign to the specified setting key.
+   * @param updates - Values to update
    */
   async update(updates: Partial<SettingsStore>) {
     const store = await getStore();
-    const newSettings = { ...get(), updates };
+    const newSettings: SettingsStore = { ...get(), ...updates };
 
     set(newSettings);
     await store.set("store", newSettings);
