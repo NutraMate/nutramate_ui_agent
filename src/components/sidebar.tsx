@@ -22,6 +22,7 @@ import {
   LogOut,
   Send,
   SendHorizonal,
+  // Settings2,
 } from "lucide-react";
 import { useTheme } from "@/components/theme-provider";
 import { useMemo, useState, useEffect, useId } from "react";
@@ -44,6 +45,15 @@ import { send as sendEmail } from "@/api/email";
 import { info } from "@tauri-apps/plugin-log";
 import { toast } from "sonner";
 import { VITE_FEEDBACK_EMAIL_ADDRESS } from "@/utils/env";
+// import { Separator } from "./ui/separator";
+// import {
+//   Select,
+//   SelectContent,
+//   SelectItem,
+//   SelectTrigger,
+//   SelectValue,
+// } from "./ui/select";
+// import { MedicineStatusSchema } from "@/api/storage";
 
 export function SidebarTrigger() {
   const { toggleSidebar, open } = useSidebar();
@@ -145,7 +155,7 @@ export default function Sidebar() {
       </SidebarHeader>
       <SidebarContent>
         <SidebarGroup>
-          <SidebarGroupLabel>Preferences</SidebarGroupLabel>
+          <SidebarGroupLabel>Settings</SidebarGroupLabel>
           <SidebarMenu>
             <SidebarMenuItem key="Change Theme">
               <SidebarMenuButton
@@ -161,6 +171,39 @@ export default function Sidebar() {
                 <span>{themeLabel}</span>
               </SidebarMenuButton>
             </SidebarMenuItem>
+            {/* <SidebarMenuItem key="Default Options">
+              <Popover>
+                <PopoverTrigger asChild>
+                  <SidebarMenuButton className="cursor-pointer">
+                    <Settings2 />
+                    Preferences
+                  </SidebarMenuButton>
+                </PopoverTrigger>
+                <PopoverContent className="flex flex-col gap-2">
+                  <div>
+                    <span className="text-sm">Default Values</span>
+                    <Separator />
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <span className="text-nowrap">Rx Status</span>
+
+                    <Select>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Rx Status" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {MedicineStatusSchema.options.map((option) => (
+                          <SelectItem key={option} value={option}>
+                            {option}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </PopoverContent>
+              </Popover>
+            </SidebarMenuItem> */}
           </SidebarMenu>
         </SidebarGroup>
         <SidebarGroup>

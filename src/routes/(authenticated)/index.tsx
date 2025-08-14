@@ -110,6 +110,7 @@ export const Route = createFileRoute("/(authenticated)/")({
 
 const DOCTOR_UPLOAD_URL = new URL("/api/doctors/upload/", VITE_DOCTOR_HOST);
 const DOCTOR_UPLOAD_TIMEOUT_MS = 60_000;
+const DEFAULT_DELETE_INBOUND = true;
 
 type State = {
   works: Map<string, Work>;
@@ -618,7 +619,7 @@ export default function Page() {
   const [uploadingDoctor, setUploadingDoctor] = useState(false);
 
   const [inboundCount, setInboundCount] = useState(1);
-  const [deleteInbound, setDeleteInbound] = useState(false);
+  const [deleteInbound, setDeleteInbound] = useState(DEFAULT_DELETE_INBOUND);
   const deleteInboundId = useId();
 
   useEffect(() => {
@@ -774,7 +775,11 @@ export default function Page() {
               </DropdownMenuContent>
             </DropdownMenu>
 
-            <Popover onOpenChange={(open) => !open && setDeleteInbound(false)}>
+            <Popover
+              onOpenChange={(open) =>
+                !open && setDeleteInbound(DEFAULT_DELETE_INBOUND)
+              }
+            >
               <PopoverTrigger asChild>
                 <Button variant="outline">
                   <FolderUp />

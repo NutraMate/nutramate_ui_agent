@@ -54,7 +54,7 @@ export type MedicineStatus = z.infer<typeof MedicineStatusSchema>;
 
 export const MedicineSchema = BaseMedicineSchema.extend({
   SelectBy: MedicineSelectionSchema.default(MedicineSelectionSchema.options[0]),
-  "Rx-Status": MedicineStatusSchema.default(MedicineStatusSchema.options[0]),
+  "Rx-Status": MedicineStatusSchema.default(MedicineStatusSchema.options[2]),
   Disp_In_Pack_Size: z.boolean().default(false),
   isReviewed: z.boolean().default(false),
 });
