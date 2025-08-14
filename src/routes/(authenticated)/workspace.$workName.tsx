@@ -58,6 +58,7 @@ import {
   ChevronLeft,
   ChevronRight,
   CircleAlert,
+  CircleX,
   Eye,
   EyeClosed,
   FileUp,
@@ -857,9 +858,9 @@ function DoctorInput() {
 
 function MedicineTargetInput() {
   const { dispatch, medicine } = usePage();
-  const genericId = useId();
   const brandId = useId();
-  const patientRegularBrandId = useId();
+  const priorityId = useId();
+  const genericId = useId();
 
   function update<K extends keyof Medicine>(key: K, value: Medicine[K]) {
     if (medicine === null) {
@@ -892,40 +893,41 @@ function MedicineTargetInput() {
           onChange={(e) => update("BrandName", e.target.value)}
         />
         <span className="text-nowrap">Select By</span>
-        <RadioGroup
-          className="col-span-3 flex gap-4 text-nowrap"
-          value={medicine?.SelectBy ?? "Patient's Regular Brand"}
-          disabled={!medicine}
-          onValueChange={(value) =>
-            update("SelectBy", MedicineSelectionSchema.parse(value))
-          }
-        >
-          <div className="flex gap-2">
-            <RadioGroupItem
-              value="Patient's Regular Brand"
-              id={patientRegularBrandId}
-            />
-            <Label htmlFor={patientRegularBrandId}>
-              Patient's Regular Brand
-            </Label>
-          </div>
-          <div className="flex gap-2">
-            <RadioGroupItem value="Generic" id={genericId} />
-            <Label htmlFor={genericId}>Generic</Label>
-          </div>
-          <div className="flex gap-2">
-            <RadioGroupItem value="Brand (Highest Cost)" id={brandId} />
-            <Label htmlFor={brandId}>Brand (Highest Cost)</Label>
-          </div>
-        </RadioGroup>
-        <div className="col-span-4 flex items-center gap-2">
-          <span className="text-nowrap">Substitutions Allowed</span>
-          <Checkbox
-            disabled={!medicine}
-            checked={medicine?.SubstitutionAllowed}
-            onCheckedChange={(value) => update("SubstitutionAllowed", !!value)}
-          />
+        <div className="col-span-3 flex items-center gap-4">
+          <RadioGroup
+            className="flex gap-4 text-nowrap"
+            value={medicine?.SelectBy ?? "Regular"}
+            disabled={!medicine || !medicine.SubstitutionAllowed}
+            onValueChange={(value) =>
+              update("SelectBy", MedicineSelectionSchema.parse(value))
+            }
+          >
+            <div className="flex gap-2">
+              <RadioGroupItem
+                value="Generic (highest on-hand)"
+                id={genericId}
+              />
+              <Label htmlFor={genericId}>Generic (highest on-hand)</Label>
+            </div>
+            <div className="flex gap-2">
+              <RadioGroupItem value="Brand (highest cost)" id={brandId} />
+              <Label htmlFor={brandId}>Brand (highest cost)</Label>
+            </div>
+            <div className="flex gap-2">
+              <RadioGroupItem value="Priority Drug" id={priorityId} />
+              <Label htmlFor={priorityId}>Priority Drug</Label>
+            </div>
+          </RadioGroup>
+          <Button
+            variant="secondary"
+            disabled={!medicine || !medicine.SubstitutionAllowed}
+            onClick={() => update("SelectBy", "Regular")}
+          >
+            <CircleX />
+            Clear Selection
+          </Button>
         </div>
+
         <span>Strength</span>
         <Input
           placeholder="Strength"
@@ -1137,6 +1139,28 @@ function MedicineInput() {
                 <span className="text-nowrap font-bold text-xl">
                   Rx #{medicine === null ? 0 : state.currentMedicineIndex + 1}
                 </span>
+              </div>
+
+              <div className="col-span-4 flex items-center gap-2">
+                <span className="text-nowrap">Substitutions Allowed</span>
+                <Checkbox
+                  disabled={!medicine}
+                  checked={medicine?.SubstitutionAllowed}
+                  onCheckedChange={(value) => {
+                    if (medicine === null) {
+                      throw new Error("Cannot update medicine when loading.");
+                    }
+
+                    dispatch({
+                      type: "UPDATE_MEDICINE",
+                      medicine: {
+                        ...medicine,
+                        SelectBy: !!value ? medicine.SelectBy : "Regular",
+                        SubstitutionAllowed: !!value,
+                      },
+                    });
+                  }}
+                />
               </div>
 
               <div>

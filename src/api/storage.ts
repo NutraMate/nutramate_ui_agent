@@ -34,9 +34,10 @@ export const PatientSchema = BasePatientSchema.transform((obj) => ({
 export type Patient = Readonly<z.infer<typeof PatientSchema>>;
 
 export const MedicineSelectionSchema = z.enum([
-  "Patient's Regular Brand",
-  "Generic",
-  "Brand (Highest Cost)",
+  "Regular",
+  "Generic (highest on-hand)",
+  "Brand (highest cost)",
+  "Priority Drug",
 ]);
 
 export type MedicineSelection = z.infer<typeof MedicineSelectionSchema>;
@@ -56,12 +57,6 @@ export const MedicineSchema = BaseMedicineSchema.extend({
   "Rx-Status": MedicineStatusSchema.default(MedicineStatusSchema.options[0]),
   Disp_In_Pack_Size: z.boolean().default(false),
   isReviewed: z.boolean().default(false),
-}).transform((obj) => {
-  return {
-    ...obj,
-    Name:
-      obj.SelectBy === "Brand (Highest Cost)" ? obj.BrandName : obj.GenericName,
-  };
 });
 
 export type Medicine = Readonly<z.infer<typeof MedicineSchema>>;
@@ -461,9 +456,6 @@ export async function extractPrescription(
       (m, i) => ({
         ...m,
         isReviewed: i === 0,
-        SelectBy: m.SubstitutionAllowed
-          ? "Patient's Regular Brand"
-          : "Brand (Highest Cost)",
       }),
     ),
   });
