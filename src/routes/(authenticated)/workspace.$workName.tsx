@@ -924,7 +924,7 @@ function MedicineTargetInput() {
             onClick={() => update("SelectBy", "Regular")}
           >
             <CircleX />
-            Clear Selection
+            Clear
           </Button>
         </div>
 
