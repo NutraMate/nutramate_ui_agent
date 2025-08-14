@@ -76,7 +76,7 @@ export default function PendingOverlay() {
   }
 
   return (
-    <div className="absolute inset-0 z-50 h-screen w-screen bg-background">
+    <div className="absolute inset-0 z-60 h-screen w-screen bg-background">
       <div className="-translate-1/2 relative top-1/2 left-1/2">
         <div className="flex flex-col items-center justify-center gap-2">
           <img src={logo} alt="NutraMate Logo" className="w-sm" />

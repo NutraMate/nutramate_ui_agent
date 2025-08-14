@@ -37,7 +37,8 @@ export type ScannerError = z.infer<typeof ScannerErrorSchema>;
 
 export const scannerDeviceType =
   Dynamsoft.DWT.EnumDWT_DeviceType.TWAINSCANNER |
-  Dynamsoft.DWT.EnumDWT_DeviceType.WIASCANNER;
+  Dynamsoft.DWT.EnumDWT_DeviceType.WIASCANNER |
+  Dynamsoft.DWT.EnumDWT_DeviceType.ESCLSCANNER;
 
 const ScannerContext = createContext<{
   scanner: WebTwain | null;
