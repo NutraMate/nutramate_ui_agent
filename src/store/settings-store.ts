@@ -1,7 +1,5 @@
 import {
-  MedicineStatus,
   MedicineStatusSchema,
-  AdjudicationDecision,
   AdjudicationDecisionSchema,
 } from "@/api/storage";
 import { create } from "zustand";
