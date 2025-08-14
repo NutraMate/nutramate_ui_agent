@@ -1155,7 +1155,7 @@ function MedicineInput() {
                       type: "UPDATE_MEDICINE",
                       medicine: {
                         ...medicine,
-                        SelectBy: !!value ? medicine.SelectBy : "Regular",
+                        SelectBy: value ? medicine.SelectBy : "Regular",
                         SubstitutionAllowed: !!value,
                       },
                     });
