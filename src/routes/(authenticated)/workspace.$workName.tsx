@@ -898,9 +898,9 @@ function MedicineTargetInput() {
             className="flex gap-4 text-nowrap"
             value={medicine?.SelectBy ?? "Regular"}
             disabled={!medicine || !medicine.SubstitutionAllowed}
-            onValueChange={(value) =>
-              update("SelectBy", MedicineSelectionSchema.parse(value))
-            }
+            onValueChange={(value) => {
+              update("SelectBy", MedicineSelectionSchema.parse(value));
+            }}
           >
             <div className="flex gap-2">
               <RadioGroupItem
@@ -1145,7 +1145,7 @@ function MedicineInput() {
                 <span className="text-nowrap">Substitutions Allowed</span>
                 <Checkbox
                   disabled={!medicine}
-                  checked={medicine?.SubstitutionAllowed}
+                  checked={!!medicine?.SubstitutionAllowed}
                   onCheckedChange={(value) => {
                     if (medicine === null) {
                       throw new Error("Cannot update medicine when loading.");
