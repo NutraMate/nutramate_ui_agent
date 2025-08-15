@@ -3,6 +3,7 @@ import { getStoragePath, type Prescription } from "./storage";
 import { Command } from "@tauri-apps/plugin-shell";
 import { join } from "@tauri-apps/api/path";
 import { info } from "@tauri-apps/plugin-log";
+import { useAuthStore } from "@/store/auth-store";
 
 const INTERRUPTED_ERROR_CODE = -1;
 
@@ -80,7 +81,20 @@ export async function downloadWork(options?: DownloadWorkOptions) {
  * @throws {AgentError} If the agent process fails to upload the prescription.
  */
 export async function upload(prescription: Prescription) {
-  const args = ["upload", "--folder", prescription.path];
+  const { user } = useAuthStore.getState();
+
+  if (!user) {
+    throw new Error("Cannot upload prescription when not logged in.");
+  }
+
+  const args = [
+    "upload",
+    "--folder",
+    prescription.path,
+    "--pharmacy_id",
+    user.accountId,
+  ];
+
   if (!prescription.startOver) {
     args.push("--no-start-over");
   }
