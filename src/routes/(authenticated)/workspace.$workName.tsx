@@ -183,6 +183,20 @@ const initialState: State = {
   showSkeleton: true,
 };
 
+function applyDefaultValuesIfNotModified(prescription: Prescription) {
+  const { defaultValues } = useSettingsStore.getState();
+
+  return {
+    ...prescription,
+    "Medicine-Details": prescription["Medicine-Details"].map((m) => ({
+      ...m,
+      "Rx-Status": prescription.isModified
+        ? m["Rx-Status"]
+        : defaultValues.medicineStatus,
+    })),
+  };
+}
+
 function reducer(state: State, action: Action): State {
   const { defaultValues } = useSettingsStore.getState();
 
@@ -190,8 +204,14 @@ function reducer(state: State, action: Action): State {
     case "ADD":
       return {
         ...state,
-        prescriptions: [...state.prescriptions, action.prescription],
-        adjudicationDecision: defaultValues.adjudicationDecision,
+        prescriptions: [
+          ...state.prescriptions,
+          applyDefaultValuesIfNotModified(action.prescription),
+        ],
+        adjudicationDecision:
+          state.prescriptions.length === 0
+            ? defaultValues.adjudicationDecision
+            : state.adjudicationDecision,
       };
     case "CREATE_MEDICINE":
       return {
@@ -207,6 +227,7 @@ function reducer(state: State, action: Action): State {
                 isReviewed:
                   state.prescriptions[state.currentIndex]["Medicine-Details"]
                     .length === 0,
+                "Rx-Status": defaultValues.medicineStatus,
               }),
             ],
           },
@@ -218,10 +239,12 @@ function reducer(state: State, action: Action): State {
         ...state,
         prescriptions: [
           ...state.prescriptions.slice(0, state.currentIndex),
-          action.prescription,
+          {
+            ...applyDefaultValuesIfNotModified(action.prescription),
+            isModified: true,
+          },
           ...state.prescriptions.slice(state.currentIndex + 1),
         ],
-        adjudicationDecision: defaultValues.adjudicationDecision,
       };
     case "UPDATE_MEDICINE":
       return {
@@ -230,6 +253,7 @@ function reducer(state: State, action: Action): State {
           ...state.prescriptions.slice(0, state.currentIndex),
           {
             ...state.prescriptions[state.currentIndex],
+            isModified: true,
             "Medicine-Details": [
               ...state.prescriptions[state.currentIndex][
                 "Medicine-Details"
@@ -471,6 +495,8 @@ const PageContext = createContext<{
 } | null>(null);
 
 function PageProvider({ children }: { children: React.ReactNode }) {
+  const defaultValues = useSettingsStore((state) => state.defaultValues);
+
   const [state, dispatch] = useReducer(reducer, initialState);
   const { scanner } = useScanner();
   const { workName } = Route.useParams();
@@ -506,12 +532,18 @@ function PageProvider({ children }: { children: React.ReactNode }) {
       for await (const prescription of loadPrescriptions(workName)) {
         dispatch({
           type: "ADD",
-          prescription,
-        });
-
-        dispatch({
-          type: "SET_ADJUDICATION_DECISION",
-          value: prescription["Adjudication-Decision"],
+          prescription: {
+            ...prescription,
+            "Adjudication-Decision": prescription.isModified
+              ? prescription["Adjudication-Decision"]
+              : defaultValues.adjudicationDecision,
+            "Medicine-Details": prescription["Medicine-Details"].map((m) => ({
+              ...m,
+              "Rx-Status": prescription.isModified
+                ? m["Rx-Status"]
+                : defaultValues.medicineStatus,
+            })),
+          },
         });
 
         if (isShowingSkeleton) {
@@ -526,7 +558,7 @@ function PageProvider({ children }: { children: React.ReactNode }) {
     } finally {
       dispatch({ type: "SET_IS_LOADING_PRESCRIPTIONS", value: false });
     }
-  }, [workName]);
+  }, [workName, defaultValues]);
 
   const save = useCallback(
     async (prescription: Prescription) => {
@@ -1770,15 +1802,27 @@ function SubmitController() {
 
 function PrescriptionController() {
   const { workName } = Route.useParams();
-  const defaultValues = useSettingsStore((state) => state.defaultValues);
   const { state, prescription, dispatch } = usePage();
 
   return (
     <div className="flex justify-between gap-2 overflow-x-auto">
       <div className="flex gap-2">
-        <Popover>
+        <Popover
+          open={
+            state.isAddingPrescriptions || state.isScanningPrescriptions
+              ? false
+              : undefined
+          }
+        >
           <PopoverTrigger asChild>
-            <Button disabled={state.showSkeleton} variant="secondary">
+            <Button
+              disabled={
+                state.showSkeleton ||
+                state.isAddingPrescriptions ||
+                state.isScanningPrescriptions
+              }
+              variant="secondary"
+            >
               <Plus />
               Add Prescriptions
               <ChevronDown />
@@ -1844,11 +1888,6 @@ function PrescriptionController() {
                 });
 
                 dispatch({
-                  type: "SET_ADJUDICATION_DECISION",
-                  value: defaultValues.adjudicationDecision,
-                });
-
-                dispatch({
                   type: "SET_SHOW_SKELETON",
                   value: false,
                 });
@@ -1903,11 +1942,6 @@ function PrescriptionController() {
                     }
                     i++;
                   }
-
-                  dispatch({
-                    type: "SET_ADJUDICATION_DECISION",
-                    value: defaultValues.adjudicationDecision,
-                  });
 
                   dispatch({
                     type: "SET_IS_ADDING_PRESCRIPTIONS",
@@ -1973,7 +2007,6 @@ function PrescriptionController() {
 
 function WorkSpace() {
   const { workName } = Route.useParams();
-  const defaultValues = useSettingsStore((state) => state.defaultValues);
   const { scannerDeviceIndex } = Route.useSearch();
   const setPrescriptionName = usePrescriptionStore(
     (state) => state.setPrescriptionName,
@@ -2126,11 +2159,6 @@ function WorkSpace() {
                     ...prescription,
                     status: i === 0 ? "reviewed" : "notReviewed",
                   },
-                });
-
-                dispatch({
-                  type: "SET_ADJUDICATION_DECISION",
-                  value: defaultValues.adjudicationDecision,
                 });
 
                 if (i === 0) {
