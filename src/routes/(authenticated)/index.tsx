@@ -86,10 +86,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
 import { Link } from "@tanstack/react-router";
-import { downloadWork } from "@/api/agent";
-import { AgentError } from "@/api/errors";
-import { error, info } from "@tauri-apps/plugin-log";
-import { usePendingOverlay } from "@/components/pending-overlay";
+import { info } from "@tauri-apps/plugin-log";
 import { scannerDeviceType, useScanner } from "@/hooks/use-scanner";
 import { v4 as uuidv4 } from "uuid";
 import {
@@ -102,8 +99,7 @@ import * as FileSystem from "@/api/file-system";
 import { useAuthStore } from "@/store/auth-store";
 import { authFetch, raiseForStatus } from "@/api";
 import { VITE_DOCTOR_HOST } from "@/utils/env";
-import { Checkbox } from "@/components/ui/checkbox";
-import { useSettingsStore } from "@/store/settings-store";
+import InboundLoader from "@/components/inbound-loader";
 
 export const Route = createFileRoute("/(authenticated)/")({
   component: Page,
@@ -611,23 +607,11 @@ function WorkItemAdder() {
 }
 
 export default function Page() {
-  const { dispatch } = usePendingOverlay();
   const navigate = useNavigate();
   const { scanner } = useScanner();
   const [devices, setDevices] = useState<Device[]>([]);
   const user = useAuthStore((state) => state.user);
   const [uploadingDoctor, setUploadingDoctor] = useState(false);
-  const defaultDeleteInbound = useSettingsStore(
-    (store) => store.defaultValues.deleteInbound,
-  );
-
-  const [inboundCount, setInboundCount] = useState(1);
-  const [deleteInbound, setDeleteInbound] = useState(defaultDeleteInbound);
-  const deleteInboundId = useId();
-
-  useEffect(() => {
-    setDeleteInbound(defaultDeleteInbound);
-  }, [defaultDeleteInbound]);
 
   useEffect(() => {
     (async () => {
@@ -650,41 +634,6 @@ export default function Page() {
       params: { workName },
       search: { scannerDeviceIndex: deviceIndex },
     });
-  }
-
-  async function loadInbound(all: boolean) {
-    let count: number | undefined;
-    if (!all) {
-      count = inboundCount;
-    }
-
-    dispatch({ type: "setShowPendingOverlay", value: true });
-
-    try {
-      const workName = await downloadWork({
-        inboundCount: count,
-        deleteInbound,
-      });
-
-      toast.success(`Inbound prescriptions has been loaded successfully.`);
-      await navigate({
-        to: "/workspace/$workName",
-        params: { workName },
-      });
-    } catch (e) {
-      if (e instanceof AgentError) {
-        toast.error(e.message);
-        throw e;
-      }
-      toast.error(`Something went wrong while loading inbound prescriptions.`);
-      error(`Downloading inbound prescriptions failed: ${e}`);
-      throw e;
-    } finally {
-      dispatch({
-        type: "setShowPendingOverlay",
-        value: false,
-      });
-    }
   }
 
   return (
@@ -782,58 +731,14 @@ export default function Page() {
               </DropdownMenuContent>
             </DropdownMenu>
 
-            <Popover
-              onOpenChange={(open) =>
-                !open && setDeleteInbound(defaultDeleteInbound)
-              }
-            >
-              <PopoverTrigger asChild>
-                <Button variant="outline">
-                  <FolderUp />
-                  Load Inbound Prescriptions
-                  <ChevronDown />
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="flex flex-col justify-center gap-6">
-                <div className="flex gap-2">
-                  <Label htmlFor={deleteInboundId}>Delete Inbound</Label>
-                  <Checkbox
-                    id={deleteInboundId}
-                    checked={deleteInbound}
-                    onCheckedChange={(value) => setDeleteInbound(!!value)}
-                  />
-                </div>
+            <InboundLoader onLoaded={(workName) => navigate({ to: `/workspace/$workName`, params: { workName } })}>
+              <Button variant="outline">
+                <FolderUp />
+                Load Inbound Prescriptions
+                <ChevronDown />
+              </Button>
+            </InboundLoader>
 
-                <div className="flex flex-col gap-2">
-                  <Label>Number of Prescriptions</Label>
-                  <Input
-                    min="1"
-                    type="number"
-                    value={inboundCount.toString()}
-                    onInput={(e) => {
-                      if (e.currentTarget.value === "") {
-                        e.currentTarget.value = "1";
-                      }
-
-                      let value = Math.floor(e.currentTarget.valueAsNumber);
-                      if (value < 1) {
-                        value = 1;
-                      }
-                      setInboundCount(value);
-                    }}
-                  />
-                </div>
-
-                <div className="flex flex-col gap-2">
-                  <Button onClick={async () => await loadInbound(false)}>
-                    {inboundCount} Prescriptions
-                  </Button>
-                  <Button onClick={async () => await loadInbound(true)}>
-                    All Prescriptions
-                  </Button>
-                </div>
-              </PopoverContent>
-            </Popover>
             <WorkItemAdder />
           </div>
         </div>

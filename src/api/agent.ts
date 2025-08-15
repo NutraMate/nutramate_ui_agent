@@ -7,6 +7,7 @@ import { info } from "@tauri-apps/plugin-log";
 const INTERRUPTED_ERROR_CODE = -1;
 
 interface DownloadWorkOptions {
+  workName?: string;
   inboundCount?: number;
   deleteInbound?: boolean;
 }
@@ -17,10 +18,14 @@ interface DownloadWorkOptions {
  * @param options - The options for the download
  * @throws If the agent process fails to download the work.
  *
- * @returns The name of the newly created work by the agent
+ * @returns The name of the work that agent worked on
  */
 export async function downloadWork(options?: DownloadWorkOptions) {
-  const { inboundCount = null, deleteInbound = false } = options ?? {};
+  const {
+    workName = null,
+    inboundCount = null,
+    deleteInbound = false,
+  } = options ?? {};
 
   const storagePath = await getStoragePath();
 
@@ -31,6 +36,10 @@ export async function downloadWork(options?: DownloadWorkOptions) {
     "--work",
     storagePath,
   ];
+
+  if (workName !== null) {
+    args.push("--work-id", workName);
+  }
 
   if (inboundCount !== null) {
     args.push("--inbound-count", inboundCount.toString());
@@ -52,11 +61,15 @@ export async function downloadWork(options?: DownloadWorkOptions) {
   if (output.code !== 0) {
     throw new AgentError(
       lastLine.split(":").pop() ?? lastLine,
-      output.code || INTERRUPTED_ERROR_CODE,
+      output.code || INTERRUPTED_ERROR_CODE
     );
   }
 
-  return lastLine;
+  if (workName === null) {
+    return lastLine;
+  }
+
+  return workName;
 }
 
 /**

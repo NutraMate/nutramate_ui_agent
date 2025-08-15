@@ -62,6 +62,7 @@ import {
   Eye,
   EyeClosed,
   FileUp,
+  FolderUp,
   Loader2,
   type LucideIcon,
   Pill,
@@ -123,6 +124,7 @@ import Dynamsoft from "dwt";
 import type { Device } from "dwt/dist/types/WebTwain.Acquire";
 import { usePrescriptionStore } from "@/store/prescription-store";
 import { useSettingsStore } from "@/store/settings-store";
+import InboundLoader from "@/components/inbound-loader";
 
 type WorkspaceSearch = {
   scannerDeviceIndex?: number;
@@ -463,6 +465,7 @@ const PageContext = createContext<{
   prescription: Prescription | null;
   medicine: Medicine | null;
   dispatch: Dispatch<Action>;
+  load: () => Promise<void>;
   save: (prescription: Prescription) => Promise<void>;
   scan: (device: Device | number) => Promise<void>;
 } | null>(null);
@@ -494,6 +497,36 @@ function PageProvider({ children }: { children: React.ReactNode }) {
       state.currentMedicineIndex,
     ],
   );
+
+  const load = useCallback(async () => {
+    dispatch({ type: "SET_IS_LOADING_PRESCRIPTIONS", value: true });
+    
+    try {
+      let isShowingSkeleton = true;
+      for await (const prescription of loadPrescriptions(workName)) {
+        dispatch({
+          type: "ADD",
+          prescription,
+        });
+
+        dispatch({
+          type: "SET_ADJUDICATION_DECISION",
+          value: prescription["Adjudication-Decision"],
+        });
+
+        if (isShowingSkeleton) {
+          dispatch({ type: "SET_SHOW_SKELETON", value: false });
+          isShowingSkeleton = false;
+        }
+      }
+    } catch (e) {
+      error(`Failed to load prescriptions: ${e}`);
+      console.error(e);
+      toast.error("Something went wrong while loading prescriptions.");
+    } finally {
+      dispatch({ type: "SET_IS_LOADING_PRESCRIPTIONS", value: false });
+    }
+  }, [workName]);
 
   const save = useCallback(
     async (prescription: Prescription) => {
@@ -617,6 +650,7 @@ function PageProvider({ children }: { children: React.ReactNode }) {
         dispatch,
         prescription,
         medicine,
+        load,
         save,
         scan,
       }}
@@ -679,7 +713,8 @@ interface PrescriptionAdderProps {
 }
 
 function PrescriptionAdder({ onFiles }: PrescriptionAdderProps) {
-  const { state, scan } = usePage();
+  const { workName } = Route.useParams();
+  const { state, dispatch, load, scan, save } = usePage();
   const { scanner } = useScanner();
 
   const [devices, setDevices] = useState<Device[]>([]);
@@ -693,30 +728,55 @@ function PrescriptionAdder({ onFiles }: PrescriptionAdderProps) {
   return (
     <div className="flex h-full w-full flex-col gap-2">
       <PrescriptionUploader onFiles={onFiles} />
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button
-            variant="secondary"
-            disabled={!scanner || state.isScanningPrescriptions}
-          >
-            <Printer />
-            Scan Prescriptions
+      <div className="flex w-full gap-2">
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="secondary"
+              disabled={!scanner || state.isScanningPrescriptions}
+            >
+              <Printer />
+              Scan Prescriptions
+              <ChevronDown />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent>
+            <DropdownMenuLabel>Select Scanner</DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            {devices.map((device) => (
+              <DropdownMenuItem
+                key={device.displayName}
+                onClick={() => scan(device)}
+              >
+                {device.displayName}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <InboundLoader workName={workName} onBeforeLoad={async () => {
+          if (state.prescriptions.length === 0) {
+            return;
+          }
+
+          const promise = Promise.all(state.prescriptions.map((prescription) => save(prescription)));
+
+          toast.promise(promise, {
+            loading: "Saving Prescriptions...",
+            error: "Something went wrong while saving prescriptions. Please try again later.",
+          })
+          await promise;
+        }} onLoaded={async () => {
+          dispatch({ type: "RESET" });
+          toast.success("Inbound prescriptions has been loaded successfully.");
+          await load();
+        }}>
+          <Button variant="secondary">
+            <FolderUp />
+            Load Inbound Prescriptions
             <ChevronDown />
           </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent>
-          <DropdownMenuLabel>Select Scanner</DropdownMenuLabel>
-          <DropdownMenuSeparator />
-          {devices.map((device) => (
-            <DropdownMenuItem
-              key={device.displayName}
-              onClick={() => scan(device)}
-            >
-              {device.displayName}
-            </DropdownMenuItem>
-          ))}
-        </DropdownMenuContent>
-      </DropdownMenu>
+        </InboundLoader>
+      </div>
     </div>
   );
 }
@@ -1910,7 +1970,7 @@ function WorkSpace() {
     (state) => state.setPrescriptionName,
   );
 
-  const { state, prescription, dispatch, save, scan } = usePage();
+  const { state, prescription, dispatch, load, save, scan } = usePage();
   const prescriptionsRef = useRef<Prescription[]>(state.prescriptions);
   const [isSaveDialogOpen, setIsSaveDialogOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -1960,35 +2020,13 @@ function WorkSpace() {
     };
   }, [save]);
 
-  // load prescriptions or start scanning
   // biome-ignore lint/correctness/useExhaustiveDependencies: only run at initial render
   useEffect(() => {
     let isCancelled = false;
     dispatch({ type: "SET_IS_LOADING_PRESCRIPTIONS", value: true });
 
     (async () => {
-      let isShowingSkeleton = true;
-      for await (const prescription of loadPrescriptions(workName)) {
-        if (isCancelled) {
-          return;
-        }
-
-        dispatch({
-          type: "ADD",
-          prescription,
-        });
-
-        dispatch({
-          type: "SET_ADJUDICATION_DECISION",
-          value: prescription["Adjudication-Decision"],
-        });
-
-        if (isShowingSkeleton) {
-          dispatch({ type: "SET_SHOW_SKELETON", value: false });
-          isShowingSkeleton = false;
-        }
-      }
-      dispatch({ type: "SET_IS_LOADING_PRESCRIPTIONS", value: false });
+      await load();
 
       if (isCancelled || scannerDeviceIndex === undefined) {
         return;
