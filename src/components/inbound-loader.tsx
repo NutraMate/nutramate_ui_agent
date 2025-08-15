@@ -18,7 +18,12 @@ interface InboundLoaderProps {
   children: ReactNode;
 }
 
-export default function InboundLoader({ workName, onBeforeLoad, onLoaded, children }: InboundLoaderProps) {
+export default function InboundLoader({
+  workName,
+  onBeforeLoad,
+  onLoaded,
+  children,
+}: InboundLoaderProps) {
   const { dispatch } = usePendingOverlay();
   const defaultDeleteInbound = useSettingsStore(
     (state) => state.defaultValues.deleteInbound,

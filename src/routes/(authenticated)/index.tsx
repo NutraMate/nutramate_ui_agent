@@ -731,7 +731,11 @@ export default function Page() {
               </DropdownMenuContent>
             </DropdownMenu>
 
-            <InboundLoader onLoaded={(workName) => navigate({ to: `/workspace/$workName`, params: { workName } })}>
+            <InboundLoader
+              onLoaded={(workName) =>
+                navigate({ to: `/workspace/$workName`, params: { workName } })
+              }
+            >
               <Button variant="outline">
                 <FolderUp />
                 Load Inbound Prescriptions

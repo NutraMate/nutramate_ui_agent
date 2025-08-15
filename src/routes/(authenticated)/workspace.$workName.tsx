@@ -500,7 +500,7 @@ function PageProvider({ children }: { children: React.ReactNode }) {
 
   const load = useCallback(async () => {
     dispatch({ type: "SET_IS_LOADING_PRESCRIPTIONS", value: true });
-    
+
     try {
       let isShowingSkeleton = true;
       for await (const prescription of loadPrescriptions(workName)) {
@@ -753,23 +753,32 @@ function PrescriptionAdder({ onFiles }: PrescriptionAdderProps) {
             ))}
           </DropdownMenuContent>
         </DropdownMenu>
-        <InboundLoader workName={workName} onBeforeLoad={async () => {
-          if (state.prescriptions.length === 0) {
-            return;
-          }
+        <InboundLoader
+          workName={workName}
+          onBeforeLoad={async () => {
+            if (state.prescriptions.length === 0) {
+              return;
+            }
 
-          const promise = Promise.all(state.prescriptions.map((prescription) => save(prescription)));
+            const promise = Promise.all(
+              state.prescriptions.map((prescription) => save(prescription)),
+            );
 
-          toast.promise(promise, {
-            loading: "Saving Prescriptions...",
-            error: "Something went wrong while saving prescriptions. Please try again later.",
-          })
-          await promise;
-        }} onLoaded={async () => {
-          dispatch({ type: "RESET" });
-          toast.success("Inbound prescriptions has been loaded successfully.");
-          await load();
-        }}>
+            toast.promise(promise, {
+              loading: "Saving Prescriptions...",
+              error:
+                "Something went wrong while saving prescriptions. Please try again later.",
+            });
+            await promise;
+          }}
+          onLoaded={async () => {
+            dispatch({ type: "RESET" });
+            toast.success(
+              "Inbound prescriptions has been loaded successfully.",
+            );
+            await load();
+          }}
+        >
           <Button variant="secondary">
             <FolderUp />
             Load Inbound Prescriptions
