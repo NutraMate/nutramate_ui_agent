@@ -25,7 +25,7 @@ import { openPath } from "@tauri-apps/plugin-opener";
 import { exit } from "@tauri-apps/plugin-process";
 import { z } from "zod";
 import { authFetch } from "@/api";
-import { useAuthStore } from "@/store/auth-store";
+import { useAuthStore } from "@/stores/auth-store";
 import { VITE_LICENSE_PROVIDER_HOST } from "@/utils/env";
 
 export const ScannerErrorSchema = z.object({

@@ -27,7 +27,7 @@ import {
 import { useTheme } from "@/components/theme-provider";
 import { useMemo, useState, useEffect, useId } from "react";
 import { Button } from "@/components/ui/button";
-import { useAuthStore } from "@/store/auth-store";
+import { useAuthStore } from "@/stores/auth-store";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -40,7 +40,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 import { Input } from "./ui/input";
 import { Textarea } from "./ui/textarea";
 import { Label } from "./ui/label";
-import { usePrescriptionStore } from "@/store/prescription-store";
+import { usePrescriptionStore } from "@/stores/prescription-store";
 import { send as sendEmail } from "@/api/email";
 import { info } from "@tauri-apps/plugin-log";
 import { toast } from "sonner";
@@ -57,7 +57,7 @@ import {
   AdjudicationDecisionSchema,
   MedicineStatusSchema,
 } from "@/api/storage";
-import { useSettingsStore } from "@/store/settings-store";
+import { useSettingsStore } from "@/stores/settings-store";
 import { Checkbox } from "./ui/checkbox";
 import { RadioGroup, RadioGroupItem } from "./ui/radio-group";
 import { Switch } from "./ui/switch";
@@ -85,11 +85,13 @@ export default function Sidebar() {
   const { isMobile } = useSidebar();
   const {
     oldAdjudication,
-    update: updateSettings,
+    updateOldAdjudication,
     defaultValues,
     updateDefaultValues,
   } = useSettingsStore();
 
+  const fillLaterId = useId();
+  const fillNowId = useId();
   const workNameId = useId();
   const prescriptionNameId = useId();
   const feedbackMessageId = useId();
@@ -203,7 +205,7 @@ export default function Sidebar() {
                     <Switch
                       checked={oldAdjudication}
                       onCheckedChange={(value) =>
-                        updateSettings({ oldAdjudication: value })
+                        updateOldAdjudication(value)
                       }
                     />
                   </div>
@@ -243,7 +245,7 @@ export default function Sidebar() {
                       </SelectContent>
                     </Select>
                   </div>
-                  <RadioGroup
+                  {oldAdjudication && <RadioGroup
                     className="flex gap-8"
                     value={defaultValues.adjudicationDecision}
                     onValueChange={(value) =>
@@ -253,15 +255,19 @@ export default function Sidebar() {
                       })
                     }
                   >
-                    {AdjudicationDecisionSchema.options.map((option) => (
-                      <div key={option} className="flex items-center gap-2">
-                        <RadioGroupItem value={option} id={option} />
-                        <Label className="text-nowrap" htmlFor={option}>
-                          {option}
-                        </Label>
-                      </div>
-                    ))}
-                  </RadioGroup>
+                    <div className="flex items-center gap-2">
+                      <RadioGroupItem value="Fill Later" id={fillLaterId} />
+                      <Label className="text-nowrap" htmlFor={fillLaterId}>
+                        Fill Later
+                      </Label>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <RadioGroupItem value="Fill Now" id={fillNowId} />
+                      <Label className="text-nowrap" htmlFor={fillNowId}>
+                        Fill Now
+                      </Label>
+                    </div>
+                  </RadioGroup>}
                 </PopoverContent>
               </Popover>
             </SidebarMenuItem>

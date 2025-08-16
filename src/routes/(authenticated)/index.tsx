@@ -96,7 +96,7 @@ import {
 } from "@/components/ui/tooltip";
 import type { Device } from "dwt/dist/types/WebTwain.Acquire";
 import * as FileSystem from "@/api/file-system";
-import { useAuthStore } from "@/store/auth-store";
+import { useAuthStore } from "@/stores/auth-store";
 import { authFetch, raiseForStatus } from "@/api";
 import { VITE_DOCTOR_HOST } from "@/utils/env";
 import InboundLoader from "@/components/inbound-loader";

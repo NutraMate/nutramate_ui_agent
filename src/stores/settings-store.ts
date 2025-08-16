@@ -1,6 +1,7 @@
 import {
   MedicineStatusSchema,
   AdjudicationDecisionSchema,
+  AdjudicationDecision,
 } from "@/api/storage";
 import { create } from "zustand";
 import { z } from "zod";
@@ -24,6 +25,7 @@ type SettingsStore = z.infer<typeof SettingsStoreSchema>;
 
 interface SettingState extends SettingsStore {
   load: () => Promise<void>;
+  updateOldAdjudication: (oldAdjudication: boolean) => Promise<void>;
   updateDefaultValues: (updates: Partial<DefaultValues>) => Promise<void>;
   update: (updates: Partial<SettingsStore>) => Promise<void>;
 }
@@ -66,6 +68,20 @@ export const useSettingsStore = create<SettingState>((set, get) => ({
   async updateDefaultValues(updates: Partial<DefaultValues>) {
     await get().update({
       defaultValues: { ...get().defaultValues, ...updates },
+    });
+  },
+
+  async updateOldAdjudication(value: boolean) {
+    const adjudicationDecision: AdjudicationDecision = value
+      ? "Fill Later"
+      : "Finalize Work Order";
+
+    await get().update({
+      oldAdjudication: value,
+      defaultValues: {
+        ...get().defaultValues,
+        adjudicationDecision,
+      },
     });
   },
 

@@ -3,7 +3,7 @@ import { getStoragePath, type Prescription } from "./storage";
 import { Command } from "@tauri-apps/plugin-shell";
 import { join } from "@tauri-apps/api/path";
 import { info } from "@tauri-apps/plugin-log";
-import { useAuthStore } from "@/store/auth-store";
+import { useAuthStore } from "@/stores/auth-store";
 
 const INTERRUPTED_ERROR_CODE = -1;
 
@@ -62,7 +62,7 @@ export async function downloadWork(options?: DownloadWorkOptions) {
   if (output.code !== 0) {
     throw new AgentError(
       lastLine.split(":").pop() ?? lastLine,
-      output.code || INTERRUPTED_ERROR_CODE,
+      output.code || INTERRUPTED_ERROR_CODE
     );
   }
 

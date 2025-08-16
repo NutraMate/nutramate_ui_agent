@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { downloadWork } from "@/api/agent";
-import { useSettingsStore } from "@/store/settings-store";
+import { useSettingsStore } from "@/stores/settings-store";
 import { usePendingOverlay } from "./pending-overlay";
 import { toast } from "sonner";
 import { AgentError } from "@/api/errors";

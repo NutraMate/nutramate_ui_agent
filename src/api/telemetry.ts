@@ -1,6 +1,6 @@
 import { type Prescription, MedicineSchema } from "@/api/extractor";
 import { authFetch, raiseForStatus } from ".";
-import { useAuthStore } from "@/store/auth-store";
+import { useAuthStore } from "@/stores/auth-store";
 import snakecaseKeys from "snakecase-keys";
 import { UnauthorizedError } from "./errors";
 import { VITE_TELEMETRY_HOST } from "@/utils/env";
@@ -21,17 +21,17 @@ export async function send(
   prescriptionName: string,
   extracted: Omit<Prescription, "PDF">,
   modified: Omit<Prescription, "PDF">,
-  agentReturnCode: number,
+  agentReturnCode: number
 ) {
   const user = useAuthStore.getState().user;
   if (!user) {
     throw new UnauthorizedError(
-      "Cannot send telemetry while the user is not logged in.",
+      "Cannot send telemetry while the user is not logged in."
     );
   }
 
   info(
-    `Sending telemetry for prescription '${prescriptionName}' in work '${workName}'...`,
+    `Sending telemetry for prescription '${prescriptionName}' in work '${workName}'...`
   );
 
   const body = {

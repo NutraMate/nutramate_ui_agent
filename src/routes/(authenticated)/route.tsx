@@ -7,7 +7,7 @@ import Sidebar from "@/components/sidebar";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import Updater from "@/components/updater";
 import { ScannerProvider } from "@/hooks/use-scanner";
-import { useAuthStore } from "@/store/auth-store";
+import { useAuthStore } from "@/stores/auth-store";
 import { Outlet, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { error, info } from "@tauri-apps/plugin-log";
 import { useEffect } from "react";

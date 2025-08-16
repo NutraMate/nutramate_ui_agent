@@ -5,7 +5,6 @@ import { send as sendTelemetry } from "@/api/telemetry";
 
 import {
   type AdjudicationDecision,
-  adjudicationDecisionOptions,
   AdjudicationDecisionSchema,
   clearWork,
   deletePrescription,
@@ -122,8 +121,8 @@ import {
 } from "@/hooks/use-scanner";
 import Dynamsoft from "dwt";
 import type { Device } from "dwt/dist/types/WebTwain.Acquire";
-import { usePrescriptionStore } from "@/store/prescription-store";
-import { useSettingsStore } from "@/store/settings-store";
+import { usePrescriptionStore } from "@/stores/prescription-store";
+import { useSettingsStore } from "@/stores/settings-store";
 import InboundLoader from "@/components/inbound-loader";
 
 type WorkspaceSearch = {
@@ -174,7 +173,7 @@ type Action =
 
 const initialState: State = {
   prescriptions: [],
-  adjudicationDecision: adjudicationDecisionOptions[0],
+  adjudicationDecision: AdjudicationDecisionSchema.options[0],
   currentIndex: 0,
   currentMedicineIndex: 0,
   isLoadingPrescriptions: true,
@@ -1449,9 +1448,13 @@ function areRequiredFieldsFilled(prescription: Prescription) {
 }
 
 function AdjudicationDecisionController() {
+  const  { oldAdjudication, defaultValues} = useSettingsStore();
   const { state, dispatch } = usePage();
 
-  if (adjudicationDecisionOptions.length < 2) {
+  const fillLaterId = useId();
+  const fillNowId = useId();
+
+  if (oldAdjudication) {
     return null;
   }
 
@@ -1459,7 +1462,7 @@ function AdjudicationDecisionController() {
     <RadioGroup
       disabled={state.showSkeleton}
       className="flex gap-8"
-      value={state.adjudicationDecision ?? adjudicationDecisionOptions[0]}
+      value={state.adjudicationDecision ?? defaultValues.adjudicationDecision}
       onValueChange={(value) => {
         dispatch({
           type: "SET_ADJUDICATION_DECISION",
@@ -1467,14 +1470,18 @@ function AdjudicationDecisionController() {
         });
       }}
     >
-      {adjudicationDecisionOptions.map((option) => (
-        <div key={option} className="flex items-center gap-2">
-          <RadioGroupItem value={option} id={option} />
-          <Label className="text-nowrap" htmlFor={option}>
-            {option}
-          </Label>
-        </div>
-      ))}
+      <div className="flex items-center gap-2">
+        <RadioGroupItem value="Fill Later" id={fillLaterId} />
+        <Label className="text-nowrap" htmlFor={fillLaterId}>
+          Fill Later
+        </Label>
+      </div>
+      <div className="flex items-center gap-2">
+        <RadioGroupItem value="Fill Now" id={fillNowId} />
+        <Label className="text-nowrap" htmlFor={fillNowId}>
+          Fill Now
+        </Label>
+      </div>
     </RadioGroup>
   );
 }

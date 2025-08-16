@@ -5,7 +5,7 @@ import {
   RateLimitError,
   UnauthorizedError,
 } from "@/api/errors";
-import { useAuthStore } from "@/store/auth-store";
+import { useAuthStore } from "@/stores/auth-store";
 import { error } from "@tauri-apps/plugin-log";
 
 /**
