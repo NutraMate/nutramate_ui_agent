@@ -62,7 +62,7 @@ export async function downloadWork(options?: DownloadWorkOptions) {
   if (output.code !== 0) {
     throw new AgentError(
       lastLine.split(":").pop() ?? lastLine,
-      output.code || INTERRUPTED_ERROR_CODE
+      output.code || INTERRUPTED_ERROR_CODE,
     );
   }
 

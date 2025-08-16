@@ -90,19 +90,19 @@ export const PrescriptionSchema = BasePrescriptionSchema.omit({
     "Patient-Details": PatientSchema.default({}),
     "Medicine-Details": z.array(MedicineSchema).default([]),
     "Adjudication-Decision": AdjudicationDecisionSchema.default(
-      AdjudicationDecisionSchema.options[0]
+      AdjudicationDecisionSchema.options[0],
     ),
     "Image-Path": z.string(),
     startOver: z.boolean().default(true),
     status: PrescriptionStatusSchema.default(
-      PrescriptionStatusSchema.options[0]
+      PrescriptionStatusSchema.options[0],
     ),
     agentError: z.union([z.string(), z.null()]).default(null),
     isModified: z.boolean().default(false),
   })
   .transform(async (obj) => {
     const prescriptionPath = await normalize(
-      await join(obj["Image-Path"], "..")
+      await join(obj["Image-Path"], ".."),
     );
     const name = await basename(prescriptionPath);
 
@@ -131,9 +131,9 @@ export async function getExtraction(prescription: Prescription) {
   return BasePrescriptionSchema.omit({ PDF: true }).parse(
     JSON.parse(
       await FileSystem.readText(
-        await join(prescription.path, PRESCRIPTION_EXTRACTED_FILE_NAME)
-      )
-    )
+        await join(prescription.path, PRESCRIPTION_EXTRACTED_FILE_NAME),
+      ),
+    ),
   );
 }
 
@@ -145,7 +145,7 @@ export async function getExtraction(prescription: Prescription) {
 export async function savePrescription(prescription: Prescription) {
   await FileSystem.writeText(
     await join(prescription.path, PRESCRIPTION_JSON_FILE_NAME),
-    JSON.stringify(prescription, null, 2)
+    JSON.stringify(prescription, null, 2),
   );
 }
 
@@ -166,7 +166,7 @@ export async function deletePrescription(prescription: Prescription) {
  * @yields An async generator that yields each loaded prescription.
  */
 export async function* loadPrescriptions(
-  workName: string
+  workName: string,
 ): AsyncGenerator<Prescription> {
   let prescriptionPaths: string[];
   try {
@@ -175,7 +175,7 @@ export async function* loadPrescriptions(
     });
   } catch (e) {
     throw new Error(
-      `Failed to get prescription paths for work '${workName}': ${e}`
+      `Failed to get prescription paths for work '${workName}': ${e}`,
     );
   }
 
@@ -203,7 +203,7 @@ export async function* loadPrescriptions(
     } catch (e) {
       console.error(e);
       warn(
-        `Parsing prescription '${prescription.name}' for work '${workName}' failed. Using default 'Adjudication-Decision' value.`
+        `Parsing prescription '${prescription.name}' for work '${workName}' failed. Using default 'Adjudication-Decision' value.`,
       );
     }
 
@@ -217,7 +217,7 @@ export async function* loadPrescriptions(
         (medicine, i) => ({
           ...medicine,
           isReviewed: medicine.isReviewed || i === 0,
-        })
+        }),
       ),
     };
     i++;
@@ -290,7 +290,7 @@ export async function archiveWork(name: string): Promise<void> {
   await FileSystem.copy(
     await getWorkPath(name),
     await normalize(await join(await getStoragePath(), "..", "archive", name)),
-    true
+    true,
   );
 }
 
@@ -333,7 +333,7 @@ export async function clearWork(name: string): Promise<void> {
  */
 export async function getPrescriptionPath(
   workName: string,
-  prescriptionName: string
+  prescriptionName: string,
 ) {
   return await join(await getStoragePath(), workName, prescriptionName);
 }
@@ -380,7 +380,7 @@ export interface ExtractPrescriptionOptions {
 export async function extractPrescription(
   file: File,
   workName: string,
-  options?: ExtractPrescriptionOptions
+  options?: ExtractPrescriptionOptions,
 ): Promise<Prescription> {
   info(`Extracting prescription '${file.name}'`);
 
@@ -405,15 +405,15 @@ export async function extractPrescription(
 
     if (e instanceof NotAvailableError) {
       toast.error(
-        "Our server is currently not available. Please try again later."
+        "Our server is currently not available. Please try again later.",
       );
     } else if (e instanceof RateLimitError) {
       toast.error(
-        "You have reached the maximum number of prescriptions per day. Please try again tomorrow."
+        "You have reached the maximum number of prescriptions per day. Please try again tomorrow.",
       );
     } else {
       toast.error(
-        `Something went wrong while extracting prescription '${file.name}'. Please try again later.`
+        `Something went wrong while extracting prescription '${file.name}'. Please try again later.`,
       );
       error(`Prescription extraction failed for '${file.name}': ${e}`);
       console.error(e);
@@ -435,7 +435,7 @@ export async function extractPrescription(
 
     await FileSystem.writeBytes(
       await join(prescriptionPath, file.name),
-      new Uint8Array(await file.arrayBuffer())
+      new Uint8Array(await file.arrayBuffer()),
     );
 
     await FileSystem.writeBytes(imagePath, await decodeBase64(PDF));
@@ -443,7 +443,7 @@ export async function extractPrescription(
 
   await FileSystem.writeText(
     await join(prescriptionPath, PRESCRIPTION_EXTRACTED_FILE_NAME),
-    JSON.stringify(rawPrescriptionWithoutPdf, null, 2)
+    JSON.stringify(rawPrescriptionWithoutPdf, null, 2),
   );
 
   return PrescriptionSchema.parseAsync({
@@ -453,7 +453,7 @@ export async function extractPrescription(
       (m, i) => ({
         ...m,
         isReviewed: i === 0,
-      })
+      }),
     ),
   });
 }

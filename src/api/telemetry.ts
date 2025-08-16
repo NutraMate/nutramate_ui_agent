@@ -21,17 +21,17 @@ export async function send(
   prescriptionName: string,
   extracted: Omit<Prescription, "PDF">,
   modified: Omit<Prescription, "PDF">,
-  agentReturnCode: number
+  agentReturnCode: number,
 ) {
   const user = useAuthStore.getState().user;
   if (!user) {
     throw new UnauthorizedError(
-      "Cannot send telemetry while the user is not logged in."
+      "Cannot send telemetry while the user is not logged in.",
     );
   }
 
   info(
-    `Sending telemetry for prescription '${prescriptionName}' in work '${workName}'...`
+    `Sending telemetry for prescription '${prescriptionName}' in work '${workName}'...`,
   );
 
   const body = {

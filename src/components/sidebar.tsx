@@ -204,9 +204,7 @@ export default function Sidebar() {
                     <span className="text-nowrap">Old Adjudication</span>
                     <Switch
                       checked={oldAdjudication}
-                      onCheckedChange={(value) =>
-                        updateOldAdjudication(value)
-                      }
+                      onCheckedChange={(value) => updateOldAdjudication(value)}
                     />
                   </div>
 
@@ -245,29 +243,31 @@ export default function Sidebar() {
                       </SelectContent>
                     </Select>
                   </div>
-                  {oldAdjudication && <RadioGroup
-                    className="flex gap-8"
-                    value={defaultValues.adjudicationDecision}
-                    onValueChange={(value) =>
-                      updateDefaultValues({
-                        adjudicationDecision:
-                          AdjudicationDecisionSchema.parse(value),
-                      })
-                    }
-                  >
-                    <div className="flex items-center gap-2">
-                      <RadioGroupItem value="Fill Later" id={fillLaterId} />
-                      <Label className="text-nowrap" htmlFor={fillLaterId}>
-                        Fill Later
-                      </Label>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <RadioGroupItem value="Fill Now" id={fillNowId} />
-                      <Label className="text-nowrap" htmlFor={fillNowId}>
-                        Fill Now
-                      </Label>
-                    </div>
-                  </RadioGroup>}
+                  {oldAdjudication && (
+                    <RadioGroup
+                      className="flex gap-8"
+                      value={defaultValues.adjudicationDecision}
+                      onValueChange={(value) =>
+                        updateDefaultValues({
+                          adjudicationDecision:
+                            AdjudicationDecisionSchema.parse(value),
+                        })
+                      }
+                    >
+                      <div className="flex items-center gap-2">
+                        <RadioGroupItem value="Fill Later" id={fillLaterId} />
+                        <Label className="text-nowrap" htmlFor={fillLaterId}>
+                          Fill Later
+                        </Label>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <RadioGroupItem value="Fill Now" id={fillNowId} />
+                        <Label className="text-nowrap" htmlFor={fillNowId}>
+                          Fill Now
+                        </Label>
+                      </div>
+                    </RadioGroup>
+                  )}
                 </PopoverContent>
               </Popover>
             </SidebarMenuItem>

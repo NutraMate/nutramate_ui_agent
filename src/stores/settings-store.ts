@@ -1,7 +1,7 @@
 import {
   MedicineStatusSchema,
   AdjudicationDecisionSchema,
-  AdjudicationDecision,
+  type AdjudicationDecision,
 } from "@/api/storage";
 import { create } from "zustand";
 import { z } from "zod";

@@ -1448,7 +1448,7 @@ function areRequiredFieldsFilled(prescription: Prescription) {
 }
 
 function AdjudicationDecisionController() {
-  const  { oldAdjudication, defaultValues} = useSettingsStore();
+  const { oldAdjudication, defaultValues } = useSettingsStore();
   const { state, dispatch } = usePage();
 
   const fillLaterId = useId();
