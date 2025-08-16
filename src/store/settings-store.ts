@@ -16,6 +16,7 @@ const DefaultValuesSchema = z.object({
 type DefaultValues = z.infer<typeof DefaultValuesSchema>;
 
 const SettingsStoreSchema = z.object({
+  oldAdjudication: z.boolean(),
   defaultValues: DefaultValuesSchema,
 });
 
@@ -37,6 +38,7 @@ async function getStore() {
 }
 
 export const useSettingsStore = create<SettingState>((set, get) => ({
+  oldAdjudication: false,
   defaultValues: {
     deleteInbound: false,
     medicineStatus: MedicineStatusSchema.options[0],

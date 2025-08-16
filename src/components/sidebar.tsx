@@ -60,6 +60,7 @@ import {
 import { useSettingsStore } from "@/store/settings-store";
 import { Checkbox } from "./ui/checkbox";
 import { RadioGroup, RadioGroupItem } from "./ui/radio-group";
+import { Switch } from "./ui/switch";
 
 export function SidebarTrigger() {
   const { toggleSidebar, open } = useSidebar();
@@ -82,7 +83,12 @@ export default function Sidebar() {
   const logout = useAuthStore((state) => state.logout);
   const { workName, prescriptionName } = usePrescriptionStore();
   const { isMobile } = useSidebar();
-  const { defaultValues, updateDefaultValues } = useSettingsStore();
+  const {
+    oldAdjudication,
+    update: updateSettings,
+    defaultValues,
+    updateDefaultValues,
+  } = useSettingsStore();
 
   const workNameId = useId();
   const prescriptionNameId = useId();
@@ -187,6 +193,21 @@ export default function Sidebar() {
                   </SidebarMenuButton>
                 </PopoverTrigger>
                 <PopoverContent className="flex w-full flex-col gap-4">
+                  <div>
+                    <span>Configurations</span>
+                    <Separator />
+                  </div>
+
+                  <div className="mb-2 flex items-center gap-2">
+                    <span className="text-nowrap">Old Adjudication</span>
+                    <Switch
+                      checked={oldAdjudication}
+                      onCheckedChange={(value) =>
+                        updateSettings({ oldAdjudication: value })
+                      }
+                    />
+                  </div>
+
                   <div>
                     <span>Default Values</span>
                     <Separator />
