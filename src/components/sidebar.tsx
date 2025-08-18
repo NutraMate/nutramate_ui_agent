@@ -7,10 +7,8 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
-  SidebarHeader,
   useSidebar,
 } from "@/components/ui/sidebar";
-import logo from "@/assets/logo-icon.webp";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
 import {
@@ -167,9 +165,6 @@ export default function Sidebar() {
 
   return (
     <ShadcnSidebar collapsible="icon">
-      <SidebarHeader>
-        <img src={logo} alt="NutraMate Logo Icon" />
-      </SidebarHeader>
       <SidebarContent>
         <SidebarGroup>
           <SidebarGroupLabel>Navigation</SidebarGroupLabel>
