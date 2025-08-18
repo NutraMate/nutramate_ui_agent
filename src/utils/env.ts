@@ -58,3 +58,11 @@ if (VITE_FEEDBACK_EMAIL_ADDRESS === undefined) {
   error("Missing VITE_FEEDBACK_EMAIL_ADDRESS environment variable.");
   exit(1);
 }
+
+export const VITE_WEB_TWAIN_LICENSE_KEY: string = import.meta.env
+  .VITE_WEB_TWAIN_LICENSE_KEY;
+
+if (VITE_WEB_TWAIN_LICENSE_KEY === undefined) {
+  error("Missing VITE_WEB_TWAIN_LICENSE_KEY environment variable.");
+  exit(1);
+}

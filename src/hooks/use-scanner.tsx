@@ -9,24 +9,14 @@ import {
 } from "react";
 import Dynamsoft from "dwt";
 import type { WebTwain } from "dwt/dist/types/WebTwain";
-import { error } from "@tauri-apps/plugin-log";
-import { join, resourceDir } from "@tauri-apps/api/path";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import { Button } from "@/components/ui/button";
-import { openPath } from "@tauri-apps/plugin-opener";
-import { exit } from "@tauri-apps/plugin-process";
+import { warn, error, info } from "@tauri-apps/plugin-log";
 import { z } from "zod";
 import { authFetch } from "@/api";
 import { useAuthStore } from "@/stores/auth-store";
-import { VITE_LICENSE_PROVIDER_HOST } from "@/utils/env";
+import {
+  VITE_LICENSE_PROVIDER_HOST,
+  VITE_WEB_TWAIN_LICENSE_KEY,
+} from "@/utils/env";
 
 export const ScannerErrorSchema = z.object({
   code: z.number(),
@@ -46,6 +36,12 @@ const ScannerContext = createContext<{
 } | null>(null);
 
 async function getLicenseKey() {
+  if (import.meta.env.DEV) {
+    info("Using trial license key for web twain");
+    console.info("Using trial license key for web twain");
+    return VITE_WEB_TWAIN_LICENSE_KEY;
+  }
+
   const response = await authFetch(
     new URL("/license/web-twain", new URL(VITE_LICENSE_PROVIDER_HOST)),
   );
@@ -64,7 +60,6 @@ export function ScannerProvider({ children }: { children: React.ReactNode }) {
   const containerId = useId();
   const [scanner, setScanner] = useState<WebTwain | null>(null);
   const container = useRef<HTMLDivElement>(null);
-  const [isAlertOpen, setIsAlertOpen] = useState(false);
 
   let isCancelled = false;
 
@@ -74,10 +69,8 @@ export function ScannerProvider({ children }: { children: React.ReactNode }) {
     }
 
     async function onNotFound() {
-      error("Dynamsoft Service not installed");
-      console.error("Dynamsoft Service not installed");
-
-      setIsAlertOpen(true);
+      warn("Dynamsoft Service not installed");
+      console.warn("Dynamsoft Service not installed");
     }
 
     Dynamsoft.OnWebTwainNotFoundOnWindowsCallback = onNotFound;
@@ -107,6 +100,7 @@ export function ScannerProvider({ children }: { children: React.ReactNode }) {
       } catch (e) {
         console.error(e);
         error(`Failed to fetch Web TWAIN license key: ${JSON.stringify(e)}`);
+        return;
       }
 
       try {
@@ -139,34 +133,6 @@ export function ScannerProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <ScannerContext.Provider value={{ scanner, viewer: container }}>
-      <AlertDialog open={isAlertOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Dynamsoft Service Not Installed</AlertDialogTitle>
-          </AlertDialogHeader>
-          <AlertDialogDescription>
-            Dynamsoft Service is required for scanner functionality. Please
-            install it and restart the application.
-          </AlertDialogDescription>
-          <AlertDialogFooter>
-            <AlertDialogAction asChild>
-              <Button
-                onClick={async () => {
-                  setIsAlertOpen(false);
-
-                  const resourceDirPath = await resourceDir();
-                  const distPath = await join(resourceDirPath, "dist");
-                  await openPath(distPath);
-
-                  await exit(0);
-                }}
-              >
-                OK
-              </Button>
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
       <div className="hidden" id={containerId} ref={container} />
       {children}
     </ScannerContext.Provider>

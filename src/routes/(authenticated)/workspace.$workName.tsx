@@ -1681,24 +1681,22 @@ function SubmitController() {
         />
         <Tooltip>
           <TooltipTrigger asChild>
-            <span>
-              <Button
-                disabled={
-                  state.showSkeleton || !!disabledReasons?.[state.currentIndex]
+            <Button
+              disabled={
+                state.showSkeleton || !!disabledReasons?.[state.currentIndex]
+              }
+              onClick={async () => {
+                if (prescription === null) {
+                  throw new Error(
+                    "Cannot submit when the first prescription is loading.",
+                  );
                 }
-                onClick={async () => {
-                  if (prescription === null) {
-                    throw new Error(
-                      "Cannot submit when the first prescription is loading.",
-                    );
-                  }
-                  await submit(state.currentIndex);
-                }}
-              >
-                <FileUp />
-                Submit
-              </Button>
-            </span>
+                await submit(state.currentIndex);
+              }}
+            >
+              <FileUp />
+              Submit
+            </Button>
           </TooltipTrigger>
           {prescription && disabledReasons?.[state.currentIndex] && (
             <TooltipContent>
