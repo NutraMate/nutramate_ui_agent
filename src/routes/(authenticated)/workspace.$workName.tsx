@@ -575,11 +575,14 @@ function PageProvider({ children }: { children: React.ReactNode }) {
         throw new Error("Cannot scan when the scanner is not initialized.");
       }
 
+      const toastScanId = toast.loading("Scanning prescriptions...");
+
       if (state.prescriptions.length === 0) {
         dispatch({ type: "SET_SHOW_SKELETON", value: true });
       }
       dispatch({ type: "SET_IS_SCANNING_PRESCRIPTIONS", value: true });
 
+      let numImages = 0;
       try {
         scanner.RemoveAllImages();
 
@@ -596,16 +599,50 @@ function PageProvider({ children }: { children: React.ReactNode }) {
           IfDuplexEnabled: false,
         });
 
-        const numImages = scanner.HowManyImagesInBuffer;
+        numImages = scanner.HowManyImagesInBuffer;
         info(`Number of scanned images: ${numImages}`);
 
         if (numImages === 0) {
           toast.warning(
             "There were no papers in the scanner's automatic document feeder.",
+            { id: toastScanId },
           );
           return;
         }
 
+        toast.dismiss(toastScanId);
+      } catch (e) {
+        try {
+          const err = ScannerErrorSchema.parse(e);
+          switch (err.code) {
+            case -1020:
+              toast.error(
+                "Paper jam detected in the selected scanner. Please clear the jam and try again",
+                { id: toastScanId },
+              );
+              break;
+            case -1023:
+              toast.error("The selected scanner is offline. Is it turned on?", {
+                id: toastScanId,
+              });
+              break;
+            default:
+              toast.error(err.message, { id: toastScanId });
+              break;
+          }
+        } catch (e) {
+          toast.error(`Something went wrong while scanning prescriptions`, {
+            id: toastScanId,
+          });
+          throw e;
+        }
+
+        throw e;
+      }
+
+      const toastExtractId = toast.loading("Extracting prescriptions...");
+
+      try {
         for (let i = 0; i < numImages; i++) {
           info(`Converting scanned image ${i} to blob...`);
           const imageBlob: Blob = await new Promise((resolve, reject) => {
@@ -640,28 +677,8 @@ function PageProvider({ children }: { children: React.ReactNode }) {
           });
           dispatch({ type: "SET_SHOW_SKELETON", value: false });
         }
-      } catch (e) {
-        error(`Error while scanning prescriptions: ${JSON.stringify(e)}`);
-        console.error(e);
 
-        try {
-          const err = ScannerErrorSchema.parse(e);
-          switch (err.code) {
-            case -1020:
-              toast.error(
-                "Paper jam detected in the selected scanner. Please clear the jam and try again",
-              );
-              break;
-            case -1023:
-              toast.error("The selected scanner is offline. Is it turned on?");
-              break;
-            default:
-              toast.error(err.message);
-              break;
-          }
-        } catch {
-          toast.error(`Something went wrong while scanning prescriptions`);
-        }
+        toast.dismiss(toastExtractId);
       } finally {
         scanner.RemoveAllImages();
         dispatch({ type: "SET_SHOW_SKELETON", value: false });
@@ -758,7 +775,20 @@ function PrescriptionAdder({ onFiles }: PrescriptionAdderProps) {
 
   return (
     <div className="flex h-full w-full flex-col gap-2">
-      <PrescriptionUploader onFiles={onFiles} />
+      <PrescriptionUploader
+        onFiles={async (files) => {
+          const toastId = toast.loading("Extracting prescriptions...");
+          try {
+            await onFiles(files);
+          } catch (e) {
+            toast.error(
+              "Something went wrong while extracting prescriptions. Please try again.",
+            );
+            throw e;
+          }
+          toast.dismiss(toastId);
+        }}
+      />
       <div className="flex w-full gap-2">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -1840,18 +1870,21 @@ function PrescriptionController() {
               onFiles={async (files) => {
                 dispatch({ type: "SET_IS_ADDING_PRESCRIPTIONS", value: true });
 
-                for (const file of files) {
-                  const prescription = await extractPrescription(
-                    file,
-                    workName,
-                  );
+                try {
+                  for (const file of files) {
+                    const prescription = await extractPrescription(
+                      file,
+                      workName,
+                    );
 
-                  dispatch({ type: "ADD", prescription });
+                    dispatch({ type: "ADD", prescription });
+                  }
+                } finally {
+                  dispatch({
+                    type: "SET_IS_ADDING_PRESCRIPTIONS",
+                    value: false,
+                  });
                 }
-                dispatch({
-                  type: "SET_IS_ADDING_PRESCRIPTIONS",
-                  value: false,
-                });
               }}
             />
           </PopoverContent>
@@ -1875,29 +1908,45 @@ function PrescriptionController() {
                   );
                 }
 
+                const toastId = toast.loading(
+                  `Extracting prescription '${prescription.name}' again...`,
+                );
+
                 dispatch({
                   type: "SET_SHOW_SKELETON",
                   value: true,
                 });
 
-                const bytes = await readBytes(
-                  state.prescriptions[state.currentIndex]["Image-Path"],
-                );
-                const newPrescription = await extractPrescription(
-                  new File([bytes], prescription.name),
-                  workName,
-                  { reExtract: true },
-                );
+                try {
+                  const bytes = await readBytes(
+                    state.prescriptions[state.currentIndex]["Image-Path"],
+                  );
+                  const newPrescription = await extractPrescription(
+                    new File([bytes], prescription.name),
+                    workName,
+                    { reExtract: true },
+                  );
 
-                dispatch({
-                  type: "UPDATE",
-                  prescription: { ...newPrescription, status: "reviewed" },
-                });
+                  dispatch({
+                    type: "UPDATE",
+                    prescription: { ...newPrescription, status: "reviewed" },
+                  });
 
-                dispatch({
-                  type: "SET_SHOW_SKELETON",
-                  value: false,
-                });
+                  toast.dismiss(toastId);
+                } catch (e) {
+                  toast.error(
+                    `Something went wrong while extracting prescription '${prescription.name}' again. Please try again.`,
+                    {
+                      id: toastId,
+                    },
+                  );
+                  throw e;
+                } finally {
+                  dispatch({
+                    type: "SET_SHOW_SKELETON",
+                    value: false,
+                  });
+                }
               }}
             >
               <RotateCcw className="text-inherit" />
@@ -1932,6 +1981,7 @@ function PrescriptionController() {
                         status: i === 0 ? "reviewed" : "notReviewed",
                       };
                     } catch (e) {
+                      error(`Failed to extract all prescriptions again: ${e}`);
                       console.error(e);
                       newPrescription = p;
                     }
@@ -2049,6 +2099,7 @@ function WorkSpace() {
   }, []);
 
   // save prescriptions when leaving the page
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only run at initial render
   useEffect(() => {
     return () => {
       const promises = [];
@@ -2067,7 +2118,7 @@ function WorkSpace() {
         error: "Something went wrong while saving prescriptions.",
       });
     };
-  }, [save]);
+  }, []);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: only run at initial render
   useEffect(() => {
