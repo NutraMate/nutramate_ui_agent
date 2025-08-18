@@ -1454,7 +1454,7 @@ function AdjudicationDecisionController() {
   const fillLaterId = useId();
   const fillNowId = useId();
 
-  if (oldAdjudication) {
+  if (!oldAdjudication) {
     return null;
   }
 

@@ -23,6 +23,7 @@ import {
   Send,
   SendHorizonal,
   Settings2,
+  House,
 } from "lucide-react";
 import { useTheme } from "@/components/theme-provider";
 import { useMemo, useState, useEffect, useId } from "react";
@@ -61,6 +62,7 @@ import { useSettingsStore } from "@/stores/settings-store";
 import { Checkbox } from "./ui/checkbox";
 import { RadioGroup, RadioGroupItem } from "./ui/radio-group";
 import { Switch } from "./ui/switch";
+import { Link } from "@tanstack/react-router";
 
 export function SidebarTrigger() {
   const { toggleSidebar, open } = useSidebar();
@@ -169,6 +171,20 @@ export default function Sidebar() {
         <img src={logo} alt="NutraMate Logo Icon" />
       </SidebarHeader>
       <SidebarContent>
+        <SidebarGroup>
+          <SidebarGroupLabel>Navigation</SidebarGroupLabel>
+          <SidebarMenu>
+            <SidebarMenuItem key="Home">
+              <SidebarMenuButton asChild>
+                <Link to="/">
+                  <House />
+                  Home
+                </Link>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
+        </SidebarGroup>
+
         <SidebarGroup>
           <SidebarGroupLabel>Settings</SidebarGroupLabel>
           <SidebarMenu>
