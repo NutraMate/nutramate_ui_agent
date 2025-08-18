@@ -1844,22 +1844,9 @@ function PrescriptionController() {
   return (
     <div className="flex justify-between gap-2 overflow-x-auto">
       <div className="flex gap-2">
-        <Popover
-          open={
-            state.isAddingPrescriptions || state.isScanningPrescriptions
-              ? false
-              : undefined
-          }
-        >
+        <Popover>
           <PopoverTrigger asChild>
-            <Button
-              disabled={
-                state.showSkeleton ||
-                state.isAddingPrescriptions ||
-                state.isScanningPrescriptions
-              }
-              variant="secondary"
-            >
+            <Button disabled={state.showSkeleton} variant="secondary">
               <Plus />
               Add Prescriptions
               <ChevronDown />
