@@ -1688,22 +1688,24 @@ function SubmitController() {
         />
         <Tooltip>
           <TooltipTrigger asChild>
-            <Button
-              disabled={
-                state.showSkeleton || !!disabledReasons?.[state.currentIndex]
-              }
-              onClick={async () => {
-                if (prescription === null) {
-                  throw new Error(
-                    "Cannot submit when the first prescription is loading.",
-                  );
+            <span>
+              <Button
+                disabled={
+                  state.showSkeleton || !!disabledReasons?.[state.currentIndex]
                 }
-                await submit(state.currentIndex);
-              }}
-            >
-              <FileUp />
-              Submit
-            </Button>
+                onClick={async () => {
+                  if (prescription === null) {
+                    throw new Error(
+                      "Cannot submit when the first prescription is loading.",
+                    );
+                  }
+                  await submit(state.currentIndex);
+                }}
+              >
+                <FileUp />
+                Submit
+              </Button>
+            </span>
           </TooltipTrigger>
           {prescription && disabledReasons?.[state.currentIndex] && (
             <TooltipContent>
@@ -1745,28 +1747,30 @@ function SubmitController() {
             <DropdownMenuContent>
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <DropdownMenuItem
-                    disabled={!!reviewedDisableReason}
-                    onClick={async () => {
-                      for (let i = 0; i < state.prescriptions.length; i++) {
-                        const p = state.prescriptions[i];
-                        if (p.status === "failed" || p.status === "success") {
-                          continue;
-                        }
-                        try {
-                          await submit(i);
-                        } catch (e) {
-                          console.error(e);
-                          if (!continueOnFailure) {
-                            return;
+                  <span>
+                    <DropdownMenuItem
+                      disabled={!!reviewedDisableReason}
+                      onClick={async () => {
+                        for (let i = 0; i < state.prescriptions.length; i++) {
+                          const p = state.prescriptions[i];
+                          if (p.status === "failed" || p.status === "success") {
+                            continue;
+                          }
+                          try {
+                            await submit(i);
+                          } catch (e) {
+                            console.error(e);
+                            if (!continueOnFailure) {
+                              return;
+                            }
                           }
                         }
-                      }
-                    }}
-                  >
-                    <FileUp />
-                    Reviewed
-                  </DropdownMenuItem>
+                      }}
+                    >
+                      <FileUp />
+                      Reviewed
+                    </DropdownMenuItem>
+                  </span>
                 </TooltipTrigger>
                 {reviewedDisableReason && (
                   <TooltipContent>{reviewedDisableReason}</TooltipContent>
@@ -1775,28 +1779,30 @@ function SubmitController() {
 
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <DropdownMenuItem
-                    disabled={!!failedDisabledReason}
-                    onClick={async () => {
-                      for (let i = 0; i < state.prescriptions.length; i++) {
-                        const p = state.prescriptions[i];
-                        if (p.status !== "failed") {
-                          continue;
-                        }
-                        try {
-                          await submit(i);
-                        } catch (e) {
-                          console.error(e);
-                          if (!continueOnFailure) {
-                            return;
+                  <span>
+                    <DropdownMenuItem
+                      disabled={!!failedDisabledReason}
+                      onClick={async () => {
+                        for (let i = 0; i < state.prescriptions.length; i++) {
+                          const p = state.prescriptions[i];
+                          if (p.status !== "failed") {
+                            continue;
+                          }
+                          try {
+                            await submit(i);
+                          } catch (e) {
+                            console.error(e);
+                            if (!continueOnFailure) {
+                              return;
+                            }
                           }
                         }
-                      }
-                    }}
-                  >
-                    <FileUp />
-                    Failed
-                  </DropdownMenuItem>
+                      }}
+                    >
+                      <FileUp />
+                      Failed
+                    </DropdownMenuItem>
+                  </span>
                 </TooltipTrigger>
                 {failedDisabledReason && (
                   <TooltipContent>{failedDisabledReason}</TooltipContent>
