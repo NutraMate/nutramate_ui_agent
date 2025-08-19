@@ -1563,16 +1563,22 @@ function SubmitController() {
     [disabledReasons],
   );
 
-  const notSubmittedDisableReason = useMemo(() => {
-    if (
-      state.prescriptions
-        .map((p) => p.status === "success" || p.status === "failed")
-        .every(Boolean)
-    ) {
-      return "All prescriptions have been submitted.";
+  const reviewedDisableReason = useMemo(() => {
+    const reviewedPrescriptions = state.prescriptions
+      .map((p, i) => ({ ...p, i }))
+      .filter((p) => p.status === "reviewed");
+
+    if (reviewedPrescriptions.length === 0) {
+      return "All reviewed prescriptions have been submitted.";
     }
-    return allDisabledReason;
-  }, [state.prescriptions, allDisabledReason]);
+
+    for (const p of reviewedPrescriptions) {
+      if (disabledReasons[p.i] !== null) {
+        return disabledReasons[p.i];
+      }
+    }
+    return null;
+  }, [state.prescriptions, disabledReasons]);
 
   const failedDisabledReason = useMemo(() => {
     if (state.prescriptions.map((p) => p.status !== "failed").every(Boolean)) {
@@ -1740,7 +1746,7 @@ function SubmitController() {
                 <TooltipTrigger asChild>
                   <span>
                     <DropdownMenuItem
-                      disabled={!!notSubmittedDisableReason}
+                      disabled={!!reviewedDisableReason}
                       onClick={async () => {
                         for (let i = 0; i < state.prescriptions.length; i++) {
                           const p = state.prescriptions[i];
@@ -1759,12 +1765,12 @@ function SubmitController() {
                       }}
                     >
                       <FileUp />
-                      Not Submitted
+                      Reviewed
                     </DropdownMenuItem>
                   </span>
                 </TooltipTrigger>
-                {notSubmittedDisableReason && (
-                  <TooltipContent>{notSubmittedDisableReason}</TooltipContent>
+                {reviewedDisableReason && (
+                  <TooltipContent>{reviewedDisableReason}</TooltipContent>
                 )}
               </Tooltip>
 
@@ -1799,29 +1805,26 @@ function SubmitController() {
                   <TooltipContent>{failedDisabledReason}</TooltipContent>
                 )}
               </Tooltip>
-
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <span>
-                    <DropdownMenuItem
-                      disabled={!!allDisabledReason}
-                      onClick={async () => {
-                        for (let i = 0; i < state.prescriptions.length; i++) {
-                          try {
-                            await submit(i);
-                          } catch (e) {
-                            console.error(e);
-                            if (!continueOnFailure) {
-                              return;
-                            }
+                  <DropdownMenuItem
+                    disabled={!!allDisabledReason}
+                    onClick={async () => {
+                      for (let i = 0; i < state.prescriptions.length; i++) {
+                        try {
+                          await submit(i);
+                        } catch (e) {
+                          console.error(e);
+                          if (!continueOnFailure) {
+                            return;
                           }
                         }
-                      }}
-                    >
-                      <FileUp />
-                      All
-                    </DropdownMenuItem>
-                  </span>
+                      }
+                    }}
+                  >
+                    <FileUp />
+                    All
+                  </DropdownMenuItem>
                 </TooltipTrigger>
                 {allDisabledReason && (
                   <TooltipContent>{allDisabledReason}</TooltipContent>
