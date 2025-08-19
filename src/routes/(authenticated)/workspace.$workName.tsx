@@ -1269,11 +1269,8 @@ function MedicineInput() {
         <div className="">
           <div className="overflow-x-auto bg-green-300/40 p-4 dark:bg-green-700/40">
             <div className="mb-2 flex items-center justify-between gap-10">
-              <div className="flex items-center gap-2">
-                <Pill />
-                <span className="text-nowrap font-bold text-xl">
-                  Rx #{medicine === null ? 0 : state.currentMedicineIndex + 1}
-                </span>
+              <div className="text-nowrap font-bold text-xl">
+                Rx #{medicine === null ? 0 : state.currentMedicineIndex + 1}
               </div>
 
               <div className="col-span-4 flex items-center gap-2">
@@ -1333,7 +1330,7 @@ function MedicineInput() {
                     </DropdownMenuTrigger>
                     <DropdownMenuContent>
                       <DropdownMenuLabel>
-                        Select medicine to delete
+                        Select Medicine to Delete
                       </DropdownMenuLabel>
                       <DropdownMenuSeparator />
                       {prescription === null
