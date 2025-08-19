@@ -111,18 +111,20 @@ export function ScannerProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
-      const scanner = Dynamsoft.DWT.GetWebTwain(containerId);
-      if (!scanner) {
-        console.error(
-          "Failed to get Web TWAIN scanner due to an unknown error",
-        );
-        error("Failed to get Web TWAIN scanner due to an unknown error");
-        Dynamsoft.DWT.Unload();
-        return;
-      }
+      Dynamsoft.DWT.OnWebTwainReady = () => {
+        const scanner = Dynamsoft.DWT.GetWebTwain(containerId);
+        if (!scanner) {
+          console.error(
+            "Failed to get Web TWAIN scanner due to an unknown error",
+          );
+          error("Failed to get Web TWAIN scanner due to an unknown error");
+          Dynamsoft.DWT.Unload();
+          return;
+        }
 
-      scanner.IfShowProgressBar = false;
-      setScanner(scanner);
+        scanner.IfShowProgressBar = false;
+        setScanner(scanner);
+      };
     })();
 
     return () => {
