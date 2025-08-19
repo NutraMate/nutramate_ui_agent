@@ -1023,6 +1023,7 @@ function MedicineTargetInput() {
         <span className="ml-6">Rx Name</span>
         <Input
           placeholder="Rx Name"
+          inputClassName={cn(!medicine?.SubstitutionAllowed && "opacity-50")}
           value={medicine?.BrandName}
           onChange={(e) => update("BrandName", e.target.value)}
         />
@@ -1744,30 +1745,28 @@ function SubmitController() {
             <DropdownMenuContent>
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <span>
-                    <DropdownMenuItem
-                      disabled={!!reviewedDisableReason}
-                      onClick={async () => {
-                        for (let i = 0; i < state.prescriptions.length; i++) {
-                          const p = state.prescriptions[i];
-                          if (p.status === "failed" || p.status === "success") {
-                            continue;
-                          }
-                          try {
-                            await submit(i);
-                          } catch (e) {
-                            console.error(e);
-                            if (!continueOnFailure) {
-                              return;
-                            }
+                  <DropdownMenuItem
+                    disabled={!!reviewedDisableReason}
+                    onClick={async () => {
+                      for (let i = 0; i < state.prescriptions.length; i++) {
+                        const p = state.prescriptions[i];
+                        if (p.status === "failed" || p.status === "success") {
+                          continue;
+                        }
+                        try {
+                          await submit(i);
+                        } catch (e) {
+                          console.error(e);
+                          if (!continueOnFailure) {
+                            return;
                           }
                         }
-                      }}
-                    >
-                      <FileUp />
-                      Reviewed
-                    </DropdownMenuItem>
-                  </span>
+                      }
+                    }}
+                  >
+                    <FileUp />
+                    Reviewed
+                  </DropdownMenuItem>
                 </TooltipTrigger>
                 {reviewedDisableReason && (
                   <TooltipContent>{reviewedDisableReason}</TooltipContent>
@@ -1776,30 +1775,28 @@ function SubmitController() {
 
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <span>
-                    <DropdownMenuItem
-                      disabled={!!failedDisabledReason}
-                      onClick={async () => {
-                        for (let i = 0; i < state.prescriptions.length; i++) {
-                          const p = state.prescriptions[i];
-                          if (p.status !== "failed") {
-                            continue;
-                          }
-                          try {
-                            await submit(i);
-                          } catch (e) {
-                            console.error(e);
-                            if (!continueOnFailure) {
-                              return;
-                            }
+                  <DropdownMenuItem
+                    disabled={!!failedDisabledReason}
+                    onClick={async () => {
+                      for (let i = 0; i < state.prescriptions.length; i++) {
+                        const p = state.prescriptions[i];
+                        if (p.status !== "failed") {
+                          continue;
+                        }
+                        try {
+                          await submit(i);
+                        } catch (e) {
+                          console.error(e);
+                          if (!continueOnFailure) {
+                            return;
                           }
                         }
-                      }}
-                    >
-                      <FileUp />
-                      Failed
-                    </DropdownMenuItem>
-                  </span>
+                      }
+                    }}
+                  >
+                    <FileUp />
+                    Failed
+                  </DropdownMenuItem>
                 </TooltipTrigger>
                 {failedDisabledReason && (
                   <TooltipContent>{failedDisabledReason}</TooltipContent>
