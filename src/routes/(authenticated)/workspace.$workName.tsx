@@ -1023,7 +1023,7 @@ function MedicineTargetInput() {
         <span className="ml-6">Rx Name</span>
         <Input
           placeholder="Rx Name"
-          inputClassName={cn(!medicine?.SubstitutionAllowed && "opacity-50")}
+          inputClassName={cn(medicine?.SubstitutionAllowed && "opacity-50")}
           value={medicine?.BrandName}
           onChange={(e) => update("BrandName", e.target.value)}
         />
