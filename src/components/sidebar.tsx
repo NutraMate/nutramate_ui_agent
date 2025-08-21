@@ -57,7 +57,7 @@ import {
   MedicineStatusSchema,
 } from "@/api/storage";
 import { useSettingsStore } from "@/stores/settings-store";
-import { Checkbox } from "./ui/checkbox";
+import Checkbox from "@/components/checkbox";
 import { RadioGroup, RadioGroupItem } from "./ui/radio-group";
 import { Switch } from "./ui/switch";
 import { Link } from "@tanstack/react-router";
@@ -224,13 +224,14 @@ export default function Sidebar() {
                     <Separator />
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="text-nowrap">Delete Inbound</span>
                     <Checkbox
                       checked={defaultValues.deleteInbound}
                       onCheckedChange={(value) =>
                         updateDefaultValues({ deleteInbound: !!value })
                       }
-                    />
+                    >
+                      Delete Inbound
+                    </Checkbox>
                   </div>
                   <div className="flex items-center gap-2">
                     <span className="text-nowrap">Rx Status</span>

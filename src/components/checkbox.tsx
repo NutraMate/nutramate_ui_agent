@@ -5,30 +5,30 @@ import { cn } from "@/lib/utils";
 
 interface CheckboxProps extends ComponentProps<typeof ShadcnCheckbox> {
   children: ReactNode;
+  checkboxClassName?: string;
 }
 
 export default function Checkbox({
   children,
   className,
+  checkboxClassName,
   ...props
 }: CheckboxProps) {
   const id = useId();
   return (
-    <Label className="flex items-start gap-3 rounded-lg border p-3 hover:bg-accent/50 has-[[aria-checked=true]]:border-primary has-[[aria-checked=true]]:bg-blue-50 dark:has-[[aria-checked=true]]:border-blue-900 dark:has-[[aria-checked=true]]:bg-blue-950">
+    <Label
+      id={id}
+      className={cn(
+        "flex cursor-pointer gap-2 text-nowrap rounded-md border p-2 shadow-xs transition-colors duration-200 hover:bg-accent/50 has-[:disabled]:cursor-not-allowed has-[[aria-checked=true]]:border-primary has-[[aria-checked=true]]:bg-primary/30 has-[:disabled]:opacity-50",
+        className,
+      )}
+    >
       <ShadcnCheckbox
         id={id}
-        className={cn(
-          "data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-white dark:data-[state=checked]:border-blue-700 dark:data-[state=checked]:bg-blue-700",
-          className,
-        )}
+        className={cn("cursor-pointer", checkboxClassName)}
         {...props}
       />
-      <div className="grid gap-1.5 font-normal">
-        <p className="font-medium text-sm leading-none">Enable notifications</p>
-        <p className="text-muted-foreground text-sm">
-          You can enable or disable notifications at any time.
-        </p>
-      </div>
+      {children}
     </Label>
   );
 }

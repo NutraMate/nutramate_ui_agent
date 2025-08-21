@@ -48,7 +48,6 @@ import {
 import ErrorInput from "@/components/error-input";
 import { Skeleton as BaseSkeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import Toggle from "@/components/toggle";
 import { Progress } from "@/components/ui/progress";
 import { exit } from "@tauri-apps/plugin-process";
 import {
@@ -87,7 +86,7 @@ import {
 } from "@/components/ui/resizable";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
-import { Checkbox } from "@/components/ui/checkbox";
+import Checkbox from "@/components/checkbox";
 import {
   Popover,
   PopoverContent,
@@ -1309,14 +1308,14 @@ function MedicineDetailsInput() {
         readOnly
       />
       <div className="col-span-2 ml-3 flex gap-2">
-        <Toggle
+        <Checkbox
           disabled={state.showSkeleton}
           checked={medicine?.Special_Case}
           onClick={() => update("Special_Case", !medicine?.Special_Case)}
         >
           Special Case
-        </Toggle>
-        <Toggle
+        </Checkbox>
+        <Checkbox
           disabled={state.showSkeleton}
           checked={medicine?.Disp_In_Pack_Size}
           onClick={() =>
@@ -1324,7 +1323,7 @@ function MedicineDetailsInput() {
           }
         >
           Pack Size
-        </Toggle>
+        </Checkbox>
       </div>
     </div>
   );
@@ -1386,7 +1385,6 @@ function MedicineInput() {
               </div>
 
               <div className="col-span-4 flex items-center gap-2">
-                <span className="text-nowrap">Substitutions Allowed</span>
                 <Checkbox
                   disabled={!medicine}
                   checked={!!medicine?.SubstitutionAllowed}
@@ -1404,7 +1402,9 @@ function MedicineInput() {
                       },
                     });
                   }}
-                />
+                >
+                  Substitutions Allowed
+                </Checkbox>
               </div>
 
               <div>
@@ -1776,7 +1776,6 @@ function SubmitController() {
   return (
     <div className="flex flex-shrink-0">
       <div className="flex items-center gap-2">
-        <span className="text-nowrap">Start Over</span>
         <Checkbox
           disabled={state.showSkeleton}
           checked={!!prescription?.startOver}
@@ -1794,7 +1793,9 @@ function SubmitController() {
               },
             });
           }}
-        />
+        >
+          Start Over
+        </Checkbox>
         <Tooltip>
           <TooltipTrigger asChild>
             <span>
@@ -1837,12 +1838,13 @@ function SubmitController() {
 
       {state.prescriptions.length > 1 && (
         <div className="ml-8 flex items-center gap-2">
-          <span className="text-nowrap">Continue On Failure</span>
           <Checkbox
             disabled={state.showSkeleton}
             checked={continueOnFailure}
             onCheckedChange={(value) => setContinueOnFailure(!!value)}
-          />
+          >
+            Continue On Failure
+          </Checkbox>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
