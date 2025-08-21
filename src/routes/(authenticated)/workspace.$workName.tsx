@@ -1127,13 +1127,11 @@ function MedicineTargetInput() {
       <div className="grid grid-cols-[auto_1fr_auto_1fr] items-center gap-2">
         <span>Drug Name</span>
         <Input
-          placeholder="Drug Name"
           value={medicine?.GenericName}
           onChange={(e) => update("GenericName", e.target.value)}
         />
         <span className="ml-6">Rx Name</span>
         <Input
-          placeholder="Rx Name"
           inputClassName={cn(medicine?.SubstitutionAllowed && "opacity-50")}
           value={medicine?.BrandName}
           onChange={(e) => update("BrandName", e.target.value)}
@@ -1176,13 +1174,11 @@ function MedicineTargetInput() {
 
         <span>Strength</span>
         <Input
-          placeholder="Strength"
           value={medicine?.Strength}
           onChange={(e) => update("Strength", e.target.value)}
         />
         <span className="text-right">Form</span>
         <Input
-          placeholder="Form"
           value={medicine?.Form}
           onChange={(e) => update("Form", e.target.value)}
         />
@@ -1221,13 +1217,11 @@ function MedicineDetailsInput() {
       <span>Sig</span>
       <Input
         className="col-span-5"
-        placeholder="Sig"
         value={medicine?.["Sig-Instruction"]}
         onChange={(e) => update("Sig-Instruction", e.target.value)}
       />
       <span>Disp Qty</span>
       <Input
-        placeholder="Disp Qty"
         type="number"
         min="0"
         value={medicine?.Quantity.toString()}
@@ -1243,7 +1237,6 @@ function MedicineDetailsInput() {
         <span>Refills</span>
       </div>
       <Input
-        placeholder="Refills"
         type="number"
         min="0"
         value={medicine?.Refills}
@@ -1258,10 +1251,9 @@ function MedicineDetailsInput() {
         <span className="mr-5 font-bold">=</span>
         <span>Auth Qty</span>
       </div>
-      <Input placeholder="Auth Qty" value={authQuantity} readOnly />
+      <Input value={authQuantity} readOnly />
       <span>Days Supply</span>
       <Input
-        placeholder="Days"
         type="number"
         min="0"
         value={medicine?.Days}
@@ -1274,7 +1266,6 @@ function MedicineDetailsInput() {
       />
       <span className="text-right">Route</span>
       <Input
-        placeholder="Route"
         value={medicine?.Route}
         onChange={(e) => update("Route", e.target.value)}
       />
@@ -1289,7 +1280,7 @@ function MedicineDetailsInput() {
           }
         >
           <SelectTrigger className="!bg-background w-full">
-            <SelectValue placeholder="Rx Status" />
+            <SelectValue />
           </SelectTrigger>
           <SelectContent>
             {MedicineStatusSchema.options.map((option) => (
@@ -1303,8 +1294,7 @@ function MedicineDetailsInput() {
       <span>Additional Action</span>
       <Input
         className="col-span-3"
-        placeholder="Additional Action"
-        value={!medicine?.Additional_Action ? " " : medicine.Additional_Action}
+        value={medicine?.Additional_Action}
         readOnly
       />
       <div className="col-span-2 ml-3 flex gap-2">
@@ -1534,7 +1524,7 @@ function PrescriptionNavigator() {
             prescription && prescriptionStatusColor[prescription.status],
           )}
         >
-          <SelectValue placeholder="Select a Prescription" />
+          <SelectValue />
         </SelectTrigger>
         <SelectContent>
           {state.prescriptions.map((prescription, index) => (
