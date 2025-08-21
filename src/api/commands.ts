@@ -78,3 +78,30 @@ export async function detectWindowsVersion(): Promise<Version> {
     throw new Error(`Failed to detect windows version: ${e}`);
   }
 }
+
+export async function pdfNumPages(pdf: Uint8Array): Promise<number> {
+  try {
+    return await invoke<number>("pdf_num_pages", { pdf });
+  } catch (e) {
+    throw new Error(`Failed to get PDF page count: ${e}`);
+  }
+}
+
+/**
+ * Deletes the specified pages from the PDF document and returns the modified PDF document in bytes.
+ *
+ * @param pdf - The PDF document in bytes.
+ * @param indexes - The indexes of the pages to delete.
+ * @returns A promise that resolves to the modified PDF document in bytes.
+ * @throws {Error} If the deletion process fails.
+ */
+export async function pdfDeletePages(
+  pdf: Uint8Array,
+  indexes: number[],
+): Promise<Uint8Array> {
+  try {
+    return await invoke<Uint8Array>("pdf_delete_pages", { pdf, indexes });
+  } catch (e) {
+    throw new Error(`Failed to delete PDF pages: ${e}`);
+  }
+}

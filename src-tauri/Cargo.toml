@@ -28,7 +28,6 @@ serde_yaml = "0"
 tauri-plugin-fs = "2"
 tokio = { version = "1", features = ["full"] }
 anyhow = "1"
-printpdf = "0"
 tempfile = "3"
 thiserror = "2"
 chrono = { version = "0", features = ["serde"] }
@@ -41,6 +40,7 @@ winver = "1.0.0"
 tauri-plugin-shell = "2"
 tauri-plugin-store = "2"
 tauri-plugin-dialog = "2"
+pdfium-render = "0.8.35"
 
 [target.'cfg(windows)'.dependencies]
 windows = "0.61.3"

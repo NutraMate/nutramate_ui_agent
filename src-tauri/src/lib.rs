@@ -1,9 +1,11 @@
 pub mod commands;
 pub mod os;
+pub mod pdf;
 pub mod storage;
 
 use commands::{copy_directory, decode_base64, get_unique_path};
 use os::detect_windows_version;
+use pdf::{pdf_delete_pages, pdf_num_pages};
 use storage::{get_prescription_paths, load_works};
 use tauri::Manager;
 
@@ -39,6 +41,8 @@ pub fn run() {
             load_works,
             decode_base64,
             detect_windows_version,
+            pdf_num_pages,
+            pdf_delete_pages,
         ])
         .run(tauri::generate_context!())
         .expect("error while running application");
