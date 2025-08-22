@@ -1,4 +1,7 @@
 use anyhow::{anyhow, Result};
+use base64::Engine;
+use image::codecs::jpeg::JpegEncoder;
+use image::{ExtendedColorType, ImageEncoder};
 use pdfium_render::prelude::*;
 use tauri::ipc::Response;
 use tauri::path::BaseDirectory;
@@ -30,6 +33,56 @@ pub fn pdf_num_pages(app_handle: AppHandle, pdf: Vec<u8>) -> Result<u32, String>
         .map_err(|e| format!("Failed to load PDF: {}", e))?;
 
     Ok(document.pages().len() as u32)
+}
+
+/// Generates thumbnails for the given PDF document, with each thumbnail
+/// rendered at 612x792 pixels, and encoded as a JPEG image. The
+/// thumbnails are returned as a vector of base64-encoded strings.
+///
+/// # Errors
+///
+/// Returns an error if the PDF document cannot be loaded, or if any
+/// page fails to render or encode as a JPEG image.
+#[tauri::command]
+pub fn pdf_thumbnails(app_handle: AppHandle, pdf: Vec<u8>) -> Result<Vec<String>, String> {
+    let pdfium = get_pdfium(&app_handle).map_err(|e| e.to_string())?;
+
+    let document = pdfium
+        .load_pdf_from_byte_slice(&pdf, None)
+        .map_err(|e| format!("Failed to load PDF: {}", e))?;
+
+    let render_config = PdfRenderConfig::new()
+        .set_target_width(612)
+        .set_target_height(792);
+
+    let thumbnails = document
+        .pages()
+        .iter()
+        .map(|page| {
+            let rgb_image = page
+                .render_with_config(&render_config)
+                .map_err(|e| format!("Failed to render page: {}", e))?
+                .as_image()
+                .into_rgb8();
+
+            let mut buf = Vec::new();
+            {
+                let encoder = JpegEncoder::new(&mut buf);
+                encoder
+                    .write_image(
+                        &rgb_image,
+                        rgb_image.width(),
+                        rgb_image.height(),
+                        ExtendedColorType::Rgb8,
+                    )
+                    .map_err(|e| format!("Failed to encode rendered image as JPEG: {}", e))?;
+            }
+
+            Ok(base64::engine::general_purpose::STANDARD.encode(&buf))
+        })
+        .collect::<Result<Vec<String>, String>>()?;
+
+    Ok(thumbnails)
 }
 
 /// Deletes the specified pages from the PDF document and returns the modified PDF document in bytes.

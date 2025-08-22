@@ -124,7 +124,7 @@ import type { Device } from "dwt/dist/types/WebTwain.Acquire";
 import { usePrescriptionStore } from "@/stores/prescription-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import InboundLoader from "@/components/inbound-loader";
-import { pdfDeletePages, pdfNumPages } from "@/api/commands";
+import { pdfDeletePages, pdfNumPages, pdfThumbnails } from "@/api/commands";
 import {
   Drawer,
   DrawerContent,
@@ -866,9 +866,11 @@ function PdfViewer() {
   const { prescription } = usePage();
 
   const [pdf, setPdf] = useState<Uint8Array | null>(null);
+  const [numPages, setNumPages] = useState(0);
+  const [thumbnailUrls, setThumbnailUrls] = useState<string[]>([]);
+
   const [isEditingPdf, setIsEditingPdf] = useState(false);
 
-  const [numPages, setNumPages] = useState(0);
   const [selectedIndexes, setSelectedIndexes] = useState<Set<number>>(
     new Set(),
   );
@@ -880,6 +882,8 @@ function PdfViewer() {
     if (prescription === null) {
       return;
     }
+
+    setPdf(null);
 
     (async () => {
       const pdf = await readBytes(prescription["Image-Path"]);
@@ -909,13 +913,33 @@ function PdfViewer() {
   return (
     <div className="group relative h-full w-full overflow-hidden rounded">
       <iframe title="PDF Viewer" src={src} className="h-full w-full" />
-      <Drawer open={isEditingPdf || undefined}>
+      <Drawer
+        open={isEditingPdf || undefined}
+        onOpenChange={async (open) => {
+          if (!pdf) {
+            throw new Error("Cannot edit PDF when it is not loaded.");
+          }
+
+          if (open) {
+            const thumbnailUrls = (await pdfThumbnails(pdf)).map((thumbnail) =>
+              URL.createObjectURL(
+                new Blob([thumbnail], { type: "image/jpeg" }),
+              ),
+            );
+
+            setThumbnailUrls(thumbnailUrls);
+            return;
+          }
+
+          thumbnailUrls.forEach(URL.revokeObjectURL);
+          setThumbnailUrls([]);
+        }}
+      >
         <DrawerTrigger asChild>
           <Button
+            disabled={!pdf}
             variant="secondary"
-            className={cn(
-              "absolute right-4 bottom-2 rounded opacity-0 shadow transition-opacity duration-200 group-hover:opacity-100",
-            )}
+            className="absolute right-4 bottom-2 rounded opacity-0 shadow transition-opacity duration-200 group-hover:opacity-100"
           >
             <Pencil />
             Edit
@@ -930,15 +954,16 @@ function PdfViewer() {
             </DrawerDescription>
           </DrawerHeader>
           <ScrollArea>
-            <div className="flex gap-2 p-4">
+            <div className="flex gap-2 rounded-lg border p-4">
               {Array.from({ length: numPages }).map((_, i) => (
                 <button
+                  disabled={isEditingPdf}
                   type="button"
                   key={`thumbnail_${i + 1}`}
                   className={cn(
-                    "size-24 transform cursor-pointer rounded-lg border-2 transition-all duration-200 hover:scale-105",
+                    "flex aspect-[calc(8.5/11)] h-48 w-auto transform cursor-pointer items-center justify-center rounded-lg border-2 p-1 transition-all duration-200 hover:scale-105",
                     selectedIndexes.has(i) &&
-                      "p-4 ring-2 ring-yellow-300 dark:ring-yellow-700",
+                      "ring-2 ring-yellow-300 dark:ring-yellow-700",
                   )}
                   onClick={() => {
                     if (isEditingPdf) {
@@ -954,7 +979,14 @@ function PdfViewer() {
                     setSelectedIndexes(newIndexes);
                   }}
                 >
-                  {i + 1}
+                  {thumbnailUrls[i] ? (
+                    <img
+                      alt={`Page ${i + 1} Thumbnail`}
+                      src={thumbnailUrls[i]}
+                    />
+                  ) : (
+                    <Loader2 className="animate-spin" />
+                  )}
                 </button>
               ))}
             </div>

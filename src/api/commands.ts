@@ -87,6 +87,17 @@ export async function pdfNumPages(pdf: Uint8Array): Promise<number> {
   }
 }
 
+export async function pdfThumbnails(pdf: Uint8Array): Promise<Uint8Array[]> {
+  try {
+    const thumbnails = await invoke<string[]>("pdf_thumbnails", { pdf });
+    return await Promise.all(
+      thumbnails.map((thumbnail) => decodeBase64(thumbnail)),
+    );
+  } catch (e) {
+    throw new Error(`Failed to get PDF thumbnails: ${e}`);
+  }
+}
+
 /**
  * Deletes the specified pages from the PDF document and returns the modified PDF document in bytes.
  *
