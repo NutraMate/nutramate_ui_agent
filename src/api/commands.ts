@@ -79,6 +79,13 @@ export async function detectWindowsVersion(): Promise<Version> {
   }
 }
 
+/**
+ * Returns the number of pages in the given PDF document.
+ *
+ * @param pdf - The PDF document in bytes.
+ * @returns A promise that resolves to the number of pages in the PDF document.
+ * @throws {Error} If the PDF document cannot be loaded or if there's an error while retrieving the page count.
+ */
 export async function pdfNumPages(pdf: Uint8Array): Promise<number> {
   try {
     return await invoke<number>("pdf_num_pages", { pdf });
@@ -87,6 +94,15 @@ export async function pdfNumPages(pdf: Uint8Array): Promise<number> {
   }
 }
 
+/**
+ * Generates thumbnails for the given PDF document,
+ * with each thumbnail encoded as a JPEG image.
+ *
+ * @param pdf - The PDF document in bytes.
+ * @returns A promise that resolves to the thumbnails as a vector of base64-encoded strings.
+ * @throws {Error} If the PDF document cannot be loaded, or if any
+ * page fails to render or encode as a JPEG image.
+ */
 export async function pdfThumbnails(pdf: Uint8Array): Promise<Uint8Array[]> {
   try {
     const thumbnails = await invoke<string[]>("pdf_thumbnails", { pdf });
