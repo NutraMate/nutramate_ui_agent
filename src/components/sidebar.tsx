@@ -9,7 +9,11 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import {
+  Avatar as ShadcnAvatar,
+  AvatarFallback,
+  AvatarImage,
+} from "@/components/ui/avatar";
 
 import {
   Moon,
@@ -75,6 +79,27 @@ export function SidebarTrigger() {
     >
       <Icon className="size-8" />
     </Button>
+  );
+}
+
+function Avatar() {
+  const user = useAuthStore((state) => state.user);
+
+  return (
+    <>
+      <ShadcnAvatar className="h-8 w-8 rounded-lg grayscale">
+        <AvatarImage src={"https://example.com"} alt={user?.name} />
+        <AvatarFallback className="rounded-lg">
+          {user?.name?.charAt(0).toUpperCase() || "N"}
+        </AvatarFallback>
+      </ShadcnAvatar>
+      <div className="grid flex-1 text-left text-sm leading-tight">
+        <span className="truncate font-medium">{user?.name || "No Name"}</span>
+        <span className="truncate text-muted-foreground text-xs">
+          {user?.email}
+        </span>
+      </div>
+    </>
   );
 }
 
@@ -361,20 +386,7 @@ export default function Sidebar() {
                   size="lg"
                   className="cursor-pointer data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
                 >
-                  <Avatar className="h-8 w-8 rounded-lg grayscale">
-                    <AvatarImage src={"https://example.com"} alt={user?.name} />
-                    <AvatarFallback className="rounded-lg">
-                      {user?.name?.charAt(0).toUpperCase() || "N"}
-                    </AvatarFallback>
-                  </Avatar>
-                  <div className="grid flex-1 text-left text-sm leading-tight">
-                    <span className="truncate font-medium">
-                      {user?.name || "No Name"}
-                    </span>
-                    <span className="truncate text-muted-foreground text-xs">
-                      {user?.email}
-                    </span>
-                  </div>
+                  <Avatar />
                   <EllipsisVertical className="ml-auto size-4" />
                 </SidebarMenuButton>
               </DropdownMenuTrigger>
@@ -386,23 +398,7 @@ export default function Sidebar() {
               >
                 <DropdownMenuLabel className="p-0 font-normal">
                   <div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
-                    <Avatar className="h-8 w-8 rounded-lg">
-                      <AvatarImage
-                        src={"https://example.com"}
-                        alt={user?.name}
-                      />
-                      <AvatarFallback className="rounded-lg">
-                        {user?.name?.charAt(0).toUpperCase() || "N"}
-                      </AvatarFallback>
-                    </Avatar>
-                    <div className="grid flex-1 text-left text-sm leading-tight">
-                      <span className="truncate font-medium">
-                        {user?.name || "No Name"}
-                      </span>
-                      <span className="truncate text-muted-foreground text-xs">
-                        {user?.email}
-                      </span>
-                    </div>
+                    <Avatar />
                   </div>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
