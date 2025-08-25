@@ -12,6 +12,7 @@ const DefaultValuesSchema = z.object({
   deleteInbound: z.boolean(),
   medicineStatus: MedicineStatusSchema,
   adjudicationDecision: AdjudicationDecisionSchema,
+  continueOnFailure: z.boolean(),
 });
 
 type DefaultValues = z.infer<typeof DefaultValuesSchema>;
@@ -45,6 +46,7 @@ export const useSettingsStore = create<SettingState>((set, get) => ({
     deleteInbound: false,
     medicineStatus: MedicineStatusSchema.options[0],
     adjudicationDecision: AdjudicationDecisionSchema.options[0],
+    continueOnFailure: true,
   },
 
   /**

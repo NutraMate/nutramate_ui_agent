@@ -1658,7 +1658,12 @@ function SubmitController() {
   const { workName } = Route.useParams();
   const { state, dispatch, prescription, save } = usePage();
   const { dispatch: overlayDispatch } = usePendingOverlay();
-  const [continueOnFailure, setContinueOnFailure] = useState(true);
+
+  const defaultValues = useSettingsStore((state) => state.defaultValues);
+
+  const [continueOnFailure, setContinueOnFailure] = useState(
+    defaultValues.continueOnFailure,
+  );
 
   const missingRequiredFieldMessages = useMemo(
     () =>

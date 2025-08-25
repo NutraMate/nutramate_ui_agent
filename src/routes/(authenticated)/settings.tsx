@@ -36,7 +36,7 @@ function Section({ title, description, children }: SectionProps) {
     <section className="flex flex-col">
       <h3 className="text-nowrap font-medium text-xl">{title}</h3>
       <p className="mb-4 text-muted-foreground">{description}</p>
-      {children}
+      <div className="flex flex-col gap-2">{children}</div>
     </section>
   );
 }
@@ -89,11 +89,11 @@ function Workspace() {
           </Select>
         </SectionOption>
       </Section>
-      {oldAdjudication && (
-        <Section
-          title="Adjudication"
-          description="Customize the adjudication section to your preferences."
-        >
+      <Section
+        title="Submission"
+        description="Customize how your prescriptions are submitted by the agent."
+      >
+        {oldAdjudication && (
           <SectionOption>
             <p className="text-sm">Default Adjudication</p>
             <RadioGroup
@@ -119,8 +119,17 @@ function Workspace() {
               </div>
             </RadioGroup>
           </SectionOption>
-        </Section>
-      )}
+        )}
+        <SectionOption>
+          <p className="text-sm">Default Continue On Failure</p>
+          <Checkbox
+            checked={defaultValues.continueOnFailure}
+            onCheckedChange={(value) =>
+              updateDefaultValues({ continueOnFailure: !!value })
+            }
+          />
+        </SectionOption>
+      </Section>
     </div>
   );
 }
