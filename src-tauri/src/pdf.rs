@@ -3,6 +3,7 @@ use base64::Engine;
 use image::codecs::jpeg::JpegEncoder;
 use image::{ExtendedColorType, ImageEncoder};
 use pdfium_render::prelude::*;
+use std::collections::HashSet;
 use tauri::ipc::Response;
 use tauri::path::BaseDirectory;
 use tauri::{AppHandle, Manager};
@@ -98,7 +99,19 @@ pub fn pdf_delete_pages(
         .load_pdf_from_byte_slice(&pdf, None)
         .map_err(|e| format!("Failed to load PDF: {}", e))?;
 
+    let mut indexes: Vec<u32> = HashSet::<u32>::from_iter(indexes).into_iter().collect();
+    indexes.sort_by(|a, b| b.cmp(a));
+
     for index in indexes {
+        let page_count = document.pages().len() as u32;
+
+        if index >= page_count {
+            return Err(format!(
+                "Page index {} is out of bounds (page count: {})",
+                index, page_count
+            ));
+        }
+
         document
             .pages()
             .get(index as u16)

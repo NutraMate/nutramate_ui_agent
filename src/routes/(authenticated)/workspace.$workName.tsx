@@ -1080,7 +1080,6 @@ function PatientInput() {
         className="basis-1/5"
         label="PHN"
         value={patient?.PHN}
-        required
         onChange={(e) => {
           update("PHN", e.target.value);
         }}
@@ -1603,7 +1602,6 @@ function areRequiredFieldsFilled(prescription: Prescription) {
   return (
     !!prescription["Patient-Details"]["First-Name"] &&
     !!prescription["Patient-Details"]["Last-Name"] &&
-    !!prescription["Patient-Details"].PHN &&
     !!prescription["Doctor-Details"]["First-Name"] &&
     !!prescription["Doctor-Details"]["Last-Name"]
   );
