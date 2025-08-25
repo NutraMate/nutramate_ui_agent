@@ -969,8 +969,7 @@ function PdfViewer() {
                   key={`thumbnail_${i + 1}`}
                   className={cn(
                     "flex aspect-[calc(8.5/11)] h-48 w-auto transform cursor-pointer items-center justify-center rounded-lg border-2 p-1 transition-all duration-200 hover:scale-105",
-                    selectedIndexes.has(i) &&
-                      "ring-2 ring-yellow-300 dark:ring-yellow-700",
+                    selectedIndexes.has(i) && "ring-2 ring-primary",
                   )}
                   onClick={() => {
                     if (isEditingPdf) {
