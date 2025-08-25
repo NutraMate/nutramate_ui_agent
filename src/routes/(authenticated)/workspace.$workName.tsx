@@ -877,6 +877,19 @@ function PdfViewer() {
 
   const [src, setSrc] = useState<string | undefined>(undefined);
 
+  async function updateThumbnails(pdf: Uint8Array) {
+    if (thumbnailUrls.length > 0) {
+      thumbnailUrls.forEach(URL.revokeObjectURL);
+      setThumbnailUrls([]);
+    }
+
+    const newUrls = (await pdfThumbnails(pdf)).map((thumbnail) =>
+      URL.createObjectURL(new Blob([thumbnail], { type: "image/jpeg" })),
+    );
+
+    setThumbnailUrls(newUrls);
+  }
+
   // biome-ignore lint/correctness/useExhaustiveDependencies: Only re-execute when Image-Path changes
   useEffect(() => {
     if (prescription === null) {
@@ -921,13 +934,7 @@ function PdfViewer() {
           }
 
           if (open) {
-            const thumbnailUrls = (await pdfThumbnails(pdf)).map((thumbnail) =>
-              URL.createObjectURL(
-                new Blob([thumbnail], { type: "image/jpeg" }),
-              ),
-            );
-
-            setThumbnailUrls(thumbnailUrls);
+            await updateThumbnails(pdf);
             return;
           }
 
@@ -1012,9 +1019,10 @@ function PdfViewer() {
 
                 await writeBytes(prescription["Image-Path"], newPdf);
 
-                setPdf(newPdf);
-                setNumPages((prev) => prev - selectedIndexes.size);
                 setSelectedIndexes(new Set());
+                setNumPages((prev) => prev - selectedIndexes.size);
+                setPdf(newPdf);
+                await updateThumbnails(newPdf);
               } catch (e) {
                 toast.error("Something went wrong while deleting pages");
                 throw e;
@@ -1331,14 +1339,14 @@ function MedicineDetailsInput() {
       <div className="col-span-2 ml-3 flex gap-2">
         <Checkbox
           disabled={state.showSkeleton}
-          checked={medicine?.Special_Case}
+          checked={!!medicine?.Special_Case}
           onClick={() => update("Special_Case", !medicine?.Special_Case)}
         >
           Special Case
         </Checkbox>
         <Checkbox
           disabled={state.showSkeleton}
-          checked={medicine?.Disp_In_Pack_Size}
+          checked={!!medicine?.Disp_In_Pack_Size}
           onClick={() =>
             update("Disp_In_Pack_Size", !medicine?.Disp_In_Pack_Size)
           }
