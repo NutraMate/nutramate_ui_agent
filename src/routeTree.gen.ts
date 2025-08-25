@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as authenticatedRouteRouteImport } from './routes/(authenticated)/route'
 import { Route as authenticatedIndexRouteImport } from './routes/(authenticated)/index'
+import { Route as authenticatedSettingsRouteImport } from './routes/(authenticated)/settings'
 import { Route as authenticatedWorkspaceWorkNameRouteImport } from './routes/(authenticated)/workspace.$workName'
 
 const SignInRoute = SignInRouteImport.update({
@@ -28,6 +29,11 @@ const authenticatedIndexRoute = authenticatedIndexRouteImport.update({
   path: '/',
   getParentRoute: () => authenticatedRouteRoute,
 } as any)
+const authenticatedSettingsRoute = authenticatedSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => authenticatedRouteRoute,
+} as any)
 const authenticatedWorkspaceWorkNameRoute =
   authenticatedWorkspaceWorkNameRouteImport.update({
     id: '/workspace/$workName',
@@ -38,10 +44,12 @@ const authenticatedWorkspaceWorkNameRoute =
 export interface FileRoutesByFullPath {
   '/': typeof authenticatedIndexRoute
   '/sign-in': typeof SignInRoute
+  '/settings': typeof authenticatedSettingsRoute
   '/workspace/$workName': typeof authenticatedWorkspaceWorkNameRoute
 }
 export interface FileRoutesByTo {
   '/sign-in': typeof SignInRoute
+  '/settings': typeof authenticatedSettingsRoute
   '/': typeof authenticatedIndexRoute
   '/workspace/$workName': typeof authenticatedWorkspaceWorkNameRoute
 }
@@ -49,18 +57,20 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/(authenticated)': typeof authenticatedRouteRouteWithChildren
   '/sign-in': typeof SignInRoute
+  '/(authenticated)/settings': typeof authenticatedSettingsRoute
   '/(authenticated)/': typeof authenticatedIndexRoute
   '/(authenticated)/workspace/$workName': typeof authenticatedWorkspaceWorkNameRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/sign-in' | '/workspace/$workName'
+  fullPaths: '/' | '/sign-in' | '/settings' | '/workspace/$workName'
   fileRoutesByTo: FileRoutesByTo
-  to: '/sign-in' | '/' | '/workspace/$workName'
+  to: '/sign-in' | '/settings' | '/' | '/workspace/$workName'
   id:
     | '__root__'
     | '/(authenticated)'
     | '/sign-in'
+    | '/(authenticated)/settings'
     | '/(authenticated)/'
     | '/(authenticated)/workspace/$workName'
   fileRoutesById: FileRoutesById
@@ -93,6 +103,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof authenticatedIndexRouteImport
       parentRoute: typeof authenticatedRouteRoute
     }
+    '/(authenticated)/settings': {
+      id: '/(authenticated)/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof authenticatedSettingsRouteImport
+      parentRoute: typeof authenticatedRouteRoute
+    }
     '/(authenticated)/workspace/$workName': {
       id: '/(authenticated)/workspace/$workName'
       path: '/workspace/$workName'
@@ -104,11 +121,13 @@ declare module '@tanstack/react-router' {
 }
 
 interface authenticatedRouteRouteChildren {
+  authenticatedSettingsRoute: typeof authenticatedSettingsRoute
   authenticatedIndexRoute: typeof authenticatedIndexRoute
   authenticatedWorkspaceWorkNameRoute: typeof authenticatedWorkspaceWorkNameRoute
 }
 
 const authenticatedRouteRouteChildren: authenticatedRouteRouteChildren = {
+  authenticatedSettingsRoute: authenticatedSettingsRoute,
   authenticatedIndexRoute: authenticatedIndexRoute,
   authenticatedWorkspaceWorkNameRoute: authenticatedWorkspaceWorkNameRoute,
 }

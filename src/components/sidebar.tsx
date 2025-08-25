@@ -24,7 +24,7 @@ import {
   LogOut,
   Send,
   SendHorizonal,
-  Settings2,
+  Settings,
   House,
 } from "lucide-react";
 import { useTheme } from "@/components/theme-provider";
@@ -48,22 +48,6 @@ import { send as sendEmail } from "@/api/email";
 import { info } from "@tauri-apps/plugin-log";
 import { toast } from "sonner";
 import { VITE_FEEDBACK_EMAIL_ADDRESS } from "@/utils/env";
-import { Separator } from "./ui/separator";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "./ui/select";
-import {
-  AdjudicationDecisionSchema,
-  MedicineStatusSchema,
-} from "@/api/storage";
-import { useSettingsStore } from "@/stores/settings-store";
-import Checkbox from "@/components/checkbox";
-import { RadioGroup, RadioGroupItem } from "./ui/radio-group";
-import { Switch } from "./ui/switch";
 import { Link } from "@tanstack/react-router";
 
 export function SidebarTrigger() {
@@ -72,11 +56,7 @@ export function SidebarTrigger() {
   const Icon = useMemo(() => (open ? X : Menu), [open]);
 
   return (
-    <Button
-      variant="ghost"
-      className="cursor-pointer has-[>svg]:p-0"
-      onClick={toggleSidebar}
-    >
+    <Button variant="ghost" className="has-[>svg]:p-0" onClick={toggleSidebar}>
       <Icon className="size-8" />
     </Button>
   );
@@ -108,15 +88,7 @@ export default function Sidebar() {
   const logout = useAuthStore((state) => state.logout);
   const { workName, prescriptionName } = usePrescriptionStore();
   const { isMobile } = useSidebar();
-  const {
-    oldAdjudication,
-    updateOldAdjudication,
-    defaultValues,
-    updateDefaultValues,
-  } = useSettingsStore();
 
-  const fillLaterId = useId();
-  const fillNowId = useId();
   const workNameId = useId();
   const prescriptionNameId = useId();
   const feedbackMessageId = useId();
@@ -210,7 +182,6 @@ export default function Sidebar() {
           <SidebarMenu>
             <SidebarMenuItem key="Change Theme">
               <SidebarMenuButton
-                className="cursor-pointer"
                 onClick={toggleTheme}
                 onKeyDown={(event) => {
                   if (event.key === "Enter") {
@@ -222,92 +193,6 @@ export default function Sidebar() {
                 <span>{themeLabel}</span>
               </SidebarMenuButton>
             </SidebarMenuItem>
-            <SidebarMenuItem key="Default Options">
-              <Popover>
-                <PopoverTrigger asChild>
-                  <SidebarMenuButton className="cursor-pointer">
-                    <Settings2 />
-                    Preferences
-                  </SidebarMenuButton>
-                </PopoverTrigger>
-                <PopoverContent className="flex w-full flex-col gap-4">
-                  <div>
-                    <span>Configurations</span>
-                    <Separator />
-                  </div>
-
-                  <div className="mb-2 flex items-center gap-2">
-                    <span className="text-nowrap">Old Adjudication</span>
-                    <Switch
-                      checked={oldAdjudication}
-                      onCheckedChange={(value) => updateOldAdjudication(value)}
-                    />
-                  </div>
-
-                  <div>
-                    <span>Default Values</span>
-                    <Separator />
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Checkbox
-                      checked={defaultValues.deleteInbound}
-                      onCheckedChange={(value) =>
-                        updateDefaultValues({ deleteInbound: !!value })
-                      }
-                    >
-                      Delete Inbound
-                    </Checkbox>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-nowrap">Rx Status</span>
-                    <Select
-                      value={defaultValues.medicineStatus}
-                      onValueChange={(value) =>
-                        updateDefaultValues({
-                          medicineStatus: MedicineStatusSchema.parse(value),
-                        })
-                      }
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder="Rx Status" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {MedicineStatusSchema.options.map((option) => (
-                          <SelectItem key={option} value={option}>
-                            {option}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  {oldAdjudication && (
-                    <RadioGroup
-                      className="flex gap-8"
-                      value={defaultValues.adjudicationDecision}
-                      onValueChange={(value) =>
-                        updateDefaultValues({
-                          adjudicationDecision:
-                            AdjudicationDecisionSchema.parse(value),
-                        })
-                      }
-                    >
-                      <div className="flex items-center gap-2">
-                        <RadioGroupItem value="Fill Later" id={fillLaterId} />
-                        <Label className="text-nowrap" htmlFor={fillLaterId}>
-                          Fill Later
-                        </Label>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <RadioGroupItem value="Fill Now" id={fillNowId} />
-                        <Label className="text-nowrap" htmlFor={fillNowId}>
-                          Fill Now
-                        </Label>
-                      </div>
-                    </RadioGroup>
-                  )}
-                </PopoverContent>
-              </Popover>
-            </SidebarMenuItem>
           </SidebarMenu>
         </SidebarGroup>
         <SidebarGroup>
@@ -316,7 +201,7 @@ export default function Sidebar() {
             <SidebarMenuItem key="Send Feedback">
               <Popover>
                 <PopoverTrigger asChild>
-                  <SidebarMenuButton className="cursor-pointer">
+                  <SidebarMenuButton>
                     <Send />
                     Send Feedback
                   </SidebarMenuButton>
@@ -380,11 +265,19 @@ export default function Sidebar() {
       <SidebarFooter>
         <SidebarMenu>
           <SidebarMenuItem>
+            <SidebarMenuButton asChild>
+              <Link to="/settings">
+                <Settings />
+                Settings
+              </Link>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+          <SidebarMenuItem>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <SidebarMenuButton
                   size="lg"
-                  className="cursor-pointer data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
+                  className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
                 >
                   <Avatar />
                   <EllipsisVertical className="ml-auto size-4" />
