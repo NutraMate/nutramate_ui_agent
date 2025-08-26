@@ -60,7 +60,19 @@ export const MedicineSchema = z.object({
   Refills: z.number().default(0),
   Days: z.number().default(1),
   Route: z.string().default(""),
-  Special_Case: z.boolean().default(false),
+  Special_Case: z
+    .preprocess((val) => {
+      if (typeof val === "boolean") {
+        return val;
+      }
+
+      if (val === "true") {
+        return true;
+      }
+
+      return false;
+    }, z.boolean())
+    .default(false),
   Additional_Action: z.string().default(""),
 });
 

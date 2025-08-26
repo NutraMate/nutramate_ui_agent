@@ -22,6 +22,12 @@ interface DownloadWorkOptions {
  * @returns The name of the work that agent worked on
  */
 export async function downloadWork(options?: DownloadWorkOptions) {
+  const { user } = useAuthStore.getState();
+
+  if (!user) {
+    throw new Error("Cannot download work when not logged in.");
+  }
+
   const {
     workName = null,
     inboundCount = null,
@@ -36,6 +42,8 @@ export async function downloadWork(options?: DownloadWorkOptions) {
     await join(storagePath, "..", "inbound_storage"),
     "--work",
     storagePath,
+    "--pharmacy_id",
+    user.accountId,
   ];
 
   if (workName !== null) {
