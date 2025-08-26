@@ -10,6 +10,7 @@ services:
     volumes:
       - ./updates:/app/updates
       - ./licenses:/app/licenses
+      - ./installers:/app/installers
 
   nginx:
     image: nginx:latest
