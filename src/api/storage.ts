@@ -16,7 +16,7 @@ import { toast } from "sonner";
 import { decodeBase64, getUniquePath } from "./commands";
 import { invoke } from "@tauri-apps/api/core";
 import { toEncryptedPath } from "./crypto";
-import { User } from "@/stores/auth";
+import type { User } from "@/stores/auth";
 
 const PRESCRIPTION_EXTRACTED_FILE_NAME = toEncryptedPath("extraction.json");
 const PRESCRIPTION_JSON_FILE_NAME = toEncryptedPath("prescription.json");
