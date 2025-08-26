@@ -16,6 +16,7 @@ import { toast } from "sonner";
 import { decodeBase64, getUniquePath } from "./commands";
 import { invoke } from "@tauri-apps/api/core";
 import { toEncryptedPath } from "./crypto";
+import { User } from "@/stores/auth";
 
 const PRESCRIPTION_EXTRACTED_FILE_NAME = toEncryptedPath("extraction.json");
 const PRESCRIPTION_JSON_FILE_NAME = toEncryptedPath("prescription.json");
@@ -380,6 +381,7 @@ export interface ExtractPrescriptionOptions {
 export async function extractPrescription(
   file: File,
   workName: string,
+  user: User,
   options?: ExtractPrescriptionOptions,
 ): Promise<Prescription> {
   info(`Extracting prescription '${file.name}'`);
@@ -395,7 +397,7 @@ export async function extractPrescription(
 
   let rawPrescription: BasePrescription;
   try {
-    rawPrescription = await extractRawPrescription(newFile);
+    rawPrescription = await extractRawPrescription(newFile, user);
   } catch (e) {
     if (e instanceof UnauthorizedError) {
       throw e;

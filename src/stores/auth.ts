@@ -47,7 +47,7 @@ const UserSchema = z.object({
     .nullable(),
 });
 
-type User = z.infer<typeof UserSchema>;
+export type User = z.infer<typeof UserSchema>;
 
 const AuthStoreSchema = z.object({
   user: UserSchema,

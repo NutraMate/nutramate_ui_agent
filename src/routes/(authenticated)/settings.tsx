@@ -3,7 +3,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Bot, Loader2, Printer, Settings2 } from "lucide-react";
 import adjudicationImage from "@/assets/adjudication.jpg";
 import oldAdjudicationImage from "@/assets/adjudication-old.jpg";
-import { useSettingsStore } from "@/stores/settings-store";
+import { useSettingsStore } from "@/stores/settings";
 import { cn } from "@/lib/utils";
 import { useEffect, useId, useState, type ReactNode } from "react";
 import {
@@ -221,9 +221,7 @@ function Scanner() {
     }
 
     (async () => {
-      const test = await scanner.GetDevicesAsync(scannerDeviceType, true);
-      console.log(test);
-      setDevices(test);
+      setDevices(await scanner.GetDevicesAsync(scannerDeviceType, true));
     })();
   }, [scanner]);
 

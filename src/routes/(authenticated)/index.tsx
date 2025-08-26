@@ -96,7 +96,7 @@ import {
 } from "@/components/ui/tooltip";
 import type { Device } from "dwt/dist/types/WebTwain.Acquire";
 import * as FileSystem from "@/api/file-system";
-import { useAuthStore } from "@/stores/auth-store";
+import { useAuthStore } from "@/stores/auth";
 import { authFetch, raiseForStatus } from "@/api";
 import { VITE_DOCTOR_HOST } from "@/utils/env";
 import InboundLoader from "@/components/inbound-loader";
@@ -723,10 +723,10 @@ export default function Page() {
               <DropdownMenuContent>
                 <DropdownMenuLabel>Select Scanner</DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                {devices?.map((device, i) => (
+                {devices?.map((device) => (
                   <DropdownMenuItem
                     key={device.displayName}
-                    onClick={() => scan(i)}
+                    onClick={() => scan()}
                   >
                     {device.displayName}
                   </DropdownMenuItem>

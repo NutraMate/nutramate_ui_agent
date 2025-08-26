@@ -5,7 +5,7 @@ import {
   RateLimitError,
   UnauthorizedError,
 } from "@/api/errors";
-import { useAuthStore } from "@/stores/auth-store";
+import { useAuthStore } from "@/stores/auth";
 import { error } from "@tauri-apps/plugin-log";
 
 /**
@@ -27,6 +27,7 @@ export enum HTTP_STATUS {
   CREATED = 201,
   UNAUTHORIZED = 401,
   TOO_MANY_REQUESTS = 429,
+  BAD_GATEWAY = 502,
 }
 
 /**

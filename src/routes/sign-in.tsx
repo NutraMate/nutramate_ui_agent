@@ -4,7 +4,7 @@ import bgImage from "@/assets/sign-in-background.webp";
 import { ArrowRight, Shield, Zap, LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { InvalidCredentialsError, useAuthStore } from "@/stores/auth-store";
+import { InvalidCredentialsError, useAuthStore } from "@/stores/auth";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";

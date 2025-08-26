@@ -12,7 +12,7 @@ import type { WebTwain } from "dwt/dist/types/WebTwain";
 import { warn, error, info } from "@tauri-apps/plugin-log";
 import { z } from "zod";
 import { authFetch } from "@/api";
-import { useAuthStore } from "@/stores/auth-store";
+import { useAuthStore } from "@/stores/auth";
 import {
   VITE_LICENSE_PROVIDER_HOST,
   VITE_WEB_TWAIN_LICENSE_KEY,

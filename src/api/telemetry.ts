@@ -1,6 +1,6 @@
 import { type Prescription, MedicineSchema } from "@/api/extractor";
 import { authFetch, raiseForStatus } from ".";
-import { useAuthStore } from "@/stores/auth-store";
+import { useAuthStore } from "@/stores/auth";
 import snakecaseKeys from "snakecase-keys";
 import { UnauthorizedError } from "./errors";
 import { VITE_TELEMETRY_HOST } from "@/utils/env";

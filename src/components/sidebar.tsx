@@ -30,7 +30,7 @@ import {
 import { useTheme } from "@/components/theme-provider";
 import { useMemo, useState, useEffect, useId } from "react";
 import { Button } from "@/components/ui/button";
-import { useAuthStore } from "@/stores/auth-store";
+import { useAuthStore } from "@/stores/auth";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -43,7 +43,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 import { Input } from "./ui/input";
 import { Textarea } from "./ui/textarea";
 import { Label } from "./ui/label";
-import { usePrescriptionStore } from "@/stores/prescription-store";
+import { usePrescriptionStore } from "@/stores/prescription";
 import { send as sendEmail } from "@/api/email";
 import { info } from "@tauri-apps/plugin-log";
 import { toast } from "sonner";

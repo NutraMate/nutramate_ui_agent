@@ -3,7 +3,7 @@ import { getStoragePath, type Prescription } from "./storage";
 import { Command } from "@tauri-apps/plugin-shell";
 import { join } from "@tauri-apps/api/path";
 import { info } from "@tauri-apps/plugin-log";
-import { useAuthStore } from "@/stores/auth-store";
+import { useAuthStore } from "@/stores/auth";
 
 const INTERRUPTED_ERROR_CODE = -1;
 

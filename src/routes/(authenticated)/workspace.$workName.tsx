@@ -116,8 +116,8 @@ import { AgentError } from "@/api/errors";
 import { usePendingOverlay } from "@/components/pending-overlay";
 import { ScannerErrorSchema, useScanner } from "@/hooks/use-scanner";
 import Dynamsoft from "dwt";
-import { usePrescriptionStore } from "@/stores/prescription-store";
-import { useSettingsStore } from "@/stores/settings-store";
+import { usePrescriptionStore } from "@/stores/prescription";
+import { useSettingsStore } from "@/stores/settings";
 import InboundLoader from "@/components/inbound-loader";
 import { pdfDeletePages, pdfNumPages, pdfThumbnails } from "@/api/commands";
 import {
@@ -129,6 +129,7 @@ import {
   DrawerTrigger,
 } from "@/components/ui/drawer";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
+import { useAuthStore } from "@/stores/auth";
 
 type WorkspaceSearch = {
   scan?: boolean;
@@ -499,6 +500,7 @@ const PageContext = createContext<{
 } | null>(null);
 
 function PageProvider({ children }: { children: React.ReactNode }) {
+  const user = useAuthStore((state) => state.user);
   const defaultValues = useSettingsStore((state) => state.defaultValues);
 
   const [state, dispatch] = useReducer(reducer, initialState);
@@ -576,6 +578,10 @@ function PageProvider({ children }: { children: React.ReactNode }) {
   );
 
   const scan = useCallback(async () => {
+    if (!user) {
+      throw new Error("Cannot scan when the user is not logged in.");
+    }
+
     if (!scanner) {
       throw new Error("Cannot scan when the scanner is not initialized.");
     }
@@ -661,7 +667,11 @@ function PageProvider({ children }: { children: React.ReactNode }) {
         const imageFile = new File([imageBlob], `scanned-${i}.jpg`, {
           type: imageBlob.type,
         });
-        const prescription = await extractPrescription(imageFile, workName);
+        const prescription = await extractPrescription(
+          imageFile,
+          workName,
+          user,
+        );
         dispatch({
           type: "ADD",
           prescription: {
@@ -684,7 +694,7 @@ function PageProvider({ children }: { children: React.ReactNode }) {
         value: false,
       });
     }
-  }, [scanner, workName, state.prescriptions.length]);
+  }, [user, scanner, workName, state.prescriptions.length]);
 
   return (
     <PageContext.Provider
@@ -1945,6 +1955,7 @@ function SubmitController() {
 }
 
 function PrescriptionController() {
+  const user = useAuthStore((state) => state.user);
   const { workName } = Route.useParams();
   const { state, prescription, dispatch } = usePage();
 
@@ -1962,6 +1973,12 @@ function PrescriptionController() {
           <PopoverContent className="w-full">
             <PrescriptionAdder
               onFiles={async (files) => {
+                if (!user) {
+                  throw new Error(
+                    "Cannot add prescriptions when the user is not logged in.",
+                  );
+                }
+
                 dispatch({ type: "SET_IS_ADDING_PRESCRIPTIONS", value: true });
 
                 try {
@@ -1969,6 +1986,7 @@ function PrescriptionController() {
                     const prescription = await extractPrescription(
                       file,
                       workName,
+                      user,
                     );
 
                     dispatch({ type: "ADD", prescription });
@@ -1996,6 +2014,12 @@ function PrescriptionController() {
           <DropdownMenuContent>
             <DropdownMenuItem
               onClick={async () => {
+                if (!user) {
+                  throw new Error(
+                    "Cannot extract again when the user is not logged in.",
+                  );
+                }
+
                 if (prescription === null) {
                   throw new Error(
                     "Cannot extract again while the first prescription is loading.",
@@ -2018,6 +2042,7 @@ function PrescriptionController() {
                   const newPrescription = await extractPrescription(
                     new File([bytes], prescription.name),
                     workName,
+                    user,
                     { reExtract: true },
                   );
 
@@ -2049,6 +2074,12 @@ function PrescriptionController() {
             {state.prescriptions.length > 1 && (
               <DropdownMenuItem
                 onClick={async () => {
+                  if (!user) {
+                    throw new Error(
+                      "Cannot extract again when the user is not logged in.",
+                    );
+                  }
+
                   const prescriptions = [...state.prescriptions];
 
                   dispatch({
@@ -2070,6 +2101,7 @@ function PrescriptionController() {
                         ...(await extractPrescription(
                           new File([bytes], p.name),
                           workName,
+                          user,
                           { reExtract: true },
                         )),
                         status: i === 0 ? "reviewed" : "notReviewed",
@@ -2157,6 +2189,7 @@ function PrescriptionController() {
 }
 
 function WorkSpace() {
+  const user = useAuthStore((state) => state.user);
   const { workName } = Route.useParams();
   const { scan: doScan } = Route.useSearch();
   const setPrescriptionName = usePrescriptionStore(
@@ -2302,12 +2335,19 @@ function WorkSpace() {
       state.prescriptions.length === 0 ? (
         <PrescriptionAdder
           onFiles={async (files) => {
+            if (!user) {
+              throw new Error("Cannot add prescriptions when not logged in.");
+            }
             dispatch({ type: "SET_SHOW_SKELETON", value: true });
             dispatch({ type: "SET_IS_ADDING_PRESCRIPTIONS", value: true });
             let i = 0;
             try {
               for (const file of files) {
-                const prescription = await extractPrescription(file, workName);
+                const prescription = await extractPrescription(
+                  file,
+                  workName,
+                  user,
+                );
                 dispatch({
                   type: "ADD",
                   prescription: {

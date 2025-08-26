@@ -1,8 +1,9 @@
-import { raiseIfNotAvailable, raiseForStatus } from ".";
+import { raiseForStatus } from ".";
 import { NotAvailableError } from "./errors";
 import { z } from "zod";
 import { VITE_EXTRACTOR_HOST } from "@/utils/env";
 import { fetch } from "@tauri-apps/plugin-http";
+import type { User } from "@/stores/auth";
 
 const EXTRACTOR_HOST = new URL(VITE_EXTRACTOR_HOST);
 
@@ -10,7 +11,7 @@ const EXTRACTOR_URL = new URL(
   "/rxs_extractor/upload-prescription",
   EXTRACTOR_HOST,
 );
-const EXTRACTION_TIMEOUT_MS = 60_000;
+const EXTRACTION_TIMEOUT_MS = 300_000;
 
 function removeEmptyFields(arg: unknown): unknown {
   if (typeof arg !== "object" || arg === null || Array.isArray(arg)) {
@@ -76,15 +77,21 @@ export type Prescription = z.infer<typeof PrescriptionSchema>;
 
 /**
  * Extracts a prescription from a given image file using the extraction API.
+ *
+ * @param file - The image file to extract the prescription from.
+ *
  * @throws {NotAvailableError} If the extraction API is not available.
  * @throws {ZodError} If the response from the extraction API is invalid.
  * @throws {ResponseError} If the response status code is not ok.
  * @returns The extracted prescription as a {@link Prescription} object.
  */
-export async function extractPrescription(file: File): Promise<Prescription> {
-  raiseIfNotAvailable(EXTRACTOR_URL);
-
+export async function extractPrescription(
+  file: File,
+  user: User,
+): Promise<Prescription> {
   const formData = new FormData();
+
+  formData.append("pharmacy_id", user.accountId);
   formData.append("prescription_file", file);
 
   let response: Response;
