@@ -619,7 +619,7 @@ export default function Page() {
     })();
   }, [scanner]);
 
-  async function scan(deviceIndex: number) {
+  async function scan() {
     const workName = `Scanned_${uuidv4().slice(0, 8)}`;
 
     const promise = createWork(workName);
@@ -632,7 +632,7 @@ export default function Page() {
     await navigate({
       to: "/workspace/$workName",
       params: { workName },
-      search: { scannerDeviceIndex: deviceIndex },
+      search: { scan: true },
     });
   }
 
@@ -708,14 +708,17 @@ export default function Page() {
               Upload Doctor Data
             </Button>
 
+            <Button
+              variant="outline"
+              disabled={!scanner}
+              onClick={async () => await scan()}
+            >
+              <Printer />
+              Scan Prescriptions
+            </Button>
+
             <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="outline" disabled={!scanner}>
-                  <Printer />
-                  Scan Prescriptions
-                  <ChevronDown />
-                </Button>
-              </DropdownMenuTrigger>
+              <DropdownMenuTrigger asChild></DropdownMenuTrigger>
 
               <DropdownMenuContent>
                 <DropdownMenuLabel>Select Scanner</DropdownMenuLabel>

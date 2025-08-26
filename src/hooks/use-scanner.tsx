@@ -32,6 +32,7 @@ export const scannerDeviceType =
 
 const ScannerContext = createContext<{
   scanner: WebTwain | null;
+  isServiceInstalled: boolean;
   viewer: RefObject<HTMLDivElement | null>;
 } | null>(null);
 
@@ -59,6 +60,7 @@ export function ScannerProvider({ children }: { children: React.ReactNode }) {
   const isLoggedIn = useAuthStore((state) => state.isLoggedIn);
   const containerId = useId();
   const [scanner, setScanner] = useState<WebTwain | null>(null);
+  const [isServiceInstalled, setIsServiceInstalled] = useState(false);
   const container = useRef<HTMLDivElement>(null);
 
   let isCancelled = false;
@@ -124,6 +126,7 @@ export function ScannerProvider({ children }: { children: React.ReactNode }) {
 
         scanner.IfShowProgressBar = false;
         setScanner(scanner);
+        setIsServiceInstalled(true);
       };
     })();
 
@@ -134,7 +137,9 @@ export function ScannerProvider({ children }: { children: React.ReactNode }) {
   }, [isLoggedIn, containerId, isCancelled]);
 
   return (
-    <ScannerContext.Provider value={{ scanner, viewer: container }}>
+    <ScannerContext.Provider
+      value={{ scanner, isServiceInstalled, viewer: container }}
+    >
       <div className="hidden" id={containerId} ref={container} />
       {children}
     </ScannerContext.Provider>

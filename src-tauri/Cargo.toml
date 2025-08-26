@@ -42,6 +42,7 @@ tauri-plugin-store = "2"
 tauri-plugin-dialog = "2"
 pdfium-render = "0.8.35"
 image = "0.25.6"
+tauri-plugin-upload = "2"
 
 [target.'cfg(windows)'.dependencies]
 windows = "0.61.3"

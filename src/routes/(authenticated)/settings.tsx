@@ -1,11 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Bot, Settings2 } from "lucide-react";
+import { Bot, Loader2, Printer, Settings2 } from "lucide-react";
 import adjudicationImage from "@/assets/adjudication.jpg";
 import oldAdjudicationImage from "@/assets/adjudication-old.jpg";
 import { useSettingsStore } from "@/stores/settings-store";
 import { cn } from "@/lib/utils";
-import { useId, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import {
   Select,
   SelectContent,
@@ -20,6 +20,9 @@ import {
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
+import { scannerDeviceType, useScanner } from "@/hooks/use-scanner";
+import type { Device } from "dwt/dist/types/WebTwain.Acquire";
+import Dynamsoft from "dwt";
 
 export const Route = createFileRoute("/(authenticated)/settings")({
   component: Page,
@@ -207,6 +210,74 @@ function Agent() {
   );
 }
 
+function Scanner() {
+  const { selectedScannerIndex, update } = useSettingsStore();
+  const { scanner, isServiceInstalled } = useScanner();
+  const [devices, setDevices] = useState<Device[]>([]);
+
+  useEffect(() => {
+    if (!scanner) {
+      return;
+    }
+
+    (async () => {
+      const test = await scanner.GetDevicesAsync(scannerDeviceType, true);
+      console.log(test);
+      setDevices(test);
+    })();
+  }, [scanner]);
+
+  if (!isServiceInstalled) {
+    return "Not installed";
+  }
+
+  if (!scanner) {
+    return "Something went wrong";
+  }
+
+  function deviceTypeToString(
+    deviceType: (typeof Dynamsoft.DWT.EnumDWT_DeviceType)[keyof typeof Dynamsoft.DWT.EnumDWT_DeviceType],
+  ) {
+    switch (deviceType) {
+      case Dynamsoft.DWT.EnumDWT_DeviceType.TWAINSCANNER:
+        return "TWAIN";
+      case Dynamsoft.DWT.EnumDWT_DeviceType.WIASCANNER:
+        return "WIA";
+      case Dynamsoft.DWT.EnumDWT_DeviceType.ESCLSCANNER:
+        return "eSCL";
+      default:
+        return "Unknown";
+    }
+  }
+
+  return (
+    <Section
+      title="Scanner"
+      description="Select a scanner to scan prescriptions."
+    >
+      {devices.length === 0 ? (
+        <Loader2 className="animate-spin" />
+      ) : (
+        <RadioGroup
+          defaultValue={selectedScannerIndex.toString()}
+          onValueChange={async (value) => {
+            const index = parseInt(value);
+            update({ selectedScannerIndex: index });
+            await scanner.SelectDeviceAsync(devices[index]);
+          }}
+        >
+          {devices.map((device, i) => (
+            <div key={device.displayName} className="flex items-center gap-2">
+              <RadioGroupItem value={i.toString()} />
+              {device.displayName} ({deviceTypeToString(device.deviceType)})
+            </div>
+          ))}
+        </RadioGroup>
+      )}
+    </Section>
+  );
+}
+
 const tabsContents = [
   {
     value: "workspace",
@@ -217,6 +288,11 @@ const tabsContents = [
     value: "agent",
     Icon: Bot,
     Component: Agent,
+  },
+  {
+    value: "scanner",
+    Icon: Printer,
+    Component: Scanner,
   },
 ];
 
