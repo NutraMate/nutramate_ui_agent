@@ -22,7 +22,7 @@ import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   scannerDeviceType,
-  UserCancelledInstallationError,
+  UserCancelledError,
   useScanner,
 } from "@/hooks/use-scanner";
 import type { Device } from "dwt/dist/types/WebTwain.Acquire";
@@ -220,13 +220,19 @@ function Agent() {
 
 function Scanner() {
   const { selectedScannerIndex, update } = useSettingsStore();
-  const { scanner, isServiceInstalled, initScanner, installScannerService } =
-    useScanner();
+  const {
+    scanner,
+    isServiceInstalled,
+    initScanner,
+    installScannerService,
+    uninstallScannerService,
+  } = useScanner();
   const [devices, setDevices] = useState<Device[]>([]);
 
   const [isInstalling, setIsInstalling] = useState(false);
   const [downloadProgress, setDownloadProgress] = useState(0);
   const [downloadProgressTotal, setDownloadProgressTotal] = useState(0);
+  const [isUninstalling, setIsUninstalling] = useState(false);
 
   useEffect(() => {
     if (!scanner) {
@@ -263,7 +269,7 @@ function Scanner() {
 
               await initScanner();
             } catch (e) {
-              if (e instanceof UserCancelledInstallationError) {
+              if (e instanceof UserCancelledError) {
                 return;
               }
               toast.error(
@@ -327,6 +333,29 @@ function Scanner() {
           ))}
         </RadioGroup>
       )}
+      <Button
+        variant="secondary"
+        disabled={isUninstalling}
+        onClick={async () => {
+          setIsUninstalling(true);
+          try {
+            await uninstallScannerService();
+          } catch (e) {
+            if (e instanceof UserCancelledError) {
+              return;
+            }
+            toast.error(
+              "Something went wrong while uninstalling the scanner service. Please try again later.",
+            );
+            throw e;
+          } finally {
+            setIsUninstalling(false);
+          }
+        }}
+      >
+        {isUninstalling && <Loader2 className="animate-spin" />} Uninstall
+        Scanner Service
+      </Button>
     </Section>
   );
 }

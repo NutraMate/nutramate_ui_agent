@@ -29,10 +29,10 @@ export type ScannerError = z.infer<typeof ScannerErrorSchema>;
 
 export const SCANNER_SERVICE_FILE_NAME = "DynamicWebTWAINServiceSetup.msi";
 
-export class UserCancelledInstallationError extends Error {
+export class UserCancelledError extends Error {
   constructor(message: string) {
     super(message);
-    this.name = "UserCancelledInstallationError";
+    this.name = "UserCancelledError";
   }
 }
 
@@ -169,10 +169,9 @@ export function ScannerProvider({ children }: { children: React.ReactNode }) {
 
       switch (result.code) {
         case 0:
-          info("Dynamsoft Service installed successfully");
           return;
         case 1602:
-          throw new UserCancelledInstallationError(
+          throw new UserCancelledError(
             "Dynamsoft Service installation cancelled by user",
           );
         default:
@@ -184,7 +183,37 @@ export function ScannerProvider({ children }: { children: React.ReactNode }) {
     [],
   );
 
-  const uninstallScannerService = useCallback(async () => {}, []);
+  const uninstallScannerService = useCallback(async () => {
+    const psScript = `
+    Get-ItemProperty HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\* ,
+                     HKLM:\\Software\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\* |
+    Where-Object { $_.DisplayName -like "*Dynamic Web TWAIN*" } |
+    ForEach-Object {
+      & msiexec.exe /x "$($_.PSChildName)" /qb
+    }
+  `;
+    const result = await Command.create("powershell", [
+      "-NoProfile",
+      "-ExecutionPolicy",
+      "Bypass",
+      "-Command",
+      psScript,
+    ]).execute();
+
+    switch (result.code) {
+      case 0:
+        setIsServiceInstalled(false);
+        return;
+      case 1602:
+        throw new UserCancelledError(
+          "Dynamsoft Service uninstallation cancelled by user",
+        );
+      default:
+        throw new Error(
+          `Dynamsoft Service uninstallation failed with exit code ${result.code}`,
+        );
+    }
+  }, []);
 
   useEffect(() => {
     if (!isLoggedIn) {

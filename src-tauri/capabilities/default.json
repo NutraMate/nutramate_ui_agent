@@ -50,6 +50,11 @@
           "name": "msiexec",
           "cmd": "msiexec",
           "args": true
+        },
+        {
+          "name": "powershell",
+          "cmd": "powershell",
+          "args": true
         }
       ]
     },
