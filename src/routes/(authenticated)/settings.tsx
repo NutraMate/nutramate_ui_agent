@@ -20,9 +20,17 @@ import {
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
-import { scannerDeviceType, useScanner } from "@/hooks/use-scanner";
+import {
+  scannerDeviceType,
+  UserCancelledInstallationError,
+  useScanner,
+} from "@/hooks/use-scanner";
 import type { Device } from "dwt/dist/types/WebTwain.Acquire";
 import Dynamsoft from "dwt";
+import { Button } from "@/components/ui/button";
+import { Progress } from "@/components/ui/progress";
+import { toast } from "sonner";
+import { info } from "@tauri-apps/plugin-log";
 
 export const Route = createFileRoute("/(authenticated)/settings")({
   component: Page,
@@ -212,8 +220,13 @@ function Agent() {
 
 function Scanner() {
   const { selectedScannerIndex, update } = useSettingsStore();
-  const { scanner, isServiceInstalled } = useScanner();
+  const { scanner, isServiceInstalled, initScanner, installScannerService } =
+    useScanner();
   const [devices, setDevices] = useState<Device[]>([]);
+
+  const [isInstalling, setIsInstalling] = useState(false);
+  const [downloadProgress, setDownloadProgress] = useState(0);
+  const [downloadProgressTotal, setDownloadProgressTotal] = useState(0);
 
   useEffect(() => {
     if (!scanner) {
@@ -226,7 +239,48 @@ function Scanner() {
   }, [scanner]);
 
   if (!isServiceInstalled) {
-    return "Not installed";
+    return (
+      <div className="flex flex-col gap-2">
+        <p>To use the scanner feature, you must install the scanner service.</p>
+        {isInstalling && (
+          <Progress value={(downloadProgress / downloadProgressTotal) * 100} />
+        )}
+        <Button
+          disabled={isInstalling}
+          variant="secondary"
+          onClick={async () => {
+            setIsInstalling(true);
+            try {
+              await installScannerService(({ progress, total }) => {
+                setDownloadProgress(progress);
+                setDownloadProgressTotal(total);
+              });
+
+              info("Scanner service installed");
+
+              // Wait enough time (hopefully) for the scanner service to be ready
+              await new Promise((resolve) => setTimeout(resolve, 5000));
+
+              await initScanner();
+            } catch (e) {
+              if (e instanceof UserCancelledInstallationError) {
+                return;
+              }
+              toast.error(
+                "Something went wrong while installing the scanner service. Please try again later.",
+              );
+              throw e;
+            } finally {
+              setIsInstalling(false);
+              setDownloadProgress(0);
+              setDownloadProgressTotal(0);
+            }
+          }}
+        >
+          {isInstalling && <Loader2 className="animate-spin" />}Install Scanner Service
+        </Button>
+      </div>
+    );
   }
 
   if (!scanner) {

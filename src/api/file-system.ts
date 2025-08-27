@@ -10,7 +10,11 @@ import {
   rename as tauriRename,
   writeFile,
 } from "@tauri-apps/plugin-fs";
-import { appDataDir, join } from "@tauri-apps/api/path";
+import {
+  appDataDir,
+  join,
+  tempDir as tauriTempDir,
+} from "@tauri-apps/api/path";
 import { copyDirectory } from "./commands";
 import { decrypt, encrypt, isEncrypted, toEncryptedPath } from "./crypto";
 
@@ -203,4 +207,13 @@ export async function copy(
  */
 export async function rename(src: string, dst: string): Promise<void> {
   await tauriRename(src, dst);
+}
+
+/**
+ * Returns the path of the temporary directory.
+ *
+ * @returns A promise that resolves to the path of the temporary directory.
+ */
+export async function tempDir(): Promise<string> {
+  return await tauriTempDir();
 }

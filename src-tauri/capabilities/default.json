@@ -46,9 +46,14 @@
           "name": "bin/agent",
           "args": true,
           "sidecar": true
+        }, {
+          "name": "msiexec",
+          "cmd": "msiexec",
+          "args": true
         }
       ]
     },
-    "dialog:default"
+    "dialog:default",
+    "upload:default"
   ]
 }

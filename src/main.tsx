@@ -54,7 +54,7 @@ function errorHandler(event: ErrorEvent) {
 window.addEventListener("error", errorHandler, { once: true });
 
 function unhandledRejectionHandler(event: PromiseRejectionEvent) {
-  error(`Uncaught (in promise) ${event.reason}`);
+  error(`Uncaught (in promise) ${JSON.stringify(event.reason)}`);
 }
 
 window.addEventListener("unhandledrejection", unhandledRejectionHandler, {

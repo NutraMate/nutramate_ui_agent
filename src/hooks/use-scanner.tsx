@@ -1,10 +1,9 @@
 import {
   createContext,
-  type RefObject,
+  useCallback,
   useContext,
   useEffect,
   useId,
-  useRef,
   useState,
 } from "react";
 import Dynamsoft from "dwt";
@@ -17,6 +16,9 @@ import {
   VITE_LICENSE_PROVIDER_HOST,
   VITE_WEB_TWAIN_LICENSE_KEY,
 } from "@/utils/env";
+import { download } from "@tauri-apps/plugin-upload";
+import { tempDir } from "@/api/file-system";
+import { Command } from "@tauri-apps/plugin-shell";
 
 export const ScannerErrorSchema = z.object({
   code: z.number(),
@@ -24,6 +26,15 @@ export const ScannerErrorSchema = z.object({
 });
 
 export type ScannerError = z.infer<typeof ScannerErrorSchema>;
+
+export const SCANNER_SERVICE_FILE_NAME = "DynamicWebTWAINServiceSetup.msi";
+
+export class UserCancelledInstallationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "UserCancelledInstallationError";
+  }
+}
 
 export const scannerDeviceType =
   Dynamsoft.DWT.EnumDWT_DeviceType.TWAINSCANNER |
@@ -33,7 +44,12 @@ export const scannerDeviceType =
 const ScannerContext = createContext<{
   scanner: WebTwain | null;
   isServiceInstalled: boolean;
-  viewer: RefObject<HTMLDivElement | null>;
+
+  initScanner: () => Promise<void>;
+  installScannerService: (
+    progressHandler?: (params: { progress: number; total: number }) => void,
+  ) => Promise<void>;
+  uninstallScannerService: () => Promise<void>;
 } | null>(null);
 
 async function getLicenseKey() {
@@ -61,16 +77,13 @@ export function ScannerProvider({ children }: { children: React.ReactNode }) {
   const containerId = useId();
   const [scanner, setScanner] = useState<WebTwain | null>(null);
   const [isServiceInstalled, setIsServiceInstalled] = useState(false);
-  const container = useRef<HTMLDivElement>(null);
 
-  let isCancelled = false;
-
-  useEffect(() => {
-    if (!isLoggedIn) {
-      return;
-    }
+  const initScanner = useCallback(async () => {
+    info("Initializing scanner...");
 
     async function onNotFound() {
+      setIsServiceInstalled(false);
+
       warn("Dynamsoft Service not installed");
       console.warn("Dynamsoft Service not installed");
     }
@@ -91,56 +104,107 @@ export function ScannerProvider({ children }: { children: React.ReactNode }) {
     Dynamsoft.DWT.OnWebTwainPreExecute = () => {};
     Dynamsoft.DWT.OnWebTwainPostExecute = () => {};
 
-    (async () => {
-      if (isCancelled || !isLoggedIn) {
-        setScanner(null);
+    if (!isLoggedIn) {
+      setScanner(null);
+      return;
+    }
+
+    try {
+      Dynamsoft.DWT.ProductKey = await getLicenseKey();
+    } catch (e) {
+      error(`Failed to fetch Web TWAIN license key: ${JSON.stringify(e)}`);
+      throw e;
+    }
+
+    try {
+      await Dynamsoft.DWT.Load();
+    } catch (e) {
+      error(`Failed to load Dynamsoft Service: ${JSON.stringify(e)}`);
+      throw e;
+    }
+
+    Dynamsoft.DWT.OnWebTwainReady = () => {
+      const scanner = Dynamsoft.DWT.GetWebTwain(containerId);
+      if (!scanner) {
+        console.error(
+          "Failed to get Web TWAIN scanner due to an unknown error",
+        );
+        error("Failed to get Web TWAIN scanner due to an unknown error");
+        Dynamsoft.DWT.Unload();
         return;
       }
 
-      try {
-        Dynamsoft.DWT.ProductKey = await getLicenseKey();
-      } catch (e) {
-        console.error(e);
-        error(`Failed to fetch Web TWAIN license key: ${JSON.stringify(e)}`);
-        return;
-      }
-
-      try {
-        await Dynamsoft.DWT.Load();
-      } catch (e) {
-        console.error(e);
-        error(`Failed to load Dynamsoft Service: ${JSON.stringify(e)}`);
-        return;
-      }
-
-      Dynamsoft.DWT.OnWebTwainReady = () => {
-        const scanner = Dynamsoft.DWT.GetWebTwain(containerId);
-        if (!scanner) {
-          console.error(
-            "Failed to get Web TWAIN scanner due to an unknown error",
-          );
-          error("Failed to get Web TWAIN scanner due to an unknown error");
-          Dynamsoft.DWT.Unload();
-          return;
-        }
-
-        scanner.IfShowProgressBar = false;
-        setScanner(scanner);
-        setIsServiceInstalled(true);
-      };
-    })();
-
-    return () => {
-      isCancelled = true;
-      Dynamsoft.DWT.Unload();
+      scanner.IfShowProgressBar = false;
+      setScanner(scanner);
+      setIsServiceInstalled(true);
     };
-  }, [isLoggedIn, containerId, isCancelled]);
+  }, [containerId, isLoggedIn]);
+
+  const installScannerService = useCallback(
+    async (
+      progressHandler?: (params: { progress: number; total: number }) => void,
+    ) => {
+      const path = `${await tempDir()}${SCANNER_SERVICE_FILE_NAME}`;
+      info(`Downloading Dynamsoft Service to ${path}`);
+
+      await download(
+        new URL(
+          `/installer/${SCANNER_SERVICE_FILE_NAME}`,
+          new URL(VITE_LICENSE_PROVIDER_HOST),
+        ).toString(),
+        path,
+        ({ progressTotal, total }) => {
+          progressHandler?.({
+            progress: progressTotal,
+            total,
+          });
+        },
+      );
+
+      const result = await Command.create("msiexec", [
+        "/i",
+        path,
+        "/qb",
+      ]).execute();
+
+      switch (result.code) {
+        case 0:
+          info("Dynamsoft Service installed successfully");
+          return;
+        case 1602:
+          throw new UserCancelledInstallationError(
+            "Dynamsoft Service installation cancelled by user",
+          );
+        default:
+          throw new Error(
+            `Dynamsoft Service installation failed with exit code ${result.code}`,
+          );
+      }
+    },
+    [],
+  );
+
+  const uninstallScannerService = useCallback(async () => {}, []);
+
+  useEffect(() => {
+    if (!isLoggedIn) {
+      return;
+    }
+
+    initScanner();
+  }, [isLoggedIn, initScanner]);
 
   return (
     <ScannerContext.Provider
-      value={{ scanner, isServiceInstalled, viewer: container }}
+      value={{
+        scanner,
+        isServiceInstalled,
+        initScanner,
+        installScannerService,
+        uninstallScannerService,
+      }}
     >
-      <div className="hidden" id={containerId} ref={container} />
+      <div className="hidden" id={containerId} />
       {children}
     </ScannerContext.Provider>
   );
