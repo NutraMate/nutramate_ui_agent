@@ -277,7 +277,8 @@ function Scanner() {
             }
           }}
         >
-          {isInstalling && <Loader2 className="animate-spin" />}Install Scanner Service
+          {isInstalling && <Loader2 className="animate-spin" />}Install Scanner
+          Service
         </Button>
       </div>
     );
