@@ -1310,12 +1310,9 @@ function MedicineDetailsInput() {
         </Select>
       )}
       <span>Additional Action</span>
-      <Input
-        className="col-span-3"
-        value={medicine?.Additional_Action}
-        readOnly
-      />
-      <div className="col-span-2 ml-3 flex gap-2">
+
+      <div className="col-span-5 flex gap-2">
+        <Input value={medicine?.Additional_Action} readOnly />
         <Checkbox
           disabled={state.showSkeleton}
           checked={!!medicine?.Special_Case}
@@ -1721,7 +1718,7 @@ function SubmitController() {
     }
 
     overlayDispatch({
-      type: "setShowPendingOverlay",
+      type: "SET_SHOW_PENDING_OVERLAY",
       value: true,
     });
 
@@ -1738,7 +1735,7 @@ function SubmitController() {
       await promise;
     } catch (e) {
       overlayDispatch({
-        type: "setShowPendingOverlay",
+        type: "SET_SHOW_PENDING_OVERLAY",
         value: false,
       });
       error(`Saving prescription failed: ${e}`);
@@ -1770,7 +1767,7 @@ function SubmitController() {
       throw e;
     } finally {
       overlayDispatch({
-        type: "setShowPendingOverlay",
+        type: "SET_SHOW_PENDING_OVERLAY",
         value: false,
       });
 

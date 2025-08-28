@@ -1,5 +1,5 @@
-import { Checkbox } from "@/components/ui/checkbox";
-import { useId, useState, useEffect, type ReactNode } from "react";
+import Checkbox from "@/components/checkbox";
+import { useState, useEffect, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -31,8 +31,6 @@ export default function InboundLoader({
   const [inboundCount, setInboundCount] = useState(1);
   const [deleteInbound, setDeleteInbound] = useState(false);
 
-  const deleteInboundId = useId();
-
   useEffect(() => {
     setDeleteInbound(defaultDeleteInbound);
   }, [defaultDeleteInbound]);
@@ -43,13 +41,13 @@ export default function InboundLoader({
       count = inboundCount;
     }
 
-    dispatch({ type: "setShowPendingOverlay", value: true });
+    dispatch({ type: "SET_SHOW_PENDING_OVERLAY", value: true });
 
     try {
       await onBeforeLoad?.();
     } catch (e) {
       dispatch({
-        type: "setShowPendingOverlay",
+        type: "SET_SHOW_PENDING_OVERLAY",
         value: false,
       });
       throw e;
@@ -75,7 +73,7 @@ export default function InboundLoader({
       throw e;
     } finally {
       dispatch({
-        type: "setShowPendingOverlay",
+        type: "SET_SHOW_PENDING_OVERLAY",
         value: false,
       });
     }
@@ -88,14 +86,13 @@ export default function InboundLoader({
       <PopoverTrigger asChild>{children}</PopoverTrigger>
       <PopoverContent className="flex flex-col justify-center gap-6">
         <div className="flex gap-2">
-          <Label htmlFor={deleteInboundId}>Delete Inbound</Label>
           <Checkbox
-            id={deleteInboundId}
             checked={deleteInbound}
             onCheckedChange={(value) => setDeleteInbound(!!value)}
-          />
+          >
+            Delete Inbound
+          </Checkbox>
         </div>
-
         <div className="flex flex-col gap-2">
           <Label>Number of Prescriptions</Label>
           <Input
@@ -115,7 +112,6 @@ export default function InboundLoader({
             }}
           />
         </div>
-
         <div className="flex flex-col gap-2">
           <Button onClick={async () => await loadInbound(false)}>
             {inboundCount} Prescriptions

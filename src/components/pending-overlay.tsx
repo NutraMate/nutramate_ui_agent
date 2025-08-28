@@ -8,8 +8,8 @@ type State = {
 };
 
 type Action =
-  | { type: "setShowPendingOverlay"; value: boolean }
-  | { type: "setPendingOverlayMessage"; value: string | null };
+  | { type: "SET_SHOW_PENDING_OVERLAY"; value: boolean }
+  | { type: "SET_PENDING_OVERLAY_MESSAGE"; value: string | null };
 
 const PendingOverlayContext = createContext<{
   state: State;
@@ -18,7 +18,7 @@ const PendingOverlayContext = createContext<{
 
 function reducer(state: State, action: Action): State {
   switch (action.type) {
-    case "setShowPendingOverlay":
+    case "SET_SHOW_PENDING_OVERLAY":
       return {
         ...state,
         showPendingOverlay: action.value,
@@ -26,7 +26,7 @@ function reducer(state: State, action: Action): State {
           ? state.pendingOverlayMessage
           : null,
       };
-    case "setPendingOverlayMessage":
+    case "SET_PENDING_OVERLAY_MESSAGE":
       return {
         ...state,
         pendingOverlayMessage: action.value,
