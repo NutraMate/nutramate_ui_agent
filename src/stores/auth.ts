@@ -84,7 +84,6 @@ const EXPIRY_BUFFER_SECONDS = 30;
 
 /**
  * Checks if the given token is expired.
- * @throws {Error} If the token has no expiration date.
  * @param token The token to check.
  * @returns If the token is expired.
  */
@@ -95,7 +94,9 @@ function isTokenExpired(token: string) {
       throw new Error("Token has no expiration date.");
     }
     return isBefore(fromUnixTime(exp - EXPIRY_BUFFER_SECONDS), new Date());
-  } catch {
+  } catch (e) {
+    error(`Failed to check if token is expired: ${e}`);
+    console.error(e);
     return true;
   }
 }
