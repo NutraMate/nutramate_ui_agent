@@ -2087,12 +2087,11 @@ function PrescriptionController() {
                     );
                   }
 
-                  const prescriptions = [...state.prescriptions];
+                  const toastId = toast.loading(
+                    "Extracting all prescriptions again...",
+                  );
 
-                  dispatch({
-                    type: "SET_SHOW_SKELETON",
-                    value: true,
-                  });
+                  const prescriptions = [...state.prescriptions];
 
                   dispatch({
                     type: "RESET",
@@ -2116,6 +2115,8 @@ function PrescriptionController() {
                     } catch (e) {
                       error(`Failed to extract all prescriptions again: ${e}`);
                       console.error(e);
+                      toast.error(`
+                        Something went wrong while extracting prescription '${p.name}' again. Please try again.`);
                       newPrescription = p;
                     }
 
@@ -2137,6 +2138,8 @@ function PrescriptionController() {
                     type: "SET_IS_ADDING_PRESCRIPTIONS",
                     value: false,
                   });
+
+                  toast.dismiss(toastId);
                 }}
               >
                 <RotateCcw className="text-inherit" />
