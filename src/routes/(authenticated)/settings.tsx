@@ -318,8 +318,13 @@ function Scanner() {
         <Loader2 className="animate-spin" />
       ) : (
         <RadioGroup
-          defaultValue={selectedScannerIndex.toString()}
+          defaultValue={selectedScannerIndex?.toString()}
           onValueChange={async (value) => {
+            if (scanner === null) {
+              throw new Error(
+                "Cannot select scanner when scanner is not loaded.",
+              );
+            }
             const index = parseInt(value);
             update({ selectedScannerIndex: index });
             await scanner.SelectDeviceAsync(devices[index]);
@@ -340,6 +345,8 @@ function Scanner() {
           setIsUninstalling(true);
           try {
             await uninstallScannerService();
+
+            info("Scanner service uninstalled");
           } catch (e) {
             if (e instanceof UserCancelledError) {
               return;

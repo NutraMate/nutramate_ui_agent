@@ -19,6 +19,7 @@ import {
 import { download } from "@tauri-apps/plugin-upload";
 import { tempDir } from "@/api/file-system";
 import { Command } from "@tauri-apps/plugin-shell";
+import { useSettingsStore } from "@/stores/settings";
 
 export const ScannerErrorSchema = z.object({
   code: z.number(),
@@ -74,6 +75,7 @@ async function getLicenseKey() {
 
 export function ScannerProvider({ children }: { children: React.ReactNode }) {
   const isLoggedIn = useAuthStore((state) => state.isLoggedIn);
+  const updateSettings = useSettingsStore((state) => state.update);
   const containerId = useId();
   const [scanner, setScanner] = useState<WebTwain | null>(null);
   const [isServiceInstalled, setIsServiceInstalled] = useState(false);
@@ -83,6 +85,7 @@ export function ScannerProvider({ children }: { children: React.ReactNode }) {
 
     async function onNotFound() {
       setIsServiceInstalled(false);
+      updateSettings({ selectedScannerIndex: null });
 
       warn("Dynamsoft Service not installed");
       console.warn("Dynamsoft Service not installed");
@@ -135,10 +138,10 @@ export function ScannerProvider({ children }: { children: React.ReactNode }) {
       }
 
       scanner.IfShowProgressBar = false;
-      setScanner(scanner);
       setIsServiceInstalled(true);
+      setScanner(scanner);
     };
-  }, [containerId, isLoggedIn]);
+  }, [containerId, isLoggedIn, updateSettings]);
 
   const installScannerService = useCallback(
     async (
@@ -202,7 +205,11 @@ export function ScannerProvider({ children }: { children: React.ReactNode }) {
 
     switch (result.code) {
       case 0:
+        Dynamsoft.DWT.Unload();
+
         setIsServiceInstalled(false);
+        setScanner(null);
+        updateSettings({ selectedScannerIndex: null });
         return;
       case 1602:
         throw new UserCancelledError(
@@ -213,7 +220,7 @@ export function ScannerProvider({ children }: { children: React.ReactNode }) {
           `Dynamsoft Service uninstallation failed with exit code ${result.code}`,
         );
     }
-  }, []);
+  }, [updateSettings]);
 
   useEffect(() => {
     if (!isLoggedIn) {

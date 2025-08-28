@@ -638,6 +638,9 @@ function PageProvider({ children }: { children: React.ReactNode }) {
           id: toastScanId,
         });
         throw e;
+      } finally {
+        dispatch({ type: "SET_SHOW_SKELETON", value: false });
+        dispatch({ type: "SET_IS_SCANNING_PRESCRIPTIONS", value: false });
       }
 
       throw e;
@@ -768,7 +771,10 @@ interface PrescriptionAdderProps {
 function PrescriptionAdder({ onFiles }: PrescriptionAdderProps) {
   const { workName } = Route.useParams();
   const { state, dispatch, load, scan, save } = usePage();
-  const { scanner } = useScanner();
+  const { isServiceInstalled } = useScanner();
+  const selectedScannerIndex = useSettingsStore(
+    (state) => state.selectedScannerIndex,
+  );
 
   return (
     <div className="flex h-full w-full flex-col gap-2">
@@ -789,7 +795,11 @@ function PrescriptionAdder({ onFiles }: PrescriptionAdderProps) {
       <div className="flex w-full gap-2">
         <Button
           variant="secondary"
-          disabled={!scanner || state.isScanningPrescriptions}
+          disabled={
+            !isServiceInstalled ||
+            selectedScannerIndex === null ||
+            state.isScanningPrescriptions
+          }
           onClick={async () => await scan()}
         >
           <Printer />
@@ -1749,7 +1759,7 @@ function SubmitController() {
       if (e instanceof AgentError) {
         toast.error(e.message);
         agentReturnCode = e.returnCode;
-        throw e;
+        return;
       }
       toast.error(
         `Something went wrong while submitting prescription '${state.prescriptions[index].title}'.`,
@@ -2256,18 +2266,23 @@ function WorkSpace() {
         return;
       }
       isMounted.current = true;
-      await load();
+
+      try {
+        await load();
+      } catch (e) {
+        error(`Failed to load prescriptions: ${e}`);
+        console.error(e);
+        toast.error("Something went wrong while loading prescriptions.");
+
+        return;
+      }
 
       if (!doScan) {
         return;
       }
 
       await scan();
-    })().catch((e) => {
-      error(`Failed to load prescriptions: ${e}`);
-      console.error(e);
-      toast.error("Something went wrong while loading prescriptions.");
-    });
+    })();
 
     return () => {
       dispatch({ type: "RESET" });

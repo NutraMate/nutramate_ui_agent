@@ -44,9 +44,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuTrigger,
-  DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import {
   createContext,
@@ -87,19 +85,19 @@ import {
 import { cn } from "@/lib/utils";
 import { Link } from "@tanstack/react-router";
 import { info } from "@tauri-apps/plugin-log";
-import { scannerDeviceType, useScanner } from "@/hooks/use-scanner";
+import { useScanner } from "@/hooks/use-scanner";
 import { v4 as uuidv4 } from "uuid";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import type { Device } from "dwt/dist/types/WebTwain.Acquire";
 import * as FileSystem from "@/api/file-system";
 import { useAuthStore } from "@/stores/auth";
 import { authFetch, raiseForStatus } from "@/api";
 import { VITE_DOCTOR_HOST } from "@/utils/env";
 import InboundLoader from "@/components/inbound-loader";
+import { useSettingsStore } from "@/stores/settings";
 
 export const Route = createFileRoute("/(authenticated)/")({
   component: Page,
@@ -608,16 +606,12 @@ function WorkItemAdder() {
 
 export default function Page() {
   const navigate = useNavigate();
-  const { scanner } = useScanner();
-  const [devices, setDevices] = useState<Device[]>([]);
+  const { isServiceInstalled } = useScanner();
+  const selectedScannerIndex = useSettingsStore(
+    (state) => state.selectedScannerIndex,
+  );
   const user = useAuthStore((state) => state.user);
   const [uploadingDoctor, setUploadingDoctor] = useState(false);
-
-  useEffect(() => {
-    (async () => {
-      setDevices((await scanner?.GetDevicesAsync(scannerDeviceType)) ?? []);
-    })();
-  }, [scanner]);
 
   async function scan() {
     const workName = `Scanned_${uuidv4().slice(0, 8)}`;
@@ -710,29 +704,12 @@ export default function Page() {
 
             <Button
               variant="outline"
-              disabled={!scanner}
+              disabled={!isServiceInstalled || selectedScannerIndex === null}
               onClick={async () => await scan()}
             >
               <Printer />
               Scan Prescriptions
             </Button>
-
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild></DropdownMenuTrigger>
-
-              <DropdownMenuContent>
-                <DropdownMenuLabel>Select Scanner</DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                {devices?.map((device) => (
-                  <DropdownMenuItem
-                    key={device.displayName}
-                    onClick={() => scan()}
-                  >
-                    {device.displayName}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
 
             <InboundLoader
               onLoaded={(workName) =>
