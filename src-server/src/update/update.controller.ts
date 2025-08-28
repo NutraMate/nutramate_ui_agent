@@ -12,7 +12,10 @@ export class UpdateController {
   constructor(private readonly fileService: FileService) {}
 
   @Get("/:filePath")
-  async getFile(@Param("filePath") filePath: string, @Res() res: Response) {
+  async getFile(
+    @Param("filePath") filePath: string,
+    @Res({ passthrough: true }) res: Response,
+  ) {
     return this.fileService.serveFile(this.updatesRoot, filePath, res);
   }
 }
