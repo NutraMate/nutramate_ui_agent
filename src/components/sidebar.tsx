@@ -266,7 +266,7 @@ export default function Sidebar() {
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton asChild>
-              <Link to="/settings">
+              <Link to="/settings" search={{ tabIndex: 0 }}>
                 <Settings />
                 Settings
               </Link>
