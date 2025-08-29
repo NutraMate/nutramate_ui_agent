@@ -58,7 +58,7 @@ import {
   CircleAlert,
   CircleX,
   Eye,
-  EyeClosed,
+  EyeOff,
   FileUp,
   FolderUp,
   Loader2,
@@ -1507,7 +1507,7 @@ const prescriptionStatusColor: Record<PrescriptionStatus, string> = {
 };
 
 const prescriptionStatusIcon: Record<PrescriptionStatus, LucideIcon> = {
-  notReviewed: EyeClosed,
+  notReviewed: EyeOff,
   reviewed: Eye,
   success: Check,
   failed: X,

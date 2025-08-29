@@ -1,5 +1,4 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { open } from "@tauri-apps/plugin-dialog";
 
 import {
   Card,
@@ -25,7 +24,6 @@ import {
   ArrowUp,
   Loader2,
   ChevronDown,
-  FileUp,
 } from "lucide-react";
 import ErrorInput from "@/components/error-input";
 import {
@@ -84,7 +82,6 @@ import {
 } from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
 import { Link } from "@tanstack/react-router";
-import { info } from "@tauri-apps/plugin-log";
 import { useScanner } from "@/hooks/use-scanner";
 import { v4 as uuidv4 } from "uuid";
 import {
@@ -92,19 +89,12 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import * as FileSystem from "@/api/file-system";
-import { useAuthStore } from "@/stores/auth";
-import { authFetch, raiseForStatus } from "@/api";
-import { VITE_DOCTOR_HOST } from "@/utils/env";
 import InboundLoader from "@/components/inbound-loader";
 import { useSettingsStore } from "@/stores/settings";
 
 export const Route = createFileRoute("/(authenticated)/")({
   component: Page,
 });
-
-const DOCTOR_UPLOAD_URL = new URL("/api/doctors/upload/", VITE_DOCTOR_HOST);
-const DOCTOR_UPLOAD_TIMEOUT_MS = 60_000;
 
 type State = {
   works: Map<string, Work>;
@@ -437,11 +427,11 @@ function WorkItem({
           <Clock />
           <div className="flex w-full items-center gap-x-1">
             <p>Updated</p>
-            <p className="font-bold">
+            <time className="font-bold" dateTime={timeUpdated.toString()}>
               {formatDistanceToNow(timeUpdated, {
                 addSuffix: true,
               })}
-            </p>
+            </time>
           </div>
         </div>
       </CardContent>
@@ -610,8 +600,6 @@ export default function Page() {
   const selectedScannerIndex = useSettingsStore(
     (state) => state.selectedScannerIndex,
   );
-  const user = useAuthStore((state) => state.user);
-  const [uploadingDoctor, setUploadingDoctor] = useState(false);
 
   async function scan() {
     const workName = `Scanned_${uuidv4().slice(0, 8)}`;
@@ -638,70 +626,6 @@ export default function Page() {
 
         <div className="shrink-0 bg-background">
           <div className="flex justify-end gap-x-4">
-            <Button
-              disabled={uploadingDoctor}
-              variant="outline"
-              onClick={async () => {
-                if (!user) {
-                  throw new Error(
-                    "Cannot upload doctor data while the user is not logged in.",
-                  );
-                }
-
-                const path = await open({
-                  filters: [
-                    {
-                      name: "CSV",
-                      extensions: ["csv"],
-                    },
-                  ],
-                  directory: false,
-                });
-
-                if (!path) {
-                  return;
-                }
-
-                const content = await FileSystem.readText(path);
-                const file = new Blob([content], { type: "text/csv" });
-
-                const formData = new FormData();
-                formData.append("pharmacy_id", user.accountId);
-                formData.append("file", file);
-
-                async function send() {
-                  await new Promise((resolve) => setTimeout(resolve, 3000));
-                  const response = await authFetch(DOCTOR_UPLOAD_URL, {
-                    method: "POST",
-                    body: formData,
-                    signal: AbortSignal.timeout(DOCTOR_UPLOAD_TIMEOUT_MS),
-                  });
-
-                  raiseForStatus(response);
-                }
-
-                setUploadingDoctor(true);
-                info("Uploading doctor data...");
-
-                const promise = send();
-                toast.promise(promise, {
-                  loading: "Uploading doctor data...",
-                  success: "Doctor data has been uploaded successfully.",
-                  error:
-                    "Something went wrong while uploading doctor data. Please try again later.",
-                });
-
-                try {
-                  await promise;
-                } finally {
-                  setUploadingDoctor(false);
-                }
-              }}
-            >
-              <FileUp />
-              Upload Doctor Data
-            </Button>
-
             <Button
               variant="outline"
               disabled={!isServiceInstalled || selectedScannerIndex === null}

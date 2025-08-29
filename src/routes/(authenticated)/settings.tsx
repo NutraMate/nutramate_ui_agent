@@ -1,6 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Bot, Loader2, Printer, Settings2 } from "lucide-react";
+import {
+  Bot,
+  Check,
+  Database,
+  Download,
+  FileUp,
+  History,
+  Loader2,
+  Printer,
+  Settings2,
+} from "lucide-react";
 import adjudicationImage from "@/assets/adjudication.jpg";
 import oldAdjudicationImage from "@/assets/adjudication-old.jpg";
 import { useSettingsStore } from "@/stores/settings";
@@ -28,12 +38,29 @@ import {
 import type { Device } from "dwt/dist/types/WebTwain.Acquire";
 import Dynamsoft from "dwt";
 import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
 import { toast } from "sonner";
 import { info } from "@tauri-apps/plugin-log";
+import { useAuthStore } from "@/stores/auth";
+import { open } from "@tauri-apps/plugin-dialog";
+import { upload as uploadDoctor } from "@/api/doctor";
+import { check, type Update } from "@tauri-apps/plugin-updater";
+import { getVersion } from "@tauri-apps/api/app";
+import DownloadProgress from "@/components/download-progress";
+import { Separator } from "@/components/ui/separator";
+import { format } from "date-fns";
+import Markdown from "react-markdown";
+
+interface SettingsSearch {
+  tabIndex?: number;
+}
 
 export const Route = createFileRoute("/(authenticated)/settings")({
   component: Page,
+  validateSearch: (search: SettingsSearch) => {
+    return {
+      tabIndex: search.tabIndex || 0,
+    };
+  },
 });
 
 interface SectionProps {
@@ -57,6 +84,135 @@ function SectionOption({ children }: { children: ReactNode }) {
     <div className="flex items-center justify-between rounded-lg border p-2">
       {children}
     </div>
+  );
+}
+
+function SoftwareUpdate() {
+  const accessToken = useAuthStore((state) => state.accessToken);
+  const [isChecking, setIsChecking] = useState(false);
+  const [isFailed, setIsFailed] = useState(false);
+  const [update, setUpdate] = useState<Update | null>(null);
+  const [currentVersion, setCurrentVersion] = useState<string | null>(null);
+
+  const [downloadProgress, setDownloadProgress] = useState(0);
+  const [downloadProgressTotal, setDownloadProgressTotal] = useState(0);
+
+  useEffect(() => {
+    setIsChecking(true);
+    (async () => {
+      try {
+        const update = await check({
+          headers: { Authorization: `Bearer ${accessToken}` },
+        });
+        setUpdate(update);
+
+        if (update === null) {
+          setCurrentVersion(await getVersion());
+        }
+      } catch (e) {
+        setIsFailed(true);
+        throw e;
+      } finally {
+        setIsChecking(false);
+      }
+    })();
+
+    return () => {
+      setIsChecking(false);
+      setIsFailed(false);
+      setUpdate(null);
+    };
+  }, [accessToken]);
+
+  return (
+    <Section
+      title="Software Update"
+      description="Keep NutraMate up to date with the latest features and security improvements."
+    >
+      <div className="flex items-center justify-center">
+        {isFailed ? (
+          "Something went wrong while checking for updates"
+        ) : isChecking ? (
+          <div className="flex flex-col items-center">
+            <Loader2 className="animate-spin" />
+            Checking for Updates...
+          </div>
+        ) : update ? (
+          <div className="flex w-full flex-col gap-4">
+            <div className="flex gap-24">
+              <div>
+                <p>Current Version</p>
+                <p className="font-bold text-sm">v{update.currentVersion}</p>
+              </div>
+              <div>
+                <p>New Version</p>
+                <p className="font-bold text-sm">v{update.version}</p>
+              </div>
+            </div>
+            <Separator />
+            <div className="flex flex-col gap-1">
+              <p className="font-semibold">What's New in v{update.version}</p>
+              {update.date && (
+                <p className="text-muted-foreground text-xs">
+                  Released On{" "}
+                  <time dateTime={update.date}>
+                    {format(update.date, "MMMM d, yyyy")}
+                  </time>
+                </p>
+              )}
+            </div>
+            <article className="prose dark:prose-invert max-w-full rounded-lg border-1 bg-muted p-2">
+              <Markdown>{update.body}</Markdown>
+            </article>
+            {downloadProgress > 0 && downloadProgressTotal > 0 && (
+              <DownloadProgress
+                progress={downloadProgress}
+                total={downloadProgressTotal}
+              />
+            )}
+            <Separator />
+            <Button
+              className="w-full"
+              disabled={downloadProgress > 0}
+              onClick={async () => {
+                try {
+                  await update.downloadAndInstall((event) => {
+                    switch (event.event) {
+                      case "Started":
+                        setDownloadProgressTotal(event.data.contentLength ?? 0);
+                        return;
+                      case "Progress":
+                        setDownloadProgress(
+                          (prev) => prev + event.data.chunkLength,
+                        );
+                        return;
+                    }
+                  });
+                } catch (e) {
+                  toast.error(
+                    "Something went wrong while downloading the update. Please try again later.",
+                  );
+                  throw e;
+                }
+              }}
+            >
+              {downloadProgress > 0 ? (
+                <Loader2 className="animate-spin" />
+              ) : (
+                <Download />
+              )}
+              Update and Restart
+            </Button>
+          </div>
+        ) : (
+          <div className="flex flex-col items-center">
+            <Check className="size-12" />
+            <p className="font-semibold">NutraMate is up to date</p>
+            <p className="text-muted-foreground text-sm">v{currentVersion}</p>
+          </div>
+        )}
+      </div>
+    </Section>
   );
 }
 
@@ -145,79 +301,6 @@ function Workspace() {
   );
 }
 
-function Agent() {
-  const {
-    oldAdjudication,
-    defaultValues,
-    updateOldAdjudication,
-    updateDefaultValues,
-  } = useSettingsStore();
-
-  return (
-    <div className="flex flex-col gap-10">
-      <Section
-        title="Adjudication"
-        description="Select the available adjudication decisions for the agent."
-      >
-        <div className="flex gap-4">
-          <button
-            type="button"
-            className={cn(
-              "cursor-pointer rounded-md p-1 ring-2 ring-secondary",
-              !oldAdjudication && "ring-primary",
-            )}
-            onClick={() => {
-              if (!oldAdjudication) {
-                return;
-              }
-              updateOldAdjudication(false);
-            }}
-          >
-            <img
-              src={adjudicationImage}
-              alt="Adjudication"
-              className="h-10 w-auto rounded-md"
-            />
-          </button>
-          <button
-            type="button"
-            className={cn(
-              "cursor-pointer rounded-md p-1 ring-2 ring-secondary",
-              oldAdjudication && "ring-primary",
-            )}
-            onClick={() => {
-              if (oldAdjudication) {
-                return;
-              }
-              updateOldAdjudication(true);
-            }}
-          >
-            <img
-              src={oldAdjudicationImage}
-              alt="Old Adjudication"
-              className="h-10 w-auto rounded-md"
-            />
-          </button>
-        </div>
-      </Section>
-      <Section
-        title="Inbound Documents"
-        description="Customize how the agent handles inbound documents."
-      >
-        <SectionOption>
-          <p className="text-sm">Default Delete Inbound</p>
-          <Checkbox
-            checked={defaultValues.deleteInbound}
-            onCheckedChange={(value) =>
-              updateDefaultValues({ deleteInbound: !!value })
-            }
-          />
-        </SectionOption>
-      </Section>
-    </div>
-  );
-}
-
 function Scanner() {
   const { selectedScannerIndex, update } = useSettingsStore();
   const {
@@ -229,7 +312,6 @@ function Scanner() {
   } = useScanner();
   const [devices, setDevices] = useState<Device[]>([]);
 
-  const [isInstalling, setIsInstalling] = useState(false);
   const [downloadProgress, setDownloadProgress] = useState(0);
   const [downloadProgressTotal, setDownloadProgressTotal] = useState(0);
   const [isUninstalling, setIsUninstalling] = useState(false);
@@ -248,14 +330,16 @@ function Scanner() {
     return (
       <div className="flex flex-col gap-2">
         <p>To use the scanner feature, you must install the scanner service.</p>
-        {isInstalling && (
-          <Progress value={(downloadProgress / downloadProgressTotal) * 100} />
+        {downloadProgress && downloadProgressTotal && (
+          <DownloadProgress
+            progress={downloadProgress}
+            total={downloadProgressTotal}
+          />
         )}
         <Button
-          disabled={isInstalling}
+          disabled={downloadProgress > 0}
           variant="secondary"
           onClick={async () => {
-            setIsInstalling(true);
             try {
               await installScannerService(({ progress, total }) => {
                 setDownloadProgress(progress);
@@ -277,14 +361,13 @@ function Scanner() {
               );
               throw e;
             } finally {
-              setIsInstalling(false);
               setDownloadProgress(0);
               setDownloadProgressTotal(0);
             }
           }}
         >
-          {isInstalling && <Loader2 className="animate-spin" />}Install Scanner
-          Service
+          {downloadProgress && <Loader2 className="animate-spin" />}Install
+          Scanner Service
         </Button>
       </div>
     );
@@ -367,61 +450,186 @@ function Scanner() {
   );
 }
 
+function Agent() {
+  const {
+    oldAdjudication,
+    defaultValues,
+    updateOldAdjudication,
+    updateDefaultValues,
+  } = useSettingsStore();
+
+  return (
+    <div className="flex flex-col gap-10">
+      <Section
+        title="Adjudication"
+        description="Select the available adjudication decisions for the agent."
+      >
+        <div className="flex gap-4">
+          <button
+            type="button"
+            className={cn(
+              "cursor-pointer rounded-md p-1 ring-2 ring-secondary",
+              !oldAdjudication && "ring-primary",
+            )}
+            onClick={() => {
+              if (!oldAdjudication) {
+                return;
+              }
+              updateOldAdjudication(false);
+            }}
+          >
+            <img
+              src={adjudicationImage}
+              alt="Adjudication"
+              className="h-10 w-auto rounded-md"
+            />
+          </button>
+          <button
+            type="button"
+            className={cn(
+              "cursor-pointer rounded-md p-1 ring-2 ring-secondary",
+              oldAdjudication && "ring-primary",
+            )}
+            onClick={() => {
+              if (oldAdjudication) {
+                return;
+              }
+              updateOldAdjudication(true);
+            }}
+          >
+            <img
+              src={oldAdjudicationImage}
+              alt="Old Adjudication"
+              className="h-10 w-auto rounded-md"
+            />
+          </button>
+        </div>
+      </Section>
+      <Section
+        title="Inbound Documents"
+        description="Customize how the agent handles inbound documents."
+      >
+        <SectionOption>
+          <p className="text-sm">Default Delete Inbound</p>
+          <Checkbox
+            checked={defaultValues.deleteInbound}
+            onCheckedChange={(value) =>
+              updateDefaultValues({ deleteInbound: !!value })
+            }
+          />
+        </SectionOption>
+      </Section>
+    </div>
+  );
+}
+
+function Data() {
+  const user = useAuthStore((state) => state.user);
+  const [uploadingDoctor, setUploadingDoctor] = useState(false);
+
+  return (
+    <Section title="Doctor" description="Manage your doctors.">
+      <Button
+        variant="secondary"
+        disabled={uploadingDoctor}
+        onClick={async () => {
+          if (!user) {
+            throw new Error(
+              "Cannot upload doctor data while the user is not logged in.",
+            );
+          }
+
+          const path = await open({
+            filters: [
+              {
+                name: "CSV",
+                extensions: ["csv"],
+              },
+            ],
+            directory: false,
+          });
+
+          if (!path) {
+            return;
+          }
+
+          setUploadingDoctor(true);
+          info("Uploading doctor data...");
+
+          const promise = uploadDoctor(user, path);
+          toast.promise(promise, {
+            loading: "Uploading doctor data...",
+            success: "Doctor data has been uploaded successfully.",
+            error:
+              "Something went wrong while uploading doctor data. Please try again later.",
+          });
+
+          try {
+            await promise;
+          } finally {
+            setUploadingDoctor(false);
+          }
+        }}
+      >
+        <FileUp /> Upload Doctor Data
+      </Button>
+    </Section>
+  );
+}
+
 const tabsContents = [
   {
-    value: "workspace",
+    title: "Software Update",
+    Icon: History,
+    Component: SoftwareUpdate,
+  },
+  {
+    title: "Workspace",
     Icon: Settings2,
     Component: Workspace,
   },
   {
-    value: "agent",
+    title: "Scanner",
+    Icon: Printer,
+    Component: Scanner,
+  },
+  {
+    title: "Agent",
     Icon: Bot,
     Component: Agent,
   },
   {
-    value: "scanner",
-    Icon: Printer,
-    Component: Scanner,
+    title: "Data",
+    Icon: Database,
+    Component: Data,
   },
 ];
 
-/**
- * Converts a string to title case.
- *
- * @example
- * toTitle("hello") // "Hello"
- * toTitle("hello world") // "Hello world"
- *
- * @param value - The string to convert.
- * @returns The title cased string.
- */
-function toTitle(value: string) {
-  return value.charAt(0).toUpperCase() + value.slice(1);
-}
-
 function Page() {
+  const { tabIndex } = Route.useSearch();
+
   return (
-    <Tabs defaultValue={tabsContents[0].value}>
+    <Tabs defaultValue={tabsContents[tabIndex].title}>
       <h1 className="font-bold text-3xl">Settings</h1>
       <div className="flex h-full w-3/4 gap-6">
-        {tabsContents.map(({ value, Component }) => (
+        {tabsContents.map(({ title, Component }) => (
           <TabsContent
-            key={value}
-            value={value}
+            key={title}
+            value={title}
             className="rounded-lg border p-4"
           >
             <Component />
           </TabsContent>
         ))}
         <TabsList className="flex h-full flex-col border p-4">
-          {tabsContents.map(({ value, Icon }) => (
+          {tabsContents.map(({ title, Icon }) => (
             <TabsTrigger
-              key={value}
-              value={value}
+              key={title}
+              value={title}
               className="w-full cursor-pointer justify-start"
             >
               <Icon />
-              {toTitle(value)}
+              {title}
             </TabsTrigger>
           ))}
         </TabsList>
