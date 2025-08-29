@@ -7,6 +7,7 @@ import {
   Download,
   FileUp,
   History,
+  Info,
   Loader2,
   Printer,
   Settings2,
@@ -691,6 +692,10 @@ function Data() {
                 Upload Active Drugs Data
               </Button>
             </div>
+            <p className="flex items-center gap-1 text-muted-foreground text-sm">
+              <Info className="size-4" /> We recommend updating inactive drugs
+              first, followed by active drugs.
+            </p>
           </div>
         ) : (
           <div className="flex items-center gap-4">
