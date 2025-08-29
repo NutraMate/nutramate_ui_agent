@@ -49,6 +49,11 @@ import DownloadProgress from "@/components/download-progress";
 import { Separator } from "@/components/ui/separator";
 import { format } from "date-fns";
 import Markdown from "react-markdown";
+import {
+  type DrugCount,
+  getDrugCount,
+  upload as uploadDrugs,
+} from "@/api/drug";
 
 interface SettingsSearch {
   tabIndex?: number;
@@ -154,7 +159,7 @@ function SoftwareUpdate() {
               <p className="font-semibold">What's New in v{update.version}</p>
               {update.date && (
                 <p className="text-muted-foreground text-xs">
-                  Released On{" "}
+                  Released on{" "}
                   <time dateTime={update.date}>
                     {format(update.date, "MMMM d, yyyy")}
                   </time>
@@ -525,55 +530,176 @@ function Agent() {
 
 function Data() {
   const user = useAuthStore((state) => state.user);
-  const [uploadingDoctor, setUploadingDoctor] = useState(false);
+  const [isUploadingDoctor, setIsUploadingDoctor] = useState(false);
+  const [isUploadingActiveDrugs, setIsUploadingActiveDrugs] = useState(false);
+  const [isUploadingInactiveDrugs, setIsUploadingInactiveDrugs] =
+    useState(false);
+  const [drugCounts, setDrugCounts] = useState<DrugCount | null>(null);
+
+  useEffect(() => {
+    (async () => {
+      if (!user) {
+        return;
+      }
+
+      const count = await getDrugCount(user);
+      setDrugCounts(count);
+    })();
+  }, [user]);
+
+  async function onDrugUpload(isActive: boolean) {
+    if (!user) {
+      throw new Error(
+        "Cannot upload drug data while the user is not logged in.",
+      );
+    }
+
+    const path = await open({
+      filters: [
+        {
+          name: "CSV",
+          extensions: ["csv"],
+        },
+      ],
+      directory: false,
+    });
+
+    if (!path) {
+      return;
+    }
+
+    if (isActive) {
+      setIsUploadingActiveDrugs(true);
+    } else {
+      setIsUploadingInactiveDrugs(true);
+    }
+
+    const toastId = toast.loading("Uploading drug data...");
+
+    try {
+      await uploadDrugs(user, path, isActive);
+      const count = await getDrugCount(user);
+      setDrugCounts(count);
+      toast.success("Drug data has been uploaded successfully.", {
+        id: toastId,
+      });
+    } catch (e) {
+      toast.error("Something went wrong while uploading drug data.", {
+        id: toastId,
+      });
+      throw e;
+    } finally {
+      setIsUploadingActiveDrugs(false);
+      setIsUploadingInactiveDrugs(false);
+    }
+  }
 
   return (
-    <Section title="Doctor" description="Manage your doctors.">
-      <Button
-        variant="secondary"
-        disabled={uploadingDoctor}
-        onClick={async () => {
-          if (!user) {
-            throw new Error(
-              "Cannot upload doctor data while the user is not logged in.",
-            );
-          }
-
-          const path = await open({
-            filters: [
-              {
-                name: "CSV",
-                extensions: ["csv"],
-              },
-            ],
-            directory: false,
-          });
-
-          if (!path) {
-            return;
-          }
-
-          setUploadingDoctor(true);
-          info("Uploading doctor data...");
-
-          const promise = uploadDoctor(user, path);
-          toast.promise(promise, {
-            loading: "Uploading doctor data...",
-            success: "Doctor data has been uploaded successfully.",
-            error:
-              "Something went wrong while uploading doctor data. Please try again later.",
-          });
-
-          try {
-            await promise;
-          } finally {
-            setUploadingDoctor(false);
-          }
-        }}
+    <div className="flex flex-col gap-10">
+      <Section
+        title="Doctor"
+        description="Upload CSV files to manage your doctors."
       >
-        <FileUp /> Upload Doctor Data
-      </Button>
-    </Section>
+        <Button
+          variant="secondary"
+          disabled={isUploadingDoctor}
+          onClick={async () => {
+            if (!user) {
+              throw new Error(
+                "Cannot upload doctor data while the user is not logged in.",
+              );
+            }
+
+            const path = await open({
+              filters: [
+                {
+                  name: "CSV",
+                  extensions: ["csv"],
+                },
+              ],
+              directory: false,
+            });
+
+            if (!path) {
+              return;
+            }
+
+            setIsUploadingDoctor(true);
+            info("Uploading doctor data...");
+
+            const promise = uploadDoctor(user, path);
+            toast.promise(promise, {
+              loading: "Uploading doctor data...",
+              success: "Doctor data has been uploaded successfully.",
+              error:
+                "Something went wrong while uploading doctor data. Please try again later.",
+            });
+
+            try {
+              await promise;
+            } finally {
+              setIsUploadingDoctor(false);
+            }
+          }}
+        >
+          <FileUp /> Upload Doctor Data
+        </Button>
+      </Section>
+      <Section
+        title="Drug"
+        description="Upload CSV files to manage your drug inventory."
+      >
+        {drugCounts ? (
+          <div className="flex flex-col gap-4">
+            <div className="grid grid-cols-3 gap-6">
+              <div className="rounded-lg border border-muted-background p-8">
+                <p className="font-bold text-2xl">{drugCounts.total}</p>
+                <p className="text-muted-foreground text-sm">Total Drugs</p>
+              </div>
+              <div className="rounded-lg border border-muted-background p-8">
+                <p className="font-bold text-2xl">{drugCounts.active}</p>
+                <p className="text-muted-foreground text-sm">Active Drugs</p>
+              </div>
+              <div className="rounded-lg border border-muted-background p-8">
+                <p className="font-bold text-2xl">{drugCounts.inactive}</p>
+                <p className="text-muted-foreground text-sm">Inactive Drugs</p>
+              </div>
+            </div>
+            <div className="flex gap-4">
+              <Button
+                variant="secondary"
+                disabled={isUploadingActiveDrugs}
+                onClick={async () => await onDrugUpload(true)}
+              >
+                {isUploadingActiveDrugs ? (
+                  <Loader2 className="animate-spin" />
+                ) : (
+                  <FileUp />
+                )}
+                Upload Active Drugs Data
+              </Button>
+              <Button
+                variant="secondary"
+                disabled={isUploadingInactiveDrugs}
+                onClick={async () => await onDrugUpload(false)}
+              >
+                {isUploadingInactiveDrugs ? (
+                  <Loader2 className="animate-spin" />
+                ) : (
+                  <FileUp />
+                )}
+                Upload Inactive Drugs Data
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <div className="flex items-center gap-4">
+            <Loader2 className="animate-spin" />
+            <p>Loading...</p>
+          </div>
+        )}
+      </Section>
+    </div>
   );
 }
 
