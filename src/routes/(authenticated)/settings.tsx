@@ -657,27 +657,15 @@ function Data() {
                 <p className="text-muted-foreground text-sm">Total Drugs</p>
               </div>
               <div className="rounded-lg border border-muted-background p-8">
-                <p className="font-bold text-2xl">{drugCounts.active}</p>
-                <p className="text-muted-foreground text-sm">Active Drugs</p>
-              </div>
-              <div className="rounded-lg border border-muted-background p-8">
                 <p className="font-bold text-2xl">{drugCounts.inactive}</p>
                 <p className="text-muted-foreground text-sm">Inactive Drugs</p>
               </div>
+              <div className="rounded-lg border border-muted-background p-8">
+                <p className="font-bold text-2xl">{drugCounts.active}</p>
+                <p className="text-muted-foreground text-sm">Active Drugs</p>
+              </div>
             </div>
             <div className="flex gap-4">
-              <Button
-                variant="secondary"
-                disabled={isUploadingActiveDrugs}
-                onClick={async () => await onDrugUpload(true)}
-              >
-                {isUploadingActiveDrugs ? (
-                  <Loader2 className="animate-spin" />
-                ) : (
-                  <FileUp />
-                )}
-                Upload Active Drugs Data
-              </Button>
               <Button
                 variant="secondary"
                 disabled={isUploadingInactiveDrugs}
@@ -689,6 +677,18 @@ function Data() {
                   <FileUp />
                 )}
                 Upload Inactive Drugs Data
+              </Button>
+              <Button
+                variant="secondary"
+                disabled={isUploadingActiveDrugs}
+                onClick={async () => await onDrugUpload(true)}
+              >
+                {isUploadingActiveDrugs ? (
+                  <Loader2 className="animate-spin" />
+                ) : (
+                  <FileUp />
+                )}
+                Upload Active Drugs Data
               </Button>
             </div>
           </div>
