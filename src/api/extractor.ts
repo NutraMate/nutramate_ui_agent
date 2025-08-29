@@ -74,6 +74,7 @@ export const MedicineSchema = z.object({
     }, z.boolean())
     .default(false),
   Additional_Action: z.string().default(""),
+  Status: z.enum(["Active", "In-Active", "Not-Found"]).default("Not-Found"),
 });
 
 export const PrescriptionSchema = z.object({

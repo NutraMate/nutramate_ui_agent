@@ -68,6 +68,7 @@ import {
   Plus,
   Printer,
   RotateCcw,
+  Slash,
   Trash2,
   X,
 } from "lucide-react";
@@ -130,6 +131,7 @@ import {
 } from "@/components/ui/drawer";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { useAuthStore } from "@/stores/auth";
+import { Badge } from "@/components/ui/badge";
 
 type WorkspaceSearch = {
   scan?: boolean;
@@ -1382,11 +1384,33 @@ function MedicineInput() {
   return (
     <div className="flex flex-col">
       {prescription === null || prescription["Medicine-Details"].length > 0 ? (
-        <div className="">
+        <div>
           <div className="overflow-x-auto bg-green-300/40 p-4 dark:bg-green-700/40">
             <div className="mb-2 flex items-center justify-between gap-10">
-              <div className="text-nowrap font-bold text-xl">
-                Rx #{medicine === null ? 0 : state.currentMedicineIndex + 1}
+              <div className="flex items-center gap-2">
+                <div className="text-nowrap font-bold text-xl">
+                  Rx #{medicine === null ? 0 : state.currentMedicineIndex + 1}{" "}
+                  of{" "}
+                  {prescription === null
+                    ? 0
+                    : prescription["Medicine-Details"].length}
+                </div>
+                {medicine === null || medicine.Status === "Not-Found" ? (
+                  <Badge className="bg-red-300 text-foreground dark:bg-red-800">
+                    <X />
+                    Not Found
+                  </Badge>
+                ) : medicine.Status === "In-Active" ? (
+                  <Badge className="bg-green-300 text-foreground dark:bg-green-700">
+                    <Check />
+                    Active
+                  </Badge>
+                ) : (
+                  <Badge className="bg-yellow-300 text-foreground dark:bg-yellow-800">
+                    <Slash />
+                    Inactive
+                  </Badge>
+                )}
               </div>
 
               <div className="col-span-4 flex items-center gap-2">
@@ -1414,17 +1438,6 @@ function MedicineInput() {
 
               <div>
                 <div className="flex items-center gap-2 font-bold text-xl">
-                  <span className="text-nowrap">Total Rx:</span>
-                  <Input
-                    className="size-9"
-                    inputClassName="min-w-none"
-                    readOnly
-                    value={
-                      prescription === null
-                        ? 0
-                        : prescription["Medicine-Details"].length
-                    }
-                  />
                   <Button
                     variant="secondary"
                     disabled={state.showSkeleton}
