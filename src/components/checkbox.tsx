@@ -19,7 +19,7 @@ export default function Checkbox({
     <Label
       id={id}
       className={cn(
-        "flex cursor-pointer gap-2 text-nowrap rounded-md border p-2 shadow-xs transition-colors duration-200 hover:bg-accent/50 has-[:disabled]:cursor-not-allowed has-[[aria-checked=true]]:border-primary has-[[aria-checked=true]]:bg-primary/30 has-[:disabled]:opacity-50",
+        "flex cursor-pointer gap-2 text-nowrap rounded-md border border-ring p-2 shadow-xs transition-colors duration-200 hover:bg-accent/50 has-[:disabled]:cursor-not-allowed has-[[aria-checked=true]]:border-primary has-[[aria-checked=true]]:bg-primary/30 has-[:disabled]:opacity-50",
         className,
       )}
     >

@@ -68,6 +68,7 @@ import {
   Plus,
   Printer,
   RotateCcw,
+  Search,
   Slash,
   Trash2,
   X,
@@ -132,6 +133,12 @@ import {
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { useAuthStore } from "@/stores/auth";
 import { Badge } from "@/components/ui/badge";
+import BaseAutocompleteInput from "@/components/autocomplete-input";
+import {
+  type SearchResult as MedicineSearchResult,
+  search as searchMedicines,
+} from "@/api/drug";
+import { Toggle } from "@/components/ui/toggle";
 
 type WorkspaceSearch = {
   scan?: boolean;
@@ -157,6 +164,7 @@ type State = {
   isAddingPrescriptions: boolean;
   isScanningPrescriptions: boolean;
   showSkeleton: boolean;
+  searchMedicineBy: "brand" | "generic";
 };
 
 type Action =
@@ -177,7 +185,8 @@ type Action =
   | { type: "SET_IS_LOADING_PRESCRIPTIONS"; value: boolean }
   | { type: "SET_IS_ADDING_PRESCRIPTIONS"; value: boolean }
   | { type: "SET_IS_SCANNING_PRESCRIPTIONS"; value: boolean }
-  | { type: "SET_SHOW_SKELETON"; value: boolean };
+  | { type: "SET_SHOW_SKELETON"; value: boolean }
+  | { type: "SET_SEARCH_MEDICINE_BY"; value: "brand" | "generic" };
 
 const initialState: State = {
   prescriptions: [],
@@ -188,6 +197,7 @@ const initialState: State = {
   isAddingPrescriptions: false,
   isScanningPrescriptions: false,
   showSkeleton: true,
+  searchMedicineBy: "brand",
 };
 
 function applyDefaultValuesIfNotModified(prescription: Prescription) {
@@ -487,6 +497,8 @@ function reducer(state: State, action: Action): State {
       return { ...state, isScanningPrescriptions: action.value };
     case "SET_SHOW_SKELETON":
       return { ...state, showSkeleton: action.value };
+    case "SET_SEARCH_MEDICINE_BY":
+      return { ...state, searchMedicineBy: action.value };
   }
   return state;
 }
@@ -730,17 +742,12 @@ function Skeleton() {
   return <BaseSkeleton className="h-9 w-full" />;
 }
 
-interface LabelInputProps extends ComponentProps<typeof ErrorInput> {
+interface InputProps extends ComponentProps<typeof ErrorInput> {
   inputClassName?: string;
   label?: string;
 }
 
-function Input({
-  className,
-  inputClassName,
-  label,
-  ...props
-}: LabelInputProps) {
+function Input({ className, inputClassName, label, ...props }: InputProps) {
   const { state } = usePage();
 
   return (
@@ -755,6 +762,24 @@ function Input({
         />
       )}
     </div>
+  );
+}
+
+function AutocompleteInput({
+  className,
+  ...props
+}: ComponentProps<typeof BaseAutocompleteInput>) {
+  const { state } = usePage();
+
+  if (state.showSkeleton) {
+    return <Skeleton />;
+  }
+
+  return (
+    <BaseAutocompleteInput
+      className={cn("!bg-background min-w-[100px]", className)}
+      {...props}
+    />
   );
 }
 
@@ -1121,11 +1146,38 @@ function DoctorInput() {
   );
 }
 
+const SEARCH_MIN_LENGTH = 3;
+
 function MedicineTargetInput() {
-  const { dispatch, medicine } = usePage();
+  const user = useAuthStore((state) => state.user);
+  const { state, dispatch, medicine } = usePage();
+  const [searchResults, setSearchResults] = useState<MedicineSearchResult>([]);
+
   const brandId = useId();
   const priorityId = useId();
   const genericId = useId();
+
+  const genericChoices = useMemo(() => {
+    if (medicine === null) {
+      return [];
+    }
+
+    return searchResults.map((result) => ({
+      label: `${result.genericName} (${result.drug})`,
+      value: result.genericName,
+    }));
+  }, [searchResults, medicine]);
+
+  const brandChoices = useMemo(() => {
+    if (medicine === null) {
+      return [];
+    }
+
+    return searchResults.map((result) => ({
+      label: `${result.genericName} (${result.drug})`,
+      value: result.brandName,
+    }));
+  }, [searchResults, medicine]);
 
   function update<K extends keyof Medicine>(key: K, value: Medicine[K]) {
     if (medicine === null) {
@@ -1142,19 +1194,93 @@ function MedicineTargetInput() {
     });
   }
 
+  async function search(name: string) {
+    if (!user) {
+      throw new Error("Cannot search medicines when not logged in.");
+    }
+
+    try {
+      setSearchResults(
+        await searchMedicines(user, name, {
+          type: state.searchMedicineBy,
+          limit: 10,
+        }),
+      );
+    } catch (e) {
+      toast.error("Something went wrong while searching medicines.");
+      throw e;
+    }
+  }
+
+  function onMedicineChoice(_: unknown, index: number) {
+    if (medicine === null) {
+      throw new Error(
+        "Cannot select medicine when the first prescription is loading.",
+      );
+    }
+
+    const result = searchResults[index];
+
+    dispatch({
+      type: "UPDATE_MEDICINE",
+      medicine: {
+        ...medicine,
+        BrandName: result.brandName,
+        GenericName: result.genericName,
+        Strength: result.strength || medicine.Strength,
+        Form: result.form || medicine.Form,
+        Status: result.isActive ? "Active" : "In-Active",
+      },
+    });
+  }
+
   return (
     <div className="flex flex-col gap-2">
       <div className="grid grid-cols-[auto_1fr_auto_1fr] items-center gap-2">
         <span>Drug Name</span>
-        <Input
+        <AutocompleteInput
           value={medicine?.GenericName}
-          onChange={(e) => update("GenericName", e.target.value)}
+          onChange={async (e) => {
+            update("GenericName", e.target.value);
+
+            if (e.target.value.length < SEARCH_MIN_LENGTH) {
+              return;
+            }
+
+            await search(e.target.value);
+          }}
+          onFocus={async () => {
+            if (!medicine || medicine.GenericName.length < SEARCH_MIN_LENGTH) {
+              return;
+            }
+
+            await search(medicine.GenericName);
+          }}
+          choices={genericChoices}
+          onChoice={onMedicineChoice}
         />
         <span className="ml-6">Rx Name</span>
-        <Input
-          inputClassName={cn(medicine?.SubstitutionAllowed && "opacity-50")}
+        <AutocompleteInput
+          className={cn(medicine?.SubstitutionAllowed && "opacity-50")}
           value={medicine?.BrandName}
-          onChange={(e) => update("BrandName", e.target.value)}
+          onChange={async (e) => {
+            update("BrandName", e.target.value);
+
+            if (e.target.value.length < SEARCH_MIN_LENGTH) {
+              return;
+            }
+
+            await search(e.target.value);
+          }}
+          onFocus={async () => {
+            if (!medicine || medicine.BrandName.length < SEARCH_MIN_LENGTH) {
+              return;
+            }
+
+            await search(medicine.BrandName);
+          }}
+          choices={brandChoices}
+          onChoice={onMedicineChoice}
         />
         <span className="text-nowrap">Select By</span>
         <div className="col-span-3 flex items-center gap-4">
@@ -1386,7 +1512,7 @@ function MedicineInput() {
       {prescription === null || prescription["Medicine-Details"].length > 0 ? (
         <div>
           <div className="overflow-x-auto bg-green-300/40 p-4 dark:bg-green-700/40">
-            <div className="mb-2 flex items-center justify-between gap-10">
+            <div className="mb-2 flex items-center justify-between gap-5">
               <div className="flex items-center gap-2">
                 <div className="text-nowrap font-bold text-xl">
                   Rx #{medicine === null ? 0 : state.currentMedicineIndex + 1}{" "}
@@ -1411,6 +1537,21 @@ function MedicineInput() {
                     Inactive
                   </Badge>
                 )}
+                <Toggle
+                  disabled={state.showSkeleton}
+                  variant="outline"
+                  size="sm"
+                  pressed={state.searchMedicineBy === "generic"}
+                  onPressedChange={(value) =>
+                    dispatch({
+                      type: "SET_SEARCH_MEDICINE_BY",
+                      value: value ? "generic" : "brand",
+                    })
+                  }
+                >
+                  <Search />
+                  Generic
+                </Toggle>
               </div>
 
               <div className="col-span-4 flex items-center gap-2">

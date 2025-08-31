@@ -3,11 +3,13 @@ import { VITE_DRUG_HOST } from "@/utils/env";
 import { readText } from "./file-system";
 import { authFetch, raiseForStatus } from ".";
 import { z } from "zod";
+import camelcaseKeys from "camelcase-keys";
 
 const DRUG_UPLOAD_URL = new URL("api/pharmacy-drug/upload/", VITE_DRUG_HOST);
 
 const DRUG_COUNT_TIMEOUT_MS = 60_000;
 const DRUG_UPLOAD_TIMEOUT_MS = 60_000;
+const DRUG_SEARCH_TIMEOUT_MS = 60_000;
 
 const DrugCountSchema = z.object({
   total: z.number(),
@@ -61,4 +63,53 @@ export async function upload(user: User, path: string, isActive: boolean) {
   });
 
   raiseForStatus(response);
+}
+
+interface SearchOptions {
+  type?: "generic" | "brand";
+  limit?: number;
+}
+
+const SearchResultSchema = z.array(
+  z.object({
+    din: z.string(),
+    genericName: z.string(),
+    brandName: z.string(),
+    drug: z.string(),
+    packSize: z.string(),
+    form: z.string(),
+    strength: z.string(),
+    route: z.string(),
+    isActive: z.boolean(),
+  }),
+);
+
+export type SearchResult = z.infer<typeof SearchResultSchema>;
+
+export async function search(
+  user: User,
+  name: string,
+  options?: SearchOptions,
+) {
+  const { type = "generic", limit = 10 } = options ?? {};
+
+  let url = new URL(
+    `api/pharmacy-drug/search-generic?pharmacy_id=${user.accountId}&generic=${name}&limit=${limit}`,
+    VITE_DRUG_HOST,
+  );
+
+  if (type === "brand") {
+    url = new URL(
+      `api/pharmacy-drug/search-brand?pharmacy_id=${user.accountId}&brand=${name}&limit=${limit}`,
+      VITE_DRUG_HOST,
+    );
+  }
+
+  const response = await authFetch(url, {
+    signal: AbortSignal.timeout(DRUG_SEARCH_TIMEOUT_MS),
+  });
+
+  raiseForStatus(response);
+
+  return SearchResultSchema.parse(camelcaseKeys(await response.json()));
 }

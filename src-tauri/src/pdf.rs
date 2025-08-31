@@ -31,7 +31,7 @@ pub fn pdf_num_pages(app_handle: AppHandle, pdf: Vec<u8>) -> Result<u32, String>
 
     let document = pdfium
         .load_pdf_from_byte_slice(&pdf, None)
-        .map_err(|e| format!("Failed to load PDF: {}", e))?;
+        .map_err(|e| format!("Failed to load PDF: {e}"))?;
 
     Ok(document.pages().len() as u32)
 }
@@ -50,7 +50,7 @@ pub fn pdf_thumbnails(app_handle: AppHandle, pdf: Vec<u8>) -> Result<Vec<String>
 
     let document = pdfium
         .load_pdf_from_byte_slice(&pdf, None)
-        .map_err(|e| format!("Failed to load PDF: {}", e))?;
+        .map_err(|e| format!("Failed to load PDF: {e}"))?;
 
     let render_config = PdfRenderConfig::new()
         .set_target_width(612)
@@ -62,7 +62,7 @@ pub fn pdf_thumbnails(app_handle: AppHandle, pdf: Vec<u8>) -> Result<Vec<String>
         .map(|page| {
             let rgb_image = page
                 .render_with_config(&render_config)
-                .map_err(|e| format!("Failed to render page: {}", e))?
+                .map_err(|e| format!("Failed to render page: {e}"))?
                 .as_image()
                 .into_rgb8();
 
@@ -76,7 +76,7 @@ pub fn pdf_thumbnails(app_handle: AppHandle, pdf: Vec<u8>) -> Result<Vec<String>
                         rgb_image.height(),
                         ExtendedColorType::Rgb8,
                     )
-                    .map_err(|e| format!("Failed to encode rendered image as JPEG: {}", e))?;
+                    .map_err(|e| format!("Failed to encode rendered image as JPEG: {e}"))?;
             }
 
             Ok(base64::engine::general_purpose::STANDARD.encode(&buf))
@@ -97,7 +97,7 @@ pub fn pdf_delete_pages(
 
     let document = pdfium
         .load_pdf_from_byte_slice(&pdf, None)
-        .map_err(|e| format!("Failed to load PDF: {}", e))?;
+        .map_err(|e| format!("Failed to load PDF: {e}"))?;
 
     let mut indexes: Vec<u32> = HashSet::<u32>::from_iter(indexes).into_iter().collect();
     indexes.sort_by(|a, b| b.cmp(a));
@@ -107,22 +107,21 @@ pub fn pdf_delete_pages(
 
         if index >= page_count {
             return Err(format!(
-                "Page index {} is out of bounds (page count: {})",
-                index, page_count
+                "Page index {index} is out of bounds (page count: {page_count})"
             ));
         }
 
         document
             .pages()
             .get(index as u16)
-            .map_err(|e| format!("Failed to get page at index {}: {}", index, e))?
+            .map_err(|e| format!("Failed to get page at index {index}: {e}"))?
             .delete()
-            .map_err(|e| format!("Failed to delete page at index {}: {}", index, e))?;
+            .map_err(|e| format!("Failed to delete page at index {index}: {e}"))?;
     }
 
     let output = document
         .save_to_bytes()
-        .map_err(|e| format!("Failed to save modified PDF: {}", e))?;
+        .map_err(|e| format!("Failed to save modified PDF: {e}"))?;
 
     Ok(Response::new(output))
 }
