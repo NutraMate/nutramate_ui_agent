@@ -101,9 +101,9 @@ export default function AutocompleteInput({
             {filtered.map((choice, i) => (
               <CommandItem
                 key={`${choice.value}_${i}`}
-                value={choice.value}
+                value={`${choice.value}_${i}`}
                 onSelect={() => {
-                  setInputValue(choice.value);
+                  setInputValue(choice.value.replace(/_\d+$/, ""));
                   setOpen(false);
 
                   onChoice?.(choice, i);
