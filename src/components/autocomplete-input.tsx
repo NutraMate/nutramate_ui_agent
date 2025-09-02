@@ -1,4 +1,4 @@
-import { Input } from "@/components/ui/input";
+import ErrorInput from "@/components/error-input";
 import {
   Command,
   CommandEmpty,
@@ -10,14 +10,14 @@ import {
   PopoverContent,
   PopoverAnchor,
 } from "@/components/ui/popover";
-import { type InputHTMLAttributes, useEffect, useMemo, useState } from "react";
+import { type ComponentProps, useEffect, useMemo, useState } from "react";
 
-interface Choice {
+export interface Choice {
   value: string;
   label: string;
 }
 
-interface AutocompleteInput extends InputHTMLAttributes<HTMLInputElement> {
+interface AutocompleteInputProps extends ComponentProps<typeof ErrorInput> {
   choices?: Choice[];
   onChoice?: (choice: Choice, index: number) => void;
   filter?: (choice: Choice) => boolean;
@@ -33,7 +33,7 @@ export default function AutocompleteInput({
   onKeyDown,
   onClick,
   ...props
-}: AutocompleteInput) {
+}: AutocompleteInputProps) {
   const [open, setOpen] = useState(false);
   const [inputValue, setInputValue] = useState(value?.toString() || "");
 
@@ -63,7 +63,7 @@ export default function AutocompleteInput({
       }}
     >
       <PopoverAnchor asChild>
-        <Input
+        <ErrorInput
           className={className}
           value={inputValue}
           onClick={(e) => {
