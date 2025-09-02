@@ -5,7 +5,7 @@ import PendingOverlay, {
 } from "@/components/pending-overlay";
 import Sidebar from "@/components/sidebar";
 import { SidebarProvider } from "@/components/ui/sidebar";
-import Updater from "@/components/updater";
+import useUpdate from "@/hooks/use-update";
 import { ScannerProvider } from "@/hooks/use-scanner";
 import { useAuthStore } from "@/stores/auth";
 import { Outlet, createFileRoute, useNavigate } from "@tanstack/react-router";
@@ -44,6 +44,11 @@ export const Route = createFileRoute("/(authenticated)")({
 function Layout() {
   const isLoggedIn = useAuthStore((state) => state.isLoggedIn);
   const navigate = useNavigate();
+  const checkUpdate = useUpdate();
+
+  useEffect(() => {
+    checkUpdate();
+  }, [checkUpdate]);
 
   useEffect(() => {
     if (isLoggedIn) {
@@ -60,7 +65,6 @@ function Layout() {
 
   return (
     <PendingOverlayProvider>
-      <Updater />
       <PendingOverlay />
       <ScannerProvider>
         <SidebarProvider defaultOpen={false}>
