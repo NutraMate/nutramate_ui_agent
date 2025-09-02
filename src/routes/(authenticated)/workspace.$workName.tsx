@@ -1200,7 +1200,7 @@ function DoctorInput() {
 
   return (
     <div className="flex gap-6">
-      <div className="flex items-center gap-2 text-nowrap">
+      <div className="flex w-full items-center gap-2 text-nowrap">
         <span>Doctor First Name</span>
         <AutocompleteInput
           value={doctor?.["First-Name"]}
@@ -1226,7 +1226,7 @@ function DoctorInput() {
         />
       </div>
 
-      <div className="flex items-center gap-2 text-nowrap">
+      <div className="flex w-full items-center gap-2 text-nowrap">
         <span>Doctor Last Name</span>
         <AutocompleteInput
           value={doctor?.["Last-Name"]}
