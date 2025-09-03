@@ -1619,7 +1619,7 @@ function MedicineInput() {
       {prescription === null || prescription["Medicine-Details"].length > 0 ? (
         <div>
           <div className="overflow-x-auto bg-green-300/40 p-4 dark:bg-green-700/40">
-            <div className="mb-2 flex items-center justify-between gap-5">
+            <div className="mb-2 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <div className="text-nowrap font-bold text-xl">
                   Rx #{medicine === null ? 0 : state.currentMedicineIndex + 1}{" "}

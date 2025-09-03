@@ -26,7 +26,7 @@ export type DrugCount = z.infer<typeof DrugCountSchema>;
  *
  * @returns An object containing the total, active and inactive counts of drugs.
  */
-export async function getDrugCount(user: User): Promise<DrugCount> {
+export async function count(user: User): Promise<DrugCount> {
   const response = await authFetch(
     new URL(
       `api/pharmacy-drug/count?pharmacy_id=${user.accountId}`,
@@ -38,6 +38,23 @@ export async function getDrugCount(user: User): Promise<DrugCount> {
   );
   raiseForStatus(response);
   return DrugCountSchema.parse(await response.json());
+}
+
+const FormSchema = z.object({
+  standardForm: z.string(),
+});
+
+export async function resolveForm(form: string) {
+  const response = await authFetch(
+    new URL(`api/drug/form?form=${form}`, VITE_DRUG_HOST),
+    {
+      signal: AbortSignal.timeout(DRUG_SEARCH_TIMEOUT_MS),
+    },
+  );
+
+  raiseForStatus(response);
+
+  return FormSchema.parse(camelcaseKeys(await response.json())).standardForm;
 }
 
 /**

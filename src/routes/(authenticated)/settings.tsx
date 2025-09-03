@@ -52,7 +52,7 @@ import { format } from "date-fns";
 import Markdown from "react-markdown";
 import {
   type DrugCount,
-  getDrugCount,
+  count as countDrugs,
   upload as uploadDrugs,
 } from "@/api/drug";
 
@@ -543,7 +543,7 @@ function Data() {
         return;
       }
 
-      const count = await getDrugCount(user);
+      const count = await countDrugs(user);
       setDrugCounts(count);
     })();
   }, [user]);
@@ -579,7 +579,7 @@ function Data() {
 
     try {
       await uploadDrugs(user, path, isActive);
-      const count = await getDrugCount(user);
+      const count = await countDrugs(user);
       setDrugCounts(count);
       toast.success("Drug data has been uploaded successfully.", {
         id: toastId,
