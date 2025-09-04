@@ -137,6 +137,7 @@ import BaseAutocompleteInput from "@/components/autocomplete-input";
 import {
   type SearchResult as MedicineSearchResult,
   search as searchMedicines,
+  resolveForm as resolveMedicineForm,
 } from "@/api/drug";
 import {
   type SearchResult as DoctorSearchResult,
@@ -1259,6 +1260,7 @@ function MedicineTargetInput() {
   const user = useAuthStore((state) => state.user);
   const { state, dispatch, medicine } = usePage();
   const [searchResults, setSearchResults] = useState<MedicineSearchResult>([]);
+  const [resolvedForm, setResolvedForm] = useState<string | null>(null);
 
   const brandId = useId();
   const priorityId = useId();
@@ -1285,6 +1287,19 @@ function MedicineTargetInput() {
       value: result.brandName,
     }));
   }, [searchResults, medicine]);
+
+  const formChoices = useMemo(() => {
+    if (resolvedForm === null) {
+      return [];
+    }
+
+    return [
+      {
+        label: resolvedForm,
+        value: resolvedForm,
+      },
+    ];
+  }, [resolvedForm]);
 
   function update<K extends keyof Medicine>(key: K, value: Medicine[K]) {
     if (medicine === null) {
@@ -1315,6 +1330,15 @@ function MedicineTargetInput() {
       );
     } catch (e) {
       toast.error("Something went wrong while searching medicines.");
+      throw e;
+    }
+  }
+
+  async function resolveForm(form: string) {
+    try {
+      setResolvedForm(await resolveMedicineForm(form));
+    } catch (e) {
+      toast.error("Something went wrong while resolving form.");
       throw e;
     }
   }
@@ -1431,9 +1455,26 @@ function MedicineTargetInput() {
           onChange={(e) => update("Strength", e.target.value)}
         />
         <span className="text-right">Form</span>
-        <Input
+        <AutocompleteInput
           value={medicine?.Form}
-          onChange={(e) => update("Form", e.target.value)}
+          onChange={async (e) => {
+            update("Form", e.target.value);
+
+            if (e.target.value.length < SEARCH_MIN_LENGTH) {
+              return;
+            }
+
+            await resolveForm(e.target.value);
+          }}
+          onFocus={async (e) => {
+            if (e.target.value.length < SEARCH_MIN_LENGTH) {
+              return;
+            }
+
+            await resolveForm(e.target.value);
+          }}
+          choices={formChoices}
+          onChoice={(choice) => update("Form", choice.value)}
         />
       </div>
     </div>

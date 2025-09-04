@@ -7,6 +7,7 @@ import camelcaseKeys from "camelcase-keys";
 
 const DRUG_UPLOAD_URL = new URL("api/pharmacy-drug/upload/", VITE_DRUG_HOST);
 
+const DRUG_FORM_TIMEOUT_MS = 60_000;
 const DRUG_COUNT_TIMEOUT_MS = 60_000;
 const DRUG_UPLOAD_TIMEOUT_MS = 60_000;
 const DRUG_SEARCH_TIMEOUT_MS = 60_000;
@@ -30,11 +31,11 @@ export async function count(user: User): Promise<DrugCount> {
   const response = await authFetch(
     new URL(
       `api/pharmacy-drug/count?pharmacy_id=${user.accountId}`,
-      VITE_DRUG_HOST,
+      VITE_DRUG_HOST
     ),
     {
       signal: AbortSignal.timeout(DRUG_COUNT_TIMEOUT_MS),
-    },
+    }
   );
   raiseForStatus(response);
   return DrugCountSchema.parse(await response.json());
@@ -46,10 +47,15 @@ const FormSchema = z.object({
 
 export async function resolveForm(form: string) {
   const response = await authFetch(
-    new URL(`api/drug/form?form=${form}`, VITE_DRUG_HOST),
+    new URL("api/drug-form/resolve/", VITE_DRUG_HOST),
     {
-      signal: AbortSignal.timeout(DRUG_SEARCH_TIMEOUT_MS),
-    },
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ drug_form: form }),
+      signal: AbortSignal.timeout(DRUG_FORM_TIMEOUT_MS),
+    }
   );
 
   raiseForStatus(response);
@@ -98,7 +104,7 @@ const SearchResultSchema = z.array(
     strength: z.string(),
     route: z.string(),
     isActive: z.boolean(),
-  }),
+  })
 );
 
 export type SearchResult = z.infer<typeof SearchResultSchema>;
@@ -106,19 +112,19 @@ export type SearchResult = z.infer<typeof SearchResultSchema>;
 export async function search(
   user: User,
   name: string,
-  options?: SearchOptions,
+  options?: SearchOptions
 ) {
   const { type = "generic", limit = 10 } = options ?? {};
 
   let url = new URL(
     `api/pharmacy-drug/search-generic?pharmacy_id=${user.accountId}&generic=${name}&limit=${limit}`,
-    VITE_DRUG_HOST,
+    VITE_DRUG_HOST
   );
 
   if (type === "brand") {
     url = new URL(
       `api/pharmacy-drug/search-brand?pharmacy_id=${user.accountId}&brand=${name}&limit=${limit}`,
-      VITE_DRUG_HOST,
+      VITE_DRUG_HOST
     );
   }
 
