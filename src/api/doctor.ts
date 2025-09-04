@@ -8,8 +8,27 @@ import snakecaseKeys from "snakecase-keys";
 
 const DOCTOR_UPLOAD_URL = new URL("/api/doctors/upload/", VITE_DOCTOR_HOST);
 
+const DOCTOR_COUNT_TIMEOUT_MS = 60_000;
 const DOCTOR_SEARCH_TIMEOUT_MS = 60_000;
 const DOCTOR_UPLOAD_TIMEOUT_MS = 60_000;
+
+const CountSchema = z.object({ count: z.number() });
+
+export async function count(user: User): Promise<number> {
+  const response = await authFetch(
+    new URL(
+      `api/doctors/count?pharmacy_id=${user.accountId}`,
+      VITE_DOCTOR_HOST
+    ),
+    {
+      signal: AbortSignal.timeout(DOCTOR_COUNT_TIMEOUT_MS),
+    }
+  );
+
+  raiseForStatus(response);
+
+  return CountSchema.parse(await response.json()).count;
+}
 
 interface SearchOptions {
   limit?: number;
@@ -23,7 +42,7 @@ const SearchResultSchema = z.array(
     aliases: z.array(z.string()),
     phone: z.string().nullable(),
     city: z.string().nullable(),
-  }),
+  })
 );
 
 export type SearchResult = z.infer<typeof SearchResultSchema>;
@@ -31,7 +50,7 @@ export type SearchResult = z.infer<typeof SearchResultSchema>;
 export async function search(
   user: User,
   name: string,
-  options?: SearchOptions,
+  options?: SearchOptions
 ) {
   const { limit = 10 } = options ?? {};
 
@@ -47,7 +66,7 @@ export async function search(
         pharmacy_id: user.accountId,
         doctorName: name,
         listCount: limit,
-      }),
+      })
     ),
     signal: AbortSignal.timeout(DOCTOR_SEARCH_TIMEOUT_MS),
   });
@@ -55,7 +74,7 @@ export async function search(
   raiseForStatus(response);
 
   return await SearchResultSchema.parseAsync(
-    camelcaseKeys(await response.json()),
+    camelcaseKeys(await response.json())
   );
 }
 

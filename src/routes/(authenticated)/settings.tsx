@@ -43,7 +43,7 @@ import { toast } from "sonner";
 import { info } from "@tauri-apps/plugin-log";
 import { useAuthStore } from "@/stores/auth";
 import { open } from "@tauri-apps/plugin-dialog";
-import { upload as uploadDoctor } from "@/api/doctor";
+import { count as countDoctors, upload as uploadDoctors } from "@/api/doctor";
 import { check, type Update } from "@tauri-apps/plugin-updater";
 import { getVersion } from "@tauri-apps/api/app";
 import DownloadProgress from "@/components/download-progress";
@@ -535,14 +535,26 @@ function Data() {
   const [isUploadingActiveDrugs, setIsUploadingActiveDrugs] = useState(false);
   const [isUploadingInactiveDrugs, setIsUploadingInactiveDrugs] =
     useState(false);
+  const [doctorCount, setDoctorCount] = useState<number | null>(null);
   const [drugCounts, setDrugCounts] = useState<DrugCount | null>(null);
 
   useEffect(() => {
-    (async () => {
-      if (!user) {
-        return;
-      }
+    if (!user) {
+      return;
+    }
 
+    (async () => {
+      const count = await countDoctors(user);
+      setDoctorCount(count);
+    })();
+  }, [user]);
+
+  useEffect(() => {
+    if (!user) {
+      return;
+    }
+
+    (async () => {
       const count = await countDrugs(user);
       setDrugCounts(count);
     })();
@@ -601,6 +613,17 @@ function Data() {
         title="Doctor"
         description="Upload CSV files to manage your doctors."
       >
+        {doctorCount ? (
+          <div className="rounded-lg border border-muted-background p-8">
+            <p className="font-bold text-2xl">{doctorCount}</p>
+            <p className="text-muted-foreground text-sm">Doctors</p>
+          </div>
+        ) : (
+          <div className="flex items-center gap-4">
+            <Loader2 className="animate-spin" />
+            <p>Loading...</p>
+          </div>
+        )}
         <Button
           variant="secondary"
           disabled={isUploadingDoctor}
@@ -628,7 +651,7 @@ function Data() {
             setIsUploadingDoctor(true);
             info("Uploading doctor data...");
 
-            const promise = uploadDoctor(user, path);
+            const promise = uploadDoctors(user, path);
             toast.promise(promise, {
               loading: "Uploading doctor data...",
               success: "Doctor data has been uploaded successfully.",
@@ -643,7 +666,12 @@ function Data() {
             }
           }}
         >
-          <FileUp /> Upload Doctor Data
+          {isUploadingDoctor ? (
+            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+          ) : (
+            <FileUp />
+          )}
+          Upload Doctor Data
         </Button>
       </Section>
       <Section
