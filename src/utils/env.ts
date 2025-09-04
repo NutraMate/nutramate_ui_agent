@@ -73,3 +73,10 @@ if (VITE_WEB_TWAIN_LICENSE_KEY === undefined) {
   error("Missing VITE_WEB_TWAIN_LICENSE_KEY environment variable.");
   exit(1);
 }
+
+export const VITE_SENTRY_DSN: string = import.meta.env.VITE_SENTRY_DSN;
+
+if (VITE_SENTRY_DSN === undefined) {
+  error("Missing VITE_SENTRY_DSN environment variable.");
+  exit(1);
+}

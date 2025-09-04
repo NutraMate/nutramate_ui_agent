@@ -3,10 +3,17 @@ import ReactDOM from "react-dom/client";
 import { getAllWindows } from "@tauri-apps/api/window";
 import { RouterProvider, createRouter } from "@tanstack/react-router";
 import "./globals.css";
+import { VITE_SENTRY_DSN } from "./utils/env";
 
 // Import the generated route tree
 import { routeTree } from "./routeTree.gen";
 import { error } from "@tauri-apps/plugin-log";
+
+import * as Sentry from "@sentry/browser";
+
+Sentry.init({
+  dsn: VITE_SENTRY_DSN,
+});
 
 // Create a new router instance
 const router = createRouter({ routeTree });
