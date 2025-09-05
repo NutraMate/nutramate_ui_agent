@@ -1,33 +1,44 @@
 import path from "path";
 
-import { defineConfig, type PluginOption  } from "vite";
+import { defineConfig, type PluginOption, loadEnv } from "vite";
 import { visualizer } from "rollup-plugin-visualizer";
 import react from "@vitejs/plugin-react";
-import tailwindcss from '@tailwindcss/vite'
-import { tanstackRouter } from '@tanstack/router-plugin/vite'
+import tailwindcss from "@tailwindcss/vite";
+import { tanstackRouter } from "@tanstack/router-plugin/vite";
+import { sentryVitePlugin } from "@sentry/vite-plugin";
 
 const host = process.env.TAURI_DEV_HOST;
 
 // https://vitejs.dev/config/
 export default defineConfig(async () => ({
+  build: {
+    target: "esnext",
+    sourcemap: true,
+  },
+
   plugins: [
     tanstackRouter({
-      target: 'react',
+      target: "react",
       autoCodeSplitting: true,
     }),
     react(),
     tailwindcss(),
-    visualizer() as PluginOption
+    visualizer() as PluginOption,
+    sentryVitePlugin({
+      org: "nutramate",
+      project: "desktop-app",
+      url: "https://app.glitchtip.com",
+      telemetry: false,
+      sourcemaps: {
+        filesToDeleteAfterUpload: "./dist/**/*.map",
+      },
+    }),
   ],
 
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
     },
-  },
-
-  build: {
-    target: "esnext",
   },
 
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`

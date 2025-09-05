@@ -9,14 +9,24 @@ import { VITE_SENTRY_DSN } from "./utils/env";
 import { routeTree } from "./routeTree.gen";
 import { error } from "@tauri-apps/plugin-log";
 
-import * as Sentry from "@sentry/browser";
-
-Sentry.init({
-  dsn: VITE_SENTRY_DSN,
-});
+import * as Sentry from "@sentry/react";
 
 // Create a new router instance
 const router = createRouter({ routeTree });
+
+Sentry.init({
+  dsn: VITE_SENTRY_DSN,
+  environment: import.meta.env.DEV ? "development" : "production",
+  integrations: [
+    Sentry.browserTracingIntegration(),
+    Sentry.captureConsoleIntegration(),
+    Sentry.zodErrorsIntegration(),
+    Sentry.tanstackRouterBrowserTracingIntegration(router),
+  ],
+  tracesSampleRate: 1.0,
+  profilesSampleRate: 1.0,
+  sendDefaultPii: true,
+});
 
 // Register the router instance for type safety
 declare module "@tanstack/react-router" {
@@ -71,7 +81,11 @@ window.addEventListener("unhandledrejection", unhandledRejectionHandler, {
 // Render the app
 const rootElement = document.getElementById("root") as HTMLElement;
 if (!rootElement.innerHTML) {
-  const root = ReactDOM.createRoot(rootElement);
+  const root = ReactDOM.createRoot(rootElement, {
+    onUncaughtError: Sentry.reactErrorHandler(),
+    onCaughtError: Sentry.reactErrorHandler(),
+    onRecoverableError: Sentry.reactErrorHandler(),
+  });
   root.render(
     <StrictMode>
       <SplashWindowHandler />
