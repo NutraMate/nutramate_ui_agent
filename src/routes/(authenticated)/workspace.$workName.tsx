@@ -45,7 +45,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import ErrorInput from "@/components/error-input";
+import BaseInput from "@/components/input";
 import { Skeleton as BaseSkeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { Progress } from "@/components/ui/progress";
@@ -68,7 +68,6 @@ import {
   Plus,
   Printer,
   RotateCcw,
-  Search,
   Slash,
   Trash2,
   X,
@@ -143,7 +142,6 @@ import {
   type SearchResult as DoctorSearchResult,
   search as searchDoctors,
 } from "@/api/doctor";
-import { Toggle } from "@/components/ui/toggle";
 
 const SEARCH_MIN_LENGTH = 3;
 
@@ -171,7 +169,6 @@ type State = {
   isAddingPrescriptions: boolean;
   isScanningPrescriptions: boolean;
   showSkeleton: boolean;
-  searchMedicineBy: "brand" | "generic";
 };
 
 type Action =
@@ -192,8 +189,7 @@ type Action =
   | { type: "SET_IS_LOADING_PRESCRIPTIONS"; value: boolean }
   | { type: "SET_IS_ADDING_PRESCRIPTIONS"; value: boolean }
   | { type: "SET_IS_SCANNING_PRESCRIPTIONS"; value: boolean }
-  | { type: "SET_SHOW_SKELETON"; value: boolean }
-  | { type: "SET_SEARCH_MEDICINE_BY"; value: "brand" | "generic" };
+  | { type: "SET_SHOW_SKELETON"; value: boolean };
 
 const initialState: State = {
   prescriptions: [],
@@ -204,7 +200,6 @@ const initialState: State = {
   isAddingPrescriptions: false,
   isScanningPrescriptions: false,
   showSkeleton: true,
-  searchMedicineBy: "brand",
 };
 
 function applyDefaultValuesIfNotModified(prescription: Prescription) {
@@ -504,8 +499,6 @@ function reducer(state: State, action: Action): State {
       return { ...state, isScanningPrescriptions: action.value };
     case "SET_SHOW_SKELETON":
       return { ...state, showSkeleton: action.value };
-    case "SET_SEARCH_MEDICINE_BY":
-      return { ...state, searchMedicineBy: action.value };
   }
   return state;
 }
@@ -749,7 +742,7 @@ function Skeleton() {
   return <BaseSkeleton className="h-9 w-full" />;
 }
 
-interface InputProps extends ComponentProps<typeof ErrorInput> {
+interface InputProps extends ComponentProps<typeof BaseInput> {
   inputClassName?: string;
   label?: string;
 }
@@ -763,7 +756,7 @@ function Input({ className, inputClassName, label, ...props }: InputProps) {
       {state.showSkeleton ? (
         <Skeleton />
       ) : (
-        <ErrorInput
+        <BaseInput
           className={cn("!bg-background min-w-[100px]", inputClassName)}
           {...props}
         />
@@ -1258,7 +1251,7 @@ function DoctorInput() {
 
 function MedicineTargetInput() {
   const user = useAuthStore((state) => state.user);
-  const { state, dispatch, medicine } = usePage();
+  const { dispatch, medicine } = usePage();
   const [searchResults, setSearchResults] = useState<MedicineSearchResult>([]);
   const [resolvedForm, setResolvedForm] = useState<string | null>(null);
 
@@ -1316,7 +1309,7 @@ function MedicineTargetInput() {
     });
   }
 
-  async function search(name: string) {
+  async function search(name: string, type: "generic" | "brand") {
     if (!user) {
       throw new Error("Cannot search medicines when not logged in.");
     }
@@ -1324,7 +1317,7 @@ function MedicineTargetInput() {
     try {
       setSearchResults(
         await searchMedicines(user, name, {
-          type: state.searchMedicineBy,
+          type,
           limit: 10,
         }),
       );
@@ -1378,14 +1371,14 @@ function MedicineTargetInput() {
               return;
             }
 
-            await search(e.target.value);
+            await search(e.target.value, "generic");
           }}
           onFocus={async () => {
             if (!medicine || medicine.GenericName.length < SEARCH_MIN_LENGTH) {
               return;
             }
 
-            await search(medicine.GenericName);
+            await search(medicine.GenericName, "generic");
           }}
           choices={genericChoices}
           onChoice={onMedicineChoice}
@@ -1401,14 +1394,14 @@ function MedicineTargetInput() {
               return;
             }
 
-            await search(e.target.value);
+            await search(e.target.value, "brand");
           }}
           onFocus={async () => {
             if (!medicine || medicine.BrandName.length < SEARCH_MIN_LENGTH) {
               return;
             }
 
-            await search(medicine.BrandName);
+            await search(medicine.BrandName, "brand");
           }}
           choices={brandChoices}
           onChoice={onMedicineChoice}
@@ -1474,6 +1467,7 @@ function MedicineTargetInput() {
             await resolveForm(e.target.value);
           }}
           choices={formChoices}
+          filter={() => true}
           onChoice={(choice) => update("Form", choice.value)}
         />
       </div>
@@ -1685,21 +1679,6 @@ function MedicineInput() {
                     Inactive
                   </Badge>
                 )}
-                <Toggle
-                  disabled={state.showSkeleton}
-                  variant="outline"
-                  size="sm"
-                  pressed={state.searchMedicineBy === "generic"}
-                  onPressedChange={(value) =>
-                    dispatch({
-                      type: "SET_SEARCH_MEDICINE_BY",
-                      value: value ? "generic" : "brand",
-                    })
-                  }
-                >
-                  <Search />
-                  Generic
-                </Toggle>
               </div>
 
               <div className="col-span-4 flex items-center gap-2">

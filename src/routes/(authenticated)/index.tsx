@@ -25,7 +25,7 @@ import {
   Loader2,
   ChevronDown,
 } from "lucide-react";
-import ErrorInput from "@/components/error-input";
+import ErrorInput from "@/components/input";
 import {
   Select,
   SelectTrigger,

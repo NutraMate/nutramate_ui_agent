@@ -5,7 +5,7 @@ import { Input as ShadcnInput } from "@/components/ui/input";
 import { AlertCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-interface ErrorInputProps extends ComponentProps<typeof ShadcnInput> {
+interface InputProps extends ComponentProps<typeof ShadcnInput> {
   error?: string;
   preserveErrorSpace?: boolean;
 }
@@ -18,7 +18,7 @@ export default function ErrorInput({
   onChange,
   className,
   ...props
-}: ErrorInputProps) {
+}: InputProps) {
   const [inputValue, setInputValue] = useState<typeof value>(value);
   const [errorText, setErrorText] = useState<string | undefined>(error);
   const [prevErrorText, setPrevErrorText] = useState<string | undefined>(

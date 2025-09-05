@@ -1,4 +1,4 @@
-import ErrorInput from "@/components/error-input";
+import BaseInput from "@/components/input";
 import {
   Command,
   CommandEmpty,
@@ -17,7 +17,7 @@ export interface Choice {
   label: string;
 }
 
-interface AutocompleteInputProps extends ComponentProps<typeof ErrorInput> {
+interface AutocompleteInputProps extends ComponentProps<typeof BaseInput> {
   choices?: Choice[];
   onChoice?: (choice: Choice, index: number) => void;
   filter?: (choice: Choice) => boolean;
@@ -63,7 +63,7 @@ export default function AutocompleteInput({
       }}
     >
       <PopoverAnchor asChild>
-        <ErrorInput
+        <BaseInput
           className={className}
           value={inputValue}
           onClick={(e) => {
@@ -101,7 +101,7 @@ export default function AutocompleteInput({
             {filtered.map((choice, i) => (
               <CommandItem
                 key={`${choice.value}_${i}`}
-                value={`${choice.value}_${i}`}
+                value={`${choice.value}_${i}`} // append index to avoid duplicate values
                 onSelect={() => {
                   setInputValue(choice.value.replace(/_\d+$/, ""));
                   setOpen(false);

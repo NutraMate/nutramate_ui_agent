@@ -18,8 +18,6 @@ Sentry.init({
   dsn: VITE_SENTRY_DSN,
   environment: import.meta.env.DEV ? "development" : "production",
   integrations: [
-    Sentry.browserTracingIntegration(),
-    Sentry.captureConsoleIntegration(),
     Sentry.zodErrorsIntegration(),
     Sentry.tanstackRouterBrowserTracingIntegration(router),
   ],
