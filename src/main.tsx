@@ -1,5 +1,6 @@
 import { StrictMode, useEffect } from "react";
 import ReactDOM from "react-dom/client";
+import { getVersion } from "@tauri-apps/api/app";
 import { getAllWindows } from "@tauri-apps/api/window";
 import { RouterProvider, createRouter } from "@tanstack/react-router";
 import "./globals.css";
@@ -17,12 +18,12 @@ const router = createRouter({ routeTree });
 Sentry.init({
   dsn: VITE_SENTRY_DSN,
   environment: import.meta.env.DEV ? "development" : "production",
+  release: await getVersion(),
   integrations: [
     Sentry.zodErrorsIntegration(),
     Sentry.tanstackRouterBrowserTracingIntegration(router),
   ],
   tracesSampleRate: 1.0,
-  profilesSampleRate: 1.0,
   sendDefaultPii: true,
 });
 

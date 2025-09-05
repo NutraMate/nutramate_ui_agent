@@ -25,7 +25,7 @@ export default defineConfig(async () => ({
     tailwindcss(),
     visualizer() as PluginOption,
     sentryVitePlugin({
-      org: "nutramate",
+      org: "nutramate-ni",
       project: "desktop-app",
       url: "https://app.glitchtip.com",
       telemetry: false,

@@ -9,6 +9,7 @@ import { UnauthorizedError } from "@/api/errors";
 import { load, type Store } from "@tauri-apps/plugin-store";
 import { VITE_AUTH_HOST } from "@/utils/env";
 import camelcaseKeys from "camelcase-keys";
+import * as Sentry from "@sentry/react";
 
 const AUTH_HOST = new URL(VITE_AUTH_HOST);
 const LOGIN_URL = new URL("/api/token", AUTH_HOST);
@@ -131,6 +132,12 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
     info("Auth store loaded successfully");
 
+    Sentry.setUser({
+      id: authStore.user.accountId,
+      username: authStore.user.name,
+      email: authStore.user.email,
+    });
+
     set({
       ...authStore,
       isLoggedIn: true,
@@ -140,6 +147,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   async logout() {
     info("Logging out...");
     set({ user: null, accessToken: null, refreshToken: null });
+
+    Sentry.setUser(null);
 
     const store = await getStore();
     await store.clear();
@@ -186,6 +195,12 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       accessToken: access,
       refreshToken: refresh,
       isLoggedIn: true,
+    });
+
+    Sentry.setUser({
+      id: user.accountId,
+      email: user.email,
+      username: user.name,
     });
 
     info("Saving auth store...");
