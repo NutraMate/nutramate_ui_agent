@@ -97,15 +97,15 @@ export default function Data() {
         title="Doctor"
         description="Upload CSV files to manage your doctors."
       >
-        {doctorCount ? (
+        {doctorCount === null ? (
+          <div className="flex items-center gap-2">
+            <Loader2 className="animate-spin" />
+            <p>Loading...</p>
+          </div>
+        ) : (
           <div className="rounded-lg border border-muted-background p-8">
             <p className="font-bold text-2xl">{doctorCount}</p>
             <p className="text-muted-foreground text-sm">Doctors</p>
-          </div>
-        ) : (
-          <div className="flex items-center gap-4">
-            <Loader2 className="animate-spin" />
-            <p>Loading...</p>
           </div>
         )}
         <Button
