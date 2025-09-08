@@ -41,11 +41,22 @@ export async function count(user: User): Promise<DrugCount> {
   return DrugCountSchema.parse(await response.json());
 }
 
-const FormSchema = z.object({
+const StandardFormSchema = z.object({
   standardForm: z.string(),
+  score: z.number(),
 });
 
-export async function resolveForm(form: string) {
+export type StandardForm = z.infer<typeof StandardFormSchema>;
+
+/**
+ * Resolves a drug form name to its standard form.
+ *
+ * @param form The drug form name to resolve.
+ *
+ * @returns An object containing the standard form name and its similarity
+ * score.
+ */
+export async function toStandardForm(form: string) {
   const response = await authFetch(
     new URL("api/drug-form/resolve/", VITE_DRUG_HOST),
     {
@@ -60,7 +71,7 @@ export async function resolveForm(form: string) {
 
   raiseForStatus(response);
 
-  return FormSchema.parse(camelcaseKeys(await response.json())).standardForm;
+  return StandardFormSchema.parse(camelcaseKeys(await response.json()));
 }
 
 /**
@@ -109,6 +120,17 @@ const SearchResultSchema = z.array(
 
 export type SearchResult = z.infer<typeof SearchResultSchema>;
 
+/**
+ * Search for drugs by their name.
+ *
+ * @param user The user to perform the search as.
+ * @param name The name to search for.
+ * @param options An object containing options.
+ * @param options.type The type to search for. One of "generic" or "brand". Defaults to "generic".
+ * @param options.limit The maximum number of results to return. Defaults to 10.
+ *
+ * @returns A list of search results.
+ */
 export async function search(
   user: User,
   name: string,

@@ -43,7 +43,8 @@ import { useAuthStore } from "@/stores/auth";
 import {
   search as searchMedicines,
   type SearchResult as MedicineSearchResult,
-  resolveForm as resolveMedicineForm,
+  toStandardForm,
+  type StandardForm,
 } from "@/api/drug";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -56,7 +57,7 @@ function MedicineTargetInput() {
   const user = useAuthStore((state) => state.user);
   const { dispatch, medicine } = useWorkspace();
   const [searchResults, setSearchResults] = useState<MedicineSearchResult>([]);
-  const [resolvedForm, setResolvedForm] = useState<string | null>(null);
+  const [standardForm, setStandardForm] = useState<StandardForm | null>(null);
 
   const brandId = useId();
   const priorityId = useId();
@@ -85,17 +86,17 @@ function MedicineTargetInput() {
   }, [searchResults, medicine]);
 
   const formChoices = useMemo(() => {
-    if (resolvedForm === null) {
+    if (standardForm === null) {
       return [];
     }
 
     return [
       {
-        label: resolvedForm,
-        value: resolvedForm,
+        label: `${standardForm.standardForm} (${Math.floor(standardForm.score * 100)}%)`,
+        value: standardForm.standardForm,
       },
     ];
-  }, [resolvedForm]);
+  }, [standardForm]);
 
   function update<K extends keyof Medicine>(key: K, value: Medicine[K]) {
     if (medicine === null) {
@@ -132,7 +133,7 @@ function MedicineTargetInput() {
 
   async function resolveForm(form: string) {
     try {
-      setResolvedForm(await resolveMedicineForm(form));
+      setStandardForm(await toStandardForm(form));
     } catch (e) {
       toast.error("Something went wrong while resolving form.");
       throw e;

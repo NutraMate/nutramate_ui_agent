@@ -21,7 +21,7 @@ export function DoctorInput() {
   const firstNameChoices = useMemo(
     () =>
       searchResults.map((r) => ({
-        label: `${r.firstName} ${r.lastName}`,
+        label: `${r.firstName} ${r.lastName} (${Math.floor(r.similarity * 100)}%)`,
         value: r.firstName,
       })),
     [searchResults],
@@ -30,7 +30,7 @@ export function DoctorInput() {
   const lastNameChoices = useMemo(
     () =>
       searchResults.map((r) => ({
-        label: `${r.firstName} ${r.lastName}`,
+        label: `${r.firstName} ${r.lastName} (${Math.floor(r.similarity * 100)}%)`,
         value: r.lastName,
       })),
     [searchResults],

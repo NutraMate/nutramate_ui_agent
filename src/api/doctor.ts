@@ -14,6 +14,13 @@ const DOCTOR_UPLOAD_TIMEOUT_MS = 60_000;
 
 const CountSchema = z.object({ count: z.number() });
 
+/**
+ * Retrieve the count of doctors for the given pharmacy.
+ *
+ * @param user The user to perform the query as.
+ *
+ * @returns The count of doctors.
+ */
 export async function count(user: User): Promise<number> {
   const response = await authFetch(
     new URL(
@@ -42,6 +49,7 @@ const SearchResultSchema = z.array(
     aliases: z.array(z.string()),
     phone: z.string().nullable(),
     city: z.string().nullable(),
+    similarity: z.number(),
   }),
 );
 
