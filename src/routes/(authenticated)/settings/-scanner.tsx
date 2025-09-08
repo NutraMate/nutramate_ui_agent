@@ -1,4 +1,4 @@
-import { Loader2 } from "lucide-react";
+import { Loader2, Download } from "lucide-react";
 import { useSettingsStore } from "@/stores/settings";
 import { useEffect, useState } from "react";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -44,7 +44,7 @@ export default function Scanner() {
     return (
       <div className="flex flex-col gap-2">
         <p>To use the scanner feature, you must install the scanner service.</p>
-        {downloadProgress && downloadProgressTotal && (
+        {downloadProgress > 0 && downloadProgressTotal > 0 && (
           <DownloadProgress
             progress={downloadProgress}
             total={downloadProgressTotal}
@@ -80,8 +80,12 @@ export default function Scanner() {
             }
           }}
         >
-          {downloadProgress && <Loader2 className="animate-spin" />}Install
-          Scanner Service
+          {downloadProgress > 0 ? (
+            <Loader2 className="animate-spin" />
+          ) : (
+            <Download />
+          )}
+          Install Scanner Service
         </Button>
       </div>
     );
