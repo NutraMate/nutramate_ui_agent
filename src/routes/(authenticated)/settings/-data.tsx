@@ -13,6 +13,30 @@ import {
 } from "@/api/drug";
 import { Section } from ".";
 
+interface CountProps {
+  count: number | null;
+  label: string;
+  loading?: boolean;
+}
+
+function Count({ count, label, loading = false }: CountProps) {
+  return (
+    <div className="rounded-lg border border-muted-background p-8">
+      {loading || count === null ? (
+        <div className="flex items-center gap-2">
+          <Loader2 className="animate-spin" />
+          <p>Loading...</p>
+        </div>
+      ) : (
+        <>
+          <p className="font-bold text-2xl">{count}</p>
+          <p className="text-muted-foreground text-sm">{label}</p>
+        </>
+      )}
+    </div>
+  );
+}
+
 export default function Data() {
   const user = useAuthStore((state) => state.user);
   const [isUploadingDoctor, setIsUploadingDoctor] = useState(false);
@@ -97,17 +121,7 @@ export default function Data() {
         title="Doctor"
         description="Upload CSV files to manage your doctors."
       >
-        {doctorCount === null ? (
-          <div className="flex items-center gap-2">
-            <Loader2 className="animate-spin" />
-            <p>Loading...</p>
-          </div>
-        ) : (
-          <div className="rounded-lg border border-muted-background p-8">
-            <p className="font-bold text-2xl">{doctorCount}</p>
-            <p className="text-muted-foreground text-sm">Doctors</p>
-          </div>
-        )}
+        <Count count={doctorCount} label="Doctors" />
         <Button
           variant="secondary"
           disabled={isUploadingDoctor}
@@ -162,59 +176,46 @@ export default function Data() {
         title="Drug"
         description="Upload CSV files to manage your drug inventory."
       >
-        {drugCounts ? (
-          <div className="flex flex-col gap-4">
-            <div className="grid grid-cols-3 gap-6">
-              <div className="rounded-lg border border-muted-background p-8">
-                <p className="font-bold text-2xl">{drugCounts.total}</p>
-                <p className="text-muted-foreground text-sm">Total Drugs</p>
-              </div>
-              <div className="rounded-lg border border-muted-background p-8">
-                <p className="font-bold text-2xl">{drugCounts.inactive}</p>
-                <p className="text-muted-foreground text-sm">Inactive Drugs</p>
-              </div>
-              <div className="rounded-lg border border-muted-background p-8">
-                <p className="font-bold text-2xl">{drugCounts.active}</p>
-                <p className="text-muted-foreground text-sm">Active Drugs</p>
-              </div>
-            </div>
-            <div className="flex gap-4">
-              <Button
-                variant="secondary"
-                disabled={isUploadingInactiveDrugs}
-                onClick={async () => await onDrugUpload(false)}
-              >
-                {isUploadingInactiveDrugs ? (
-                  <Loader2 className="animate-spin" />
-                ) : (
-                  <FileUp />
-                )}
-                Upload Inactive Drugs Data
-              </Button>
-              <Button
-                variant="secondary"
-                disabled={isUploadingActiveDrugs}
-                onClick={async () => await onDrugUpload(true)}
-              >
-                {isUploadingActiveDrugs ? (
-                  <Loader2 className="animate-spin" />
-                ) : (
-                  <FileUp />
-                )}
-                Upload Active Drugs Data
-              </Button>
-            </div>
-            <p className="flex items-center gap-1 text-muted-foreground text-sm">
-              <Info className="size-4" /> We recommend updating inactive drugs
-              first, followed by active drugs.
-            </p>
+        <div className="flex flex-col gap-4">
+          <div className="grid grid-cols-3 gap-6">
+            <Count count={drugCounts?.total ?? null} label="Total Drugs" />
+            <Count
+              count={drugCounts?.inactive ?? null}
+              label="Inactive Drugs"
+            />
+            <Count count={drugCounts?.active ?? null} label="Active Drugs" />
           </div>
-        ) : (
-          <div className="flex items-center gap-4">
-            <Loader2 className="animate-spin" />
-            <p>Loading...</p>
+          <div className="flex gap-4">
+            <Button
+              variant="secondary"
+              disabled={isUploadingInactiveDrugs}
+              onClick={async () => await onDrugUpload(false)}
+            >
+              {isUploadingInactiveDrugs ? (
+                <Loader2 className="animate-spin" />
+              ) : (
+                <FileUp />
+              )}
+              Upload Inactive Drugs Data
+            </Button>
+            <Button
+              variant="secondary"
+              disabled={isUploadingActiveDrugs}
+              onClick={async () => await onDrugUpload(true)}
+            >
+              {isUploadingActiveDrugs ? (
+                <Loader2 className="animate-spin" />
+              ) : (
+                <FileUp />
+              )}
+              Upload Active Drugs Data
+            </Button>
           </div>
-        )}
+          <p className="flex items-center gap-1 text-muted-foreground text-sm">
+            <Info className="size-4" /> We recommend updating inactive drugs
+            first, followed by active drugs.
+          </p>
+        </div>
       </Section>
     </div>
   );
