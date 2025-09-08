@@ -24,6 +24,7 @@ import {
   ArrowUp,
   Loader2,
   ChevronDown,
+  RefreshCw,
 } from "lucide-react";
 import ErrorInput from "@/components/input";
 import {
@@ -188,7 +189,7 @@ function usePage() {
 }
 
 function SearchToolBar() {
-  const { state, dispatch } = usePage();
+  const { state, dispatch, refreshWorks } = usePage();
 
   const switchId = useId();
 
@@ -209,6 +210,15 @@ function SearchToolBar() {
             }
           />
         </div>
+
+        <Button
+          variant="outline"
+          disabled={state.isLoadingWorks}
+          onClick={refreshWorks}
+        >
+          <RefreshCw className="h-4 w-4" />
+          Refresh
+        </Button>
 
         <div className="flex items-center gap-2 whitespace-nowrap">
           <Label className="text-muted-foreground">Sort By</Label>
