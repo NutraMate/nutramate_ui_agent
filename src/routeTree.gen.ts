@@ -13,7 +13,7 @@ import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as authenticatedRouteRouteImport } from './routes/(authenticated)/route'
 import { Route as authenticatedIndexRouteImport } from './routes/(authenticated)/index'
 import { Route as authenticatedSettingsIndexRouteImport } from './routes/(authenticated)/settings/index'
-import { Route as authenticatedWorkspaceWorkNameRouteImport } from './routes/(authenticated)/workspace.$workName'
+import { Route as authenticatedWorkspaceWorkNameRouteImport } from './routes/(authenticated)/workspace/$workName'
 
 const SignInRoute = SignInRouteImport.update({
   id: '/sign-in',
