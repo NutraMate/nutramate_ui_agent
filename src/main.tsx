@@ -15,17 +15,19 @@ import * as Sentry from "@sentry/react";
 // Create a new router instance
 const router = createRouter({ routeTree });
 
-Sentry.init({
-  dsn: VITE_SENTRY_DSN,
-  environment: import.meta.env.DEV ? "development" : "production",
-  release: await getVersion(),
-  integrations: [
-    Sentry.zodErrorsIntegration(),
-    Sentry.tanstackRouterBrowserTracingIntegration(router),
-  ],
-  tracesSampleRate: 1.0,
-  sendDefaultPii: true,
-});
+if (!import.meta.env.DEV) {
+  Sentry.init({
+    dsn: VITE_SENTRY_DSN,
+    environment: "production",
+    release: await getVersion(),
+    integrations: [
+      Sentry.zodErrorsIntegration(),
+      Sentry.tanstackRouterBrowserTracingIntegration(router),
+    ],
+    tracesSampleRate: 1.0,
+    sendDefaultPii: true,
+  });
+}
 
 // Register the router instance for type safety
 declare module "@tanstack/react-router" {
