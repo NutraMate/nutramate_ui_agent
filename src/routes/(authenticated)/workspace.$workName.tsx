@@ -113,7 +113,7 @@ import {
 import { Tooltip, TooltipContent } from "@/components/ui/tooltip";
 import { TooltipTrigger } from "@radix-ui/react-tooltip";
 import { upload } from "@/api/agent";
-import { AgentError } from "@/api/errors";
+import { AgentError, UnauthorizedError } from "@/api/errors";
 import { usePendingOverlay } from "@/components/pending-overlay";
 import { ScannerErrorSchema, useScanner } from "@/hooks/use-scanner";
 import Dynamsoft from "dwt";
@@ -515,6 +515,7 @@ const PageContext = createContext<{
 
 function PageProvider({ children }: { children: React.ReactNode }) {
   const user = useAuthStore((state) => state.user);
+  const logout = useAuthStore((state) => state.logout);
   const defaultValues = useSettingsStore((state) => state.defaultValues);
 
   const [state, dispatch] = useReducer(reducer, initialState);
@@ -573,22 +574,34 @@ function PageProvider({ children }: { children: React.ReactNode }) {
         }
       }
     } catch (e) {
+      if (e instanceof UnauthorizedError) {
+        await logout();
+        return;
+      }
+
       error(`Failed to load prescriptions: ${e}`);
       console.error(e);
       toast.error("Something went wrong while loading prescriptions.");
     } finally {
       dispatch({ type: "SET_IS_LOADING_PRESCRIPTIONS", value: false });
     }
-  }, [workName, defaultValues]);
+  }, [workName, defaultValues, logout]);
 
   const save = useCallback(
     async (prescription: Prescription) => {
-      await savePrescription({
-        ...prescription,
-        "Adjudication-Decision": state.adjudicationDecision,
-      });
+      try {
+        await savePrescription({
+          ...prescription,
+          "Adjudication-Decision": state.adjudicationDecision,
+        });
+      } catch (e) {
+        if (e instanceof UnauthorizedError) {
+          await logout();
+          return;
+        }
+      }
     },
-    [state.adjudicationDecision],
+    [state.adjudicationDecision, logout],
   );
 
   const scan = useCallback(async () => {
@@ -703,6 +716,10 @@ function PageProvider({ children }: { children: React.ReactNode }) {
       }
 
       toast.dismiss(toastExtractId);
+    } catch (e) {
+      if (e instanceof UnauthorizedError) {
+        await logout();
+      }
     } finally {
       scanner.RemoveAllImages();
       dispatch({ type: "SET_SHOW_SKELETON", value: false });
@@ -711,7 +728,7 @@ function PageProvider({ children }: { children: React.ReactNode }) {
         value: false,
       });
     }
-  }, [user, scanner, workName, state.prescriptions.length]);
+  }, [user, scanner, workName, state.prescriptions.length, logout]);
 
   return (
     <PageContext.Provider
@@ -2244,6 +2261,7 @@ function SubmitController() {
 
 function PrescriptionController() {
   const user = useAuthStore((state) => state.user);
+  const logout = useAuthStore((state) => state.logout);
   const { workName } = Route.useParams();
   const { state, prescription, dispatch } = usePage();
 
@@ -2278,6 +2296,11 @@ function PrescriptionController() {
                     );
 
                     dispatch({ type: "ADD", prescription });
+                  }
+                } catch (e) {
+                  if (e instanceof UnauthorizedError) {
+                    await logout();
+                    return;
                   }
                 } finally {
                   dispatch({
@@ -2341,6 +2364,11 @@ function PrescriptionController() {
 
                   toast.dismiss(toastId);
                 } catch (e) {
+                  if (e instanceof UnauthorizedError) {
+                    await logout();
+                    return;
+                  }
+
                   toast.error(
                     `Something went wrong while extracting prescription '${prescription.name}' again. Please try again.`,
                     {
@@ -2394,6 +2422,11 @@ function PrescriptionController() {
                         status: i === 0 ? "reviewed" : "notReviewed",
                       };
                     } catch (e) {
+                      if (e instanceof UnauthorizedError) {
+                        await logout();
+                        return;
+                      }
+
                       error(`Failed to extract all prescriptions again: ${e}`);
                       console.error(e);
                       toast.error(`
@@ -2481,6 +2514,7 @@ function PrescriptionController() {
 
 function WorkSpace() {
   const user = useAuthStore((state) => state.user);
+  const logout = useAuthStore((state) => state.logout);
   const { workName } = Route.useParams();
   const { scan: doScan } = Route.useSearch();
   const setPrescriptionName = usePrescriptionStore(
@@ -2658,6 +2692,10 @@ function WorkSpace() {
                 i++;
               }
             } catch (e) {
+              if (e instanceof UnauthorizedError) {
+                await logout();
+                return;
+              }
               toast.error(
                 "Something went wrong while extracting prescriptions. Please try again later.",
               );
