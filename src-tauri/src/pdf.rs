@@ -1,3 +1,4 @@
+use crate::utils::lib_dir;
 use anyhow::{anyhow, Result};
 use base64::Engine;
 use image::codecs::jpeg::JpegEncoder;
@@ -5,23 +6,16 @@ use image::{ExtendedColorType, ImageEncoder};
 use pdfium_render::prelude::*;
 use std::collections::HashSet;
 use tauri::ipc::Response;
-use tauri::path::BaseDirectory;
-use tauri::{AppHandle, Manager};
+use tauri::AppHandle;
 
 fn get_pdfium(app_handle: &AppHandle) -> Result<Pdfium> {
-    let resource_path = app_handle
-        .path()
-        .resolve("resources", BaseDirectory::Resource)?
-        .join("pdfium.dll");
+    let lib_path = lib_dir(app_handle)?.join("pdfium.dll");
 
-    if !resource_path.exists() {
-        return Err(anyhow!(
-            "pdfium.dll not found at: {}",
-            resource_path.display()
-        ));
+    if !lib_path.exists() {
+        return Err(anyhow!("pdfium.dll not found at: {}", lib_path.display()));
     }
 
-    Ok(Pdfium::new(Pdfium::bind_to_library(resource_path)?))
+    Ok(Pdfium::new(Pdfium::bind_to_library(lib_path)?))
 }
 
 /// Returns the number of pages in the given PDF document.

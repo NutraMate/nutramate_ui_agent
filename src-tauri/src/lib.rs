@@ -1,11 +1,12 @@
 pub mod commands;
-pub mod os;
 pub mod pdf;
+pub mod scanner;
 pub mod storage;
+pub mod utils;
 
-use commands::{copy_directory, decode_base64, get_unique_path};
-use os::detect_windows_version;
+pub use commands::{copy_directory, decode_base64, get_unique_path};
 use pdf::{pdf_delete_pages, pdf_num_pages, pdf_thumbnails};
+use scanner::scanner_scan;
 use storage::{get_prescription_paths, load_works};
 use tauri::Manager;
 
@@ -41,10 +42,10 @@ pub fn run() {
             get_prescription_paths,
             load_works,
             decode_base64,
-            detect_windows_version,
             pdf_num_pages,
             pdf_delete_pages,
             pdf_thumbnails,
+            scanner_scan,
         ])
         .run(tauri::generate_context!())
         .expect("error while running application");
