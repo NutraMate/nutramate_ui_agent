@@ -20,12 +20,6 @@ Install the dependencies with:
 npm install
 ```
 
-Setup dependencies for Dynamsoft Web Twain with:
-
-```bash
-npm run init-scanner
-```
-
 Run the application in dev mode with:
 
 ```bash
@@ -109,3 +103,30 @@ The server codebase for the application update is located at `src-server`.
 When the server receives `GET` request to `https://<ip-address>/update/<file-name>`, it will serve the file located at `src-server/updates/<file-name>`. The application will send `GET` request to `https://<ip-address>/update/latest.json` to get the latest update information. NOTE: the endpoint is `update/` for the url, NOT `updates/`
 
 Therefore, you can update the content of the `src-server/updates/latest.json` file to reflect the latest update information.
+
+## Resources
+
+### Desktop Tech Stack
+
+* [Tauri](https://v2.tauri.app/) - For building cross-platform desktop apps with web technologies
+* [TWAIN](https://github.com/twain/twain-specification) - The interface for accessing scanners.
+* [Dynamic Web TWAIN](https://www.dynamsoft.com/web-twain/overview/) - A third-party solution for accessing scanners and scanning images easily
+* [DynaRithmic TWAIN Library](https://dynarithmic.com/details_dtwain.html) - A library that provides a developer-friendly interface for integrating TWAIN scanners via FFI (Foreign Function Interface).
+* [pdfium-render](https://crates.io/crates/pdfium-render) - Rust bindings for Pdfium
+
+### Web Tech Stack
+
+* [React](https://react.dev/) - For building user interfaces
+* [TailwindCSS](https://tailwindcss.com/) - For styling the web components
+* [Shadcn UI](https://ui.shadcn.com/) - A react component library
+* [Lucide](https://lucide.dev/) - A react icon library
+* [Zod](https://zod.dev/) - A library for validating JSON data from REST APIs and the file system.
+* [Vite](https://vitejs.dev/) - A frontend build tool
+* [Tanstack Router](https://tanstack.com/router/latest) - A routing library for React for building single-page applications
+* [Zustand](https://zustand.docs.pmnd.rs/getting-started/introduction) - A state management library for React
+
+### Downloads
+
+* `TWAIN` -  [dsm_{numbers}.zip](https://github.com/twain/twain-dsm/releases). Inside the .zip file, `TWAINDSM.dll` is located at `dsm_{numbers}/windows/64` folder.
+* `pdfium` - [pdfium-win-x64.tgz](https://github.com/bblanchon/pdfium-binaries/releases). Inside the .tgz file, `pdfium.dll` is located at `bin` folder.
+* `DynaRithmic TWAIN Library` - [release_libraries.zip](https://github.com/dynarithmic/twain_library/blob/master/binaries/64bit/full_logging/release_libraries.zip). You also need [twaininfo.txt](https://github.com/dynarithmic/twain_library/blob/master/text_resources/twaininfo.txt). Inside the zip file, you can find `dtwain64u.dll` and `dtwain64u.lib`.
