@@ -541,6 +541,11 @@ export default function PrescriptionController({
                     prescription: { ...newPrescription, status: "reviewed" },
                   });
 
+                  dispatch({
+                    type: "NAVIGATE_MEDICINE",
+                    index: 0,
+                  });
+
                   toast.dismiss(toastId);
                 } catch (e) {
                   if (e instanceof UnauthorizedError) {
@@ -626,6 +631,11 @@ export default function PrescriptionController({
                     }
                     i++;
                   }
+
+                  dispatch({
+                    type: "NAVIGATE_MEDICINE",
+                    index: 0,
+                  });
 
                   dispatch({
                     type: "SET_IS_ADDING_PRESCRIPTIONS",

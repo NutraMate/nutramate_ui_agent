@@ -50,6 +50,7 @@ type Action =
   | { type: "NEXT" }
   | { type: "NEXT_MEDICINE" }
   | { type: "NAVIGATE"; index: number }
+  | { type: "NAVIGATE_MEDICINE"; index: number }
   | { type: "SET_ADJUDICATION_DECISION"; value: AdjudicationDecision }
   | { type: "SET_IS_LOADING_PRESCRIPTIONS"; value: boolean }
   | { type: "SET_IS_ADDING_PRESCRIPTIONS"; value: boolean }
@@ -353,6 +354,34 @@ function reducer(state: State, action: Action): State {
           ...state.prescriptions.slice(action.index + 1),
         ],
         currentIndex: action.index,
+      };
+    case "NAVIGATE_MEDICINE":
+      if (action.index < 0 || action.index >= state.prescriptions.length) {
+        error(
+          `Cannot navigate to index '${action.index}' for '${state.prescriptions.length}' prescriptions`,
+        );
+        return state;
+      }
+      return {
+        ...state,
+        prescriptions: [
+          ...state.prescriptions.slice(0, action.index),
+          {
+            ...state.prescriptions[action.index],
+            "Medicine-Details": state.prescriptions[action.index][
+              "Medicine-Details"
+            ].map((medicine: Medicine, index: number) =>
+              index === action.index
+                ? {
+                    ...medicine,
+                    isReviewed: true,
+                  }
+                : medicine,
+            ),
+          },
+          ...state.prescriptions.slice(action.index + 1),
+        ],
+        currentMedicineIndex: action.index,
       };
     case "SET_ADJUDICATION_DECISION":
       return { ...state, adjudicationDecision: action.value };
