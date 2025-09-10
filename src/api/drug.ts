@@ -115,6 +115,7 @@ const SearchResultSchema = z.array(
     strength: z.string(),
     route: z.string(),
     isActive: z.boolean(),
+    similarity: z.number(),
   }),
 );
 

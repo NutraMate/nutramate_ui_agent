@@ -21,8 +21,9 @@ export function DoctorInput() {
   const firstNameChoices = useMemo(
     () =>
       searchResults.map((r) => ({
-        label: `${r.firstName} ${r.lastName} (${Math.floor(r.similarity * 100)}%)`,
+        label: `${r.firstName} ${r.lastName}`,
         value: r.firstName,
+        similarity: r.similarity,
       })),
     [searchResults],
   );
@@ -30,8 +31,9 @@ export function DoctorInput() {
   const lastNameChoices = useMemo(
     () =>
       searchResults.map((r) => ({
-        label: `${r.firstName} ${r.lastName} (${Math.floor(r.similarity * 100)}%)`,
+        label: `${r.firstName} ${r.lastName}`,
         value: r.lastName,
+        similarity: r.similarity,
       })),
     [searchResults],
   );
@@ -96,6 +98,7 @@ export function DoctorInput() {
           ...state.prescriptions[state.currentIndex]["Doctor-Details"],
           "First-Name": result.firstName,
           "Last-Name": result.lastName,
+          Similarity: result.similarity,
         },
       },
     });
@@ -109,6 +112,7 @@ export function DoctorInput() {
           value={doctor?.["First-Name"]}
           required
           choices={firstNameChoices}
+          similarity={doctor?.Similarity || 0}
           onFocus={async () => {
             if (!doctor || doctor["First-Name"].length < SEARCH_MIN_LENGTH) {
               return;
@@ -135,6 +139,7 @@ export function DoctorInput() {
           value={doctor?.["Last-Name"]}
           required
           choices={lastNameChoices}
+          similarity={doctor?.Similarity || 0}
           onFocus={async () => {
             if (!doctor || doctor["Last-Name"].length < SEARCH_MIN_LENGTH) {
               return;

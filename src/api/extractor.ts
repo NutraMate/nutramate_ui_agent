@@ -36,6 +36,7 @@ export const DoctorSchema = z.object({
   Phone: z.string().default(""),
   Fax: z.string().default(""),
   Address: z.string().default(""),
+  Similarity: z.number().default(0),
 });
 
 export const PatientSchema = z.object({
@@ -56,6 +57,7 @@ export const MedicineSchema = z.object({
   PackSize: z.string().default(""),
   Strength: z.string().default(""),
   Form: z.string().default(""),
+  FormSimilarity: z.number().default(0),
   Quantity: z.number().default(1),
   Refills: z.number().default(0),
   Days: z.number().default(1),

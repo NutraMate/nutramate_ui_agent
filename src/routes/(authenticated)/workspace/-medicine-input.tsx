@@ -71,6 +71,7 @@ function MedicineTargetInput() {
     return searchResults.map((result) => ({
       label: `${result.genericName} (${result.drug})`,
       value: result.genericName,
+      similarity: result.similarity,
     }));
   }, [searchResults, medicine]);
 
@@ -82,6 +83,7 @@ function MedicineTargetInput() {
     return searchResults.map((result) => ({
       label: `${result.genericName} (${result.drug})`,
       value: result.brandName,
+      similarity: result.similarity,
     }));
   }, [searchResults, medicine]);
 
@@ -92,8 +94,9 @@ function MedicineTargetInput() {
 
     return [
       {
-        label: `${standardForm.standardForm} (${Math.floor(standardForm.score * 100)}%)`,
+        label: standardForm.standardForm,
         value: standardForm.standardForm,
+        similarity: standardForm.score,
       },
     ];
   }, [standardForm]);
@@ -157,6 +160,7 @@ function MedicineTargetInput() {
         GenericName: result.genericName,
         Strength: result.strength || medicine.Strength,
         Form: result.form || medicine.Form,
+        FormSimilarity: result.similarity,
         Status: result.isActive ? "Active" : "In-Active",
       },
     });
@@ -271,8 +275,12 @@ function MedicineTargetInput() {
             await resolveForm(e.target.value);
           }}
           choices={formChoices}
+          similarity={medicine?.FormSimilarity}
           filter={() => true}
-          onChoice={(choice) => update("Form", choice.value)}
+          onChoice={(choice) => {
+            update("Form", choice.value);
+            update("FormSimilarity", choice.similarity);
+          }}
         />
       </div>
     </div>
