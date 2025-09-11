@@ -646,7 +646,6 @@ export default function PrescriptionController({
                     for (const p of prescriptions) {
                       const bytes = await readBytes(p["Image-Path"]);
 
-                      let newPrescription: Prescription;
                       const [extracted, e] = await extractPrescriptionAndSave(
                         new File([bytes], p.name),
                         workName,
@@ -654,10 +653,20 @@ export default function PrescriptionController({
                         { reExtract: true },
                       );
 
-                      newPrescription = {
-                        ...extracted,
-                        status: i === 0 ? "reviewed" : "notReviewed",
-                      };
+                      dispatch({
+                        type: "ADD",
+                        prescription: {
+                          ...extracted,
+                          status: i === 0 ? "reviewed" : "notReviewed",
+                        },
+                      });
+
+                      if (i === 0) {
+                        dispatch({
+                          type: "SET_SHOW_SKELETON",
+                          value: false,
+                        });
+                      }
 
                       i++;
 
@@ -665,7 +674,6 @@ export default function PrescriptionController({
                         continue;
                       }
 
-                      newPrescription = p;
                       if (e instanceof UnauthorizedError) {
                         shouldLogout = true;
                       } else if (e instanceof NotAvailableError) {
@@ -681,18 +689,6 @@ export default function PrescriptionController({
                           `Something went wrong while extracting prescription '${p.name}'. Please try again later.`,
                         );
                         errors.push(e);
-                      }
-
-                      dispatch({
-                        type: "ADD",
-                        prescription: newPrescription,
-                      });
-
-                      if (i === 0) {
-                        dispatch({
-                          type: "SET_SHOW_SKELETON",
-                          value: false,
-                        });
                       }
                       i++;
                     }
