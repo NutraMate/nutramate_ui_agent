@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
-import { extractPrescription, type Prescription } from "@/api/storage";
+import { extractPrescriptionAndSave, type Prescription } from "@/api/storage";
 import { toast } from "sonner";
 import { error } from "@tauri-apps/plugin-log";
 import { useEffect, useRef, useState } from "react";
@@ -23,7 +23,11 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { UnauthorizedError } from "@/api/errors";
+import {
+  NotAvailableError,
+  RateLimitError,
+  UnauthorizedError,
+} from "@/api/errors";
 import { usePrescriptionStore } from "@/stores/prescription";
 import { useAuthStore } from "@/stores/auth";
 import { useWorkspace, WorkspaceProvider } from "./-context";
@@ -219,14 +223,18 @@ function WorkSpace() {
             }
             dispatch({ type: "SET_SHOW_SKELETON", value: true });
             dispatch({ type: "SET_IS_ADDING_PRESCRIPTIONS", value: true });
+
             let i = 0;
+            const errors = [];
+            let shouldLogout = false;
             try {
               for (const file of files) {
-                const prescription = await extractPrescription(
+                const [prescription, e] = await extractPrescriptionAndSave(
                   file,
                   workName,
                   user,
                 );
+
                 dispatch({
                   type: "ADD",
                   prescription: {
@@ -239,19 +247,39 @@ function WorkSpace() {
                   dispatch({ type: "SET_SHOW_SKELETON", value: false });
                 }
                 i++;
+
+                if (e === null) {
+                  continue;
+                }
+
+                if (e instanceof UnauthorizedError) {
+                  shouldLogout = true;
+                } else if (e instanceof NotAvailableError) {
+                  toast.error(
+                    "Our server is currently not available. Please try again later.",
+                  );
+                } else if (e instanceof RateLimitError) {
+                  toast.error(
+                    "You have reached the maximum number of prescriptions per day. Please try again tomorrow.",
+                  );
+                } else {
+                  toast.error(
+                    `Something went wrong while extracting prescription '${file.name}'. Please try again later.`,
+                  );
+                  errors.push(e);
+                }
               }
-            } catch (e) {
-              if (e instanceof UnauthorizedError) {
-                await logout();
-                return;
-              }
-              toast.error(
-                "Something went wrong while extracting prescriptions. Please try again later.",
-              );
-              console.error(e);
             } finally {
               dispatch({ type: "SET_SHOW_SKELETON", value: false });
               dispatch({ type: "SET_IS_ADDING_PRESCRIPTIONS", value: false });
+            }
+
+            if (shouldLogout) {
+              logout();
+            }
+
+            if (errors.length > 0) {
+              throw new AggregateError(errors, "Failed to add prescriptions.");
             }
           }}
         />

@@ -4,7 +4,7 @@ import {
   AdjudicationDecisionSchema,
   clearWork,
   deletePrescription,
-  extractPrescription,
+  extractPrescriptionAndSave,
   getExtraction,
   type Prescription,
 } from "@/api/storage";
@@ -43,7 +43,12 @@ import { readBytes } from "@/api/file-system";
 import { Tooltip, TooltipContent } from "@/components/ui/tooltip";
 import { TooltipTrigger } from "@radix-ui/react-tooltip";
 import { upload } from "@/api/agent";
-import { AgentError, UnauthorizedError } from "@/api/errors";
+import {
+  AgentError,
+  NotAvailableError,
+  RateLimitError,
+  UnauthorizedError,
+} from "@/api/errors";
 import { usePendingOverlay } from "@/components/pending-overlay";
 import { useSettingsStore } from "@/stores/settings";
 import { useAuthStore } from "@/stores/auth";
@@ -466,26 +471,64 @@ export default function PrescriptionController({
 
                 dispatch({ type: "SET_IS_ADDING_PRESCRIPTIONS", value: true });
 
-                try {
+                const errors: Error[] = [];
+                let shouldLogout = false;
+
+                const promise = (async () => {
                   for (const file of files) {
-                    const prescription = await extractPrescription(
+                    const [prescription, e] = await extractPrescriptionAndSave(
                       file,
                       workName,
                       user,
                     );
 
                     dispatch({ type: "ADD", prescription });
+
+                    if (e === null) {
+                      continue;
+                    }
+
+                    if (e instanceof UnauthorizedError) {
+                      shouldLogout = true;
+                    } else if (e instanceof NotAvailableError) {
+                      toast.error(
+                        "Our server is currently not available. Please try again later.",
+                      );
+                    } else if (e instanceof RateLimitError) {
+                      toast.error(
+                        "You have reached the maximum number of prescriptions per day. Please try again tomorrow.",
+                      );
+                    } else {
+                      toast.error(
+                        `Something went wrong while extracting prescription '${file.name}'. Please try again later.`,
+                      );
+                      errors.push(e);
+                    }
                   }
-                } catch (e) {
-                  if (e instanceof UnauthorizedError) {
-                    await logout();
-                    return;
-                  }
+                })();
+
+                toast.promise(promise, {
+                  loading: "Extracting prescriptions...",
+                });
+
+                try {
+                  await promise;
                 } finally {
                   dispatch({
                     type: "SET_IS_ADDING_PRESCRIPTIONS",
                     value: false,
                   });
+                }
+
+                if (shouldLogout) {
+                  logout();
+                }
+
+                if (errors.length > 0) {
+                  throw new AggregateError(
+                    errors,
+                    "Failed to add prescriptions.",
+                  );
                 }
               }}
             />
@@ -516,20 +559,16 @@ export default function PrescriptionController({
                   );
                 }
 
-                const toastId = toast.loading(
-                  `Extracting prescription '${prescription.name}' again...`,
-                );
-
                 dispatch({
                   type: "SET_SHOW_SKELETON",
                   value: true,
                 });
 
-                try {
+                const promise = (async () => {
                   const bytes = await readBytes(
                     state.prescriptions[state.currentIndex]["Image-Path"],
                   );
-                  const newPrescription = await extractPrescription(
+                  const [newPrescription, e] = await extractPrescriptionAndSave(
                     new File([bytes], prescription.name),
                     workName,
                     user,
@@ -546,20 +585,34 @@ export default function PrescriptionController({
                     index: 0,
                   });
 
-                  toast.dismiss(toastId);
+                  if (e !== null) {
+                    throw e;
+                  }
+                })();
+
+                toast.promise(promise, {
+                  loading: `Extracting prescription '${prescription.name}' again...`,
+                });
+
+                try {
+                  await promise;
                 } catch (e) {
                   if (e instanceof UnauthorizedError) {
-                    await logout();
-                    return;
+                    logout();
+                  } else if (e instanceof NotAvailableError) {
+                    toast.error(
+                      "Our server is currently not available. Please try again later.",
+                    );
+                  } else if (e instanceof RateLimitError) {
+                    toast.error(
+                      "You have reached the maximum number of prescriptions per day. Please try again tomorrow.",
+                    );
+                  } else {
+                    toast.error(
+                      `Something went wrong while extracting prescription '${prescription.name}'. Please try again later.`,
+                    );
+                    throw e;
                   }
-
-                  toast.error(
-                    `Something went wrong while extracting prescription '${prescription.name}' again. Please try again.`,
-                    {
-                      id: toastId,
-                    },
-                  );
-                  throw e;
                 } finally {
                   dispatch({
                     type: "SET_SHOW_SKELETON",
@@ -580,69 +633,104 @@ export default function PrescriptionController({
                     );
                   }
 
-                  const toastId = toast.loading(
-                    "Extracting all prescriptions again...",
-                  );
-
-                  const prescriptions = [...state.prescriptions];
-
-                  dispatch({
-                    type: "RESET",
-                  });
-
-                  let i = 0;
-                  for (const p of prescriptions) {
-                    const bytes = await readBytes(p["Image-Path"]);
-
-                    let newPrescription: Prescription;
-                    try {
-                      newPrescription = {
-                        ...(await extractPrescription(
-                          new File([bytes], p.name),
-                          workName,
-                          user,
-                          { reExtract: true },
-                        )),
-                        status: i === 0 ? "reviewed" : "notReviewed",
-                      };
-                    } catch (e) {
-                      if (e instanceof UnauthorizedError) {
-                        await logout();
-                        return;
-                      }
-
-                      error(`Failed to extract all prescriptions again: ${e}`);
-                      console.error(e);
-                      toast.error(`
-                        Something went wrong while extracting prescription '${p.name}' again. Please try again.`);
-                      newPrescription = p;
-                    }
+                  const promise = (async () => {
+                    const prescriptions = [...state.prescriptions];
 
                     dispatch({
-                      type: "ADD",
-                      prescription: newPrescription,
+                      type: "RESET",
                     });
 
-                    if (i === 0) {
+                    let i = 0;
+                    const errors: Error[] = [];
+                    let shouldLogout = false;
+                    for (const p of prescriptions) {
+                      const bytes = await readBytes(p["Image-Path"]);
+
+                      let newPrescription: Prescription;
+                      const [extracted, e] = await extractPrescriptionAndSave(
+                        new File([bytes], p.name),
+                        workName,
+                        user,
+                        { reExtract: true },
+                      );
+
+                      newPrescription = {
+                        ...extracted,
+                        status: i === 0 ? "reviewed" : "notReviewed",
+                      };
+
+                      i++;
+
+                      if (e === null) {
+                        continue;
+                      }
+
+                      newPrescription = p;
+                      if (e instanceof UnauthorizedError) {
+                        shouldLogout = true;
+                      } else if (e instanceof NotAvailableError) {
+                        toast.error(
+                          "Our server is currently not available. Please try again later.",
+                        );
+                      } else if (e instanceof RateLimitError) {
+                        toast.error(
+                          "You have reached the maximum number of prescriptions per day. Please try again tomorrow.",
+                        );
+                      } else {
+                        toast.error(
+                          `Something went wrong while extracting prescription '${p.name}'. Please try again later.`,
+                        );
+                        errors.push(e);
+                      }
+
                       dispatch({
-                        type: "SET_SHOW_SKELETON",
-                        value: false,
+                        type: "ADD",
+                        prescription: newPrescription,
                       });
+
+                      if (i === 0) {
+                        dispatch({
+                          type: "SET_SHOW_SKELETON",
+                          value: false,
+                        });
+                      }
+                      i++;
                     }
-                    i++;
+
+                    if (shouldLogout) {
+                      logout();
+                    }
+
+                    if (errors.length > 0) {
+                      throw new AggregateError(
+                        errors,
+                        "Failed to extract all prescriptions again.",
+                      );
+                    }
+                  })();
+
+                  toast.promise(promise, {
+                    loading: "Extracting all prescriptions again...",
+                  });
+
+                  try {
+                    await promise;
+                  } finally {
+                    dispatch({
+                      type: "NAVIGATE_MEDICINE",
+                      index: 0,
+                    });
+
+                    dispatch({
+                      type: "SET_IS_ADDING_PRESCRIPTIONS",
+                      value: false,
+                    });
+
+                    dispatch({
+                      type: "SET_SHOW_SKELETON",
+                      value: false,
+                    });
                   }
-
-                  dispatch({
-                    type: "NAVIGATE_MEDICINE",
-                    index: 0,
-                  });
-
-                  dispatch({
-                    type: "SET_IS_ADDING_PRESCRIPTIONS",
-                    value: false,
-                  });
-
-                  toast.dismiss(toastId);
                 }}
               >
                 <RotateCcw className="text-inherit" />

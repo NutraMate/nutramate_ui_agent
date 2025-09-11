@@ -1,8 +1,12 @@
-import { UnauthorizedError } from "@/api/errors";
+import {
+  NotAvailableError,
+  RateLimitError,
+  UnauthorizedError,
+} from "@/api/errors";
 import {
   type AdjudicationDecision,
   AdjudicationDecisionSchema,
-  extractPrescription,
+  extractPrescriptionAndSave,
   loadPrescriptions,
   type Medicine,
   MedicineSchema,
@@ -480,9 +484,7 @@ export function WorkspaceProvider({
         return;
       }
 
-      error(`Failed to load prescriptions: ${e}`);
-      console.error(e);
-      toast.error("Something went wrong while loading prescriptions.");
+      throw e;
     } finally {
       dispatch({ type: "SET_IS_LOADING_PRESCRIPTIONS", value: false });
     }
@@ -500,6 +502,7 @@ export function WorkspaceProvider({
           await logout();
           return;
         }
+        throw e;
       }
     },
     [state.adjudicationDecision, logout],
@@ -514,15 +517,13 @@ export function WorkspaceProvider({
       throw new Error("Cannot scan when the scanner is not initialized.");
     }
 
-    const toastScanId = toast.loading("Scanning prescriptions...");
-
     if (state.prescriptions.length === 0) {
       dispatch({ type: "SET_SHOW_SKELETON", value: true });
     }
     dispatch({ type: "SET_IS_SCANNING_PRESCRIPTIONS", value: true });
 
     let numImages = 0;
-    try {
+    let promise = (async () => {
       scanner.RemoveAllImages();
 
       await scanner.AcquireImageAsync({
@@ -532,16 +533,14 @@ export function WorkspaceProvider({
 
       numImages = scanner.HowManyImagesInBuffer;
       info(`Number of scanned images: ${numImages}`);
+    })();
 
-      if (numImages === 0) {
-        toast.warning(
-          "There were no papers in the scanner's automatic document feeder.",
-          { id: toastScanId },
-        );
-        return;
-      }
+    toast.promise(promise, {
+      loading: "Scanning prescriptions...",
+    });
 
-      toast.dismiss(toastScanId);
+    try {
+      await promise;
     } catch (e) {
       try {
         const err = ScannerErrorSchema.parse(e);
@@ -549,22 +548,17 @@ export function WorkspaceProvider({
           case -1020:
             toast.error(
               "Paper jam detected in the selected scanner. Please clear the jam and try again",
-              { id: toastScanId },
             );
             break;
           case -1023:
-            toast.error("The selected scanner is offline. Is it turned on?", {
-              id: toastScanId,
-            });
+            toast.error("The selected scanner is offline. Is it turned on?");
             break;
           default:
-            toast.error(err.message, { id: toastScanId });
+            toast.error(err.message);
             break;
         }
       } catch (e) {
-        toast.error(`Something went wrong while scanning prescriptions`, {
-          id: toastScanId,
-        });
+        toast.error(`Something went wrong while scanning prescriptions`);
         throw e;
       } finally {
         dispatch({ type: "SET_SHOW_SKELETON", value: false });
@@ -574,9 +568,17 @@ export function WorkspaceProvider({
       throw e;
     }
 
-    const toastExtractId = toast.loading("Extracting prescriptions...");
+    if (numImages === 0) {
+      toast.warning(
+        "There were no papers in the scanner's automatic document feeder.",
+      );
+      return;
+    }
 
-    try {
+    const errors: Error[] = [];
+    let shouldLogout = false;
+
+    promise = (async () => {
       for (let i = 0; i < numImages; i++) {
         info(`Converting scanned image ${i} to blob...`);
         const imageBlob: Blob = await new Promise((resolve, reject) => {
@@ -595,10 +597,13 @@ export function WorkspaceProvider({
             },
           );
         });
-        const imageFile = new File([imageBlob], `scanned-${i}.jpg`, {
+
+        const fileName = `scanned-${i}.jpg`;
+
+        const imageFile = new File([imageBlob], fileName, {
           type: imageBlob.type,
         });
-        const prescription = await extractPrescription(
+        const [prescription, e] = await extractPrescriptionAndSave(
           imageFile,
           workName,
           user,
@@ -613,14 +618,40 @@ export function WorkspaceProvider({
                 : "notReviewed",
           },
         });
-        dispatch({ type: "SET_SHOW_SKELETON", value: false });
-      }
 
-      toast.dismiss(toastExtractId);
-    } catch (e) {
-      if (e instanceof UnauthorizedError) {
-        await logout();
+        if (i === 0) {
+          dispatch({ type: "SET_SHOW_SKELETON", value: false });
+        }
+
+        if (e === null) {
+          continue;
+        }
+
+        if (e instanceof UnauthorizedError) {
+          shouldLogout = true;
+        } else if (e instanceof NotAvailableError) {
+          toast.error(
+            "Our server is currently not available. Please try again later.",
+          );
+        } else if (e instanceof RateLimitError) {
+          toast.error(
+            "You have reached the maximum number of prescriptions per day. Please try again tomorrow.",
+          );
+        } else {
+          toast.error(
+            `Something went wrong while extracting prescription '${fileName}'. Please try again later.`,
+          );
+          errors.push(e);
+        }
       }
+    })();
+
+    toast.promise(promise, {
+      loading: "Extracting prescriptions...",
+    });
+
+    try {
+      await promise;
     } finally {
       scanner.RemoveAllImages();
       dispatch({ type: "SET_SHOW_SKELETON", value: false });
@@ -628,6 +659,17 @@ export function WorkspaceProvider({
         type: "SET_IS_SCANNING_PRESCRIPTIONS",
         value: false,
       });
+    }
+
+    if (shouldLogout) {
+      logout();
+    }
+
+    if (errors.length > 0) {
+      throw new AggregateError(
+        errors,
+        "Failed to extract scanned prescriptions.",
+      );
     }
   }, [user, scanner, workName, state.prescriptions.length, logout]);
 

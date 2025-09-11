@@ -10,9 +10,7 @@ import {
   PrescriptionSchema as BasePrescriptionSchema,
   type Prescription as BasePrescription,
 } from "./extractor";
-import { error, info, warn } from "@tauri-apps/plugin-log";
-import { NotAvailableError, RateLimitError, UnauthorizedError } from "./errors";
-import { toast } from "sonner";
+import { info, warn } from "@tauri-apps/plugin-log";
 import { decodeBase64, getUniquePath } from "./commands";
 import { invoke } from "@tauri-apps/api/core";
 import { toEncryptedPath } from "./crypto";
@@ -371,19 +369,15 @@ export interface ExtractPrescriptionOptions {
  * @param file - The image file to extract the prescription from.
  * @param workName - The name of the work to save the prescription under.
  * @param options - Options to customize the extraction behavior.
- * @throws {UnauthorizedError} If the extraction API is not available.
- * @throws {RateLimitError} If the rate limit for the extraction API has been
- *   exceeded.
- * @throws {NotAvailableError} If the extraction API is currently not
- *   available.
- * @returns The extracted prescription as a {@link Prescription} object.
+ * @param options.reExtract - If true, it overwrites the existing prescription in the storage instead of creating a new one with the new name. Defaults to false.
+ * @returns The extracted prescription as a {@link Prescription} object and an error if one occurred.
  */
-export async function extractPrescription(
+export async function extractPrescriptionAndSave(
   file: File,
   workName: string,
   user: User,
   options?: ExtractPrescriptionOptions,
-): Promise<Prescription> {
+): Promise<[Prescription, Error | null]> {
   info(`Extracting prescription '${file.name}'`);
 
   const { reExtract = false } = options ?? {};
@@ -396,29 +390,15 @@ export async function extractPrescription(
   }
 
   let rawPrescription: BasePrescription;
+  let err: Error | null = null;
   try {
     rawPrescription = await extractRawPrescription(newFile, user);
   } catch (e) {
-    if (e instanceof UnauthorizedError) {
-      throw e;
-    }
-
     rawPrescription = BasePrescriptionSchema.parse({});
-
-    if (e instanceof NotAvailableError) {
-      toast.error(
-        "Our server is currently not available. Please try again later.",
-      );
-    } else if (e instanceof RateLimitError) {
-      toast.error(
-        "You have reached the maximum number of prescriptions per day. Please try again tomorrow.",
-      );
+    if (e instanceof Error) {
+      err = e;
     } else {
-      toast.error(
-        `Something went wrong while extracting prescription '${file.name}'. Please try again later.`,
-      );
-      error(`Prescription extraction failed for '${file.name}': ${e}`);
-      console.error(e);
+      err = new Error(String(e));
     }
   }
   const { PDF, ...rawPrescriptionWithoutPdf } = {
@@ -448,14 +428,17 @@ export async function extractPrescription(
     JSON.stringify(rawPrescriptionWithoutPdf, null, 2),
   );
 
-  return PrescriptionSchema.parseAsync({
-    ...rawPrescriptionWithoutPdf,
-    "Image-Path": imagePath,
-    "Medicine-Details": rawPrescriptionWithoutPdf["Medicine-Details"].map(
-      (m, i) => ({
-        ...m,
-        isReviewed: i === 0,
-      }),
-    ),
-  });
+  return [
+    await PrescriptionSchema.parseAsync({
+      ...rawPrescriptionWithoutPdf,
+      "Image-Path": imagePath,
+      "Medicine-Details": rawPrescriptionWithoutPdf["Medicine-Details"].map(
+        (m, i) => ({
+          ...m,
+          isReviewed: i === 0,
+        }),
+      ),
+    }),
+    err,
+  ];
 }

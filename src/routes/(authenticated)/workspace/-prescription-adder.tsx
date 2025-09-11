@@ -24,20 +24,7 @@ export default function PrescriptionAdder({
 
   return (
     <div className="flex h-full w-full flex-col gap-2">
-      <PrescriptionUploader
-        onFiles={async (files) => {
-          const toastId = toast.loading("Extracting prescriptions...");
-          try {
-            await onFiles(files);
-          } catch (e) {
-            toast.error(
-              "Something went wrong while extracting prescriptions. Please try again.",
-            );
-            throw e;
-          }
-          toast.dismiss(toastId);
-        }}
-      />
+      <PrescriptionUploader onFiles={onFiles} />
       <div className="flex w-full gap-2">
         <Button
           variant="secondary"
