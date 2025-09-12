@@ -276,7 +276,6 @@ function MedicineTargetInput() {
           }}
           choices={formChoices}
           similarity={medicine?.FormSimilarity}
-          filter={() => true}
           onChoice={(choice) => {
             update("Form", choice.value);
             update("FormSimilarity", choice.similarity);

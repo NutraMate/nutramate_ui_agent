@@ -42,7 +42,7 @@ export default function PrescriptionNavigator() {
   return (
     <div className="flex h-full w-full items-center gap-2 overflow-x-auto">
       <Button
-        variant={"secondary"}
+        variant="secondary"
         disabled={prescription === null || state.currentIndex === 0}
         onClick={() => dispatch({ type: "PREV" })}
       >

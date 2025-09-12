@@ -149,7 +149,12 @@ export default function Data() {
             setIsUploadingDoctor(true);
             info("Uploading doctor data...");
 
-            const promise = uploadDoctors(user, path);
+            const promise = (async () => {
+              await uploadDoctors(user, path);
+              const count = await countDoctors(user);
+              setDoctorCount(count);
+            })();
+
             toast.promise(promise, {
               loading: "Uploading doctor data...",
               success: "Doctor data has been uploaded successfully.",

@@ -225,9 +225,10 @@ function WorkSpace() {
             dispatch({ type: "SET_IS_ADDING_PRESCRIPTIONS", value: true });
 
             let i = 0;
-            const errors = [];
+            const errors: Error[] = [];
             let shouldLogout = false;
-            try {
+
+            const promise = (async () => {
               for (const file of files) {
                 const [prescription, e] = await extractPrescriptionAndSave(
                   file,
@@ -246,6 +247,7 @@ function WorkSpace() {
                 if (i === 0) {
                   dispatch({ type: "SET_SHOW_SKELETON", value: false });
                 }
+
                 i++;
 
                 if (e === null) {
@@ -269,17 +271,28 @@ function WorkSpace() {
                   errors.push(e);
                 }
               }
+
+              if (shouldLogout) {
+                logout();
+              }
+
+              if (errors.length > 0) {
+                throw new AggregateError(
+                  errors,
+                  "Failed to add prescriptions.",
+                );
+              }
+            })();
+
+            toast.promise(promise, {
+              loading: "Extracting prescriptions...",
+            });
+
+            try {
+              await promise;
             } finally {
               dispatch({ type: "SET_SHOW_SKELETON", value: false });
               dispatch({ type: "SET_IS_ADDING_PRESCRIPTIONS", value: false });
-            }
-
-            if (shouldLogout) {
-              logout();
-            }
-
-            if (errors.length > 0) {
-              throw new AggregateError(errors, "Failed to add prescriptions.");
             }
           }}
         />

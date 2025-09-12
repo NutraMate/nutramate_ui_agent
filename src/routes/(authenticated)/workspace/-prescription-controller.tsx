@@ -568,7 +568,7 @@ export default function PrescriptionController({
                   const bytes = await readBytes(
                     state.prescriptions[state.currentIndex]["Image-Path"],
                   );
-                  const [newPrescription, e] = await extractPrescriptionAndSave(
+                  const [extracted, e] = await extractPrescriptionAndSave(
                     new File([bytes], prescription.name),
                     workName,
                     user,
@@ -577,7 +577,10 @@ export default function PrescriptionController({
 
                   dispatch({
                     type: "UPDATE",
-                    prescription: { ...newPrescription, status: "reviewed" },
+                    prescription: {
+                      ...(e === null ? extracted : prescription),
+                      status: "reviewed",
+                    },
                   });
 
                   dispatch({
@@ -640,6 +643,17 @@ export default function PrescriptionController({
                       type: "RESET",
                     });
 
+                    // after reset, value of isLoadingPrescriptions and showSkeleton are true
+                    dispatch({
+                      type: "SET_IS_LOADING_PRESCRIPTIONS",
+                      value: false,
+                    });
+
+                    dispatch({
+                      type: "SET_IS_ADDING_PRESCRIPTIONS",
+                      value: true,
+                    });
+
                     let i = 0;
                     const errors: Error[] = [];
                     let shouldLogout = false;
@@ -656,7 +670,7 @@ export default function PrescriptionController({
                       dispatch({
                         type: "ADD",
                         prescription: {
-                          ...extracted,
+                          ...(e === null ? extracted : p),
                           status: i === 0 ? "reviewed" : "notReviewed",
                         },
                       });
@@ -690,7 +704,6 @@ export default function PrescriptionController({
                         );
                         errors.push(e);
                       }
-                      i++;
                     }
 
                     if (shouldLogout) {

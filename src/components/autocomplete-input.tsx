@@ -22,7 +22,6 @@ export interface Choice {
 interface AutocompleteInputProps extends ComponentProps<typeof BaseInput> {
   choices?: Choice[];
   onChoice?: (choice: Choice, index: number) => void;
-  filter?: (choice: Choice) => boolean;
   similarity?: number;
 }
 
@@ -30,7 +29,6 @@ export default function AutocompleteInput({
   className,
   choices = [],
   onChoice,
-  filter,
   value,
   similarity,
   onChange,
@@ -45,20 +43,6 @@ export default function AutocompleteInput({
   useEffect(() => setInputValue(value?.toString() || ""), [value]);
 
   useEffect(() => setSimilarityValue(similarity), [similarity]);
-
-  const filtered = useMemo(() => {
-    const query = inputValue.toLowerCase().trim();
-    if (!query) {
-      return choices;
-    }
-
-    return choices.filter((choice) => {
-      if (filter) {
-        return filter(choice);
-      }
-      return choice.value.toLowerCase().includes(query);
-    });
-  }, [inputValue, choices, filter]);
 
   const similarityBgColor = useMemo(() => {
     if (similarityValue !== undefined) {
@@ -129,7 +113,7 @@ export default function AutocompleteInput({
         <Command>
           <CommandList>
             <CommandEmpty className="p-2 text-sm">No Results.</CommandEmpty>
-            {filtered.map((choice, i) => (
+            {choices.map((choice, i) => (
               <CommandItem
                 key={`${choice.value}_${i}`}
                 value={`${choice.value}_${i}`} // append index to avoid duplicate values
