@@ -1,8 +1,12 @@
 use crate::scanner::dtwain::*;
-use anyhow::Result;
+use anyhow::{anyhow, Result};
 use log::error;
 use thiserror::Error;
-use widestring::WideCString;
+use widestring::WideCStr;
+use windows::Win32::{
+    Foundation::{GlobalFree, HGLOBAL},
+    System::Memory::{GlobalLock, GlobalSize, GlobalUnlock},
+};
 
 #[derive(Debug, Error)]
 pub enum TwainError {
@@ -12,39 +16,11 @@ pub enum TwainError {
     #[error("No scanner source selected")]
     NoSourceSelected,
 
-    #[error("Failed to open scanner source")]
-    SourceOpenFailed,
-
-    #[error("Failed to close scanner source")]
-    SourceCloseFailed,
-
     #[error("Image acquisition failed: {0}")]
     AcquisitionFailed(String),
 
-    #[error("Invalid file path provided: {0}")]
-    InvalidFilePath(String),
-
     #[error("DTWAIN error {0}: {1}")]
     DtwainError(i32, String),
-}
-
-#[derive(Debug, Clone)]
-pub struct ScanSettings {
-    pub pixel_type: i32,
-    pub file_type: i32,
-    pub show_ui: bool,
-    pub max_pages: i32,
-}
-
-impl Default for ScanSettings {
-    fn default() -> Self {
-        Self {
-            pixel_type: DTWAIN_PIXEL_RGB,
-            file_type: DTWAIN_FF_PNG,
-            show_ui: true,
-            max_pages: 1,
-        }
-    }
 }
 
 pub struct Twain {
@@ -71,6 +47,7 @@ impl Twain {
         let source = unsafe { DTWAIN_SelectSource() };
 
         if source.is_null() {
+            println!("test0");
             return Err(TwainError::NoSourceSelected.into());
         }
 
@@ -78,45 +55,84 @@ impl Twain {
         Ok(())
     }
 
-    /// Open the currently selected source
-    pub fn open_source(&self) -> Result<()> {
-        match self.source {
-            Some(source) => {
-                let result = unsafe { DTWAIN_OpenSource(source) };
-                if result == 0 {
-                    let error = self.get_last_error()?;
-                    error!("Failed to open source: {error}");
-                    return Err(TwainError::SourceOpenFailed.into());
-                }
-                Ok(())
-            }
-            None => Err(TwainError::NoSourceSelected.into()),
+    pub fn acquire_images(&self) -> Result<Vec<Vec<u8>>> {
+        if self.source.is_none() {
+            return Err(anyhow!(
+                "Cannot acquire images without selecting source first."
+            ));
         }
-    }
 
-    /// Close the currently opened source
-    pub fn close_source(&self) -> Result<()> {
-        match self.source {
-            Some(source) => {
-                let result = unsafe { DTWAIN_CloseSource(source) };
-                if result == 0 {
-                    return Err(TwainError::SourceCloseFailed.into());
-                }
-                Ok(())
-            }
-            None => Err(TwainError::NoSourceSelected.into()),
-        }
-    }
+        // if unsafe { DTWAIN_SetCompressionType(self.source.unwrap(), DTWAIN_CP_JPEG, DTWAIN_TRUE) }
+        //     == DTWAIN_FALSE
+        // {
+        //     return Err(self.get_last_error()?.into());
+        // }
 
-    /// Check if source is currently open
-    pub fn is_source_open(&self) -> bool {
-        match self.source {
-            Some(source) => {
-                let result = unsafe { DTWAIN_IsSourceOpen(source) };
-                result != 0
-            }
-            None => false,
+        let mut status = 0;
+        let acquire_array = unsafe {
+            DTWAIN_AcquireNative(
+                self.source.unwrap(),
+                DTWAIN_PT_DEFAULT,
+                -1,
+                DTWAIN_TRUE,
+                DTWAIN_FALSE,
+                &mut status,
+            )
+        };
+
+        // if acquire_array.is_null() {
+        //     return Err(anyhow!("Failed to acquire images: {status}"));
+        // }
+
+        let num_acquisitions = unsafe { DTWAIN_ArrayGetCount(acquire_array) };
+
+        if num_acquisitions == DTWAIN_FAILURE1 {
+            return Err(self.get_last_error()?.into());
         }
+
+        let mut images: Vec<Vec<u8>> = vec![];
+
+        for i in 0..num_acquisitions {
+            let num_images = unsafe { DTWAIN_GetNumAcquiredImages(acquire_array, i) };
+
+            for j in 0..num_images {
+                let image_handle = unsafe { DTWAIN_GetAcquiredImage(acquire_array, i, j) };
+                let image_handle = HGLOBAL(image_handle);
+                if image_handle.is_invalid() {
+                    return Err(self.get_last_error()?.into());
+                }
+
+                let image_ptr = unsafe { GlobalLock(image_handle) };
+
+                if image_ptr.is_null() {
+                    return Err(self.get_last_error()?.into());
+                }
+
+                let image_size = unsafe { GlobalSize(image_handle) };
+                if image_size == 0 {
+                    unsafe {
+                        GlobalUnlock(image_handle)?;
+                        GlobalFree(Some(image_handle))?
+                    };
+                    return Err(self.get_last_error()?.into());
+                }
+
+                images.push(unsafe {
+                    std::slice::from_raw_parts(image_ptr as *const u8, image_size).to_vec()
+                });
+
+                unsafe {
+                    GlobalUnlock(image_handle)?;
+                    GlobalFree(Some(image_handle))?
+                };
+            }
+        }
+
+        if unsafe { DTWAIN_DestroyAcquisitionArray(acquire_array, DTWAIN_TRUE) } == DTWAIN_FALSE {
+            return Err(self.get_last_error()?.into());
+        }
+
+        Ok(images)
     }
 
     /// Get the last DTWAIN error
@@ -130,64 +146,27 @@ impl Twain {
         let max_len = 256;
         let mut buf: Vec<u16> = vec![0; max_len];
         unsafe {
-            DTWAIN_GetErrorString(error_code, LPTSTR::from_raw(buf.as_mut_ptr()), 1024);
+            DTWAIN_GetErrorString(
+                error_code,
+                LPTSTR::from_raw(buf.as_mut_ptr()),
+                max_len as LONG,
+            );
         }
 
-        let message = WideCString::from_vec(buf)?;
-        Ok(TwainError::DtwainError(error_code, message.to_string()?))
+        let message = unsafe { WideCStr::from_ptr_str(buf.as_ptr()) }
+            .to_string()
+            .map_err(|e| anyhow!("Failed to convert wide string: {e}"))?;
+
+        Ok(TwainError::DtwainError(error_code, message))
     }
 }
 
 impl Drop for Twain {
     fn drop(&mut self) {
-        if self.source.is_some() && self.is_source_open() {
-            let _ = self.close_source();
-        }
-
         if !self.dtwain_handle.is_null() {
             unsafe {
                 DTWAIN_SysDestroy();
             }
-        }
-    }
-}
-
-// Convenience functions for common scan operations
-impl Twain {
-    /// Create scanner settings for different common scenarios
-    pub fn settings_color_document() -> ScanSettings {
-        ScanSettings {
-            pixel_type: DTWAIN_PIXEL_RGB,
-            file_type: DTWAIN_FF_PNG,
-            show_ui: false,
-            max_pages: 1,
-        }
-    }
-
-    pub fn settings_grayscale_document() -> ScanSettings {
-        ScanSettings {
-            pixel_type: DTWAIN_PIXEL_GRAY,
-            file_type: DTWAIN_FF_PNG,
-            show_ui: false,
-            max_pages: 1,
-        }
-    }
-
-    pub fn settings_black_white_document() -> ScanSettings {
-        ScanSettings {
-            pixel_type: DTWAIN_PIXEL_BW,
-            file_type: DTWAIN_FF_PNG,
-            show_ui: false,
-            max_pages: 1,
-        }
-    }
-
-    pub fn settings_pdf_multipage() -> ScanSettings {
-        ScanSettings {
-            pixel_type: DTWAIN_PIXEL_RGB,
-            file_type: DTWAIN_FF_PDF,
-            show_ui: true,
-            max_pages: 0, // 0 means unlimited pages
         }
     }
 }

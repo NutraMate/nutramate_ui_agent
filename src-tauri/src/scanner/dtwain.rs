@@ -8,83 +8,127 @@ use windows::core::{PCWSTR, PWSTR};
 // Definitions: https://github.com/dynarithmic/twain_library_source/blob/main/source/h/dtwaindefs.h
 
 // Standard windows types
+pub type DWORD = u32;
+pub type HANDLE = *mut c_void;
 pub type LONG = i32;
 pub type LPLONG = *mut LONG;
+pub type LPDWORD = *mut DWORD;
 pub type LPCTSTR = PCWSTR;
 pub type LPTSTR = PWSTR;
 
-// DTWAIN types
+// DTWAIN types - https://www.dynarithmic.com/onlinehelp/dtwain/newversion/DTWAINDataTypes.html
+pub type DTWAIN_BOOL = u32;
+pub type DTWAIN_FLOAT = f64;
+pub type DTWAIN_LONG64 = i64;
+pub type DTWAIN_LONGSTRING = [u8; 1024];
 pub type DTWAIN_HANDLE = *const c_void;
 pub type DTWAIN_SOURCE = *mut c_void;
 pub type DTWAIN_ARRAY = *mut c_void;
-pub type DTWAIN_BOOL = LONG;
+pub type LPDTWAIN_ARRAY = *mut DTWAIN_ARRAY;
+pub type LPDTWAIN_FLOAT = *mut DTWAIN_FLOAT;
+pub type LPVOID = *mut c_void;
 
-// DTWAIN constants
-pub const DTWAIN_TRUE: c_int = 1;
-pub const DTWAIN_FALSE: c_int = 0;
+// DTWAIN constants - https://www.dynarithmic.com/onlinehelp/dtwain/newversion/DTWAINConstants.html
+pub const DTWAIN_TRUE: DTWAIN_BOOL = 1;
+pub const DTWAIN_FALSE: DTWAIN_BOOL = 0;
 
-pub const DTWAIN_FF_TIFF: c_int = 0;
-pub const DTWAIN_FF_PICT: c_int = 1;
-pub const DTWAIN_FF_BMP: c_int = 2;
-pub const DTWAIN_FF_XBM: c_int = 3;
-pub const DTWAIN_FF_JFIF: c_int = 4;
-pub const DTWAIN_FF_FPX: c_int = 5;
-pub const DTWAIN_FF_TIFFMULTI: c_int = 6;
-pub const DTWAIN_FF_PNG: c_int = 7;
-pub const DTWAIN_FF_SPIFF: c_int = 8;
-pub const DTWAIN_FF_EXIF: c_int = 9;
-pub const DTWAIN_FF_PDF: c_int = 10;
-pub const DTWAIN_FF_JP2: c_int = 11;
-pub const DTWAIN_FF_JPX: c_int = 13;
-pub const DTWAIN_FF_DEJAVU: c_int = 14;
-pub const DTWAIN_FF_PDFA: c_int = 15;
-pub const DTWAIN_FF_PDFA2: c_int = 16;
-pub const DTWAIN_FF_PDFRASTER: c_int = 17;
+// DTWAIN Compression Constants - https://www.dynarithmic.com/onlinehelp/dtwain/newversion/DTWAINCompressionConstants.html
+pub const DTWAIN_CP_NONE: c_int = 0;
+pub const DTWAIN_CP_PACKBITS: c_int = 1;
+pub const DTWAIN_CP_GROUP31D: c_int = 2;
+pub const DTWAIN_CP_GROUP31DEOL: c_int = 3;
+pub const DTWAIN_CP_GROUP32D: c_int = 4;
+pub const DTWAIN_CP_GROUP4: c_int = 5;
+pub const DTWAIN_CP_JPEG: c_int = 6;
+pub const DTWAIN_CP_LZW: c_int = 7;
+pub const DTWAIN_CP_JBIG: c_int = 8;
+pub const DTWAIN_CP_PNG: c_int = 9;
+pub const DTWAIN_CP_RLE4: c_int = 10;
+pub const DTWAIN_CP_RLE8: c_int = 11;
+pub const DTWAIN_CP_BITFIELDS: c_int = 12;
 
-// Twain Pixel Types
-pub const DTWAIN_PIXEL_BW: c_int = 0;
-pub const DTWAIN_PIXEL_GRAY: c_int = 1;
-pub const DTWAIN_PIXEL_RGB: c_int = 2;
-pub const DTWAIN_PIXEL_PALETTE: c_int = 3;
-pub const DTWAIN_PIXEL_CMY: c_int = 4;
-pub const DTWAIN_PIXEL_CMYK: c_int = 5;
-pub const DTWAIN_PIXEL_YUV: c_int = 6;
-pub const DTWAIN_PIXEL_YUVK: c_int = 7;
-pub const DTWAIN_PIXEL_CIEXYZ: c_int = 8;
-pub const DTWAIN_PIXEL_LAB: c_int = 9;
-pub const DTWAIN_PIXEL_SRGB: c_int = 10;
-pub const DTWAIN_PIXEL_SCRGB: c_int = 11;
-pub const DTWAIN_PIXEL_INFRARED: c_int = 16;
-pub const DTWAIN_PIXEL_DEFAULT: c_int = 1000;
+// DTWAIN Pixel Types - https://www.dynarithmic.com/onlinehelp/dtwain/newversion/DTWAINPixelTypeConstants.html
+pub const DTWAIN_PT_BW: c_int = 0; // Black and White
+pub const DTWAIN_PT_GRAY: c_int = 1; // Gray
+pub const DTWAIN_PT_RGB: c_int = 2; // Red-Green-Blue
+pub const DTWAIN_PT_PALETTE: c_int = 3; // Use Color Palette
+pub const DTWAIN_PT_CMY: c_int = 4; // CMY Data
+pub const DTWAIN_PT_CMYK: c_int = 5; // CMYK Data
+pub const DTWAIN_PT_YUV: c_int = 6; // YUV Data
+pub const DTWAIN_PT_YUVK: c_int = 7; // YUVK Data
+pub const DTWAIN_PT_CIEXYZ: c_int = 8; // CIE XYZ Data
+pub const DTWAIN_PT_DEFAULT: c_int = 1000; // Source's default
 
 // Error codes
 pub const DTWAIN_NO_ERROR: c_int = 1;
 
+// DTWAIN Special Failure codes
+pub const DTWAIN_FAILURE1: c_int = -1;
+pub const DTWAIN_FAILURE2: c_int = -2;
+
+// DTWAIN Notification Codes - https://www.dynarithmic.com/onlinehelp/dtwain/newversion/DTWAINNotificationCodes.html
+pub const DTWAIN_TN_ACQUIREDONE: c_int = 1000;
+pub const DTWAIN_TN_ACQUIREFAILED: c_int = 1001;
+pub const DTWAIN_TN_ACQUIRECANCELLED: c_int = 1002;
+
 #[link(name = "dtwain64u")]
 extern "C" {
+    /// https://www.dynarithmic.com/onlinehelp/dtwain/newversion/DTWAIN_SysInitialize.html
     pub fn DTWAIN_SysInitialize() -> DTWAIN_HANDLE;
-    pub fn DTWAIN_SysDestroy() -> c_int;
-    pub fn DTWAIN_SetDSMSearchOrderEx(
-        search_order: LPCTSTR,
-        user_directory: LPCTSTR,
-    ) -> DTWAIN_BOOL;
+
+    /// https://www.dynarithmic.com/onlinehelp/dtwain/newversion/DTWAIN_SysDestroy.html
+    pub fn DTWAIN_SysDestroy() -> DTWAIN_BOOL;
+
     pub fn DTWAIN_SelectSource() -> DTWAIN_SOURCE;
-    pub fn DTWAIN_OpenSource(source: DTWAIN_SOURCE) -> DTWAIN_BOOL;
-    pub fn DTWAIN_CloseSource(source: DTWAIN_SOURCE) -> DTWAIN_BOOL;
-    pub fn DTWAIN_IsSourceOpen(source: DTWAIN_SOURCE) -> DTWAIN_BOOL;
-    pub fn DTWAIN_AcquireFile(
+
+    /// https://www.dynarithmic.com/onlinehelp/dtwain/newversion/DTWAIN_SetCompressionType.html
+    pub fn DTWAIN_SetCompressionType(
         source: DTWAIN_SOURCE,
-        filename: LPCTSTR,
-        filetype: LONG,
-        fileflags: LONG,
-        pixeltype: LONG,
-        maxpages: LONG,
+        compression: LONG,
+        set_current: DTWAIN_BOOL,
+    ) -> DTWAIN_BOOL;
+
+    /// https://www.dynarithmic.com/onlinehelp/dtwain/newversion/DTWAIN_AcquireBuffered1.html
+    pub fn DTWAIN_AcquireBuffered(
+        source: DTWAIN_SOURCE,
+        pixel_type: LONG,
+        num_pages: LONG,
         show_ui: DTWAIN_BOOL,
         close_source: DTWAIN_BOOL,
         status: LPLONG,
     ) -> DTWAIN_ARRAY;
+
+    pub fn DTWAIN_AcquireNative(
+        source: DTWAIN_SOURCE,
+        pixel_type: LONG,
+        num_pages: LONG,
+        show_ui: DTWAIN_BOOL,
+        close_source: DTWAIN_BOOL,
+        status: LPLONG,
+    ) -> DTWAIN_ARRAY;
+
+    /// https://www.dynarithmic.com/onlinehelp/dtwain/newversion/DTWAIN_GetNumAcquiredImages.html
+    pub fn DTWAIN_GetNumAcquiredImages(acq_array: DTWAIN_ARRAY, acquire_num: LONG) -> LONG;
+
+    /// https://www.dynarithmic.com/onlinehelp/dtwain/newversion/DTWAIN_GetAcquiredImage.html
+    pub fn DTWAIN_GetAcquiredImage(
+        acquisition_array: DTWAIN_ARRAY,
+        which_acquire: LONG,
+        which_image: LONG,
+    ) -> HANDLE;
+
     pub fn DTWAIN_GetLastError() -> LONG;
     pub fn DTWAIN_GetErrorString(err_num: LONG, sz_buffer: LPTSTR, max_len: LONG) -> LONG;
+
+    /// https://www.dynarithmic.com/onlinehelp/dtwain/newversion/DTWAIN_DestroyAcquisitionArray.html
+    pub fn DTWAIN_DestroyAcquisitionArray(
+        acquisition_array: DTWAIN_ARRAY,
+        delete_image_data: DTWAIN_BOOL,
+    ) -> DTWAIN_BOOL;
+
+    /// https://www.dynarithmic.com/onlinehelp/dtwain/newversion/DTWAIN_ArrayGetCount.html
+    pub fn DTWAIN_ArrayGetCount(array: DTWAIN_ARRAY) -> LONG;
+
     pub fn DTWAIN_ArrayDestroy(arr: DTWAIN_ARRAY) -> DTWAIN_BOOL;
     pub fn DTWAIN_GetSourceProductName(
         source: DTWAIN_SOURCE,
