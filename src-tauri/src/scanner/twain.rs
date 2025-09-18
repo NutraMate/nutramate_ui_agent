@@ -1,8 +1,9 @@
-use crate::scanner::dtwain::*;
+use crate::scanner::{dtwain::*, Scanner};
 use anyhow::{anyhow, Result};
 use log::error;
 use thiserror::Error;
-use widestring::{U16CString, WideCStr};
+use widestring::WideCString;
+use windows::core::PCWSTR;
 use windows::Win32::{
     Foundation::{GlobalFree, HGLOBAL},
     System::Memory::{GlobalLock, GlobalSize, GlobalUnlock},
@@ -21,11 +22,12 @@ pub enum TwainError {
 
     #[error("DTWAIN error {0}: {1}")]
     DtwainError(i32, String),
+
+    #[error("No error")]
+    NoError,
 }
 
-pub struct Twain {
-    source: Option<DTWAIN_SOURCE>,
-}
+pub struct Twain {}
 
 impl Twain {
     pub fn new() -> Result<Self> {
@@ -33,43 +35,72 @@ impl Twain {
             return Err(Self::get_last_error()?.into());
         }
 
-        Ok(Self { source: None })
+        Ok(Self {})
     }
 
-    /// Select a scanner source (shows UI for user selection)
-    pub fn select_source(&mut self) -> Result<()> {
-        let source = unsafe { DTWAIN_SelectSource() };
-
-        if source.is_null() {
-            return Err(TwainError::NoSourceSelected.into());
+    pub fn get_sources(&self) -> Result<Vec<String>> {
+        let initial_size = 5;
+        let mut array = unsafe { DTWAIN_ArrayCreate(DTWAIN_ARRAYSOURCE, initial_size) };
+        if array.is_null() {
+            return Err(Self::get_last_error()?.into());
         }
 
-        self.source = Some(source);
-        Ok(())
+        if unsafe { DTWAIN_EnumSources(&mut array) } == DTWAIN_FALSE {
+            let error = Self::get_last_error()?;
+            if let TwainError::NoError = error {
+                return Ok(vec![]);
+            }
+        };
+
+        let mut names = vec![];
+        let num_sources = unsafe { DTWAIN_ArrayGetCount(array) };
+
+        for i in 0..num_sources {
+            let mut source: DTWAIN_SOURCE = std::ptr::null_mut();
+
+            if unsafe { DTWAIN_ArrayGetAt(array, i, &mut source as *mut DTWAIN_SOURCE as LPVOID) }
+                == DTWAIN_FALSE
+            {
+                Self::destroy_array(array)?;
+                return Err(Self::get_last_error()?.into());
+            }
+
+            let max_len = 128;
+            let mut buf = vec![0; max_len];
+            if unsafe {
+                DTWAIN_GetSourceProductName(
+                    source,
+                    LPTSTR::from_raw(buf.as_mut_ptr()),
+                    max_len as LONG,
+                )
+            } == DTWAIN_FAILURE1
+            {
+                Self::destroy_array(array)?;
+                return Err(Self::get_last_error()?.into());
+            }
+
+            names.push(unsafe { WideCString::from_ptr_str(buf.as_ptr()).to_string()? });
+        }
+
+        Self::destroy_array(array)?;
+
+        Ok(names)
     }
 
-    /// Acquire DIB images from the selected scanner source and save them to the given path.
+    /// Acquires JPG images from the given scanner and saves them to the given path.
     ///
-    /// # Errors
-    ///
-    /// Returns an error if the scanner source has not been selected beforehand.
-    ///
-    /// Returns an error if the image acquisition fails.
-    pub fn acquire_images_and_save(&self, path: &str) -> Result<()> {
-        if self.source.is_none() {
-            return Err(anyhow!(
-                "Cannot acquire images without selecting source first."
-            ));
-        }
-
-        self.set_source_settings()?;
+    /// If the acquisition is cancelled, an empty vector is returned. If the acquisition fails,
+    /// an error is returned with the last error code.
+    pub fn acquire_images_and_save(&self, scanner: &Scanner, path: &str) -> Result<()> {
+        let source = self.select(scanner)?;
+        self.set_settings(source)?;
 
         let mut status = 0;
-        let path = U16CString::from_str(path).unwrap();
+        let path = WideCString::from_str(path)?;
         if unsafe {
             DTWAIN_AcquireFile(
-                self.source.unwrap(),
-                windows::core::PCWSTR(path.as_ptr()),
+                source,
+                PCWSTR(path.as_ptr()),
                 DTWAIN_BMP,
                 DTWAIN_USENAME,
                 DTWAIN_PT_DEFAULT,
@@ -87,27 +118,23 @@ impl Twain {
         Ok(())
     }
 
-    /// Acquire DIB images from the selected scanner source and return them as a vector of byte vectors.
+    /// Acquires DIB images from the given scanner.
+    ///
+    /// If the acquisition is cancelled, an empty vector is returned. If the acquisition fails,
+    /// an error is returned with the last error code.
     ///
     /// # Errors
     ///
-    /// Returns an error if the scanner source has not been selected beforehand.
-    ///
-    /// Returns an error if the image acquisition fails.
-    pub fn acquire_images(&self) -> Result<Vec<Vec<u8>>> {
-        if self.source.is_none() {
-            return Err(anyhow!(
-                "Cannot acquire images without selecting source first."
-            ));
-        }
-
-        self.set_source_settings()?;
+    /// Returns an error if the acquisition fails, or if the images cannot be retrieved.
+    pub fn acquire_images(&self, scanner: &Scanner) -> Result<Vec<Vec<u8>>> {
+        let source = self.select(scanner)?;
+        self.set_settings(source)?;
 
         let mut status = 0;
 
         let acquire_array = unsafe {
             DTWAIN_AcquireNative(
-                self.source.unwrap(),
+                source,
                 DTWAIN_PT_DEFAULT,
                 DTWAIN_ACQUIREALL,
                 DTWAIN_FALSE,
@@ -145,6 +172,22 @@ impl Twain {
         }
 
         Ok(images)
+    }
+
+    /// Select the scanner source given by the `Scanner` struct.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the scanner source could not be selected.
+    fn select(&self, scanner: &Scanner) -> Result<DTWAIN_SOURCE> {
+        let name = WideCString::from_str(scanner.name.as_str())?;
+        let source = unsafe { DTWAIN_SelectSourceByName(PCWSTR(name.as_ptr())) };
+
+        if source.is_null() {
+            return Err(Self::get_last_error()?.into());
+        }
+
+        Ok(source)
     }
 
     /// Gets the image associated with the given handle.
@@ -192,7 +235,6 @@ impl Twain {
 
         if let Err(error) = unlock_result {
             // GlobalUnlock() returns Err with error code 0 when the lock count reaches 0.
-            // https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-globalunlock
             if error.code().0 != 0 {
                 return Err(error.into());
             }
@@ -213,7 +255,6 @@ impl Twain {
 
         if let Err(error) = free_result {
             // GlobalFree() can return Err with error code 0 even if it was successfully freed.
-            // https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-globalfree
             if error.code().0 != 0 {
                 return Err(error.into());
             }
@@ -222,16 +263,29 @@ impl Twain {
         Ok(())
     }
 
-    fn set_source_settings(&self) -> Result<()> {
-        if self.source.is_none() {
-            return Err(anyhow!(
-                "Cannot set source settings without selecting source first."
-            ));
-        }
-
-        if unsafe { DTWAIN_EnableDuplex(self.source.unwrap(), DTWAIN_FALSE) } == DTWAIN_FALSE {
+    /// Sets the source settings
+    ///
+    /// Returns an error if the source has not been selected yet, or if the settings could not be set.
+    ///
+    /// # Errors
+    ///
+    /// If the source has not been selected yet, an error is returned with the last error code.
+    /// If the settings could not be set, an error is returned with the last error code.
+    fn set_settings(&self, source: DTWAIN_SOURCE) -> Result<()> {
+        if unsafe { DTWAIN_EnableDuplex(source, DTWAIN_FALSE) } == DTWAIN_FALSE {
             return Err(Self::get_last_error()?.into());
         };
+        Ok(())
+    }
+
+    /// Destroys the given array and releases any associated resources.
+    ///
+    /// Returns an error if the array could not be destroyed.
+    fn destroy_array(array: DTWAIN_ARRAY) -> Result<()> {
+        if unsafe { DTWAIN_ArrayDestroy(array) } == DTWAIN_FALSE {
+            return Err(Self::get_last_error()?.into());
+        }
+
         Ok(())
     }
 
@@ -239,7 +293,7 @@ impl Twain {
         let error_code = unsafe { DTWAIN_GetLastError() };
 
         if error_code == DTWAIN_NO_ERROR {
-            return Ok(TwainError::DtwainError(0, "No error".to_string()));
+            return Ok(TwainError::NoError);
         }
 
         let max_len = 256;
@@ -252,9 +306,7 @@ impl Twain {
             );
         }
 
-        let message = unsafe { WideCStr::from_ptr_str(buf.as_ptr()) }
-            .to_string()
-            .map_err(|e| anyhow!("Failed to convert wide string: {e}"))?;
+        let message = unsafe { WideCString::from_ptr_str(buf.as_ptr()).to_string()? };
 
         Ok(TwainError::DtwainError(error_code, message))
     }
