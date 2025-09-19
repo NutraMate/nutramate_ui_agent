@@ -59,6 +59,9 @@ pub const DTWAIN_PT_YUVK: LONG = 7; // YUVK Data
 pub const DTWAIN_PT_CIEXYZ: LONG = 8; // CIE XYZ Data
 pub const DTWAIN_PT_DEFAULT: LONG = 1000; // Source's default
 
+pub const DTWAIN_CURRENT: LONG = -2;
+pub const DTWAIN_DEFAULT: LONG = -1;
+
 // Error codes
 pub const DTWAIN_NO_ERROR: LONG = 1;
 
@@ -152,6 +155,14 @@ extern "C" {
     pub fn DTWAIN_SetCompressionType(
         source: DTWAIN_SOURCE,
         compression: LONG,
+        set_current: DTWAIN_BOOL,
+    ) -> DTWAIN_BOOL;
+
+    /// https://www.dynarithmic.com/onlinehelp/dtwain/newversion/DTWAIN_SetPixelType.html
+    pub fn DTWAIN_SetPixelType(
+        source: DTWAIN_SOURCE,
+        pixel_type: LONG,
+        bit_depth: LONG,
         set_current: DTWAIN_BOOL,
     ) -> DTWAIN_BOOL;
 

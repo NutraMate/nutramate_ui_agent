@@ -1,4 +1,5 @@
 pub mod commands;
+pub mod image;
 pub mod pdf;
 pub mod scanner;
 pub mod storage;

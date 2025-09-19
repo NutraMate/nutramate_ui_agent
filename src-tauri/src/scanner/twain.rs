@@ -38,7 +38,7 @@ impl Twain {
         Ok(Self {})
     }
 
-    pub fn get_sources(&self) -> Result<Vec<String>> {
+    pub fn get_scanner_names(&self) -> Result<Vec<String>> {
         let initial_size = 5;
         let mut array = unsafe { DTWAIN_ArrayCreate(DTWAIN_ARRAYSOURCE, initial_size) };
         if array.is_null() {
@@ -272,9 +272,18 @@ impl Twain {
     /// If the source has not been selected yet, an error is returned with the last error code.
     /// If the settings could not be set, an error is returned with the last error code.
     fn set_settings(&self, source: DTWAIN_SOURCE) -> Result<()> {
-        if unsafe { DTWAIN_EnableDuplex(source, DTWAIN_FALSE) } == DTWAIN_FALSE {
-            return Err(Self::get_last_error()?.into());
-        };
+        unsafe {
+            if DTWAIN_EnableDuplex(source, DTWAIN_FALSE) == DTWAIN_FALSE {
+                return Err(Self::get_last_error()?.into());
+            };
+
+            // Allow grayscale for anti-aliasing
+            let bit_depth = 8;
+            if DTWAIN_SetPixelType(source, DTWAIN_PT_GRAY, bit_depth, DTWAIN_TRUE) == DTWAIN_FALSE {
+                return Err(Self::get_last_error()?.into());
+            }
+        }
+
         Ok(())
     }
 
@@ -289,6 +298,11 @@ impl Twain {
         Ok(())
     }
 
+    /// Returns the last error code from the DTWAIN library, along with a string description of the error.
+    ///
+    /// If the last error code is `DTWAIN_NO_ERROR`, then `Ok(TwainError::NoError)` is returned.
+    ///
+    /// Otherwise, a `TwainError` is returned with the error code and message string.
     fn get_last_error() -> Result<TwainError> {
         let error_code = unsafe { DTWAIN_GetLastError() };
 

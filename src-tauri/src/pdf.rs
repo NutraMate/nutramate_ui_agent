@@ -1,6 +1,5 @@
-use crate::utils::lib_dir;
+use crate::utils::{lib_dir, to_base64};
 use anyhow::{anyhow, Result};
-use base64::Engine;
 use image::codecs::jpeg::JpegEncoder;
 use image::{ExtendedColorType, ImageEncoder};
 use pdfium_render::prelude::*;
@@ -73,7 +72,7 @@ pub fn pdf_thumbnails(app_handle: AppHandle, pdf: Vec<u8>) -> Result<Vec<String>
                     .map_err(|e| format!("Failed to encode rendered image as JPEG: {e}"))?;
             }
 
-            Ok(base64::engine::general_purpose::STANDARD.encode(&buf))
+            Ok(to_base64(&buf))
         })
         .collect::<Result<Vec<String>, String>>()?;
 

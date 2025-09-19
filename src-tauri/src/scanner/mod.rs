@@ -1,7 +1,14 @@
 pub mod dtwain;
 pub mod twain;
 
+use image::ImageFormat;
+
+use crate::image::{convert, dib_to_bmp};
+
 use crate::scanner::twain::Twain;
+use crate::utils::to_base64;
+
+use anyhow::Result;
 
 #[derive(serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -20,12 +27,12 @@ pub struct Scanner {
 pub fn scanner_list() -> Result<Vec<Scanner>, String> {
     let twain = Twain::new().map_err(|e| e.to_string())?;
 
-    let sources = twain.get_sources().map_err(|e| e.to_string())?;
+    let names = twain.get_scanner_names().map_err(|e| e.to_string())?;
 
-    Ok(sources
+    Ok(names
         .into_iter()
-        .map(|source| Scanner {
-            name: source,
+        .map(|name| Scanner {
+            name,
             protocol: ScannerProtocol::Twain,
         })
         .collect())
@@ -42,9 +49,16 @@ pub fn scanner_scan(scanner: Scanner) -> Result<Vec<String>, String> {
         _ => return Err("Unsupported protocol".to_string()),
     };
 
-    for (i, image) in images.iter().enumerate() {
-        std::fs::write(format!("test_{i}.dib"), image).unwrap();
-    }
+    let images: Result<Vec<String>> = images
+        .iter()
+        .enumerate()
+        .map(|(i, image)| {
+            let image = dib_to_bmp(image)?;
+            let image = convert(&image, ImageFormat::Bmp, ImageFormat::Jpeg)?;
+            std::fs::write(format!("test_{i}.jpg"), &image)?;
+            Ok(to_base64(&image))
+        })
+        .collect();
 
-    Ok(vec![])
+    images.map_err(|e| e.to_string())
 }
