@@ -1,7 +1,6 @@
 use byteorder::{LittleEndian, WriteBytesExt};
 use image::{ImageFormat, ImageReader};
 use std::io::Cursor;
-use tauri::image::Image;
 
 use anyhow::Result;
 

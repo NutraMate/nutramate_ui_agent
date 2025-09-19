@@ -136,6 +136,7 @@ extern "C" {
     /// https://www.dynarithmic.com/onlinehelp/dtwain/newversion/DTWAIN_SysDestroy.html
     pub fn DTWAIN_SysDestroy() -> DTWAIN_BOOL;
 
+    /// https://www.dynarithmic.com/onlinehelp/dtwain/newversion/DTWAIN_EnumSources.html
     pub fn DTWAIN_EnumSources(array: LPDTWAIN_ARRAY) -> DTWAIN_BOOL;
 
     /// https://www.dynarithmic.com/onlinehelp/dtwain/newversion/DTWAIN_GetSourceProductName.html

@@ -1,5 +1,6 @@
 pub mod dtwain;
 pub mod twain;
+pub mod wia;
 
 use image::ImageFormat;
 
@@ -12,7 +13,7 @@ use anyhow::Result;
 
 #[derive(serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
-enum ScannerProtocol {
+enum ScannerAPI {
     Twain,
     Wia,
 }
@@ -20,7 +21,26 @@ enum ScannerProtocol {
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct Scanner {
     name: String,
-    protocol: ScannerProtocol,
+    api: ScannerAPI,
+}
+
+pub trait Scannable {
+    /// Gets the names of all available scanners.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the scanner names cannot be retrieved.
+    fn get_scanner_names(&self) -> Result<Vec<String>>;
+
+    /// Acquires DIB images from the given scanner.
+    ///
+    /// If the acquisition is cancelled, an empty vector is returned. If the acquisition fails,
+    /// an error is returned with the last error code.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the acquisition fails, or if the images cannot be retrieved.
+    fn acquire_images(&self, scanner: &Scanner) -> Result<Vec<Vec<u8>>>;
 }
 
 #[tauri::command]
@@ -33,15 +53,15 @@ pub fn scanner_list() -> Result<Vec<Scanner>, String> {
         .into_iter()
         .map(|name| Scanner {
             name,
-            protocol: ScannerProtocol::Twain,
+            api: ScannerAPI::Twain,
         })
         .collect())
 }
 
 #[tauri::command]
 pub fn scanner_scan(scanner: Scanner) -> Result<Vec<String>, String> {
-    let images = match scanner.protocol {
-        ScannerProtocol::Twain => {
+    let images = match scanner.api {
+        ScannerAPI::Twain => {
             let twain = Twain::new().unwrap();
 
             twain.acquire_images(&scanner).unwrap()

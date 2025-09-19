@@ -1,6 +1,5 @@
-use crate::scanner::{dtwain::*, Scanner};
+use crate::scanner::{dtwain::*, Scannable, Scanner};
 use anyhow::{anyhow, Result};
-use log::error;
 use thiserror::Error;
 use widestring::WideCString;
 use windows::core::PCWSTR;
@@ -11,17 +10,8 @@ use windows::Win32::{
 
 #[derive(Debug, Error)]
 pub enum TwainError {
-    #[error("Failed to initialize DTWAIN")]
-    InitializationFailed,
-
-    #[error("No scanner source selected")]
-    NoSourceSelected,
-
-    #[error("Image acquisition failed: {0}")]
-    AcquisitionFailed(String),
-
-    #[error("DTWAIN error {0}: {1}")]
-    DtwainError(i32, String),
+    #[error("DTWAIN error: {0} ({1})")]
+    DtwainError(String, i32),
 
     #[error("No error")]
     NoError,
@@ -29,16 +19,8 @@ pub enum TwainError {
 
 pub struct Twain {}
 
-impl Twain {
-    pub fn new() -> Result<Self> {
-        if unsafe { DTWAIN_SysInitialize() } == 0 {
-            return Err(Self::get_last_error()?.into());
-        }
-
-        Ok(Self {})
-    }
-
-    pub fn get_scanner_names(&self) -> Result<Vec<String>> {
+impl Scannable for Twain {
+    fn get_scanner_names(&self) -> Result<Vec<String>> {
         let initial_size = 5;
         let mut array = unsafe { DTWAIN_ArrayCreate(DTWAIN_ARRAYSOURCE, initial_size) };
         if array.is_null() {
@@ -87,46 +69,7 @@ impl Twain {
         Ok(names)
     }
 
-    /// Acquires JPG images from the given scanner and saves them to the given path.
-    ///
-    /// If the acquisition is cancelled, an empty vector is returned. If the acquisition fails,
-    /// an error is returned with the last error code.
-    pub fn acquire_images_and_save(&self, scanner: &Scanner, path: &str) -> Result<()> {
-        let source = self.select(scanner)?;
-        self.set_settings(source)?;
-
-        let mut status = 0;
-        let path = WideCString::from_str(path)?;
-        if unsafe {
-            DTWAIN_AcquireFile(
-                source,
-                PCWSTR(path.as_ptr()),
-                DTWAIN_BMP,
-                DTWAIN_USENAME,
-                DTWAIN_PT_DEFAULT,
-                DTWAIN_ACQUIREALL,
-                DTWAIN_FALSE,
-                DTWAIN_FALSE,
-                &mut status,
-            )
-        } == DTWAIN_FALSE
-            && status != DTWAIN_TN_ACQUIRECANCELLED
-        {
-            return Err(anyhow!("Failed to acquire images ({status})"));
-        }
-
-        Ok(())
-    }
-
-    /// Acquires DIB images from the given scanner.
-    ///
-    /// If the acquisition is cancelled, an empty vector is returned. If the acquisition fails,
-    /// an error is returned with the last error code.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if the acquisition fails, or if the images cannot be retrieved.
-    pub fn acquire_images(&self, scanner: &Scanner) -> Result<Vec<Vec<u8>>> {
+    fn acquire_images(&self, scanner: &Scanner) -> Result<Vec<Vec<u8>>> {
         let source = self.select(scanner)?;
         self.set_settings(source)?;
 
@@ -172,6 +115,47 @@ impl Twain {
         }
 
         Ok(images)
+    }
+}
+
+impl Twain {
+    pub fn new() -> Result<Self> {
+        if unsafe { DTWAIN_SysInitialize() } == 0 {
+            return Err(Self::get_last_error()?.into());
+        }
+
+        Ok(Self {})
+    }
+
+    /// Acquires JPG images from the given scanner and saves them to the given path.
+    ///
+    /// If the acquisition is cancelled, an empty vector is returned. If the acquisition fails,
+    /// an error is returned with the last error code.
+    pub fn acquire_images_and_save(&self, scanner: &Scanner, path: &str) -> Result<()> {
+        let source = self.select(scanner)?;
+        self.set_settings(source)?;
+
+        let mut status = 0;
+        let path = WideCString::from_str(path)?;
+        if unsafe {
+            DTWAIN_AcquireFile(
+                source,
+                PCWSTR(path.as_ptr()),
+                DTWAIN_BMP,
+                DTWAIN_USENAME,
+                DTWAIN_PT_DEFAULT,
+                DTWAIN_ACQUIREALL,
+                DTWAIN_FALSE,
+                DTWAIN_FALSE,
+                &mut status,
+            )
+        } == DTWAIN_FALSE
+            && status != DTWAIN_TN_ACQUIRECANCELLED
+        {
+            return Err(anyhow!("Failed to acquire images ({status})"));
+        }
+
+        Ok(())
     }
 
     /// Select the scanner source given by the `Scanner` struct.
@@ -322,7 +306,7 @@ impl Twain {
 
         let message = unsafe { WideCString::from_ptr_str(buf.as_ptr()).to_string()? };
 
-        Ok(TwainError::DtwainError(error_code, message))
+        Ok(TwainError::DtwainError(message, error_code))
     }
 }
 
