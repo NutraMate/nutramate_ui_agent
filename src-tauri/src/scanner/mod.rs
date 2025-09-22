@@ -7,30 +7,28 @@ use image::ImageFormat;
 use crate::image::{convert, dib_to_bmp};
 
 use crate::scanner::twain::Twain;
+use crate::scanner::wia::Wia;
 use crate::utils::to_base64;
 
 use anyhow::Result;
 
-#[derive(serde::Serialize, serde::Deserialize)]
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 enum ScannerAPI {
     Twain,
     Wia,
 }
 
-#[derive(serde::Serialize, serde::Deserialize)]
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
 pub struct Scanner {
+    id: String,
     name: String,
     api: ScannerAPI,
 }
 
 pub trait Scannable {
-    /// Gets the names of all available scanners.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if the scanner names cannot be retrieved.
-    fn get_scanner_names(&self) -> Result<Vec<String>>;
+    /// Returns a list of available scanners.
+    fn get_scanners(&self) -> Result<Vec<Scanner>>;
 
     /// Acquires DIB images from the given scanner.
     ///
@@ -45,17 +43,11 @@ pub trait Scannable {
 
 #[tauri::command]
 pub fn scanner_list() -> Result<Vec<Scanner>, String> {
-    let twain = Twain::new().map_err(|e| e.to_string())?;
+    let wia = Wia::new().map_err(|e| e.to_string())?;
+    wia.get_scanners().map_err(|e| e.to_string())
 
-    let names = twain.get_scanner_names().map_err(|e| e.to_string())?;
-
-    Ok(names
-        .into_iter()
-        .map(|name| Scanner {
-            name,
-            api: ScannerAPI::Twain,
-        })
-        .collect())
+    // let twain = Twain::new().map_err(|e| e.to_string())?;
+    // twain.get_scanners().map_err(|e| e.to_string())
 }
 
 #[tauri::command]

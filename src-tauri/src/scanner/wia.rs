@@ -1,12 +1,20 @@
 use anyhow::Result;
 use thiserror::Error;
-use windows::Win32::Devices::ImageAcquisition::{IWiaDevMgr2, WiaDevMgr2};
+use windows::Win32::Devices::ImageAcquisition::{
+    IWiaDevMgr2, IWiaPropertyStorage, WiaDevMgr2, WIA_DEVINFO_ENUM_LOCAL, WIA_DIP_DEV_ID,
+    WIA_DIP_DEV_NAME,
+};
+
 use windows::Win32::Foundation::{E_INVALIDARG, E_OUTOFMEMORY, E_UNEXPECTED, S_FALSE, S_OK};
 use windows::Win32::System::Com::{
     CoCreateInstance, CoInitializeEx, CoUninitialize, CLSCTX_LOCAL_SERVER, COINIT_APARTMENTTHREADED,
 };
 
-use crate::scanner::{Scannable, Scanner};
+use windows::Win32::System::Com::StructuredStorage::{
+    FreePropVariantArray, PROPSPEC, PROPSPEC_0, PROPVARIANT, PRSPEC_PROPID,
+};
+
+use crate::scanner::{Scannable, Scanner, ScannerAPI};
 
 #[derive(Debug, Error)]
 pub enum WiaError {
@@ -23,13 +31,74 @@ pub enum WiaError {
     Unknown(i32),
 }
 
-struct Wia {
+pub struct Wia {
     device_manager: IWiaDevMgr2,
 }
 
 impl Scannable for Wia {
-    fn get_scanner_names(&self) -> Result<Vec<String>> {
-        todo!()
+    fn get_scanners(&self) -> Result<Vec<Scanner>> {
+        let device_info = unsafe {
+            self.device_manager
+                .EnumDeviceInfo(WIA_DEVINFO_ENUM_LOCAL as i32)
+        }?;
+
+        let mut scanners = vec![];
+
+        loop {
+            let mut property_storage: Option<IWiaPropertyStorage> = None;
+            let mut count = 0;
+            unsafe { device_info.Next(1, &mut property_storage, &mut count)? };
+            if property_storage.is_none() || count == 0 {
+                break;
+            }
+
+            let property_storage = property_storage.unwrap();
+
+            let prop_specs = [
+                PROPSPEC {
+                    ulKind: PRSPEC_PROPID,
+                    Anonymous: PROPSPEC_0 {
+                        propid: WIA_DIP_DEV_ID,
+                    },
+                },
+                PROPSPEC {
+                    ulKind: PRSPEC_PROPID,
+                    Anonymous: PROPSPEC_0 {
+                        propid: WIA_DIP_DEV_NAME,
+                    },
+                },
+            ];
+
+            let mut prop_variants = vec![PROPVARIANT::default(); prop_specs.len()];
+
+            unsafe {
+                property_storage.ReadMultiple(
+                    prop_specs.len() as u32,
+                    prop_specs.as_ptr(),
+                    prop_variants.as_mut_ptr(),
+                )?;
+
+                scanners.push(Scanner {
+                    id: prop_variants[0]
+                        .Anonymous
+                        .Anonymous
+                        .Anonymous
+                        .bstrVal
+                        .to_string(),
+                    name: prop_variants[1]
+                        .Anonymous
+                        .Anonymous
+                        .Anonymous
+                        .bstrVal
+                        .to_string(),
+                    api: ScannerAPI::Wia,
+                });
+
+                FreePropVariantArray(&mut prop_variants)?
+            };
+        }
+
+        Ok(scanners)
     }
 
     fn acquire_images(&self, scanner: &Scanner) -> Result<Vec<Vec<u8>>> {

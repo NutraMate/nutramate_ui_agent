@@ -1,4 +1,4 @@
-use crate::scanner::{dtwain::*, Scannable, Scanner};
+use crate::scanner::{dtwain::*, Scannable, Scanner, ScannerAPI};
 use anyhow::{anyhow, Result};
 use thiserror::Error;
 use widestring::WideCString;
@@ -20,7 +20,7 @@ pub enum TwainError {
 pub struct Twain {}
 
 impl Scannable for Twain {
-    fn get_scanner_names(&self) -> Result<Vec<String>> {
+    fn get_scanners(&self) -> Result<Vec<Scanner>> {
         let initial_size = 5;
         let mut array = unsafe { DTWAIN_ArrayCreate(DTWAIN_ARRAYSOURCE, initial_size) };
         if array.is_null() {
@@ -66,7 +66,14 @@ impl Scannable for Twain {
 
         Self::destroy_array(array)?;
 
-        Ok(names)
+        Ok(names
+            .into_iter()
+            .map(|name| Scanner {
+                id: name.clone(),
+                name,
+                api: ScannerAPI::Twain,
+            })
+            .collect())
     }
 
     fn acquire_images(&self, scanner: &Scanner) -> Result<Vec<Vec<u8>>> {
@@ -164,7 +171,7 @@ impl Twain {
     ///
     /// Returns an error if the scanner source could not be selected.
     fn select(&self, scanner: &Scanner) -> Result<DTWAIN_SOURCE> {
-        let name = WideCString::from_str(scanner.name.as_str())?;
+        let name = WideCString::from_str(scanner.id.as_str())?;
         let source = unsafe { DTWAIN_SelectSourceByName(PCWSTR(name.as_ptr())) };
 
         if source.is_null() {
