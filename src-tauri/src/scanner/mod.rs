@@ -2,15 +2,16 @@ pub mod dtwain;
 pub mod twain;
 pub mod wia;
 
-use image::ImageFormat;
-
-use crate::image::{convert, dib_to_bmp};
+use windows::Win32::Foundation::{GlobalFree, HGLOBAL};
+use windows::Win32::System::Memory::GlobalUnlock;
 
 use crate::scanner::twain::Twain;
 use crate::scanner::wia::Wia;
 use crate::utils::to_base64;
 
 use anyhow::Result;
+
+pub const IMAGE_BIT_DEPTH: u32 = 8;
 
 #[derive(Debug, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -30,7 +31,7 @@ pub trait Scannable {
     /// Returns a list of available scanners.
     fn get_scanners(&self) -> Result<Vec<Scanner>>;
 
-    /// Acquires DIB images from the given scanner.
+    /// Acquires JPEG images from the given scanner.
     ///
     /// If the acquisition is cancelled, an empty vector is returned. If the acquisition fails,
     /// an error is returned with the last error code.
@@ -41,13 +42,60 @@ pub trait Scannable {
     fn acquire_images(&self, scanner: &Scanner) -> Result<Vec<Vec<u8>>>;
 }
 
+/// Releases a lock on a global memory object.
+///
+/// See [MSDN GlobalUnlock](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-globalunlock) for more information.
+///
+/// # Errors
+///
+/// If the lock count reaches 0, this function will return Ok. Otherwise, it will return an error with the last error code.
+pub fn global_unlock(handle: HGLOBAL) -> Result<()> {
+    let unlock_result = unsafe { GlobalUnlock(handle) };
+
+    if let Err(error) = unlock_result {
+        // GlobalUnlock() returns Err with error code 0 when the lock count reaches 0.
+        if error.code().0 != 0 {
+            return Err(error.into());
+        }
+    }
+
+    Ok(())
+}
+
+/// Releases the specified global memory object.
+///
+/// # Errors
+///
+/// If the memory object was not successfully freed, this function will return an error with the last error code.
+///
+/// See [MSDN GlobalFree](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-globalfree) for more information.
+pub fn global_free(handle: HGLOBAL) -> Result<()> {
+    let free_result = unsafe { GlobalFree(Some(handle)) };
+
+    if let Err(error) = free_result {
+        // GlobalFree() can return Err with error code 0 even if it was successfully freed.
+        if error.code().0 != 0 {
+            return Err(error.into());
+        }
+    }
+
+    Ok(())
+}
+
 #[tauri::command]
 pub fn scanner_list() -> Result<Vec<Scanner>, String> {
-    let wia = Wia::new().map_err(|e| e.to_string())?;
-    wia.get_scanners().map_err(|e| e.to_string())
-
-    // let twain = Twain::new().map_err(|e| e.to_string())?;
-    // twain.get_scanners().map_err(|e| e.to_string())
+    Ok(Twain::new()
+        .map_err(|e| e.to_string())?
+        .get_scanners()
+        .map_err(|e| e.to_string())?
+        .into_iter()
+        .chain(
+            Wia::new()
+                .map_err(|e| e.to_string())?
+                .get_scanners()
+                .map_err(|e| e.to_string())?,
+        )
+        .collect())
 }
 
 #[tauri::command]
@@ -58,17 +106,19 @@ pub fn scanner_scan(scanner: Scanner) -> Result<Vec<String>, String> {
 
             twain.acquire_images(&scanner).unwrap()
         }
-        _ => return Err("Unsupported protocol".to_string()),
+        ScannerAPI::Wia => {
+            let wia = Wia::new().unwrap();
+
+            wia.acquire_images(&scanner).unwrap()
+        }
     };
 
     let images: Result<Vec<String>> = images
         .iter()
         .enumerate()
         .map(|(i, image)| {
-            let image = dib_to_bmp(image)?;
-            let image = convert(&image, ImageFormat::Bmp, ImageFormat::Jpeg)?;
-            std::fs::write(format!("test_{i}.jpg"), &image)?;
-            Ok(to_base64(&image))
+            std::fs::write(format!("test_{i}.jpg"), image)?;
+            Ok(to_base64(image))
         })
         .collect();
 

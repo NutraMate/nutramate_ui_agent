@@ -38,15 +38,23 @@ pub fn dib_to_bmp(dib: &[u8]) -> Result<Vec<u8>> {
     Ok(bmp)
 }
 
-/// Converts a given image in bytes to a JPEG image in bytes.
+/// Converts an image from one format to another.
+///
+/// If `from` is `None`, the format of the image is guessed.
 ///
 /// # Errors
 ///
-/// Returns an error if the given image cannot be decoded or if the JPEG image cannot be written.
-pub fn convert(image: &[u8], from: ImageFormat, to: ImageFormat) -> Result<Vec<u8>> {
+/// Returns an error if the image cannot be decoded or if there is an error
+/// during the conversion.
+pub fn convert_image(image: &[u8], from: Option<ImageFormat>, to: ImageFormat) -> Result<Vec<u8>> {
     let cursor = Cursor::new(image);
     let mut reader = ImageReader::new(cursor);
-    reader.set_format(from);
+
+    if let Some(format) = from {
+        reader.set_format(format);
+    } else {
+        reader = reader.with_guessed_format()?;
+    }
 
     let img = reader.decode()?;
 

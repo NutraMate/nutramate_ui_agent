@@ -1,11 +1,15 @@
-use crate::scanner::{dtwain::*, Scannable, Scanner, ScannerAPI};
+use crate::image::{convert_image, dib_to_bmp};
+use crate::scanner::{
+    dtwain::*, global_free, global_unlock, Scannable, Scanner, ScannerAPI, IMAGE_BIT_DEPTH,
+};
 use anyhow::{anyhow, Result};
+use image::ImageFormat;
 use thiserror::Error;
 use widestring::WideCString;
 use windows::core::PCWSTR;
 use windows::Win32::{
-    Foundation::{GlobalFree, HGLOBAL},
-    System::Memory::{GlobalLock, GlobalSize, GlobalUnlock},
+    Foundation::HGLOBAL,
+    System::Memory::{GlobalLock, GlobalSize},
 };
 
 #[derive(Debug, Error)]
@@ -134,37 +138,6 @@ impl Twain {
         Ok(Self {})
     }
 
-    /// Acquires JPG images from the given scanner and saves them to the given path.
-    ///
-    /// If the acquisition is cancelled, an empty vector is returned. If the acquisition fails,
-    /// an error is returned with the last error code.
-    pub fn acquire_images_and_save(&self, scanner: &Scanner, path: &str) -> Result<()> {
-        let source = self.select(scanner)?;
-        self.set_settings(source)?;
-
-        let mut status = 0;
-        let path = WideCString::from_str(path)?;
-        if unsafe {
-            DTWAIN_AcquireFile(
-                source,
-                PCWSTR(path.as_ptr()),
-                DTWAIN_BMP,
-                DTWAIN_USENAME,
-                DTWAIN_PT_DEFAULT,
-                DTWAIN_ACQUIREALL,
-                DTWAIN_FALSE,
-                DTWAIN_FALSE,
-                &mut status,
-            )
-        } == DTWAIN_FALSE
-            && status != DTWAIN_TN_ACQUIRECANCELLED
-        {
-            return Err(anyhow!("Failed to acquire images ({status})"));
-        }
-
-        Ok(())
-    }
-
     /// Select the scanner source given by the `Scanner` struct.
     ///
     /// # Errors
@@ -199,59 +172,20 @@ impl Twain {
 
         let image_size = unsafe { GlobalSize(handle) };
         if image_size == 0 {
-            Self::global_unlock(handle)?;
-            Self::global_free(handle)?;
+            global_unlock(handle)?;
+            global_free(handle)?;
 
             return Err(Self::get_last_error()?.into());
         }
 
-        let image =
-            unsafe { std::slice::from_raw_parts(image_ptr as *const u8, image_size).to_vec() };
+        let image = unsafe { std::slice::from_raw_parts(image_ptr as *const u8, image_size) };
+        let image = dib_to_bmp(image)?;
+        let image = convert_image(&image, Some(ImageFormat::Bmp), ImageFormat::Jpeg)?;
 
-        Self::global_unlock(handle)?;
-        Self::global_free(handle)?;
+        global_unlock(handle)?;
+        global_free(handle)?;
 
         Ok(image)
-    }
-
-    /// Releases a lock on a global memory object.
-    ///
-    /// See [MSDN GlobalUnlock](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-globalunlock) for more information.
-    ///
-    /// # Errors
-    ///
-    /// If the lock count reaches 0, this function will return Ok. Otherwise, it will return an error with the last error code.
-    fn global_unlock(handle: HGLOBAL) -> Result<()> {
-        let unlock_result = unsafe { GlobalUnlock(handle) };
-
-        if let Err(error) = unlock_result {
-            // GlobalUnlock() returns Err with error code 0 when the lock count reaches 0.
-            if error.code().0 != 0 {
-                return Err(error.into());
-            }
-        }
-
-        Ok(())
-    }
-
-    /// Releases the specified global memory object.
-    ///
-    /// # Errors
-    ///
-    /// If the memory object was not successfully freed, this function will return an error with the last error code.
-    ///
-    /// See [MSDN GlobalFree](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-globalfree) for more information.
-    fn global_free(handle: HGLOBAL) -> Result<()> {
-        let free_result = unsafe { GlobalFree(Some(handle)) };
-
-        if let Err(error) = free_result {
-            // GlobalFree() can return Err with error code 0 even if it was successfully freed.
-            if error.code().0 != 0 {
-                return Err(error.into());
-            }
-        }
-
-        Ok(())
     }
 
     /// Sets the source settings
@@ -269,8 +203,9 @@ impl Twain {
             };
 
             // Allow grayscale for anti-aliasing
-            let bit_depth = 8;
-            if DTWAIN_SetPixelType(source, DTWAIN_PT_GRAY, bit_depth, DTWAIN_TRUE) == DTWAIN_FALSE {
+            if DTWAIN_SetPixelType(source, DTWAIN_PT_GRAY, IMAGE_BIT_DEPTH as i32, DTWAIN_TRUE)
+                == DTWAIN_FALSE
+            {
                 return Err(Self::get_last_error()?.into());
             }
         }
