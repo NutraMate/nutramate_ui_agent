@@ -15,7 +15,7 @@ pub const IMAGE_BIT_DEPTH: u32 = 8;
 
 #[derive(Debug, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
-enum ScannerAPI {
+enum Protocol {
     Twain,
     Wia,
 }
@@ -24,7 +24,7 @@ enum ScannerAPI {
 pub struct Scanner {
     id: String,
     name: String,
-    api: ScannerAPI,
+    protocol: Protocol,
 }
 
 pub trait Scannable {
@@ -100,13 +100,13 @@ pub fn scanner_list() -> Result<Vec<Scanner>, String> {
 
 #[tauri::command]
 pub fn scanner_scan(scanner: Scanner) -> Result<Vec<String>, String> {
-    let images = match scanner.api {
-        ScannerAPI::Twain => {
+    let images = match scanner.protocol {
+        Protocol::Twain => {
             let twain = Twain::new().unwrap();
 
             twain.acquire_images(&scanner).unwrap()
         }
-        ScannerAPI::Wia => {
+        Protocol::Wia => {
             let wia = Wia::new().unwrap();
 
             wia.acquire_images(&scanner).unwrap()

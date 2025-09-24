@@ -11,9 +11,9 @@ use windows::core::{implement, Error, Interface, BSTR, GUID};
 use windows::Win32::Devices::ImageAcquisition::{
     IWiaDevMgr2, IWiaItem2, IWiaPropertyStorage, IWiaTransfer, IWiaTransferCallback,
     IWiaTransferCallback_Impl, WiaDevMgr2, WiaImgFmt_BMP, WiaTransferParams, ALL_PAGES,
-    WIA_DATA_GRAYSCALE, WIA_DEVINFO_ENUM_LOCAL, WIA_DIP_DEV_ID, WIA_DIP_DEV_NAME, WIA_DPS_PAGES,
-    WIA_IPA_DATATYPE, WIA_IPA_DEPTH, WIA_IPA_FORMAT, WIA_TRANSFER_MSG_END_OF_STREAM,
-    WIA_TRANSFER_MSG_END_OF_TRANSFER,
+    WIA_DATA_GRAYSCALE, WIA_DEVINFO_ENUM_LOCAL, WIA_DIP_DEV_ID, WIA_DIP_DEV_NAME, WIA_IPA_DATATYPE,
+    WIA_IPA_DEPTH, WIA_IPA_FORMAT, WIA_IPS_PAGES, WIA_IPS_PAGE_HEIGHT,
+    WIA_TRANSFER_MSG_END_OF_STREAM, WIA_TRANSFER_MSG_END_OF_TRANSFER,
 };
 
 use windows::Win32::Foundation::{
@@ -33,7 +33,9 @@ use windows::Win32::System::Memory::{GlobalLock, GlobalSize};
 use windows::Win32::System::Variant::{VT_CLSID, VT_I4};
 
 use crate::image::convert_image;
-use crate::scanner::{global_free, global_unlock, Scannable, Scanner, ScannerAPI, IMAGE_BIT_DEPTH};
+use crate::scanner::{global_free, global_unlock, Protocol, Scannable, Scanner, IMAGE_BIT_DEPTH};
+
+// See https://learn.microsoft.com/en-us/previous-versions/windows/desktop/wia/-wia-startpage
 
 #[derive(Debug, Error)]
 pub enum WiaError {
@@ -192,7 +194,7 @@ impl Scannable for Wia {
                         .Anonymous
                         .bstrVal
                         .to_string(),
-                    api: ScannerAPI::Wia,
+                    protocol: Protocol::Wia,
                 });
 
                 FreePropVariantArray(&mut prop_variants)?
@@ -260,47 +262,19 @@ impl Wia {
         Ok(Self { device_manager })
     }
 
+    /// How to read and set scanner settings - https://learn.microsoft.com/en-us/previous-versions/windows/desktop/wia/-wia-reading-device-properties
+    /// List of supported settings - https://learn.microsoft.com/en-us/previous-versions/windows/desktop/wia/-wia-wiaitempropscanneritem
     fn set_settings(&self, item: &IWiaItem2) -> Result<()> {
         let property_storage: IWiaPropertyStorage = item.cast()?;
 
-        // Allocate memory for the GUID on the heap
-        let image_type_guid_ptr = unsafe {
-            let ptr = CoTaskMemAlloc(std::mem::size_of::<GUID>());
-            if ptr.is_null() {
-                return Err(Error::from(E_OUTOFMEMORY).into());
+        fn prop_spec(propid: u32) -> PROPSPEC {
+            PROPSPEC {
+                ulKind: PRSPEC_PROPID,
+                Anonymous: PROPSPEC_0 { propid },
             }
-            std::ptr::write(ptr as *mut GUID, WiaImgFmt_BMP);
-            ptr as *mut GUID
-        };
+        }
 
-        let prop_specs = [
-            PROPSPEC {
-                ulKind: PRSPEC_PROPID,
-                Anonymous: PROPSPEC_0 {
-                    propid: WIA_DPS_PAGES,
-                },
-            },
-            PROPSPEC {
-                ulKind: PRSPEC_PROPID,
-                Anonymous: PROPSPEC_0 {
-                    propid: WIA_IPA_FORMAT,
-                },
-            },
-            PROPSPEC {
-                ulKind: PRSPEC_PROPID,
-                Anonymous: PROPSPEC_0 {
-                    propid: WIA_IPA_DATATYPE,
-                },
-            },
-            PROPSPEC {
-                ulKind: PRSPEC_PROPID,
-                Anonymous: PROPSPEC_0 {
-                    propid: WIA_IPA_DEPTH,
-                },
-            },
-        ];
-
-        let mut prop_variants = [
+        fn vt_i4(value: u32) -> PROPVARIANT {
             PROPVARIANT {
                 Anonymous: PROPVARIANT_0 {
                     Anonymous: ManuallyDrop::new(PROPVARIANT_0_0 {
@@ -308,59 +282,60 @@ impl Wia {
                         wReserved1: 0,
                         wReserved2: 0,
                         wReserved3: 0,
-                        Anonymous: PROPVARIANT_0_0_0 {
-                            lVal: ALL_PAGES as i32,
-                        },
+                        Anonymous: PROPVARIANT_0_0_0 { lVal: value as i32 },
                     }),
                 },
-            },
-            PROPVARIANT {
+            }
+        }
+
+        fn vt_clsid(value: GUID) -> Result<PROPVARIANT> {
+            // Allocate memory in the heap, so that FreePropVariantArray() can free it later
+            let puuid = unsafe {
+                let ptr = CoTaskMemAlloc(std::mem::size_of::<GUID>());
+                if ptr.is_null() {
+                    return Err(Error::from(E_OUTOFMEMORY).into());
+                }
+                std::ptr::write(ptr as *mut GUID, value);
+                ptr as *mut GUID
+            };
+
+            Ok(PROPVARIANT {
                 Anonymous: PROPVARIANT_0 {
                     Anonymous: ManuallyDrop::new(PROPVARIANT_0_0 {
                         vt: VT_CLSID,
                         wReserved1: 0,
                         wReserved2: 0,
                         wReserved3: 0,
-                        Anonymous: PROPVARIANT_0_0_0 {
-                            puuid: image_type_guid_ptr,
-                        },
+                        Anonymous: PROPVARIANT_0_0_0 { puuid },
                     }),
                 },
-            },
-            PROPVARIANT {
-                Anonymous: PROPVARIANT_0 {
-                    Anonymous: ManuallyDrop::new(PROPVARIANT_0_0 {
-                        vt: VT_I4,
-                        wReserved1: 0,
-                        wReserved2: 0,
-                        wReserved3: 0,
-                        Anonymous: PROPVARIANT_0_0_0 {
-                            lVal: WIA_DATA_GRAYSCALE as i32,
-                        },
-                    }),
-                },
-            },
-            PROPVARIANT {
-                Anonymous: PROPVARIANT_0 {
-                    Anonymous: ManuallyDrop::new(PROPVARIANT_0_0 {
-                        vt: VT_I4,
-                        wReserved1: 0,
-                        wReserved2: 0,
-                        wReserved3: 0,
-                        Anonymous: PROPVARIANT_0_0_0 {
-                            lVal: IMAGE_BIT_DEPTH as i32,
-                        },
-                    }),
-                },
-            },
+            })
+        }
+
+        let prop_specs = [
+            prop_spec(WIA_IPS_PAGES),
+            prop_spec(WIA_IPS_PAGE_HEIGHT),
+            prop_spec(WIA_IPA_FORMAT),
+            prop_spec(WIA_IPA_DATATYPE),
+            prop_spec(WIA_IPA_DEPTH),
         ];
+
+        let mut prop_variants = [
+            vt_i4(ALL_PAGES),
+            vt_clsid(WiaImgFmt_BMP)?,
+            vt_i4(WIA_DATA_GRAYSCALE),
+            vt_i4(IMAGE_BIT_DEPTH),
+        ];
+
+        // must be >= 2 and < 0x80000000 - https://learn.microsoft.com/en-us/windows/win32/api/propidl/nf-propidl-ipropertystorage-writemultiple
+        let prop_first_id = 2;
 
         unsafe {
             property_storage.WriteMultiple(
                 prop_specs.len() as u32,
                 prop_specs.as_ptr(),
                 prop_variants.as_ptr(),
-                2, // must be >= 2 and < 0x80000000 - https://learn.microsoft.com/en-us/windows/win32/api/propidl/nf-propidl-ipropertystorage-writemultiple
+                prop_first_id,
             )?;
 
             FreePropVariantArray(&mut prop_variants)?;

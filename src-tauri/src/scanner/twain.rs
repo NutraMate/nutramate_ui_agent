@@ -1,7 +1,5 @@
 use crate::image::{convert_image, dib_to_bmp};
-use crate::scanner::{
-    dtwain::*, global_free, global_unlock, Scannable, Scanner, ScannerAPI, IMAGE_BIT_DEPTH,
-};
+use crate::scanner::{dtwain::*, global_free, global_unlock, Protocol, Scannable, Scanner};
 use anyhow::{anyhow, Result};
 use image::ImageFormat;
 use thiserror::Error;
@@ -75,7 +73,7 @@ impl Scannable for Twain {
             .map(|name| Scanner {
                 id: name.clone(),
                 name,
-                api: ScannerAPI::Twain,
+                protocol: Protocol::Twain,
             })
             .collect())
     }
@@ -201,13 +199,6 @@ impl Twain {
             if DTWAIN_EnableDuplex(source, DTWAIN_FALSE) == DTWAIN_FALSE {
                 return Err(Self::get_last_error()?.into());
             };
-
-            // Allow grayscale for anti-aliasing
-            if DTWAIN_SetPixelType(source, DTWAIN_PT_GRAY, IMAGE_BIT_DEPTH as i32, DTWAIN_TRUE)
-                == DTWAIN_FALSE
-            {
-                return Err(Self::get_last_error()?.into());
-            }
         }
 
         Ok(())

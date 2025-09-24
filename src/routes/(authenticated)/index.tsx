@@ -641,10 +641,10 @@ export default function Page() {
                 async () => {
                   // console.log(await invoke("scanner_list"));
                   // await invoke("scanner_scan", {
-                  //   scanner: { id: "{6BDD1FC6-810F-11D0-BEC7-08002BE2092F}\\0000", name: "EPSON ES-580W", api: "wia" },
+                  //   scanner: { id: "{6BDD1FC6-810F-11D0-BEC7-08002BE2092F}\\0000", name: "EPSON ES-580W", protocol: "wia" },
                   // });
                   await invoke("scanner_scan", {
-                    scanner: { id: "EPSON ES-580W", name: "EPSON ES-580W", api: "twain" },
+                    scanner: { id: "EPSON ES-580W", name: "EPSON ES-580W", protocol: "twain" },
                   });
                 }
               }
