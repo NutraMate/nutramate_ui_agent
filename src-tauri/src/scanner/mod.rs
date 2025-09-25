@@ -1,10 +1,12 @@
 pub mod dtwain;
+pub mod escl;
 pub mod twain;
 pub mod wia;
 
 use windows::Win32::Foundation::{GlobalFree, HGLOBAL};
 use windows::Win32::System::Memory::GlobalUnlock;
 
+use crate::scanner::escl::Escl;
 use crate::scanner::twain::Twain;
 use crate::scanner::wia::Wia;
 use crate::utils::to_base64;
@@ -18,6 +20,7 @@ pub const IMAGE_BIT_DEPTH: u32 = 8;
 enum Protocol {
     Twain,
     Wia,
+    Escl,
 }
 
 #[derive(Debug, serde::Serialize, serde::Deserialize)]
@@ -95,6 +98,12 @@ pub fn scanner_list() -> Result<Vec<Scanner>, String> {
                 .get_scanners()
                 .map_err(|e| e.to_string())?,
         )
+        .chain(
+            Escl::new()
+                .map_err(|e| e.to_string())?
+                .get_scanners()
+                .map_err(|e| e.to_string())?,
+        )
         .collect())
 }
 
@@ -104,14 +113,20 @@ pub fn scanner_scan(scanner: Scanner) -> Result<Vec<String>, String> {
         Protocol::Twain => {
             let twain = Twain::new().unwrap();
 
-            twain.acquire_images(&scanner).unwrap()
+            twain.acquire_images(&scanner)
         }
         Protocol::Wia => {
             let wia = Wia::new().unwrap();
 
-            wia.acquire_images(&scanner).unwrap()
+            wia.acquire_images(&scanner)
         }
-    };
+        Protocol::Escl => {
+            let escl = Escl::new().unwrap();
+
+            escl.acquire_images(&scanner)
+        }
+    }
+    .unwrap();
 
     let images: Result<Vec<String>> = images
         .iter()

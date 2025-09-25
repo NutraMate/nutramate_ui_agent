@@ -2,7 +2,7 @@ use std::cell::RefCell;
 use std::mem::ManuallyDrop;
 use std::rc::Rc;
 
-use anyhow::{anyhow, Result};
+use anyhow::{anyhow, bail, Result};
 use thiserror::Error;
 
 use image::ImageFormat;
@@ -10,10 +10,10 @@ use image::ImageFormat;
 use windows::core::{implement, Error, Interface, BSTR, GUID};
 use windows::Win32::Devices::ImageAcquisition::{
     IWiaDevMgr2, IWiaItem2, IWiaPropertyStorage, IWiaTransfer, IWiaTransferCallback,
-    IWiaTransferCallback_Impl, WiaDevMgr2, WiaImgFmt_BMP, WiaTransferParams, ALL_PAGES,
-    WIA_DATA_GRAYSCALE, WIA_DEVINFO_ENUM_LOCAL, WIA_DIP_DEV_ID, WIA_DIP_DEV_NAME, WIA_IPA_DATATYPE,
-    WIA_IPA_DEPTH, WIA_IPA_FORMAT, WIA_IPS_PAGES, WIA_IPS_PAGE_HEIGHT,
-    WIA_TRANSFER_MSG_END_OF_STREAM, WIA_TRANSFER_MSG_END_OF_TRANSFER,
+    IWiaTransferCallback_Impl, WiaDevMgr2, WiaImgFmt_BMP, WiaTransferParams, ALL_PAGES, FEED_READY,
+    WIA_DATA_GRAYSCALE, WIA_DEVINFO_ENUM_LOCAL, WIA_DIP_DEV_ID, WIA_DIP_DEV_NAME,
+    WIA_DPS_DOCUMENT_HANDLING_STATUS, WIA_IPA_DATATYPE, WIA_IPA_DEPTH, WIA_IPA_FORMAT,
+    WIA_IPS_PAGES, WIA_TRANSFER_MSG_END_OF_STREAM, WIA_TRANSFER_MSG_END_OF_TRANSFER,
 };
 
 use windows::Win32::Foundation::{
@@ -216,13 +216,14 @@ impl Scannable for Wia {
         let mut count = 0;
         unsafe { iter.Next(1, &mut item, &mut count)? };
         if item.is_none() || count == 0 {
-            return Err(anyhow!(
-                "Could not find scanner device with id '{}'",
-                scanner.id
-            ));
+            bail!("Could not find scanner device with id '{}'", scanner.id);
         }
 
         let item = item.unwrap();
+
+        if !self.is_paper_loaded(&item)? {
+            bail!("No paper loaded in the scanner");
+        }
 
         self.set_settings(&item)?;
 
@@ -262,69 +263,43 @@ impl Wia {
         Ok(Self { device_manager })
     }
 
+    fn is_paper_loaded(&self, item: &IWiaItem2) -> Result<bool> {
+        let property_storage: IWiaPropertyStorage = item.cast()?;
+
+        let prop_specs = [Self::prop_spec(WIA_DPS_DOCUMENT_HANDLING_STATUS)];
+
+        let mut prop_variants = vec![PROPVARIANT::default(); prop_specs.len()];
+
+        unsafe {
+            property_storage.ReadMultiple(
+                prop_specs.len() as u32,
+                prop_specs.as_ptr(),
+                prop_variants.as_mut_ptr(),
+            )?
+        };
+
+        let status = unsafe { prop_variants[0].Anonymous.Anonymous.Anonymous.lVal } as u32;
+
+        Ok(status & FEED_READY != 0)
+    }
+
     /// How to read and set scanner settings - https://learn.microsoft.com/en-us/previous-versions/windows/desktop/wia/-wia-reading-device-properties
     /// List of supported settings - https://learn.microsoft.com/en-us/previous-versions/windows/desktop/wia/-wia-wiaitempropscanneritem
     fn set_settings(&self, item: &IWiaItem2) -> Result<()> {
         let property_storage: IWiaPropertyStorage = item.cast()?;
 
-        fn prop_spec(propid: u32) -> PROPSPEC {
-            PROPSPEC {
-                ulKind: PRSPEC_PROPID,
-                Anonymous: PROPSPEC_0 { propid },
-            }
-        }
-
-        fn vt_i4(value: u32) -> PROPVARIANT {
-            PROPVARIANT {
-                Anonymous: PROPVARIANT_0 {
-                    Anonymous: ManuallyDrop::new(PROPVARIANT_0_0 {
-                        vt: VT_I4,
-                        wReserved1: 0,
-                        wReserved2: 0,
-                        wReserved3: 0,
-                        Anonymous: PROPVARIANT_0_0_0 { lVal: value as i32 },
-                    }),
-                },
-            }
-        }
-
-        fn vt_clsid(value: GUID) -> Result<PROPVARIANT> {
-            // Allocate memory in the heap, so that FreePropVariantArray() can free it later
-            let puuid = unsafe {
-                let ptr = CoTaskMemAlloc(std::mem::size_of::<GUID>());
-                if ptr.is_null() {
-                    return Err(Error::from(E_OUTOFMEMORY).into());
-                }
-                std::ptr::write(ptr as *mut GUID, value);
-                ptr as *mut GUID
-            };
-
-            Ok(PROPVARIANT {
-                Anonymous: PROPVARIANT_0 {
-                    Anonymous: ManuallyDrop::new(PROPVARIANT_0_0 {
-                        vt: VT_CLSID,
-                        wReserved1: 0,
-                        wReserved2: 0,
-                        wReserved3: 0,
-                        Anonymous: PROPVARIANT_0_0_0 { puuid },
-                    }),
-                },
-            })
-        }
-
         let prop_specs = [
-            prop_spec(WIA_IPS_PAGES),
-            prop_spec(WIA_IPS_PAGE_HEIGHT),
-            prop_spec(WIA_IPA_FORMAT),
-            prop_spec(WIA_IPA_DATATYPE),
-            prop_spec(WIA_IPA_DEPTH),
+            Self::prop_spec(WIA_IPS_PAGES),
+            Self::prop_spec(WIA_IPA_FORMAT),
+            Self::prop_spec(WIA_IPA_DATATYPE),
+            Self::prop_spec(WIA_IPA_DEPTH),
         ];
 
         let mut prop_variants = [
-            vt_i4(ALL_PAGES),
-            vt_clsid(WiaImgFmt_BMP)?,
-            vt_i4(WIA_DATA_GRAYSCALE),
-            vt_i4(IMAGE_BIT_DEPTH),
+            Self::vt_i4(ALL_PAGES),
+            Self::vt_clsid(WiaImgFmt_BMP)?,
+            Self::vt_i4(WIA_DATA_GRAYSCALE),
+            Self::vt_i4(IMAGE_BIT_DEPTH),
         ];
 
         // must be >= 2 and < 0x80000000 - https://learn.microsoft.com/en-us/windows/win32/api/propidl/nf-propidl-ipropertystorage-writemultiple
@@ -342,6 +317,51 @@ impl Wia {
         }
 
         Ok(())
+    }
+
+    fn prop_spec(propid: u32) -> PROPSPEC {
+        PROPSPEC {
+            ulKind: PRSPEC_PROPID,
+            Anonymous: PROPSPEC_0 { propid },
+        }
+    }
+
+    fn vt_i4(value: u32) -> PROPVARIANT {
+        PROPVARIANT {
+            Anonymous: PROPVARIANT_0 {
+                Anonymous: ManuallyDrop::new(PROPVARIANT_0_0 {
+                    vt: VT_I4,
+                    wReserved1: 0,
+                    wReserved2: 0,
+                    wReserved3: 0,
+                    Anonymous: PROPVARIANT_0_0_0 { lVal: value as i32 },
+                }),
+            },
+        }
+    }
+
+    fn vt_clsid(value: GUID) -> Result<PROPVARIANT> {
+        // Allocate memory in the heap, so that FreePropVariantArray() can free it later
+        let puuid = unsafe {
+            let ptr = CoTaskMemAlloc(std::mem::size_of::<GUID>());
+            if ptr.is_null() {
+                return Err(Error::from(E_OUTOFMEMORY).into());
+            }
+            std::ptr::write(ptr as *mut GUID, value);
+            ptr as *mut GUID
+        };
+
+        Ok(PROPVARIANT {
+            Anonymous: PROPVARIANT_0 {
+                Anonymous: ManuallyDrop::new(PROPVARIANT_0_0 {
+                    vt: VT_CLSID,
+                    wReserved1: 0,
+                    wReserved2: 0,
+                    wReserved3: 0,
+                    Anonymous: PROPVARIANT_0_0_0 { puuid },
+                }),
+            },
+        })
     }
 }
 
