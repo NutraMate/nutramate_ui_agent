@@ -103,7 +103,13 @@ export const PrescriptionSchema = BasePrescriptionSchema.omit({
     const prescriptionPath = await normalize(
       await join(obj["Image-Path"], ".."),
     );
+
     const name = await basename(prescriptionPath);
+
+    const originalImagePath = await join(
+      prescriptionPath,
+      toEncryptedPath(name),
+    );
 
     return {
       ...obj,
@@ -114,6 +120,7 @@ export const PrescriptionSchema = BasePrescriptionSchema.omit({
       name,
       title: `${obj["Patient-Details"].fullName()} (${name})`,
       path: prescriptionPath,
+      originalImagePath,
     };
   });
 
@@ -382,17 +389,10 @@ export async function extractPrescriptionAndSave(
 
   const { reExtract = false } = options ?? {};
 
-  let newFile = file;
-  if (reExtract) {
-    newFile = new File([file], PRESCRIPTION_PDF_FILE_NAME, {
-      type: "application/pdf",
-    });
-  }
-
   let rawPrescription: BasePrescription;
   let err: Error | null = null;
   try {
-    rawPrescription = await extractRawPrescription(newFile, user);
+    rawPrescription = await extractRawPrescription(file, user);
   } catch (e) {
     rawPrescription = BasePrescriptionSchema.parse({});
     if (e instanceof Error) {
@@ -410,18 +410,22 @@ export async function extractPrescriptionAndSave(
     prescriptionPath = await getUniquePath(prescriptionPath);
   }
 
+  const originalImagePath = await join(
+    prescriptionPath,
+    toEncryptedPath(file.name),
+  );
   const imagePath = await join(prescriptionPath, PRESCRIPTION_PDF_FILE_NAME);
 
   if (!reExtract) {
     await FileSystem.mkdir(prescriptionPath, true, true);
 
     await FileSystem.writeBytes(
-      await join(prescriptionPath, file.name),
+      originalImagePath,
       new Uint8Array(await file.arrayBuffer()),
     );
-
-    await FileSystem.writeBytes(imagePath, await decodeBase64(PDF));
   }
+
+  await FileSystem.writeBytes(imagePath, await decodeBase64(PDF));
 
   await FileSystem.writeText(
     await join(prescriptionPath, PRESCRIPTION_EXTRACTED_FILE_NAME),

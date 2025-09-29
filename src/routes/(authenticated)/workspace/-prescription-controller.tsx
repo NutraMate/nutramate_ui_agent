@@ -566,8 +566,9 @@ export default function PrescriptionController({
 
                 const promise = (async () => {
                   const bytes = await readBytes(
-                    state.prescriptions[state.currentIndex]["Image-Path"],
+                    state.prescriptions[state.currentIndex].originalImagePath,
                   );
+
                   const [extracted, e] = await extractPrescriptionAndSave(
                     new File([bytes], prescription.name),
                     workName,
@@ -658,7 +659,7 @@ export default function PrescriptionController({
                     const errors: Error[] = [];
                     let shouldLogout = false;
                     for (const p of prescriptions) {
-                      const bytes = await readBytes(p["Image-Path"]);
+                      const bytes = await readBytes(p.originalImagePath);
 
                       const [extracted, e] = await extractPrescriptionAndSave(
                         new File([bytes], p.name),
