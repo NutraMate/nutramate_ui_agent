@@ -3,6 +3,8 @@ pub mod escl;
 pub mod twain;
 pub mod wia;
 
+use std::future::Future;
+
 use windows::Win32::Foundation::{GlobalFree, HGLOBAL};
 use windows::Win32::System::Memory::GlobalUnlock;
 
@@ -32,6 +34,10 @@ pub struct Scanner {
 
 pub trait Scannable {
     /// Returns a list of available scanners.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the list of scanners could not be retrieved.
     fn get_scanners(&self) -> Result<Vec<Scanner>>;
 
     /// Acquires JPEG images from the given scanner.
@@ -43,6 +49,28 @@ pub trait Scannable {
     ///
     /// Returns an error if the acquisition fails, or if the images cannot be retrieved.
     fn acquire_images(&self, scanner: &Scanner) -> Result<Vec<Vec<u8>>>;
+}
+
+pub trait ScannableAsync {
+    /// Returns a list of available scanners.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the list of scanners could not be retrieved.
+    fn get_scanners(&self) -> impl Future<Output = Result<Vec<Scanner>>> + Send;
+
+    /// Acquires JPEG images from the given scanner.
+    ///
+    /// If the acquisition is cancelled, an empty vector is returned. If the acquisition fails,
+    /// an error is returned with the last error code.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the acquisition fails, or if the images cannot be retrieved.
+    fn acquire_images(
+        &self,
+        scanner: &Scanner,
+    ) -> impl Future<Output = Result<Vec<Vec<u8>>>> + Send;
 }
 
 /// Releases a lock on a global memory object.
@@ -86,29 +114,30 @@ pub fn global_free(handle: HGLOBAL) -> Result<()> {
 }
 
 #[tauri::command]
-pub fn scanner_list() -> Result<Vec<Scanner>, String> {
+pub async fn scanner_list() -> Result<Vec<Scanner>, String> {
+    let wia_scanners = Wia::new()
+        .map_err(|e| e.to_string())?
+        .get_scanners()
+        .map_err(|e| e.to_string())?;
+
     Ok(Twain::new()
         .map_err(|e| e.to_string())?
         .get_scanners()
         .map_err(|e| e.to_string())?
         .into_iter()
-        .chain(
-            Wia::new()
-                .map_err(|e| e.to_string())?
-                .get_scanners()
-                .map_err(|e| e.to_string())?,
-        )
+        .chain(wia_scanners)
         .chain(
             Escl::new()
                 .map_err(|e| e.to_string())?
                 .get_scanners()
+                .await
                 .map_err(|e| e.to_string())?,
         )
         .collect())
 }
 
 #[tauri::command]
-pub fn scanner_scan(scanner: Scanner) -> Result<Vec<String>, String> {
+pub async fn scanner_scan(scanner: Scanner) -> Result<Vec<String>, String> {
     let images = match scanner.protocol {
         Protocol::Twain => {
             let twain = Twain::new().unwrap();
@@ -123,7 +152,7 @@ pub fn scanner_scan(scanner: Scanner) -> Result<Vec<String>, String> {
         Protocol::Escl => {
             let escl = Escl::new().unwrap();
 
-            escl.acquire_images(&scanner)
+            escl.acquire_images(&scanner).await
         }
     }
     .unwrap();

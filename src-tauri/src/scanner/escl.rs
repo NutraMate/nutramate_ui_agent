@@ -1,17 +1,15 @@
 use anyhow::Result;
 use std::time::Duration;
 
-use crate::scanner::{Scannable, Scanner};
+use crate::scanner::{ScannableAsync, Scanner};
 use escl::discover;
 
 pub struct Escl {}
 
-impl Scannable for Escl {
-    fn get_scanners(&self) -> Result<Vec<Scanner>> {
-        let rt = tokio::runtime::Handle::current();
-
-        let scanners: Vec<escl::Scanner> = rt
-            .block_on(discover(Duration::from_secs(5)))?
+impl ScannableAsync for Escl {
+    async fn get_scanners(&self) -> Result<Vec<Scanner>> {
+        let scanners: Vec<escl::Scanner> = discover(Duration::from_secs(5))
+            .await?
             .iter()
             .map(escl::Scanner::from)
             .collect();
@@ -20,7 +18,7 @@ impl Scannable for Escl {
 
         Ok(vec![])
     }
-    fn acquire_images(&self, scanner: &Scanner) -> Result<Vec<Vec<u8>>> {
+    async fn acquire_images(&self, scanner: &Scanner) -> Result<Vec<Vec<u8>>> {
         todo!();
     }
 }

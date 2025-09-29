@@ -7,10 +7,7 @@ import type { User } from "@/stores/auth";
 
 const EXTRACTOR_HOST = new URL(VITE_EXTRACTOR_HOST);
 
-const EXTRACTOR_URL = new URL(
-  "/rxs_extractor/upload-prescription",
-  EXTRACTOR_HOST,
-);
+const EXTRACTOR_URL = new URL("/api/prescriptions/extract/", EXTRACTOR_HOST);
 const EXTRACTION_TIMEOUT_MS = 300_000;
 
 function removeEmptyFields(arg: unknown): unknown {
@@ -77,6 +74,7 @@ export const MedicineSchema = z.object({
     .default(false),
   Additional_Action: z.string().default(""),
   Status: z.enum(["Active", "In-Active", "Not-Found"]).default("Not-Found"),
+  PageNum: z.number().default(1),
 });
 
 export const PrescriptionSchema = z.object({
@@ -85,6 +83,7 @@ export const PrescriptionSchema = z.object({
   "Medicine-Details": z
     .array(z.preprocess(removeEmptyFields, MedicineSchema))
     .default([]),
+  PageCount: z.number().default(0),
   PDF: z.string().default(""),
 });
 
@@ -107,7 +106,7 @@ export async function extractPrescription(
   const formData = new FormData();
 
   formData.append("pharmacy_id", user.accountId);
-  formData.append("prescription_file", file);
+  formData.append("document", file);
 
   let response: Response;
   try {
@@ -125,5 +124,5 @@ export async function extractPrescription(
 
   raiseForStatus(response);
 
-  return PrescriptionSchema.parse(await response.json());
+  return PrescriptionSchema.parse((await response.json()).extracted);
 }
